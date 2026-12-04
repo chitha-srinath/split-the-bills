@@ -1,27 +1,34 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { ArrowRight, Eye, EyeOff, LockKeyhole } from "lucide-react";
+import { ArrowRight, Eye, EyeOff, Lock, Mail, ReceiptText, Sparkles, User } from "lucide-react";
 import { type FormEvent, useState } from "react";
-import { Button } from "@bill-splitter/ui/components/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@bill-splitter/ui/components/card";
-import {
-  Field,
-  FieldError,
-  FieldGroup,
-  FieldLabel,
-  FieldSeparator,
-} from "@bill-splitter/ui/components/field";
-import { Input } from "@bill-splitter/ui/components/input";
 import { authClient } from "../lib/auth-client";
 
 export const Route = createFileRoute("/auth")({
   component: AuthPage,
 });
+
+function GoogleIcon() {
+  return (
+    <svg className="size-4" viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        fill="#4285F4"
+        d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
+      />
+      <path
+        fill="#34A853"
+        d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
+      />
+      <path
+        fill="#FBBC05"
+        d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"
+      />
+      <path
+        fill="#EA4335"
+        d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"
+      />
+    </svg>
+  );
+}
 
 function AuthPage() {
   const navigate = useNavigate();
@@ -73,134 +80,156 @@ function AuthPage() {
   }
 
   return (
-    <Card className="auth-card">
-      <CardHeader className="auth-card-header">
-        <span className="auth-lock" aria-hidden="true">
-          <LockKeyhole size={20} />
-        </span>
-        <CardTitle className="auth-title">
-          {mode === "sign-in" ? "Welcome back" : "Create your account"}
-        </CardTitle>
-        <CardDescription>
-          {mode === "sign-in"
-            ? "Sign in to continue to Splitly."
-            : "Start managing shared expenses."}
-        </CardDescription>
-      </CardHeader>
+    <div className="mx-auto flex min-h-[75vh] w-full max-w-md items-center justify-center py-8">
+      <div className="bento-card bento-glow w-full p-6 sm:p-8 space-y-6">
+        {/* Header */}
+        <div className="text-center space-y-2">
+          <div className="mx-auto grid size-12 place-items-center rounded-2xl bg-primary text-primary-foreground shadow-lg shadow-primary/25">
+            <ReceiptText className="size-6" />
+          </div>
+          <h1 className="text-2xl font-black tracking-tight sm:text-3xl text-gradient">
+            {mode === "sign-in" ? "Welcome back" : "Join the squad"}
+          </h1>
+          <p className="text-sm text-muted-foreground">
+            {mode === "sign-in"
+              ? "Sign in to manage your shared expenses."
+              : "Create an account to start tracking group splits."}
+          </p>
+        </div>
 
-      <CardContent>
-        <Button
-          className="auth-google"
-          variant="outline"
-          size="lg"
+        {/* Tab Switcher */}
+        <div className="grid grid-cols-2 gap-1 rounded-xl border border-border/70 bg-muted/60 p-1">
+          <button
+            type="button"
+            onClick={() => {
+              setMode("sign-in");
+              setError("");
+            }}
+            className={`rounded-lg py-1.5 text-xs font-bold transition-all ${
+              mode === "sign-in"
+                ? "bg-card text-foreground shadow-xs"
+                : "text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            Sign In
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setMode("sign-up");
+              setError("");
+            }}
+            className={`rounded-lg py-1.5 text-xs font-bold transition-all ${
+              mode === "sign-up"
+                ? "bg-card text-foreground shadow-xs"
+                : "text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            Sign Up
+          </button>
+        </div>
+
+        {/* Google OAuth Button */}
+        <button
           type="button"
           disabled={pending}
           onClick={() => void handleGoogleSignIn()}
+          className="inline-flex min-h-11 w-full items-center justify-center gap-2.5 rounded-xl border border-border/80 bg-card px-4 text-xs font-bold text-foreground shadow-xs transition-all hover:bg-muted disabled:opacity-50"
         >
-          <GoogleIcon /> Continue with Google
-        </Button>
+          <GoogleIcon />
+          Continue with Google
+        </button>
 
-        <FieldSeparator className="auth-divider">or</FieldSeparator>
+        <div className="relative flex items-center justify-center">
+          <div className="absolute inset-0 flex items-center">
+            <div className="w-full border-t border-border/70" />
+          </div>
+          <span className="relative bg-card px-3 text-[0.7rem] font-bold uppercase tracking-wider text-muted-foreground">
+            or with email
+          </span>
+        </div>
 
-        <form className="auth-form" onSubmit={handleSubmit}>
-          <FieldGroup>
-            {mode === "sign-up" && (
-              <Field>
-                <FieldLabel htmlFor="name">Full name</FieldLabel>
-                <Input
-                  className="auth-input"
-                  id="name"
+        {/* Error Alert */}
+        {error && (
+          <div className="rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-xs font-medium text-destructive">
+            {error}
+          </div>
+        )}
+
+        {/* Form */}
+        <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
+          {mode === "sign-up" && (
+            <div className="space-y-1.5">
+              <label className="text-xs font-bold text-muted-foreground">Your name</label>
+              <div className="relative flex items-center">
+                <User className="absolute left-3.5 size-4 text-muted-foreground pointer-events-none" />
+                <input
                   name="name"
-                  autoComplete="name"
-                  placeholder="Aarav Kumar"
+                  type="text"
+                  placeholder="Alex Rivera"
                   required
+                  className="min-h-11 w-full rounded-xl border border-border/80 bg-background/80 pl-10 pr-3.5 text-sm text-foreground outline-hidden transition-colors focus:border-primary"
                 />
-              </Field>
-            )}
-            <Field>
-              <FieldLabel htmlFor="email">Email address</FieldLabel>
-              <Input
-                className="auth-input"
-                id="email"
+              </div>
+            </div>
+          )}
+
+          <div className="space-y-1.5">
+            <label className="text-xs font-bold text-muted-foreground">Email address</label>
+            <div className="relative flex items-center">
+              <Mail className="absolute left-3.5 size-4 text-muted-foreground pointer-events-none" />
+              <input
                 name="email"
                 type="email"
-                autoComplete="email"
-                placeholder="you@example.com"
+                placeholder="alex@squad.com"
                 required
+                className="min-h-11 w-full rounded-xl border border-border/80 bg-background/80 pl-10 pr-3.5 text-sm text-foreground outline-hidden transition-colors focus:border-primary"
               />
-            </Field>
-            <Field>
-              <FieldLabel htmlFor="password">Password</FieldLabel>
-              <div className="auth-password">
-                <Input
-                  className="auth-input"
-                  id="password"
-                  name="password"
-                  type={showPassword ? "text" : "password"}
-                  minLength={8}
-                  autoComplete={mode === "sign-in" ? "current-password" : "new-password"}
-                  placeholder="At least 8 characters"
-                  required
-                />
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  type="button"
-                  aria-label={showPassword ? "Hide password" : "Show password"}
-                  onClick={() => setShowPassword((value) => !value)}
-                >
-                  {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-                </Button>
-              </div>
-            </Field>
-          </FieldGroup>
+            </div>
+          </div>
 
-          {error && <FieldError className="auth-error">{error}</FieldError>}
+          <div className="space-y-1.5">
+            <label className="text-xs font-bold text-muted-foreground">Password</label>
+            <div className="relative flex items-center">
+              <Lock className="absolute left-3.5 size-4 text-muted-foreground pointer-events-none" />
+              <input
+                name="password"
+                type={showPassword ? "text" : "password"}
+                placeholder="••••••••"
+                required
+                minLength={8}
+                className="min-h-11 w-full rounded-xl border border-border/80 bg-background/80 pl-10 pr-10 text-sm text-foreground outline-hidden transition-colors focus:border-primary"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword(!showPassword)}
+                className="absolute right-3 text-muted-foreground hover:text-foreground"
+                aria-label={showPassword ? "Hide password" : "Show password"}
+              >
+                {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+              </button>
+            </div>
+          </div>
 
-          <Button className="auth-submit" size="lg" type="submit" disabled={pending}>
-            {pending ? "Please wait…" : mode === "sign-in" ? "Sign in" : "Create account"}
-            {!pending && <ArrowRight size={18} />}
-          </Button>
-        </form>
-
-        <p className="auth-switch">
-          {mode === "sign-in" ? "No account?" : "Already registered?"}
-          <Button
-            variant="link"
-            size="sm"
-            type="button"
-            onClick={() => {
-              setMode(mode === "sign-in" ? "sign-up" : "sign-in");
-              setError("");
-            }}
+          <button
+            type="submit"
+            disabled={pending}
+            className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-bold text-primary-foreground shadow-md shadow-primary/20 transition-all hover:bg-primary/90 hover:shadow-primary/30 disabled:opacity-50"
           >
-            {mode === "sign-in" ? "Sign up" : "Sign in"}
-          </Button>
-        </p>
-      </CardContent>
-    </Card>
-  );
-}
-
-function GoogleIcon() {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 24 24" className="size-5">
-      <path
-        fill="#4285F4"
-        d="M21.6 12.23c0-.71-.06-1.4-.18-2.07H12v3.92h5.38a4.6 4.6 0 0 1-2 3.02v2.54h3.24c1.9-1.75 2.98-4.32 2.98-7.41Z"
-      />
-      <path
-        fill="#34A853"
-        d="M12 22c2.7 0 4.98-.9 6.63-2.43l-3.24-2.53c-.9.6-2.05.96-3.39.96-2.61 0-4.82-1.76-5.61-4.13H3.04v2.61A10 10 0 0 0 12 22Z"
-      />
-      <path
-        fill="#FBBC05"
-        d="M6.39 13.87A6 6 0 0 1 6.08 12c0-.65.11-1.28.31-1.87V7.52H3.04A10 10 0 0 0 2 12c0 1.61.39 3.14 1.04 4.48l3.35-2.61Z"
-      />
-      <path
-        fill="#EA4335"
-        d="M12 6c1.47 0 2.79.51 3.82 1.5l2.88-2.88A9.65 9.65 0 0 0 12 2a10 10 0 0 0-8.96 5.52l3.35 2.61C7.18 7.76 9.39 6 12 6Z"
-      />
-    </svg>
+            {pending ? (
+              "Please wait…"
+            ) : mode === "sign-in" ? (
+              <>
+                Sign In <ArrowRight className="size-4" />
+              </>
+            ) : (
+              <>
+                Create Account <Sparkles className="size-4" />
+              </>
+            )}
+          </button>
+        </form>
+      </div>
+    </div>
   );
 }

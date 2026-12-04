@@ -12,89 +12,209 @@ import {
   ArrowRight,
   BarChart3,
   Check,
+  CheckCircle2,
   Plus,
   ReceiptText,
+  Share2,
   ShieldCheck,
   Sparkles,
   Users,
   WalletCards,
+  X,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCurrency } from "../hooks/use-currency";
 import { authClient } from "../lib/auth-client";
 
 export const Route = createFileRoute("/")({
   component: HomePage,
 });
 
-const currency = new Intl.NumberFormat("en-IN", {
-  style: "currency",
-  currency: "INR",
-});
-
 const features = tableFeatures({});
-const columnHelper = createColumnHelper<typeof features, Bill>();
-const columns = columnHelper.columns([
-  columnHelper.accessor("title", { header: "Bill" }),
-  columnHelper.accessor("totalAmount", {
-    header: "Total",
-    cell: ({ getValue }) => currency.format(getValue()),
-  }),
-  columnHelper.accessor("participants", {
-    header: "People",
-    cell: ({ getValue }) => getValue().length,
-  }),
-  columnHelper.accessor("splitAmount", {
-    header: "Per person",
-    cell: ({ getValue }) => currency.format(getValue()),
-  }),
-]);
 
-function LandingPreview() {
+function InteractiveSandbox() {
+  const { format, symbol } = useCurrency();
+  const [title, setTitle] = useState("Weekend in Goa");
+  const [totalAmount, setTotalAmount] = useState<number>(12480);
+  const [participants, setParticipants] = useState<string[]>(["Asha", "Ravi", "Maya", "Srinath"]);
+  const [newParticipant, setNewParticipant] = useState("");
+  const [copied, setCopied] = useState(false);
+
+  const perPerson = participants.length > 0 ? totalAmount / participants.length : 0;
+
+  const handleAddParticipant = () => {
+    const trimmed = newParticipant.trim();
+    if (trimmed && !participants.includes(trimmed)) {
+      setParticipants([...participants, trimmed]);
+      setNewParticipant("");
+    }
+  };
+
+  const handleRemoveParticipant = (name: string) => {
+    if (participants.length > 1) {
+      setParticipants(participants.filter((p) => p !== name));
+    }
+  };
+
+  const handleCopy = async () => {
+    const text = [
+      `🧾 ${title} (${format(totalAmount)})`,
+      `👥 Split between ${participants.length} friends — Each pays ${format(perPerson)}:`,
+      ...participants.map((p) => `  • ${p}: ${format(perPerson)}`),
+      `✨ Split via Splitly`,
+    ].join("\n");
+
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2500);
+    } catch {
+      // fallback
+    }
+  };
+
   return (
-    <div className="relative mx-auto w-full max-w-lg lg:mx-0">
-      <div className="rotate-1 rounded-xl border bg-card/90 p-3 shadow-xl backdrop-blur transition-transform duration-500 hover:rotate-0">
-        <div className="rounded-lg border bg-background/70 p-5 sm:p-6">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm text-muted-foreground">Weekend in Goa</p>
-              <p className="mt-1 text-3xl font-black tracking-tight">₹12,480</p>
-            </div>
-            <span className="grid size-11 place-items-center rounded-2xl bg-emerald-500/10 text-emerald-600">
-              <ShieldCheck className="size-6" />
+    <div
+      id="sandbox"
+      className="bento-card bento-glow mx-auto w-full max-w-xl p-5 sm:p-7 space-y-6"
+    >
+      {/* Header */}
+      <div className="flex items-center justify-between border-b border-border/60 pb-4">
+        <div className="space-y-1">
+          <div className="flex items-center gap-2">
+            <span className="grid size-7 place-items-center rounded-lg bg-emerald-500/10 text-emerald-500">
+              <ShieldCheck className="size-4" />
+            </span>
+            <span className="text-xs font-bold uppercase tracking-wider text-emerald-500">
+              Interactive Live Demo
             </span>
           </div>
+          <h3 className="text-xl font-black tracking-tight text-gradient">Try a live split</h3>
+        </div>
+        <button
+          type="button"
+          onClick={() => void handleCopy()}
+          className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-border/70 bg-card px-3 text-xs font-bold text-foreground shadow-xs transition-all hover:bg-muted"
+        >
+          {copied ? (
+            <>
+              <Check className="size-3.5 text-emerald-500" />
+              <span className="text-emerald-500 font-bold">Copied to chat!</span>
+            </>
+          ) : (
+            <>
+              <Share2 className="size-3.5" />
+              <span>Copy for chat</span>
+            </>
+          )}
+        </button>
+      </div>
 
-          <div className="mt-7 space-y-3">
-            {[
-              ["Beach house", "₹7,200", "bg-violet-500"],
-              ["Dinner", "₹3,280", "bg-cyan-500"],
-              ["Taxi", "₹2,000", "bg-amber-500"],
-            ].map(([name, amount, color]) => (
-              <div className="flex items-center gap-3 rounded-xl border bg-card p-3" key={name}>
-                <span className={`size-2.5 rounded-full ${color}`} />
-                <span className="font-medium">{name}</span>
-                <span className="ml-auto font-bold">{amount}</span>
-              </div>
-            ))}
-          </div>
-
-          <div className="mt-5 rounded-2xl bg-primary p-4 text-primary-foreground">
-            <div className="flex items-center justify-between text-sm opacity-80">
-              <span>Split between 4 friends</span>
-              <Users className="size-4" />
-            </div>
-            <div className="mt-2 flex items-end justify-between">
-              <span className="font-medium">Each person pays</span>
-              <span className="text-2xl font-black">₹3,120</span>
-            </div>
+      {/* Inputs */}
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div className="space-y-1.5">
+          <label className="text-xs font-bold text-muted-foreground">Expense title</label>
+          <input
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            className="min-h-10 w-full rounded-xl border border-border/80 bg-background/80 px-3 text-sm font-semibold outline-hidden focus:border-primary"
+            placeholder="e.g. Dinner, Trip"
+          />
+        </div>
+        <div className="space-y-1.5">
+          <label className="text-xs font-bold text-muted-foreground">Total amount ({symbol})</label>
+          <div className="relative flex items-center">
+            <span className="absolute left-3 text-xs font-bold text-muted-foreground">
+              {symbol}
+            </span>
+            <input
+              type="number"
+              min="1"
+              value={totalAmount || ""}
+              onChange={(e) => setTotalAmount(Math.max(0, Number(e.target.value)))}
+              className="min-h-10 w-full rounded-xl border border-border/80 bg-background/80 pl-7 pr-3 text-sm font-black outline-hidden focus:border-primary"
+              placeholder="0.00"
+            />
           </div>
         </div>
       </div>
-      <div className="absolute -bottom-5 -left-4 flex items-center gap-2 rounded-xl border bg-card px-3 py-2 text-sm font-semibold shadow-lg sm:-left-8">
-        <span className="grid size-7 place-items-center rounded-full bg-emerald-500/10 text-emerald-600">
-          <Check className="size-4" />
-        </span>
-        Everyone is settled
+
+      {/* Participant Chips */}
+      <div className="space-y-2">
+        <label className="text-xs font-bold text-muted-foreground">
+          Squad members ({participants.length})
+        </label>
+        <div className="flex flex-wrap items-center gap-2">
+          {participants.map((p, idx) => {
+            const colors = [
+              "bg-violet-500/15 text-violet-400 border-violet-500/20",
+              "bg-cyan-500/15 text-cyan-400 border-cyan-500/20",
+              "bg-emerald-500/15 text-emerald-400 border-emerald-500/20",
+              "bg-amber-500/15 text-amber-400 border-amber-500/20",
+            ];
+            const colorClass = colors[idx % colors.length];
+            return (
+              <span
+                key={p}
+                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-bold ${colorClass}`}
+              >
+                <span>{p}</span>
+                {participants.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={() => handleRemoveParticipant(p)}
+                    className="opacity-70 hover:opacity-100"
+                    aria-label={`Remove ${p}`}
+                  >
+                    <X className="size-3" />
+                  </button>
+                )}
+              </span>
+            );
+          })}
+        </div>
+
+        {/* Add Friend Input */}
+        <div className="flex gap-2 pt-1">
+          <input
+            value={newParticipant}
+            onChange={(e) => setNewParticipant(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                handleAddParticipant();
+              }
+            }}
+            placeholder="Add friend (e.g. Liam, Chloe)…"
+            className="min-h-9 flex-1 rounded-xl border border-border/70 bg-background/60 px-3 text-xs outline-hidden focus:border-primary"
+          />
+          <button
+            type="button"
+            onClick={handleAddParticipant}
+            disabled={!newParticipant.trim()}
+            className="inline-flex min-h-9 items-center gap-1 rounded-xl bg-secondary px-3 text-xs font-bold text-secondary-foreground hover:bg-secondary/80 disabled:opacity-40"
+          >
+            <Plus className="size-3.5" /> Add
+          </button>
+        </div>
+      </div>
+
+      {/* Split Result Card */}
+      <div className="rounded-2xl border border-primary/30 bg-primary/10 p-5 text-foreground space-y-3">
+        <div className="flex items-center justify-between text-xs font-bold text-muted-foreground">
+          <span>Split between {participants.length} friends</span>
+          <Users className="size-4 text-primary" />
+        </div>
+        <div className="flex items-baseline justify-between">
+          <span className="text-sm font-semibold">Each person pays</span>
+          <span className="text-3xl font-black text-primary tracking-tight">
+            {format(perPerson)}
+          </span>
+        </div>
+        <div className="flex items-center gap-2 pt-2 border-t border-primary/20 text-xs font-bold text-emerald-500">
+          <CheckCircle2 className="size-4" />
+          <span>Everyone is settled · 0 math headaches</span>
+        </div>
       </div>
     </div>
   );
@@ -110,13 +230,13 @@ function StatCard({
   value: string;
 }) {
   return (
-    <article className="flex items-center gap-4 rounded-2xl border bg-card/80 p-5 shadow-sm">
-      <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
-        <Icon className="size-5" />
+    <article className="bento-card flex items-center gap-4 p-5">
+      <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-primary/10 text-primary shadow-xs">
+        <Icon className="size-6" />
       </span>
       <div className="min-w-0">
-        <p className="text-sm text-muted-foreground">{label}</p>
-        <p className="truncate text-xl font-black tracking-tight">{value}</p>
+        <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">{label}</p>
+        <p className="truncate text-2xl font-black tracking-tight mt-0.5">{value}</p>
       </div>
     </article>
   );
@@ -124,6 +244,7 @@ function StatCard({
 
 function HomePage() {
   const { data: session, isPending: sessionPending } = authClient.useSession();
+  const { format } = useCurrency();
   const [bills, setBills] = useState<Bill[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -152,78 +273,93 @@ function HomePage() {
     void loadBills();
   }, [loadBills]);
 
-  if (sessionPending) {
-    return <p className="text-muted-foreground">Loading your workspace…</p>;
-  }
-
-  if (!session) {
+  // Unauthenticated Visitor View: High-conversion B2C landing
+  if (!session && !sessionPending) {
     return (
-      <div className="pb-10">
-        <section className="grid items-center gap-14 py-10 lg:grid-cols-[1.05fr_0.95fr] lg:py-20">
-          <div className="max-w-3xl">
-            <div className="inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/5 px-3 py-1.5 text-sm font-semibold text-primary">
-              <Sparkles className="size-4" />
-              Shared expenses, finally made simple
+      <div className="space-y-16 pb-12">
+        {/* Hero Section */}
+        <section className="grid items-center gap-12 py-8 lg:grid-cols-[1.1fr_0.9fr] lg:py-16">
+          <div className="max-w-3xl space-y-6">
+            <div className="inline-flex items-center gap-2 rounded-full border border-primary/25 bg-primary/10 px-3.5 py-1.5 text-xs font-bold text-primary backdrop-blur-md">
+              <Sparkles className="size-3.5" />
+              Live bill splitting for squads worldwide
             </div>
-            <h2 className="mt-6 text-balance text-5xl font-black tracking-[-0.045em] sm:text-6xl lg:text-7xl">
+            <h1 className="text-5xl font-black tracking-tight sm:text-6xl lg:text-7xl text-gradient">
               Split the bill.
-              <span className="block text-primary">Keep the friendship.</span>
-            </h2>
-            <p className="mt-6 max-w-2xl text-pretty text-lg leading-8 text-muted-foreground sm:text-xl">
-              From chai runs to group getaways, Splitly keeps every expense clear, fair, and
-              effortlessly organized.
+              <span className="block text-gradient-primary">Keep the friendship.</span>
+            </h1>
+            <p className="max-w-xl text-pretty text-base leading-relaxed text-muted-foreground sm:text-lg">
+              From dinner runs to festival getaways, Splitly calculates fair shares instantly,
+              tracks balances, and copies splits to group chats in 1 tap.
             </p>
-            <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+
+            <div className="flex flex-col gap-3 sm:flex-row pt-2">
               <Link
                 to="/auth"
-                className="group inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-primary px-6 font-bold text-primary-foreground shadow-xl shadow-primary/20 transition-all hover:-translate-y-0.5 hover:no-underline hover:shadow-primary/30"
+                className="inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-primary px-7 text-sm font-bold text-primary-foreground shadow-lg shadow-primary/25 transition-all hover:-translate-y-0.5 hover:bg-primary/90 hover:shadow-primary/40 hover:no-underline"
               >
                 Start splitting free
-                <ArrowRight className="size-4 transition-transform group-hover:translate-x-1" />
+                <ArrowRight className="size-4" />
               </Link>
               <a
-                href="#how-it-works"
-                className="inline-flex min-h-12 items-center justify-center rounded-xl border bg-card/70 px-6 font-semibold text-foreground transition-colors hover:bg-muted hover:no-underline"
+                href="#sandbox"
+                className="inline-flex min-h-12 items-center justify-center rounded-2xl border border-border/80 bg-card/80 px-6 text-sm font-bold text-foreground transition-all hover:bg-muted hover:no-underline"
               >
-                See how it works
+                Try a live split
               </a>
             </div>
-            <div className="mt-7 flex flex-wrap gap-x-6 gap-y-2 text-sm text-muted-foreground">
-              {["No spreadsheets", "Fair splits", "Secure by default"].map((item) => (
-                <span className="flex items-center gap-1.5" key={item}>
-                  <Check className="size-4 text-emerald-500" /> {item}
-                </span>
-              ))}
+
+            <div className="flex flex-wrap gap-x-6 gap-y-2 text-xs font-semibold text-muted-foreground pt-2">
+              {["Zero spreadsheets", "Multi-currency ($ € £ ₹ ¥)", "1-tap chat export"].map(
+                (item) => (
+                  <span className="flex items-center gap-1.5" key={item}>
+                    <Check className="size-4 text-emerald-500" /> {item}
+                  </span>
+                ),
+              )}
             </div>
           </div>
 
-          <LandingPreview />
+          <InteractiveSandbox />
         </section>
 
-        <section id="how-it-works" className="grid gap-4 scroll-mt-24 sm:grid-cols-3">
+        {/* Feature Bento Grid */}
+        <section id="how-it-works" className="grid gap-5 sm:grid-cols-3">
           {[
-            [ReceiptText, "Add the expense", "Record the total and what it was for in seconds."],
-            [Users, "Choose your people", "Add everyone involved and split the amount evenly."],
+            [
+              ReceiptText,
+              "Add the expense",
+              "Record what was spent in seconds with zero math friction.",
+            ],
+            [
+              Users,
+              "Choose your squad",
+              "Pick friends and calculate exact equal or custom per-person shares.",
+            ],
             [
               BarChart3,
               "Stay in the clear",
-              "See recent spending and every bill in one tidy view.",
+              "Share formatted breakdowns directly to WhatsApp or iMessage.",
             ],
           ].map(([Icon, title, copy], index) => {
             const FeatureIcon = Icon as typeof ReceiptText;
             return (
               <article
-                className="rounded-2xl border bg-card/70 p-6 shadow-sm backdrop-blur transition-all hover:-translate-y-1 hover:shadow-lg"
+                className="bento-card p-6 flex flex-col justify-between space-y-4"
                 key={title as string}
               >
                 <div className="flex items-center justify-between">
-                  <span className="grid size-11 place-items-center rounded-xl bg-primary/10 text-primary">
+                  <span className="grid size-11 place-items-center rounded-2xl bg-primary/10 text-primary">
                     <FeatureIcon className="size-5" />
                   </span>
-                  <span className="font-mono text-xs text-muted-foreground">0{index + 1}</span>
+                  <span className="font-mono text-xs font-bold text-muted-foreground">
+                    0{index + 1}
+                  </span>
                 </div>
-                <h3 className="mt-5 text-lg font-bold">{title as string}</h3>
-                <p className="mt-2 leading-6 text-muted-foreground">{copy as string}</p>
+                <div className="space-y-1.5">
+                  <h3 className="text-base font-bold">{title as string}</h3>
+                  <p className="text-xs text-muted-foreground leading-relaxed">{copy as string}</p>
+                </div>
               </article>
             );
           })}
@@ -236,36 +372,41 @@ function HomePage() {
   const peopleCount = new Set(bills.flatMap((bill) => bill.participants)).size;
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-8 pb-12">
+      {/* Workspace Header */}
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-        <div>
-          <p className="text-sm font-semibold text-primary">Your workspace</p>
-          <h2 className="mt-1 text-3xl font-black tracking-tight sm:text-4xl">Good to see you.</h2>
-          <p className="mt-2 text-muted-foreground">
-            Here is the latest picture of your shared spending.
+        <div className="space-y-1">
+          <p className="text-xs font-bold uppercase tracking-wider text-primary">Squad Workspace</p>
+          <h1 className="text-3xl font-black tracking-tight sm:text-4xl text-gradient">
+            Good to see you{session?.user.name ? `, ${session.user.name}` : ""}.
+          </h1>
+          <p className="text-sm text-muted-foreground">
+            Here is the live breakdown of your shared spending.
           </p>
         </div>
         <a
           href="#new-bill"
-          className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-primary px-4 font-semibold text-primary-foreground hover:no-underline"
+          className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-primary px-4 text-xs font-bold text-primary-foreground shadow-md shadow-primary/20 transition-all hover:bg-primary/90 hover:no-underline"
         >
-          <Plus className="size-4" /> New bill
+          <Plus className="size-4" /> Add bill
         </a>
       </div>
 
+      {/* Metrics Row */}
       <div className="grid gap-4 sm:grid-cols-3">
-        <StatCard icon={WalletCards} label="Total recorded" value={currency.format(totalSpent)} />
+        <StatCard icon={WalletCards} label="Total recorded" value={format(totalSpent)} />
         <StatCard icon={ReceiptText} label="Bills created" value={String(bills.length)} />
         <StatCard icon={Users} label="People included" value={String(peopleCount)} />
       </div>
 
       {error && (
-        <p className="rounded-md bg-destructive/10 p-3 text-sm text-destructive" role="alert">
+        <div className="rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-xs font-semibold text-destructive">
           {error}
-        </p>
+        </div>
       )}
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]">
+      {/* Form & Visual Spending Bento */}
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)]">
         <BillForm
           onCreated={(bill) => {
             setBills((current) => [bill, ...current]);
@@ -288,13 +429,17 @@ function BillForm({
   onCreated: (bill: Bill) => void;
   onError: (message: string) => void;
 }) {
+  const { symbol } = useCurrency();
+  const [participantInput, setParticipantInput] = useState("");
+  const [participantsList, setParticipantsList] = useState<string[]>([]);
+
   const form = useForm({
-    defaultValues: { title: "", totalAmount: 0, participants: "" },
+    defaultValues: { title: "", totalAmount: 0 },
     onSubmit: async ({ value, formApi }) => {
-      const participants = value.participants
-        .split(",")
-        .map((participant) => participant.trim())
-        .filter(Boolean);
+      if (participantsList.length === 0) {
+        onError("Please add at least one participant.");
+        return;
+      }
 
       const response = await fetch("/api/bills", {
         method: "POST",
@@ -303,7 +448,7 @@ function BillForm({
         body: JSON.stringify({
           title: value.title.trim(),
           totalAmount: value.totalAmount,
-          participants,
+          participants: participantsList,
         }),
       });
 
@@ -314,25 +459,33 @@ function BillForm({
 
       onCreated((await response.json()) as Bill);
       formApi.reset();
+      setParticipantsList([]);
+      setParticipantInput("");
     },
   });
 
+  const handleAddParticipant = () => {
+    const trimmed = participantInput.trim();
+    if (trimmed && !participantsList.includes(trimmed)) {
+      setParticipantsList([...participantsList, trimmed]);
+      setParticipantInput("");
+    }
+  };
+
   return (
-    <section
-      id="new-bill"
-      className="scroll-mt-24 rounded-2xl border bg-card/90 p-5 shadow-sm sm:p-6"
-    >
+    <section id="new-bill" className="bento-card scroll-mt-24 p-5 sm:p-6 space-y-4">
       <div className="flex items-center gap-3">
         <span className="grid size-10 place-items-center rounded-xl bg-primary/10 text-primary">
           <Plus className="size-5" />
         </span>
         <div>
-          <h3 className="text-lg font-bold">Add a bill</h3>
-          <p className="text-sm text-muted-foreground">Split a new shared expense.</p>
+          <h3 className="text-base font-bold">Add a bill</h3>
+          <p className="text-xs text-muted-foreground">Split a new shared expense with friends.</p>
         </div>
       </div>
+
       <form
-        className="mt-4 space-y-4"
+        className="space-y-4"
         onSubmit={(event) => {
           event.preventDefault();
           void form.handleSubmit();
@@ -345,17 +498,23 @@ function BillForm({
           }}
         >
           {(field) => (
-            <Field label="Title" error={field.state.meta.errors.join(", ")}>
+            <div className="space-y-1">
+              <label className="text-xs font-bold text-muted-foreground">Title</label>
               <input
-                className="min-h-11 w-full rounded-md border bg-background px-3"
+                className="min-h-10 w-full rounded-xl border border-border/80 bg-background/80 px-3 text-sm font-semibold outline-hidden focus:border-primary"
                 name={field.name}
                 value={field.state.value}
                 onBlur={field.handleBlur}
                 onChange={(event) => field.handleChange(event.target.value)}
-                placeholder="Dinner"
+                placeholder="Dinner, Groceries, Hotel…"
                 required
               />
-            </Field>
+              {field.state.meta.errors.length > 0 && (
+                <span className="text-[0.7rem] text-destructive">
+                  {field.state.meta.errors.join(", ")}
+                </span>
+              )}
+            </div>
           )}
         </form.Field>
 
@@ -366,57 +525,90 @@ function BillForm({
           }}
         >
           {(field) => (
-            <Field label="Total amount" error={field.state.meta.errors.join(", ")}>
-              <input
-                className="min-h-11 w-full rounded-md border bg-background px-3"
-                name={field.name}
-                type="number"
-                inputMode="decimal"
-                min="0.01"
-                step="0.01"
-                value={field.state.value || ""}
-                onBlur={field.handleBlur}
-                onChange={(event) => field.handleChange(event.target.valueAsNumber)}
-                placeholder="0.00"
-                required
-              />
-            </Field>
+            <div className="space-y-1">
+              <label className="text-xs font-bold text-muted-foreground">
+                Total amount ({symbol})
+              </label>
+              <div className="relative flex items-center">
+                <span className="absolute left-3 text-xs font-bold text-muted-foreground">
+                  {symbol}
+                </span>
+                <input
+                  className="min-h-10 w-full rounded-xl border border-border/80 bg-background/80 pl-7 pr-3 text-sm font-black outline-hidden focus:border-primary"
+                  name={field.name}
+                  type="number"
+                  inputMode="decimal"
+                  min="0.01"
+                  step="0.01"
+                  value={field.state.value || ""}
+                  onBlur={field.handleBlur}
+                  onChange={(event) => field.handleChange(event.target.valueAsNumber)}
+                  placeholder="0.00"
+                  required
+                />
+              </div>
+              {field.state.meta.errors.length > 0 && (
+                <span className="text-[0.7rem] text-destructive">
+                  {field.state.meta.errors.join(", ")}
+                </span>
+              )}
+            </div>
           )}
         </form.Field>
 
-        <form.Field
-          name="participants"
-          validators={{
-            onBlur: ({ value }) => (value.trim() ? undefined : "Add at least one participant"),
-          }}
-        >
-          {(field) => (
-            <Field label="Participants" error={field.state.meta.errors.join(", ")}>
-              <input
-                className="min-h-11 w-full rounded-md border bg-background px-3"
-                name={field.name}
-                value={field.state.value}
-                onBlur={field.handleBlur}
-                onChange={(event) => field.handleChange(event.target.value)}
-                placeholder="Asha, Ravi, Maya"
-                aria-describedby="participants-hint"
-                required
-              />
-              <span id="participants-hint" className="text-xs text-muted-foreground">
-                Separate names with commas.
+        {/* Participant Chip Input */}
+        <div className="space-y-1.5">
+          <label className="text-xs font-bold text-muted-foreground">
+            Participants ({participantsList.length})
+          </label>
+          <div className="flex flex-wrap gap-1.5">
+            {participantsList.map((p) => (
+              <span
+                key={p}
+                className="inline-flex items-center gap-1 rounded-full border border-border bg-muted/80 px-2.5 py-0.5 text-xs font-bold"
+              >
+                {p}
+                <button
+                  type="button"
+                  onClick={() => setParticipantsList(participantsList.filter((x) => x !== p))}
+                  className="opacity-70 hover:opacity-100"
+                >
+                  <X className="size-3" />
+                </button>
               </span>
-            </Field>
-          )}
-        </form.Field>
+            ))}
+          </div>
+          <div className="flex gap-2">
+            <input
+              value={participantInput}
+              onChange={(e) => setParticipantInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === ",") {
+                  e.preventDefault();
+                  handleAddParticipant();
+                }
+              }}
+              placeholder="Add person name (press Enter)…"
+              className="min-h-9 flex-1 rounded-xl border border-border/80 bg-background/80 px-3 text-xs outline-hidden focus:border-primary"
+            />
+            <button
+              type="button"
+              onClick={handleAddParticipant}
+              className="inline-flex min-h-9 items-center gap-1 rounded-xl border border-border bg-card px-3 text-xs font-bold hover:bg-muted"
+            >
+              <Plus className="size-3" /> Add
+            </button>
+          </div>
+        </div>
 
         <form.Subscribe selector={(state) => [state.canSubmit, state.isSubmitting]}>
           {([canSubmit, isSubmitting]) => (
             <button
-              className="min-h-11 w-full rounded-md bg-primary px-4 font-semibold text-primary-foreground disabled:opacity-60"
+              className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 text-xs font-bold text-primary-foreground shadow-md shadow-primary/20 transition-all hover:bg-primary/90 disabled:opacity-50"
               type="submit"
-              disabled={!canSubmit || isSubmitting}
+              disabled={!canSubmit || isSubmitting || participantsList.length === 0}
             >
-              {isSubmitting ? "Saving…" : "Add bill"}
+              {isSubmitting ? "Creating bill…" : "Split bill"}
             </button>
           )}
         </form.Subscribe>
@@ -425,25 +617,8 @@ function BillForm({
   );
 }
 
-function Field({
-  label,
-  error,
-  children,
-}: {
-  label: string;
-  error: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <label className="block space-y-1 text-sm font-medium">
-      {label}
-      {children}
-      {error && <span className="block text-xs text-destructive">{error}</span>}
-    </label>
-  );
-}
-
 function SpendingChart({ bills }: { bills: Bill[] }) {
+  const { format } = useCurrency();
   const data = useMemo(
     () =>
       bills.slice(0, 8).map((bill) => ({
@@ -452,6 +627,7 @@ function SpendingChart({ bills }: { bills: Bill[] }) {
       })),
     [bills],
   );
+
   const definition = useMemo(
     () =>
       defineChart({
@@ -473,25 +649,30 @@ function SpendingChart({ bills }: { bills: Bill[] }) {
             grid: true,
             axis: {
               label: "Amount",
-              ticks: { format: (value) => currency.format(value) },
+              ticks: { format: (value) => format(value) },
             },
           },
         },
         svgAnimation: true,
         tooltip,
       }),
-    [data],
+    [data, format],
   );
 
   return (
-    <section className="min-w-0 rounded-2xl border bg-card/90 p-5 shadow-sm sm:p-6">
-      <h3 className="text-lg font-semibold">Recent spending</h3>
-      <p className="text-sm text-muted-foreground">Your eight most recent bills.</p>
-      <div className="mt-4 h-72" aria-label="Bar chart of recent bill totals">
+    <section className="bento-card min-w-0 p-5 sm:p-6 space-y-3">
+      <div className="flex items-center justify-between">
+        <div>
+          <h3 className="text-base font-bold">Recent spending</h3>
+          <p className="text-xs text-muted-foreground">Your eight most recent bills breakdown.</p>
+        </div>
+        <BarChart3 className="size-4 text-muted-foreground" />
+      </div>
+      <div className="mt-2 h-64" aria-label="Bar chart of recent bill totals">
         {data.length ? (
-          <Chart definition={definition} height={288} ariaLabel="Recent bill totals" />
+          <Chart definition={definition} height={256} ariaLabel="Recent bill totals" />
         ) : (
-          <div className="grid h-full place-items-center text-sm text-muted-foreground">
+          <div className="grid h-full place-items-center text-xs text-muted-foreground">
             Add your first bill to see spending insights.
           </div>
         )}
@@ -501,7 +682,41 @@ function SpendingChart({ bills }: { bills: Bill[] }) {
 }
 
 function BillsTable({ bills, loading }: { bills: Bill[]; loading: boolean }) {
-  const table = useTable({ features, columns, data: bills });
+  const { format } = useCurrency();
+
+  const columnHelper = createColumnHelper<typeof features, Bill>();
+  const tableColumns = useMemo(
+    () =>
+      columnHelper.columns([
+        columnHelper.accessor("title", {
+          header: "Bill",
+          cell: ({ getValue }) => <span className="font-bold text-foreground">{getValue()}</span>,
+        }),
+        columnHelper.accessor("totalAmount", {
+          header: "Total",
+          cell: ({ getValue }) => (
+            <span className="font-black text-foreground">{format(getValue())}</span>
+          ),
+        }),
+        columnHelper.accessor("participants", {
+          header: "People",
+          cell: ({ getValue }) => (
+            <span className="inline-flex items-center gap-1 rounded-full border border-border/80 bg-muted/60 px-2.5 py-0.5 text-xs font-semibold">
+              <Users className="size-3 text-muted-foreground" /> {getValue().length}
+            </span>
+          ),
+        }),
+        columnHelper.accessor("splitAmount", {
+          header: "Per person",
+          cell: ({ getValue }) => (
+            <span className="font-black text-primary">{format(getValue())}</span>
+          ),
+        }),
+      ]),
+    [columnHelper, format],
+  );
+
+  const table = useTable({ features, columns: tableColumns, data: bills });
   const rows = table.getRowModel().rows;
   const scrollRef = useRef<HTMLDivElement>(null);
   const virtualizer = useVirtualizer({
@@ -513,20 +728,25 @@ function BillsTable({ bills, loading }: { bills: Bill[]; loading: boolean }) {
   });
 
   return (
-    <section className="overflow-hidden rounded-2xl border bg-card/90 shadow-sm">
-      <div className="border-b p-5">
-        <h3 className="text-lg font-semibold">Bill history</h3>
-        <p className="text-sm text-muted-foreground">
-          {bills.length} {bills.length === 1 ? "bill" : "bills"} recorded
-        </p>
+    <section className="bento-card overflow-hidden">
+      <div className="border-b border-border/60 p-5 flex items-center justify-between">
+        <div>
+          <h3 className="text-base font-bold">Bill history</h3>
+          <p className="text-xs text-muted-foreground">
+            {bills.length} {bills.length === 1 ? "bill" : "bills"} recorded in workspace
+          </p>
+        </div>
       </div>
 
       <div className="overflow-x-auto">
         <div className="min-w-[640px]" role="table" aria-label="Bill history">
-          <div className="grid grid-cols-[2fr_1fr_0.7fr_1fr] border-b bg-muted/50" role="row">
+          <div
+            className="grid grid-cols-[2fr_1fr_0.8fr_1fr] border-b border-border/60 bg-muted/40"
+            role="row"
+          >
             {table.getHeaderGroups()[0]?.headers.map((header) => (
               <div
-                className="px-4 py-3 text-left text-xs font-semibold uppercase"
+                className="px-4 py-3 text-left text-xs font-bold uppercase tracking-wider text-muted-foreground"
                 role="columnheader"
                 key={header.id}
               >
@@ -537,16 +757,16 @@ function BillsTable({ bills, loading }: { bills: Bill[]; loading: boolean }) {
 
           <div ref={scrollRef} className="max-h-80 overflow-auto" role="rowgroup">
             {loading ? (
-              <p className="p-5 text-sm text-muted-foreground">Loading bills…</p>
+              <p className="p-6 text-xs text-muted-foreground">Loading bills…</p>
             ) : rows.length === 0 ? (
-              <p className="p-5 text-sm text-muted-foreground">No bills yet.</p>
+              <p className="p-6 text-xs text-muted-foreground">No bills recorded yet.</p>
             ) : (
               <div style={{ height: virtualizer.getTotalSize(), position: "relative" }}>
                 {virtualizer.getVirtualItems().map((virtualRow) => {
                   const row = rows[virtualRow.index];
                   return (
                     <div
-                      className="absolute left-0 top-0 grid w-full grid-cols-[2fr_1fr_0.7fr_1fr] border-b text-sm"
+                      className="absolute left-0 top-0 grid w-full grid-cols-[2fr_1fr_0.8fr_1fr] border-b border-border/40 text-sm transition-colors hover:bg-muted/30"
                       role="row"
                       key={row.id}
                       style={{
@@ -555,7 +775,11 @@ function BillsTable({ bills, loading }: { bills: Bill[]; loading: boolean }) {
                       }}
                     >
                       {row.getAllCells().map((cell) => (
-                        <div className="truncate px-4 py-4" role="cell" key={cell.id}>
+                        <div
+                          className="flex items-center truncate px-4 py-3.5"
+                          role="cell"
+                          key={cell.id}
+                        >
                           <table.FlexRender cell={cell} />
                         </div>
                       ))}
