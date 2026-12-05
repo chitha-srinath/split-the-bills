@@ -10,12 +10,12 @@ interface Session {
   user: SessionUser;
 }
 
-type GetSession = (args: { headers: Record<string, unknown> }) => Promise<Session | null>;
+type GetSession = (headers: Record<string, unknown>) => Promise<Session | null>;
 
 export function createRequireAuth(getSession: GetSession) {
   return async (request: FastifyRequest, reply: FastifyReply): Promise<unknown> => {
     const headers = request.headers as Record<string, unknown>;
-    const session = await getSession({ headers });
+    const session = await getSession(headers);
 
     if (!session) {
       return reply.status(401).send({ error: "Unauthorized" });

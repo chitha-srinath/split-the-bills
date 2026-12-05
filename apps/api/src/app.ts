@@ -8,6 +8,7 @@ import { groupsRoute } from "./routes/groups.js";
 import { profileRoute } from "./routes/profile.js";
 import { healthRoute } from "./routes/health.js";
 import { authRoute } from "./routes/auth.js";
+import { shareRoute } from "./routes/share.js";
 import {
   InMemoryProfileRepository,
   type ProfileRepository,
@@ -23,7 +24,7 @@ interface Session {
   user: SessionUser;
 }
 
-type GetSession = (args: { headers: Record<string, unknown> }) => Promise<Session | null>;
+type GetSession = (headers: Record<string, unknown>) => Promise<Session | null>;
 
 export interface AppDependencies {
   corsOrigin?: string | string[] | boolean;
@@ -64,6 +65,7 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
   // Register public routes under /api (no auth)
   app.register(healthRoute, { prefix: "/api" });
   app.register(publicBillsRoute, { prefix: "/api", billRepository });
+  app.register(shareRoute, { prefix: "/api", billRepo: billRepository });
 
   // Register authenticated routes under /api
   app.register(billsRoute, {

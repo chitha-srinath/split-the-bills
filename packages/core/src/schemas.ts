@@ -333,10 +333,12 @@ export const settleBillSchema = z.object({
 export type SettleBillInput = z.infer<typeof settleBillSchema>;
 
 /** Zod schema for sharing a bill */
-export const shareBillSchema = z.object({
-  enabled: z.boolean().default(true),
-  rotate: z.boolean().optional(),
-});
+export const shareBillSchema = z
+  .object({
+    enabled: z.boolean().default(true),
+    rotate: z.boolean().optional(),
+  })
+  .strict();
 
 /** Inferred type for sharing a bill */
 export type ShareBillInput = z.infer<typeof shareBillSchema>;
