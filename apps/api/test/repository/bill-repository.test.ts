@@ -751,7 +751,7 @@ function ensureApiBuild(pairs: ReadonlyArray<readonly [string, string]>): string
     try {
       if (!isFresh()) {
         // TypeScript 5.x doesn't export bin/tsc, use pnpm tsc directly
-        execFileSync("pnpm", ["exec", "tsc", "-b"], {
+        execFileSync(process.platform === "win32" ? "pnpm.cmd" : "pnpm", ["exec", "tsc", "-b"], {
           cwd: apiRoot,
           encoding: "utf-8",
         });
