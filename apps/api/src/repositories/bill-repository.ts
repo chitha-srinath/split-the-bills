@@ -448,10 +448,10 @@ export class MongooseBillRepository implements BillRepository {
       doc.items = cloneLineItems(current.items);
     }
 
-    if (!input.enabled) {
+    if (input.enabled === false) {
       doc.shareToken = null;
     } else {
-      if (doc.shareToken && !input.rotate) {
+      if (doc.shareToken && input.rotate !== true) {
         // preserve existing
       } else {
         doc.shareToken = randomBytes(24).toString("base64url");
@@ -502,6 +502,7 @@ interface StoredBillRecord {
 
 export class InMemoryBillRepository implements BillRepository {
   private readonly storage = new Map<string, StoredBillRecord>();
+  private readonly views = new Map<string, Bill>();
 
   private isValidId(id: string): boolean {
     return /^[0-9a-fA-F]{24}$/.test(id);
@@ -603,7 +604,9 @@ export class InMemoryBillRepository implements BillRepository {
     if (!this.isValidId(id)) return null;
     const record = this.storage.get(id);
     if (!record || record.userId !== userId) return null;
-    return this.cloneBill(toBill(record as unknown as BillDocument & { _id: unknown }));
+    const view = this.cloneBill(toBill(record as unknown as BillDocument & { _id: unknown }));
+    this.views.set(id, view);
+    return view;
   }
 
   async create(userId: string, input: CreateBillInput): Promise<Bill> {
@@ -839,10 +842,10 @@ export class InMemoryBillRepository implements BillRepository {
     record.category = current.category;
     record.items = current.items !== undefined ? cloneLineItems(current.items) : undefined;
 
-    if (!input.enabled) {
+    if (input.enabled === false) {
       record.shareToken = null;
     } else {
-      if (record.shareToken && !input.rotate) {
+      if (record.shareToken && input.rotate !== true) {
         // preserve existing
       } else {
         let token: string;
@@ -854,6 +857,8 @@ export class InMemoryBillRepository implements BillRepository {
         record.shareToken = token;
       }
     }
+    const view = this.views.get(id);
+    if (view) view.shareToken = record.shareToken;
     record.updatedAt = new Date();
 
     return this.cloneBill(toBill(record as unknown as BillDocument & { _id: unknown }));

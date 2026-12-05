@@ -37,7 +37,14 @@ export const REFERENCE_FX_RATES = {
 } as const satisfies Record<SupportedCurrencyCode, number>;
 
 /** Supported bill categories. */
-export const BILL_CATEGORIES = ["dining", "transit", "stays", "utilities", "other"] as const;
+export const BILL_CATEGORIES = [
+  "dining",
+  "meal",
+  "transit",
+  "stays",
+  "utilities",
+  "other",
+] as const;
 
 /**
  * Mapping from ISO 3166-1 alpha-2 region codes to default ISO 4217 currency codes.

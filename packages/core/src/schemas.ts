@@ -326,7 +326,7 @@ export type UpdateBillInput = z.infer<typeof updateBillSchema>;
 /** Zod schema for settling a participant's share */
 export const settleBillSchema = z.object({
   participant: z.string().trim().min(1, "Participant name is required"),
-  settled: z.boolean(),
+  settled: z.boolean().default(true),
 });
 
 /** Inferred type for settling a bill */
@@ -334,7 +334,7 @@ export type SettleBillInput = z.infer<typeof settleBillSchema>;
 
 /** Zod schema for sharing a bill */
 export const shareBillSchema = z.object({
-  enabled: z.boolean(),
+  enabled: z.boolean().default(true),
   rotate: z.boolean().optional(),
 });
 
