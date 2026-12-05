@@ -1,6 +1,9 @@
 import { describe, it, expect, vi } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
+import { execFileSync } from "node:child_process";
+import { createRequire } from "node:module";
+import { pathToFileURL } from "node:url";
 import { type Model } from "mongoose";
 import { billSchema, BillModel, type BillDocument } from "../../src/models/bill.js";
 import {
@@ -12,7 +15,7 @@ import {
   MongooseBillRepository,
   InMemoryBillRepository,
 } from "../../src/repositories/bill-repository.js";
-import { DEFAULT_CURRENCY } from "@bill-splitter/core";
+import { BILL_CATEGORIES, DEFAULT_CURRENCY, type BillLineItem } from "@bill-splitter/core";
 
 const VALID_ID = "507f1f77bcf86cd799439011";
 const VALID_ID_2 = "507f1f77bcf86cd799439012";
@@ -711,6 +714,379 @@ describe("ST-004 — API data layer & BillRepository", () => {
       const fresh = await repo.findOwnedById(created.id, "user-1");
       expect(fresh?.title).toBe("Immutable Test");
       expect(fresh?.splits?.[0].amount).toBe(25);
+    });
+  });
+});
+
+function ensureApiBuild(pairs: ReadonlyArray<readonly [string, string]>): string {
+  const apiRoot = path.resolve(import.meta.dirname, "../..");
+  const isFresh = () =>
+    pairs.every(([srcRel, distRel]) => {
+      const srcPath = path.join(apiRoot, srcRel);
+      const distPath = path.join(apiRoot, distRel);
+      if (!fs.existsSync(srcPath) || !fs.existsSync(distPath)) {
+        return false;
+      }
+      return fs.statSync(distPath).mtimeMs >= fs.statSync(srcPath).mtimeMs;
+    });
+
+  if (!isFresh()) {
+    const cacheDir = path.join(apiRoot, "node_modules", ".cache");
+    const lockDir = path.join(cacheDir, "vitest-api-build.lock");
+    fs.mkdirSync(cacheDir, { recursive: true });
+    const deadline = Date.now() + 30_000;
+    const sleepBuf = new Int32Array(new SharedArrayBuffer(4));
+    let acquired = false;
+    while (!acquired) {
+      try {
+        fs.mkdirSync(lockDir);
+        acquired = true;
+      } catch {
+        if (Date.now() > deadline) {
+          throw new Error("Timed out waiting for API build lock");
+        }
+        Atomics.wait(sleepBuf, 0, 0, 50);
+      }
+    }
+    try {
+      if (!isFresh()) {
+        const require = createRequire(import.meta.url);
+        const tscBin = require.resolve("typescript/bin/tsc");
+        execFileSync(process.execPath, [tscBin, "-b"], {
+          cwd: apiRoot,
+          encoding: "utf-8",
+        });
+      }
+    } finally {
+      fs.rmSync(lockDir, { recursive: true, force: true });
+    }
+  }
+  return apiRoot;
+}
+
+describe("ST-005 — Node 24 ESM compatibility and additive category/items persistence", () => {
+  describe("1. Node 24 ESM smoke for built bill model and repository", () => {
+    it(
+      "loads built dist/models/bill.js under native Node ESM without runtime named Mongoose imports",
+      { timeout: 15000 },
+      () => {
+        const apiRoot = ensureApiBuild([
+          ["src/models/bill.ts", "dist/models/bill.js"],
+          ["src/repositories/bill-repository.ts", "dist/repositories/bill-repository.js"],
+        ]);
+        const distBillModelPath = path.join(apiRoot, "dist/models/bill.js");
+        const distBillRepoPath = path.join(apiRoot, "dist/repositories/bill-repository.js");
+
+        const modelSource = fs.readFileSync(distBillModelPath, "utf-8");
+        const repoSource = fs.readFileSync(distBillRepoPath, "utf-8");
+        expect(modelSource).not.toMatch(
+          /import\s+(?:mongoose\s*,\s*)?\{[^}]*\}\s*from\s*["']mongoose["']/,
+        );
+        expect(repoSource).not.toMatch(
+          /import\s+(?:mongoose\s*,\s*)?\{[^}]*\}\s*from\s*["']mongoose["']/,
+        );
+        expect(modelSource).toMatch(/import\s+mongoose\s+from\s+["']mongoose["']/);
+        expect(repoSource).toMatch(/import\s+mongoose\s+from\s+["']mongoose["']/);
+
+        const script = [
+          `import(${JSON.stringify(pathToFileURL(distBillModelPath).href)})`,
+          `  .then((m) => {`,
+          `    if (!m.BillModel || !m.billSchema) process.exit(2);`,
+          `    console.log("OK");`,
+          `  })`,
+          `  .catch((err) => { console.error(err); process.exit(1); });`,
+        ].join("\n");
+        const output = execFileSync(process.execPath, ["--input-type=module", "-e", script], {
+          encoding: "utf-8",
+        });
+        expect(output.trim()).toBe("OK");
+      },
+    );
+  });
+
+  describe("2. billSchema additive category and items paths with preserved indexes", () => {
+    it("defines optional category enum and items paths while keeping shareToken unindexed at field level", () => {
+      const categoryPath = billSchema.path("category");
+      expect(categoryPath).toBeDefined();
+      expect(categoryPath.options.default).toBeUndefined();
+      expect((categoryPath as { enumValues?: string[] }).enumValues).toEqual([...BILL_CATEGORIES]);
+
+      const itemsPath = billSchema.path("items");
+      expect(itemsPath).toBeDefined();
+      expect(itemsPath.options.default).toBeUndefined();
+
+      const shareTokenPath = billSchema.path("shareToken");
+      expect(shareTokenPath.options.index).toBeFalsy();
+
+      const validOmitted = new BillModel({
+        userId: "user-1",
+        title: "Legacy Shape",
+        totalAmount: 20,
+        participants: ["Alice"],
+        splitAmount: 20,
+      }).validateSync();
+      expect(validOmitted).toBeUndefined();
+
+      const validAdditive = new BillModel({
+        userId: "user-1",
+        title: "Ramen Night",
+        totalAmount: 30,
+        participants: ["Alice", "Bob"],
+        splitAmount: 15,
+        category: "dining",
+        items: [{ id: "item-1", name: "Tonkotsu", amount: 30, participants: ["Alice", "Bob"] }],
+      }).validateSync();
+      expect(validAdditive).toBeUndefined();
+
+      const invalidCategory = new BillModel({
+        userId: "user-1",
+        title: "Groceries",
+        totalAmount: 30,
+        participants: ["Alice"],
+        splitAmount: 30,
+        category: "groceries",
+      }).validateSync();
+      expect(invalidCategory).toBeDefined();
+    });
+  });
+
+  describe("3. toBill() and toPublicBillSummary() additive mapping symmetry", () => {
+    it("preserves optional category and defensive copies of items while omitting secrets", () => {
+      const sourceItems: BillLineItem[] = [
+        { id: "i1", name: "Ramen", amount: 24, participants: ["Alice", "Bob"] },
+      ];
+      const doc = {
+        _id: VALID_ID,
+        userId: "user-1",
+        title: "Dinner",
+        totalAmount: 24,
+        participants: ["Alice", "Bob"],
+        splitAmount: 12,
+        category: "dining" as const,
+        items: sourceItems,
+        shareToken: "secret-share-token-1234567890",
+        createdAt: new Date("2026-12-05T00:00:00.000Z"),
+        updatedAt: new Date("2026-12-05T00:00:00.000Z"),
+      };
+
+      const bill = toBill(doc);
+      expect(bill.category).toBe("dining");
+      expect(bill.items).toEqual([
+        { id: "i1", name: "Ramen", amount: 24, participants: ["Alice", "Bob"] },
+      ]);
+
+      // Mutate source document items to verify defensive copy
+      sourceItems[0].name = "Mutated";
+      sourceItems[0].participants.push("Mallory");
+      expect(bill.items?.[0].name).toBe("Ramen");
+      expect(bill.items?.[0].participants).toEqual(["Alice", "Bob"]);
+
+      const summary = toPublicBillSummary(bill);
+      expect(summary.category).toBe("dining");
+      expect(summary.items).toEqual([
+        { id: "i1", name: "Ramen", amount: 24, participants: ["Alice", "Bob"] },
+      ]);
+      expect("userId" in summary).toBe(false);
+      expect("shareToken" in summary).toBe(false);
+
+      // Mutating summary items must not mutate bill
+      summary.items![0].name = "Changed";
+      summary.items![0].participants.push("Eve");
+      expect(bill.items?.[0].name).toBe("Ramen");
+      expect(bill.items?.[0].participants).toEqual(["Alice", "Bob"]);
+    });
+
+    it("leaves category and items undefined when omitted on legacy records", () => {
+      const bill = toBill({
+        _id: VALID_ID,
+        userId: "user-1",
+        title: "Taxi",
+        totalAmount: 15,
+        participants: ["Alice"],
+        splitAmount: 15,
+        createdAt: new Date("2026-12-05T00:00:00.000Z"),
+        updatedAt: new Date("2026-12-05T00:00:00.000Z"),
+      });
+      expect(bill.category).toBeUndefined();
+      expect(bill.items).toBeUndefined();
+
+      const summary = toPublicBillSummary(bill);
+      expect(summary.category).toBeUndefined();
+      expect(summary.items).toBeUndefined();
+    });
+  });
+
+  describe("4. MongooseBillRepository additive category and items persistence", () => {
+    it("persists and hydrates category and items across create, updateOwned, listByUser, and findByShareToken", async () => {
+      const inputItems: BillLineItem[] = [
+        { id: "i1", name: "Train", amount: 50, participants: ["Alice", "Bob"] },
+      ];
+      const createdDoc = {
+        _id: VALID_ID,
+        userId: "user-1",
+        title: "KTX",
+        totalAmount: 50,
+        participants: ["Alice", "Bob"],
+        splitAmount: 25,
+        currency: "USD",
+        paidBy: "Alice",
+        splitMode: "equal" as const,
+        splits: [
+          { participant: "Alice", amount: 25, settled: false },
+          { participant: "Bob", amount: 25, settled: false },
+        ],
+        group: "Seoul",
+        shareToken: "tok_1234567890abcdef",
+        category: "transit" as const,
+        items: [{ id: "i1", name: "Train", amount: 50, participants: ["Alice", "Bob"] }],
+        createdAt: new Date("2026-12-05T00:00:00.000Z"),
+        updatedAt: new Date("2026-12-05T00:00:00.000Z"),
+        save: vi.fn().mockResolvedValue(undefined),
+      };
+
+      const mockModel = {
+        create: vi.fn().mockResolvedValue(createdDoc),
+        findOne: vi.fn().mockResolvedValue(createdDoc),
+        find: vi.fn().mockReturnValue({
+          sort: vi.fn().mockReturnValue({
+            lean: vi.fn().mockResolvedValue([createdDoc]),
+          }),
+        }),
+      } as unknown as Model<BillDocument>;
+
+      const repo = new MongooseBillRepository(mockModel);
+      const created = await repo.create("user-1", {
+        title: "KTX",
+        totalAmount: 50,
+        currency: "USD",
+        participants: ["Alice", "Bob"],
+        paidBy: "Alice",
+        splitMode: "equal",
+        group: "Seoul",
+        category: "transit",
+        items: inputItems,
+      });
+
+      expect(mockModel.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          category: "transit",
+          items: [{ id: "i1", name: "Train", amount: 50, participants: ["Alice", "Bob"] }],
+        }),
+      );
+      expect(created.category).toBe("transit");
+      expect(created.items).toEqual([
+        { id: "i1", name: "Train", amount: 50, participants: ["Alice", "Bob"] },
+      ]);
+
+      // Update preserves category when omitted and replaces items when provided
+      const updated = await repo.updateOwned(VALID_ID, "user-1", {
+        items: [{ id: "i2", name: "Express", amount: 50, participants: ["Alice", "Bob"] }],
+      });
+      expect(createdDoc.save).toHaveBeenCalled();
+      expect(updated?.category).toBe("transit");
+      expect(updated?.items).toEqual([
+        { id: "i2", name: "Express", amount: 50, participants: ["Alice", "Bob"] },
+      ]);
+
+      const listed = await repo.listByUser("user-1");
+      expect(listed[0]?.category).toBe("transit");
+      expect(listed[0]?.items?.[0]?.id).toBe("i2");
+
+      // findByShareToken returns public summary with category/items and no userId/shareToken
+      (mockModel.findOne as ReturnType<typeof vi.fn>).mockReturnValueOnce({
+        lean: vi.fn().mockResolvedValue(createdDoc),
+      });
+      const shared = await repo.findByShareToken("tok_1234567890abcdef");
+      expect(shared?.category).toBe("transit");
+      expect(shared?.items).toEqual([
+        { id: "i2", name: "Express", amount: 50, participants: ["Alice", "Bob"] },
+      ]);
+      expect("userId" in (shared ?? {})).toBe(false);
+      expect("shareToken" in (shared ?? {})).toBe(false);
+    });
+  });
+
+  describe("5. InMemoryBillRepository additive category and items parity", () => {
+    it("persists, updates, seeds, isolates, and deep-clones category and items", async () => {
+      const repo = new InMemoryBillRepository();
+      const inputItems: BillLineItem[] = [
+        { id: "i1", name: "Sushi", amount: 40, participants: ["Alice", "Bob"] },
+      ];
+
+      const created = await repo.create("user-1", {
+        title: "Sushi Dinner",
+        totalAmount: 40,
+        currency: "USD",
+        participants: ["Alice", "Bob"],
+        paidBy: "Alice",
+        splitMode: "equal",
+        category: "dining",
+        items: inputItems,
+      });
+
+      // Mutate original input array and returned object to verify isolation
+      inputItems[0].name = "TamperedInput";
+      inputItems[0].participants.push("Mallory");
+      created.items![0].name = "TamperedReturn";
+      created.items![0].participants.push("Eve");
+
+      const fetched = await repo.findOwnedById(created.id, "user-1");
+      expect(fetched?.category).toBe("dining");
+      expect(fetched?.items).toEqual([
+        { id: "i1", name: "Sushi", amount: 40, participants: ["Alice", "Bob"] },
+      ]);
+
+      // Cross-user isolation
+      expect(await repo.updateOwned(created.id, "user-2", { category: "other" })).toBeNull();
+
+      // Update category while preserving items when omitted
+      const updated = await repo.updateOwned(created.id, "user-1", {
+        category: "stays",
+      });
+      expect(updated?.category).toBe("stays");
+      expect(updated?.items).toEqual([
+        { id: "i1", name: "Sushi", amount: 40, participants: ["Alice", "Bob"] },
+      ]);
+
+      // Settle & share preserve category/items
+      const settled = await repo.toggleSettle(created.id, "user-1", {
+        participant: "Bob",
+        settled: true,
+      });
+      expect(settled?.category).toBe("stays");
+      expect(settled?.items).toHaveLength(1);
+
+      const shared = await repo.setShareToken(created.id, "user-1", { enabled: true });
+      const publicSummary = await repo.findByShareToken(shared!.shareToken!);
+      expect(publicSummary?.category).toBe("stays");
+      expect(publicSummary?.items).toEqual([
+        { id: "i1", name: "Sushi", amount: 40, participants: ["Alice", "Bob"] },
+      ]);
+      expect("userId" in (publicSummary ?? {})).toBe(false);
+      expect("shareToken" in (publicSummary ?? {})).toBe(false);
+
+      // Seed legacy with optional category/items
+      const seedItems: BillLineItem[] = [
+        { id: "s1", name: "Hotel", amount: 120, participants: ["Alice", "Bob"] },
+      ];
+      repo.seedLegacy([
+        {
+          id: VALID_ID_2,
+          userId: "user-1",
+          title: "Seeded Stay",
+          totalAmount: 120,
+          participants: ["Alice", "Bob"],
+          category: "stays",
+          items: seedItems,
+        },
+      ]);
+      seedItems[0].participants.push("Intruder");
+
+      const seeded = await repo.findOwnedById(VALID_ID_2, "user-1");
+      expect(seeded?.category).toBe("stays");
+      expect(seeded?.items).toEqual([
+        { id: "s1", name: "Hotel", amount: 120, participants: ["Alice", "Bob"] },
+      ]);
     });
   });
 });

@@ -2,12 +2,23 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/vite.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#9B2F00" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png" />
+    <link rel="icon" type="image/png" sizes="512x512" href="/icons/icon-512.png" />
     <title>Splitly</title>
     <script>
       try {
-        var raw = localStorage.getItem("bill-splitter-theme");
+        var raw = null;
+        try {
+          raw = localStorage.getItem("splitly-theme");
+          if (raw === null) {
+            raw = localStorage.getItem("bill-splitter-theme");
+          }
+        } catch (_) {
+          raw = null;
+        }
         var theme = null;
         if (raw) {
           try {
@@ -17,12 +28,13 @@
             theme = null;
           }
         }
-        if (theme !== "light" && theme !== "dark") {
-          theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
-        }
+        if (theme !== "light" && theme !== "dark" && theme !== "system") theme = "system";
+        var dark =
+          theme === "dark" ||
+          (theme === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
         document.documentElement.classList.remove("light", "dark");
-        document.documentElement.classList.add(theme);
-        document.documentElement.style.colorScheme = theme;
+        document.documentElement.classList.add(dark ? "dark" : "light");
+        document.documentElement.style.colorScheme = dark ? "dark" : "light";
       } catch (_) {}
     </script>
   </head>

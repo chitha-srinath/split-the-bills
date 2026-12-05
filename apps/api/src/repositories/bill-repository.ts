@@ -1,11 +1,14 @@
 import { randomBytes } from "node:crypto";
-import { isValidObjectId, type Model } from "mongoose";
+import mongoose, { type Model } from "mongoose";
 import {
+  BILL_CATEGORIES,
   DEFAULT_CURRENCY,
   computeBillSplits,
   normalizeLegacyBill,
   roundToCurrency,
   type Bill,
+  type BillCategory,
+  type BillLineItem,
   type BillSplit,
   type CreateBillInput,
   type PublicBillSummary,
@@ -15,6 +18,41 @@ import {
   type UpdateBillInput,
 } from "@bill-splitter/core";
 import { BillModel, type BillDocument } from "../models/bill.js";
+
+const { isValidObjectId } = mongoose;
+
+const VALID_BILL_CATEGORIES = new Set<string>(BILL_CATEGORIES);
+
+function normalizeCategory(category: unknown): BillCategory | undefined {
+  if (typeof category !== "string") {
+    return undefined;
+  }
+  return VALID_BILL_CATEGORIES.has(category) ? (category as BillCategory) : undefined;
+}
+
+function assertValidOptionalCategory(category: unknown): BillCategory | undefined {
+  if (category === undefined) {
+    return undefined;
+  }
+  const normalized = normalizeCategory(category);
+  if (!normalized) {
+    throw new RepositoryValidationError("Invalid bill category", [
+      { path: "category", message: "Category must be a valid bill category" },
+    ]);
+  }
+  return normalized;
+}
+
+function cloneLineItems(items: readonly BillLineItem[]): BillLineItem[] {
+  return items.map((item) => ({
+    id: String(item.id ?? ""),
+    name: String(item.name ?? ""),
+    amount: Number(item.amount ?? 0),
+    participants: Array.isArray(item.participants)
+      ? item.participants.map((participant) => String(participant))
+      : [],
+  }));
+}
 
 export interface BillListFilters {
   q?: string;
@@ -49,6 +87,9 @@ export function toBill(document: BillDocument & { _id: unknown; id?: string }): 
     document.id ??
     (document._id !== undefined && document._id !== null ? String(document._id) : "");
 
+  const category = normalizeCategory(document.category);
+  const rawItems = Array.isArray(document.items) ? cloneLineItems(document.items) : undefined;
+
   return normalizeLegacyBill({
     id,
     _id: document._id,
@@ -62,6 +103,8 @@ export function toBill(document: BillDocument & { _id: unknown; id?: string }): 
     splits: rawSplits,
     group: document.group,
     shareToken: document.shareToken,
+    ...(category !== undefined ? { category } : {}),
+    ...(rawItems !== undefined ? { items: rawItems } : {}),
     createdAt:
       document.createdAt instanceof Date
         ? document.createdAt.toISOString()
@@ -81,6 +124,8 @@ export function toPublicBillSummary(bill: Bill): PublicBillSummary {
     participants: [...bill.participants],
     splitAmount: bill.splitAmount,
     group: bill.group ?? null,
+    ...(bill.category !== undefined ? { category: bill.category } : {}),
+    ...(bill.items !== undefined ? { items: cloneLineItems(bill.items) } : {}),
     createdAt: bill.createdAt,
   };
 }
@@ -164,12 +209,14 @@ export class MongooseBillRepository implements BillRepository {
     );
     const group = input.group ?? null;
     const shareToken = null;
+    const category = assertValidOptionalCategory(input.category);
+    const items = input.items !== undefined ? cloneLineItems(input.items) : undefined;
 
     const doc = await this.billModel.create({
       userId,
       title: input.title,
       totalAmount: input.totalAmount,
-      participants: input.participants,
+      participants: [...input.participants],
       splitAmount,
       currency,
       paidBy: input.paidBy,
@@ -177,6 +224,8 @@ export class MongooseBillRepository implements BillRepository {
       splits,
       group,
       shareToken,
+      ...(category !== undefined ? { category } : {}),
+      ...(items !== undefined ? { items } : {}),
     });
 
     return toBill(doc as unknown as BillDocument & { _id: unknown });
@@ -201,6 +250,14 @@ export class MongooseBillRepository implements BillRepository {
     const mergedPaidBy = input.paidBy ?? current.paidBy ?? mergedParticipants[0];
     const mergedSplitMode = input.splitMode ?? current.splitMode ?? "equal";
     const mergedGroup = input.group !== undefined ? input.group : (current.group ?? null);
+    const mergedCategory =
+      input.category !== undefined ? assertValidOptionalCategory(input.category) : current.category;
+    const mergedItems =
+      input.items !== undefined
+        ? cloneLineItems(input.items)
+        : current.items !== undefined
+          ? cloneLineItems(current.items)
+          : undefined;
 
     if (mergedTotal <= 0 || !Number.isFinite(mergedTotal)) {
       throw new RepositoryValidationError("Total amount must be greater than zero", [
@@ -317,6 +374,12 @@ export class MongooseBillRepository implements BillRepository {
     doc.splits = recomputedSplits;
     doc.splitAmount = splitAmount;
     doc.group = mergedGroup;
+    if (mergedCategory !== undefined) {
+      doc.category = mergedCategory;
+    }
+    if (mergedItems !== undefined) {
+      doc.items = mergedItems;
+    }
 
     await doc.save();
     return toBill(doc as unknown as BillDocument & { _id: unknown });
@@ -351,6 +414,12 @@ export class MongooseBillRepository implements BillRepository {
     doc.splitAmount = current.splitAmount;
     doc.group = current.group;
     doc.shareToken = current.shareToken;
+    if (current.category !== undefined) {
+      doc.category = current.category;
+    }
+    if (current.items !== undefined) {
+      doc.items = cloneLineItems(current.items);
+    }
 
     await doc.save();
     return toBill(doc as unknown as BillDocument & { _id: unknown });
@@ -372,6 +441,12 @@ export class MongooseBillRepository implements BillRepository {
     doc.splits = current.splits;
     doc.splitAmount = current.splitAmount;
     doc.group = current.group;
+    if (current.category !== undefined) {
+      doc.category = current.category;
+    }
+    if (current.items !== undefined) {
+      doc.items = cloneLineItems(current.items);
+    }
 
     if (!input.enabled) {
       doc.shareToken = null;
@@ -419,6 +494,8 @@ interface StoredBillRecord {
   splits?: BillSplit[];
   group?: string | null;
   shareToken?: string | null;
+  category?: BillCategory;
+  items?: BillLineItem[];
   createdAt: Date;
   updatedAt: Date;
 }
@@ -435,6 +512,7 @@ export class InMemoryBillRepository implements BillRepository {
       ...bill,
       participants: [...bill.participants],
       splits: bill.splits ? bill.splits.map((s) => ({ ...s })) : undefined,
+      ...(bill.items !== undefined ? { items: cloneLineItems(bill.items) } : {}),
     };
   }
 
@@ -468,6 +546,8 @@ export class InMemoryBillRepository implements BillRepository {
         splits: raw.splits ? raw.splits.map((s) => ({ ...s })) : undefined,
         group: raw.group ?? null,
         shareToken: raw.shareToken ?? null,
+        category: normalizeCategory(raw.category),
+        items: Array.isArray(raw.items) ? cloneLineItems(raw.items) : undefined,
         createdAt:
           raw.createdAt instanceof Date ? raw.createdAt : new Date(raw.createdAt ?? Date.now()),
         updatedAt:
@@ -543,6 +623,8 @@ export class InMemoryBillRepository implements BillRepository {
       currency,
     );
     const now = new Date();
+    const category = assertValidOptionalCategory(input.category);
+    const items = input.items !== undefined ? cloneLineItems(input.items) : undefined;
     const record: StoredBillRecord = {
       _id: id,
       userId,
@@ -556,6 +638,8 @@ export class InMemoryBillRepository implements BillRepository {
       splits,
       group: input.group ?? null,
       shareToken: null,
+      ...(category !== undefined ? { category } : {}),
+      ...(items !== undefined ? { items } : {}),
       createdAt: now,
       updatedAt: now,
     };
@@ -578,6 +662,14 @@ export class InMemoryBillRepository implements BillRepository {
     const mergedPaidBy = input.paidBy ?? current.paidBy ?? mergedParticipants[0];
     const mergedSplitMode = input.splitMode ?? current.splitMode ?? "equal";
     const mergedGroup = input.group !== undefined ? input.group : (current.group ?? null);
+    const mergedCategory =
+      input.category !== undefined ? assertValidOptionalCategory(input.category) : current.category;
+    const mergedItems =
+      input.items !== undefined
+        ? cloneLineItems(input.items)
+        : current.items !== undefined
+          ? cloneLineItems(current.items)
+          : undefined;
 
     if (mergedTotal <= 0 || !Number.isFinite(mergedTotal)) {
       throw new RepositoryValidationError("Total amount must be greater than zero", [
@@ -693,6 +785,8 @@ export class InMemoryBillRepository implements BillRepository {
     record.splits = recomputedSplits;
     record.splitAmount = splitAmount;
     record.group = mergedGroup;
+    record.category = mergedCategory;
+    record.items = mergedItems;
     record.updatedAt = new Date();
 
     return this.cloneBill(toBill(record as unknown as BillDocument & { _id: unknown }));
@@ -723,6 +817,8 @@ export class InMemoryBillRepository implements BillRepository {
     record.splitAmount = current.splitAmount;
     record.group = current.group;
     record.shareToken = current.shareToken;
+    record.category = current.category;
+    record.items = current.items !== undefined ? cloneLineItems(current.items) : undefined;
     record.updatedAt = new Date();
 
     return this.cloneBill(toBill(record as unknown as BillDocument & { _id: unknown }));
@@ -740,6 +836,8 @@ export class InMemoryBillRepository implements BillRepository {
     record.splits = current.splits;
     record.splitAmount = current.splitAmount;
     record.group = current.group;
+    record.category = current.category;
+    record.items = current.items !== undefined ? cloneLineItems(current.items) : undefined;
 
     if (!input.enabled) {
       record.shareToken = null;

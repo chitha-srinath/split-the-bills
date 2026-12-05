@@ -1,4 +1,4 @@
-import type { CurrencyMetadata } from "./types.js";
+import type { CurrencyMetadata, SupportedCurrencyCode } from "./types.js";
 
 /** Default currency symbol */
 export const DEFAULT_CURRENCY = "USD";
@@ -21,7 +21,23 @@ export const SUPPORTED_CURRENCIES = {
   JPY: { code: "JPY", name: "Japanese Yen", symbol: "¥", decimals: 0 },
   CAD: { code: "CAD", name: "Canadian Dollar", symbol: "CA$", decimals: 2 },
   AUD: { code: "AUD", name: "Australian Dollar", symbol: "A$", decimals: 2 },
+  KRW: { code: "KRW", name: "South Korean Won", symbol: "₩", decimals: 0 },
 } as const satisfies Record<string, CurrencyMetadata>;
+
+/** Deterministic USD-relative reference rates used for display conversion. */
+export const REFERENCE_FX_RATES = {
+  USD: 1,
+  EUR: 0.92,
+  GBP: 0.79,
+  INR: 83.5,
+  JPY: 150,
+  CAD: 1.36,
+  AUD: 1.52,
+  KRW: 1380,
+} as const satisfies Record<SupportedCurrencyCode, number>;
+
+/** Supported bill categories. */
+export const BILL_CATEGORIES = ["dining", "transit", "stays", "utilities", "other"] as const;
 
 /**
  * Mapping from ISO 3166-1 alpha-2 region codes to default ISO 4217 currency codes.
@@ -33,6 +49,7 @@ export const LOCALE_CURRENCY_MAP: Readonly<Record<string, string>> = {
   JP: "JPY",
   CA: "CAD",
   AU: "AUD",
+  KR: "KRW",
   AT: "EUR",
   BE: "EUR",
   CY: "EUR",

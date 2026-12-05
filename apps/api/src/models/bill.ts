@@ -1,5 +1,14 @@
-import mongoose, { type Model, Schema } from "mongoose";
-import { type BillSplit, type SplitMode, SPLIT_MODES } from "@bill-splitter/core";
+import mongoose, { type Model } from "mongoose";
+import {
+  BILL_CATEGORIES,
+  SPLIT_MODES,
+  type BillCategory,
+  type BillLineItem,
+  type BillSplit,
+  type SplitMode,
+} from "@bill-splitter/core";
+
+const { Schema } = mongoose;
 
 export interface BillDocument {
   userId: string;
@@ -13,6 +22,8 @@ export interface BillDocument {
   splits?: BillSplit[];
   group?: string | null;
   shareToken?: string | null;
+  category?: BillCategory;
+  items?: BillLineItem[];
   createdAt: Date;
   updatedAt: Date;
 }
@@ -23,6 +34,16 @@ const billSplitSchema = new Schema<BillSplit>(
     amount: { type: Number, required: true, min: 0 },
     percentage: { type: Number, required: false, min: 0, max: 100 },
     settled: { type: Boolean, required: true, default: false },
+  },
+  { _id: false },
+);
+
+const billLineItemSchema = new Schema<BillLineItem>(
+  {
+    id: { type: String, required: true, trim: true },
+    name: { type: String, required: true, trim: true },
+    amount: { type: Number, required: true, min: 0 },
+    participants: { type: [String], required: true },
   },
   { _id: false },
 );
@@ -40,6 +61,8 @@ export const billSchema = new Schema<BillDocument>(
     splits: { type: [billSplitSchema], default: undefined },
     group: { type: String, trim: true, default: null },
     shareToken: { type: String, default: null },
+    category: { type: String, enum: [...BILL_CATEGORIES], default: undefined },
+    items: { type: [billLineItemSchema], default: undefined },
   },
   { timestamps: true },
 );

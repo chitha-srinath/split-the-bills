@@ -72,10 +72,7 @@ describe("apps/web/index.html entry and no-FOUC script", () => {
   });
 
   it("applies dark class when Zustand-persisted theme is dark", () => {
-    localStorage.setItem(
-      "bill-splitter-theme",
-      JSON.stringify({ state: { theme: "dark" }, version: 0 }),
-    );
+    localStorage.setItem("splitly-theme", JSON.stringify({ state: { theme: "dark" }, version: 0 }));
     const inlineScript = extractInlineScript(indexHtml)!;
     runInlineScript(inlineScript);
     expect(document.documentElement.classList.contains("dark")).toBe(true);
@@ -85,7 +82,7 @@ describe("apps/web/index.html entry and no-FOUC script", () => {
 
   it("applies light class when Zustand-persisted theme is light", () => {
     localStorage.setItem(
-      "bill-splitter-theme",
+      "splitly-theme",
       JSON.stringify({ state: { theme: "light" }, version: 0 }),
     );
     const inlineScript = extractInlineScript(indexHtml)!;
@@ -116,7 +113,7 @@ describe("apps/web/index.html entry and no-FOUC script", () => {
   });
 
   it("does not throw on malformed JSON in localStorage", () => {
-    localStorage.setItem("bill-splitter-theme", "{bad-json");
+    localStorage.setItem("splitly-theme", "{bad-json");
     const inlineScript = extractInlineScript(indexHtml)!;
     expect(() => runInlineScript(inlineScript)).not.toThrow();
   });
@@ -162,22 +159,22 @@ describe("apps/web/src/index.css base stylesheet", () => {
 // 3. useThemeStore
 // ---------------------------------------------------------------------------
 describe("useThemeStore", () => {
-  it("defaults to system and persists updates under bill-splitter-theme", () => {
+  it("defaults to system and persists updates under splitly-theme", () => {
     expect(useThemeStore.getState().theme).toBe("system");
 
     useThemeStore.getState().setTheme("dark");
     expect(useThemeStore.getState().theme).toBe("dark");
-    const stored1 = JSON.parse(localStorage.getItem("bill-splitter-theme")!);
+    const stored1 = JSON.parse(localStorage.getItem("splitly-theme")!);
     expect(stored1.state.theme).toBe("dark");
 
     useThemeStore.getState().setTheme("light");
     expect(useThemeStore.getState().theme).toBe("light");
-    const stored2 = JSON.parse(localStorage.getItem("bill-splitter-theme")!);
+    const stored2 = JSON.parse(localStorage.getItem("splitly-theme")!);
     expect(stored2.state.theme).toBe("light");
 
     useThemeStore.getState().setTheme("system");
     expect(useThemeStore.getState().theme).toBe("system");
-    const stored3 = JSON.parse(localStorage.getItem("bill-splitter-theme")!);
+    const stored3 = JSON.parse(localStorage.getItem("splitly-theme")!);
     expect(stored3.state.theme).toBe("system");
   });
 });

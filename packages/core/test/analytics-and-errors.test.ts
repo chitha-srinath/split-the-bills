@@ -1,0 +1,558 @@
+import { describe, it, expect } from "vitest";
+import {
+  BILL_CATEGORIES,
+  DEFAULT_CURRENCY,
+  ERROR_MESSAGES,
+  REFERENCE_FX_RATES,
+  calculateNetBalances,
+  computeNetBalanceSummary,
+  computeSpendAnalytics,
+  convertCurrency,
+  getErrorMessage,
+  isSelfParticipant,
+  resolveSelfAliases,
+  roundToCurrency,
+  summarizeGroups,
+  toGroupId,
+  type AnalyticsRange,
+  type Bill,
+  type ErrorCode,
+  type GroupSummary,
+  type NetBalanceSummary,
+  type ResolveSelfAliasesInput,
+  type SpendAnalyticsSummary,
+} from "../src/index.js";
+
+function makeBill(overrides: Partial<Bill> = {}): Bill {
+  return {
+    id: "bill-1",
+    title: "Test Bill",
+    totalAmount: 100,
+    participants: ["You", "Maya"],
+    splitAmount: 50,
+    currency: DEFAULT_CURRENCY,
+    paidBy: "You",
+    splitMode: "equal",
+    splits: [
+      { participant: "You", amount: 50, settled: false },
+      { participant: "Maya", amount: 50, settled: false },
+    ],
+    group: null,
+    shareToken: null,
+    createdAt: "2026-12-05T12:00:00.000Z",
+    ...overrides,
+  };
+}
+
+describe("ST-004 resolveSelfAliases & isSelfParticipant", () => {
+  it("returns ['you'] when called with no arguments or nullish userName/handle", () => {
+    expect(resolveSelfAliases()).toEqual(["you"]);
+    const emptyInput: ResolveSelfAliasesInput = {
+      userName: null,
+      handle: undefined,
+      extraAliases: [null, undefined],
+    };
+    expect(resolveSelfAliases(emptyInput)).toEqual(["you"]);
+  });
+
+  it("includes normalized 'you', userName, bare and @-prefixed handle, and deduplicated extraAliases", () => {
+    const withAt = resolveSelfAliases({
+      userName: "  Sai Chithra ",
+      handle: "  @Sai  ",
+      extraAliases: ["YOU", "sai", "  @SplitMaster ", "sai@example.com"],
+    });
+    expect(withAt).toEqual([
+      "you",
+      "sai chithra",
+      "sai",
+      "@sai",
+      "splitmaster",
+      "@splitmaster",
+      "sai@example.com",
+    ]);
+
+    const withoutAt = resolveSelfAliases({
+      userName: "Maya Lin",
+      handle: "maya",
+    });
+    expect(withoutAt).toEqual(["you", "maya lin", "maya", "@maya"]);
+  });
+
+  it("ignores whitespace-only values and bare '@' handles", () => {
+    expect(
+      resolveSelfAliases({
+        userName: "   ",
+        handle: " @ ",
+        extraAliases: ["", "   ", "@", "@@@"],
+      }),
+    ).toEqual(["you"]);
+  });
+
+  it("isSelfParticipant matches case/whitespace-insensitively and rejects non-self or blank inputs", () => {
+    const aliases = resolveSelfAliases({
+      userName: "Sai Chithra",
+      handle: "@sai",
+    });
+
+    expect(isSelfParticipant("You", aliases)).toBe(true);
+    expect(isSelfParticipant("  YOU  ", aliases)).toBe(true);
+    expect(isSelfParticipant("Sai Chithra", aliases)).toBe(true);
+    expect(isSelfParticipant("@sai", aliases)).toBe(true);
+    expect(isSelfParticipant("sai", aliases)).toBe(true);
+
+    expect(isSelfParticipant("Maya", aliases)).toBe(false);
+    expect(isSelfParticipant("", aliases)).toBe(false);
+    expect(isSelfParticipant("   ", aliases)).toBe(false);
+    expect(isSelfParticipant(null, aliases)).toBe(false);
+    expect(isSelfParticipant(undefined, aliases)).toBe(false);
+  });
+});
+
+describe("ST-004 toGroupId", () => {
+  it("generates distinct IDs for 'Tokyo \\'26' vs 'Tokyo 26'", () => {
+    const apostropheId = toGroupId("Tokyo '26");
+    const spaceId = toGroupId("Tokyo 26");
+
+    expect(apostropheId).not.toBe(spaceId);
+    expect(apostropheId).toMatch(/^tokyo-26~[0-9a-f]{8}$/);
+    expect(spaceId).toMatch(/^tokyo-26~[0-9a-f]{8}$/);
+  });
+
+  it("produces URL-safe [a-z0-9-~] slugs with deterministic 8-hex suffix", () => {
+    const first = toGroupId("Seoul & Tokyo '26 / Fall? #1");
+    const second = toGroupId("Seoul & Tokyo '26 / Fall? #1");
+
+    expect(first).toBe(second);
+    expect(first).toMatch(/^[a-z0-9-]+~[0-9a-f]{8}$/);
+    expect(first.startsWith("seoul-tokyo-26-fall-1~")).toBe(true);
+  });
+
+  it("trims whitespace and falls back to 'group' prefix for punctuation or emoji-only names", () => {
+    expect(toGroupId("  Trip  ")).toBe(toGroupId("Trip"));
+    const emojiId = toGroupId("🍜");
+    expect(emojiId).toMatch(/^group~[0-9a-f]{8}$/);
+    expect(toGroupId("!!!")).toMatch(/^group~[0-9a-f]{8}$/);
+  });
+});
+
+describe("ST-004 computeNetBalanceSummary", () => {
+  const selfAliases = resolveSelfAliases({
+    userName: "Sai Chithra",
+    handle: "@sai",
+  });
+
+  it("resolves self aliases across currencies and converts balances into displayCurrency", () => {
+    const bills: Bill[] = [
+      makeBill({
+        id: "b-jpy",
+        totalAmount: 15000,
+        currency: "JPY",
+        paidBy: "You",
+        participants: ["You", "Maya"],
+        splits: [
+          { participant: "You", amount: 7500, settled: false },
+          { participant: "Maya", amount: 7500, settled: false },
+        ],
+      }),
+      makeBill({
+        id: "b-krw",
+        totalAmount: 27600,
+        currency: "KRW",
+        paidBy: "Sai Chithra",
+        participants: ["Sai Chithra", "Alex"],
+        splits: [
+          { participant: "Sai Chithra", amount: 13800, settled: false },
+          { participant: "Alex", amount: 13800, settled: false },
+        ],
+      }),
+      makeBill({
+        id: "b-eur",
+        totalAmount: 92,
+        currency: "EUR",
+        paidBy: "Maya",
+        participants: ["Maya", "@sai"],
+        splits: [
+          { participant: "Maya", amount: 46, settled: false },
+          { participant: "@sai", amount: 46, settled: false },
+        ],
+      }),
+    ];
+
+    const summary: NetBalanceSummary = computeNetBalanceSummary(bills, selfAliases, "USD");
+    const expectedOwed = roundToCurrency(
+      convertCurrency(7500, "JPY", "USD") + convertCurrency(13800, "KRW", "USD"),
+      "USD",
+    );
+    const expectedOwe = roundToCurrency(convertCurrency(46, "EUR", "USD"), "USD");
+    const expectedNet = roundToCurrency(expectedOwed - expectedOwe, "USD");
+
+    expect(summary).toEqual({
+      owedToYou: expectedOwed,
+      youOwe: expectedOwe,
+      netAmount: expectedNet,
+      openBillCount: 3,
+      currencyCount: 3,
+    });
+  });
+
+  it("ignores payer's own unsettled split entry when all other shares are settled", () => {
+    const bills: Bill[] = [
+      makeBill({
+        id: "b-settled-1",
+        paidBy: "You",
+        participants: ["You", "Maya"],
+        splits: [
+          { participant: "You", amount: 50, settled: false },
+          { participant: "Maya", amount: 50, settled: true },
+        ],
+      }),
+      makeBill({
+        id: "b-settled-2",
+        paidBy: "You",
+        participants: ["You", "Sai Chithra", "Maya"],
+        splits: [
+          { participant: "Sai Chithra", amount: 30, settled: false },
+          { participant: "Maya", amount: 70, settled: true },
+        ],
+      }),
+    ];
+
+    expect(computeNetBalanceSummary(bills, selfAliases, "USD")).toEqual({
+      netAmount: 0,
+      owedToYou: 0,
+      youOwe: 0,
+      openBillCount: 0,
+      currencyCount: 1,
+    });
+  });
+
+  it("handles negative netAmount, ignores non-self peer-to-peer splits, and returns +0 for empty bills", () => {
+    const empty = computeNetBalanceSummary([], selfAliases, "USD");
+    expect(empty).toEqual({
+      netAmount: 0,
+      owedToYou: 0,
+      youOwe: 0,
+      openBillCount: 0,
+      currencyCount: 0,
+    });
+    expect(Object.is(empty.netAmount, -0)).toBe(false);
+    expect(Object.is(empty.owedToYou, -0)).toBe(false);
+    expect(Object.is(empty.youOwe, -0)).toBe(false);
+
+    const bills: Bill[] = [
+      makeBill({
+        id: "b-owe",
+        totalAmount: 120,
+        paidBy: "Maya",
+        participants: ["Maya", "sai"],
+        splits: [
+          { participant: "Maya", amount: 60, settled: false },
+          { participant: "sai", amount: 60, settled: false },
+        ],
+      }),
+      makeBill({
+        id: "b-peer",
+        totalAmount: 80,
+        paidBy: "Alice",
+        participants: ["Alice", "Bob"],
+        splits: [
+          { participant: "Alice", amount: 40, settled: false },
+          { participant: "Bob", amount: 40, settled: false },
+        ],
+      }),
+    ];
+
+    const summary = computeNetBalanceSummary(bills, selfAliases, "USD");
+    expect(summary.owedToYou).toBe(0);
+    expect(summary.youOwe).toBe(60);
+    expect(summary.netAmount).toBe(-60);
+    expect(summary.currencyCount).toBe(1);
+  });
+});
+
+describe("ST-004 summarizeGroups", () => {
+  const selfAliases = resolveSelfAliases({
+    userName: "Sai Chithra",
+    handle: "@sai",
+  });
+
+  it("aggregates by trimmed group name, skips ungrouped bills, and keeps punctuation variants separate", () => {
+    const bills: Bill[] = [
+      makeBill({ id: "g1", group: "Tokyo '26", totalAmount: 15000, currency: "JPY" }),
+      makeBill({ id: "g2", group: "  Tokyo 26 ", totalAmount: 100, currency: "USD" }),
+      makeBill({ id: "g3", group: null }),
+      makeBill({ id: "g4", group: "" }),
+      makeBill({ id: "g5", group: "   " }),
+    ];
+
+    const groups = summarizeGroups(bills, selfAliases, "USD");
+    expect(groups).toHaveLength(2);
+    expect(groups.map((g) => g.name)).toEqual(["Tokyo '26", "Tokyo 26"]);
+    expect(groups[0].id).toBe(toGroupId("Tokyo '26"));
+    expect(groups[1].id).toBe(toGroupId("Tokyo 26"));
+    expect(groups[0].id).not.toBe(groups[1].id);
+  });
+
+  it("computes billCount, sorted currencies, deduplicated members, converted totals, netBalanceDisplay, and transfers", () => {
+    const groupBills: Bill[] = [
+      makeBill({
+        id: "t1",
+        group: "  Kyoto Trip ",
+        totalAmount: 15000,
+        currency: "JPY",
+        paidBy: "You",
+        participants: ["You", "Maya"],
+        splits: [
+          { participant: "You", amount: 7500, settled: false },
+          { participant: "Maya", amount: 7500, settled: false },
+        ],
+      }),
+      makeBill({
+        id: "t2",
+        group: "Kyoto Trip",
+        totalAmount: 60,
+        currency: "USD",
+        paidBy: "maya",
+        participants: ["maya", "@sai", "Alex"],
+        splits: [
+          { participant: "maya", amount: 20, settled: false },
+          { participant: "@sai", amount: 20, settled: false },
+          { participant: "Alex", amount: 20, settled: false },
+        ],
+      }),
+    ];
+
+    const summaries: GroupSummary[] = summarizeGroups(groupBills, selfAliases, "USD");
+    expect(summaries).toHaveLength(1);
+    const [kyoto] = summaries;
+
+    const expectedTotalSpend = roundToCurrency(
+      convertCurrency(15000, "JPY", "USD") + convertCurrency(60, "USD", "USD"),
+      "USD",
+    );
+    const expectedNet = roundToCurrency(convertCurrency(7500, "JPY", "USD") - 20, "USD");
+
+    expect(kyoto.id).toBe(toGroupId("Kyoto Trip"));
+    expect(kyoto.name).toBe("Kyoto Trip");
+    expect(kyoto.billCount).toBe(2);
+    expect(kyoto.currencies).toEqual(["JPY", "USD"]);
+    expect(kyoto.members).toEqual(["You", "Maya", "@sai", "Alex"]);
+    expect(kyoto.totalSpendDisplay).toBe(expectedTotalSpend);
+    expect(kyoto.netBalanceDisplay).toBe(expectedNet);
+    expect(kyoto.transfers).toEqual(calculateNetBalances(groupBills));
+  });
+});
+
+describe("ST-004 computeSpendAnalytics", () => {
+  const selfAliases = resolveSelfAliases({
+    userName: "Sai Chithra",
+    handle: "@sai",
+  });
+  const now = new Date("2026-02-15T12:00:00.000Z");
+
+  it("filters bills across month, quarter, and all ranges using UTC calendar months and ignores invalid dates in bounded ranges", () => {
+    const bills: Bill[] = [
+      makeBill({ id: "feb", totalAmount: 100, createdAt: "2026-02-01T00:00:00.000Z" }),
+      makeBill({ id: "jan", totalAmount: 200, createdAt: "2026-01-31T23:59:59.000Z" }),
+      makeBill({ id: "dec", totalAmount: 300, createdAt: "2025-12-10T08:00:00.000Z" }),
+      makeBill({ id: "nov", totalAmount: 400, createdAt: "2025-11-30T23:59:59.000Z" }),
+      makeBill({ id: "future", totalAmount: 500, createdAt: "2026-03-01T00:00:00.000Z" }),
+      makeBill({ id: "invalid", totalAmount: 600, createdAt: "not-a-date" }),
+    ];
+
+    const monthRange: AnalyticsRange = "month";
+    const quarterRange: AnalyticsRange = "quarter";
+    const allRange: AnalyticsRange = "all";
+
+    const monthStats = computeSpendAnalytics(bills, monthRange, selfAliases, "USD", now);
+    expect(monthStats.billCount).toBe(1);
+    expect(monthStats.totalSplit).toBe(100);
+
+    const quarterStats = computeSpendAnalytics(bills, quarterRange, selfAliases, "USD", now);
+    expect(quarterStats.billCount).toBe(3);
+    expect(quarterStats.totalSplit).toBe(600);
+
+    const allStats = computeSpendAnalytics(bills, allRange, selfAliases, "USD", now);
+    expect(allStats.billCount).toBe(6);
+    expect(allStats.totalSplit).toBe(2100);
+  });
+
+  it("converts cross-currency totals and legacy shares, allocates category percentages summing to 100 or 0", () => {
+    const bills: Bill[] = [
+      makeBill({
+        id: "c1",
+        totalAmount: 15000,
+        currency: "JPY",
+        category: "dining",
+        paidBy: "You",
+        participants: ["You", "Maya"],
+        splits: [
+          { participant: "You", amount: 5000, settled: true },
+          { participant: "Maya", amount: 10000, settled: false },
+        ],
+        createdAt: "2026-02-05T10:00:00.000Z",
+      }),
+      makeBill({
+        id: "c2",
+        totalAmount: 100,
+        currency: "USD",
+        category: "transit",
+        paidBy: "Maya",
+        participants: ["Maya", "Sai Chithra"],
+        splitAmount: 50,
+        splits: undefined,
+        createdAt: "2026-02-06T10:00:00.000Z",
+      }),
+      makeBill({
+        id: "c3",
+        totalAmount: 100,
+        currency: "USD",
+        category: undefined,
+        paidBy: "You",
+        participants: ["You", "Alex"],
+        splits: [
+          { participant: "You", amount: 50, settled: false },
+          { participant: "Alex", amount: 50, settled: false },
+        ],
+        createdAt: "2026-02-07T10:00:00.000Z",
+      }),
+    ];
+
+    const summary: SpendAnalyticsSummary = computeSpendAnalytics(
+      bills,
+      "month",
+      selfAliases,
+      "USD",
+      now,
+    );
+
+    const jpyTotalUsd = roundToCurrency(15000 / REFERENCE_FX_RATES.JPY, "USD");
+    const jpyShareUsd = roundToCurrency(5000 / REFERENCE_FX_RATES.JPY, "USD");
+    const expectedTotalSplit = roundToCurrency(jpyTotalUsd + 100 + 100, "USD");
+    const expectedYourShare = roundToCurrency(jpyShareUsd + 50 + 50, "USD");
+
+    expect(summary.billCount).toBe(3);
+    expect(summary.currencyCount).toBe(2);
+    expect(summary.totalSplit).toBe(expectedTotalSplit);
+    expect(summary.yourShare).toBe(expectedYourShare);
+    expect(summary.sharePercentage).toBe(
+      Math.round((expectedYourShare / expectedTotalSplit) * 100),
+    );
+
+    expect(summary.categories.map((c) => c.category)).toEqual([...BILL_CATEGORIES]);
+    expect(summary.categories.find((c) => c.category === "other")?.amount).toBe(100);
+    const totalPct = summary.categories.reduce((acc, item) => acc + item.percentage, 0);
+    expect(totalPct).toBe(100);
+
+    const empty = computeSpendAnalytics([], "all", selfAliases, "USD", now);
+    expect(empty.billCount).toBe(0);
+    expect(empty.currencyCount).toBe(0);
+    expect(empty.totalSplit).toBe(0);
+    expect(empty.yourShare).toBe(0);
+    expect(empty.sharePercentage).toBe(0);
+    expect(empty.topPartner).toBeNull();
+    expect(empty.categories.every((c) => c.amount === 0 && c.percentage === 0)).toBe(true);
+    expect(empty.categories.reduce((acc, item) => acc + item.percentage, 0)).toBe(0);
+  });
+
+  it("computes topPartner deduplicated per bill, breaks ties alphabetically, and returns null when solo", () => {
+    const soloBills: Bill[] = [
+      makeBill({
+        id: "solo",
+        paidBy: "You",
+        participants: ["You", "Sai Chithra"],
+        splits: [{ participant: "@sai", amount: 100, settled: true }],
+      }),
+    ];
+    expect(computeSpendAnalytics(soloBills, "all", selfAliases, "USD", now).topPartner).toBeNull();
+
+    const tiedBills: Bill[] = [
+      makeBill({
+        id: "p1",
+        paidBy: "Zoe",
+        participants: ["You", "Zoe"],
+        splits: [
+          { participant: "zoe", amount: 50, settled: false },
+          { participant: "You", amount: 50, settled: false },
+        ],
+      }),
+      makeBill({
+        id: "p2",
+        paidBy: "You",
+        participants: ["You", "Zoe"],
+        splits: [
+          { participant: "You", amount: 50, settled: false },
+          { participant: "ZOE", amount: 50, settled: false },
+        ],
+      }),
+      makeBill({
+        id: "p3",
+        paidBy: "Alice",
+        participants: ["Alice", "You"],
+        splits: [
+          { participant: "Alice", amount: 50, settled: false },
+          { participant: "You", amount: 50, settled: false },
+        ],
+      }),
+      makeBill({
+        id: "p4",
+        paidBy: "You",
+        participants: ["You", "alice"],
+        splits: [
+          { participant: "You", amount: 50, settled: false },
+          { participant: "alice", amount: 50, settled: false },
+        ],
+      }),
+    ];
+
+    expect(computeSpendAnalytics(tiedBills, "all", selfAliases, "USD", now).topPartner).toEqual({
+      name: "Alice",
+      billCount: 2,
+    });
+  });
+});
+
+describe("ST-004 ERROR_MESSAGES & getErrorMessage", () => {
+  const expectedCodes: ErrorCode[] = [
+    "ERR_SPLIT_EMPTY",
+    "ERR_SPLIT_MISMATCH",
+    "ERR_UNAUTHORIZED",
+    "ERR_RATE_LIMITED",
+    "ERR_BILL_NOT_FOUND",
+    "ERR_GROUP_NOT_FOUND",
+    "ERR_SHARE_NOT_FOUND",
+    "ERR_INVALID_CURRENCY",
+    "ERR_INVALID_INPUT",
+    "ERR_UNKNOWN",
+  ];
+
+  it("exports ERROR_MESSAGES Map with all ErrorCode keys and exact Pattern J canonical strings", () => {
+    expect(ERROR_MESSAGES).toBeInstanceOf(Map);
+    expect(ERROR_MESSAGES.size).toBe(expectedCodes.length);
+
+    for (const code of expectedCodes) {
+      const message = ERROR_MESSAGES.get(code);
+      expect(typeof message).toBe("string");
+      expect(message?.trim().length).toBeGreaterThan(0);
+    }
+
+    expect(ERROR_MESSAGES.get("ERR_SPLIT_EMPTY")).toBe(
+      "At least one participant is required to split a bill.",
+    );
+    expect(ERROR_MESSAGES.get("ERR_SPLIT_MISMATCH")).toBe(
+      "Sum of individual shares must match total amount.",
+    );
+    expect(ERROR_MESSAGES.get("ERR_UNAUTHORIZED")).toBe(
+      "Authentication required to access this resource.",
+    );
+    expect(ERROR_MESSAGES.get("ERR_RATE_LIMITED")).toBe("Too many requests. Please wait a moment.");
+  });
+
+  it("getErrorMessage returns registered message or fallback for unknown runtime codes", () => {
+    expect(getErrorMessage("ERR_SPLIT_EMPTY")).toBe(
+      "At least one participant is required to split a bill.",
+    );
+    expect(getErrorMessage("ERR_BILL_NOT_FOUND")).toBe(ERROR_MESSAGES.get("ERR_BILL_NOT_FOUND"));
+    expect(getErrorMessage("ERR_NONEXISTENT" as ErrorCode)).toBe("An unexpected error occurred.");
+  });
+});

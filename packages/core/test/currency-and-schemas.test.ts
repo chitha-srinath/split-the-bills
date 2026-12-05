@@ -11,7 +11,392 @@ import {
   updateBillSchema,
   settleBillSchema,
   shareBillSchema,
+  REFERENCE_FX_RATES,
+  BILL_CATEGORIES,
+  convertCurrency,
+  billCategorySchema,
+  billLineItemSchema,
+  updateProfileSchema,
+  normalizeLegacyBill,
+  roundToCurrency,
+  type Bill,
+  type GroupDetail,
+  type ProfileResponse,
+  type SupportedCurrencyCode,
+  type UserProfilePreferences,
 } from "../src/index.js";
+
+describe("ST-002 expanded currency, schema, and DTO contract", () => {
+  it("exposes KRW metadata, locale mapping, finite reference rates, and zero-decimal formatting", () => {
+    expect(SUPPORTED_CURRENCIES.KRW).toEqual({
+      code: "KRW",
+      name: "South Korean Won",
+      symbol: "₩",
+      decimals: 0,
+    });
+    expect(LOCALE_CURRENCY_MAP.KR).toBe("KRW");
+    expect(detectDefaultCurrency("ko-KR")).toBe("KRW");
+    expect(detectDefaultCurrency("ko_KR")).toBe("KRW");
+    expect(Object.keys(SUPPORTED_CURRENCIES)).toHaveLength(8);
+    expect(Object.keys(REFERENCE_FX_RATES)).toHaveLength(8);
+    expect(
+      Object.values(REFERENCE_FX_RATES).every((rate) => Number.isFinite(rate) && rate > 0),
+    ).toBe(true);
+    expect(formatCurrency(1234.6, "KRW", "en-US")).toBe("₩1,235");
+    expect(formatCurrency(1234.4, "KRW", "en-US")).toBe("₩1,234");
+    expect(formatCurrency(1234.6, "JPY", "en-US")).toBe("¥1,235");
+    expect(formatCurrency(1234.5, "USD", "en-US")).toBe("$1,234.50");
+    expect(formatCurrency(1234.5, "EUR", "en-US")).toBe("€1,234.50");
+  });
+
+  it("converts currencies deterministically across reference rates, rounding, normalization, and fallbacks", () => {
+    // Exact bidirectional REFERENCE_FX_RATES conversions (USD <-> EUR/INR/JPY/KRW)
+    expect(convertCurrency(100, "USD", "EUR")).toBe(
+      roundToCurrency(100 * REFERENCE_FX_RATES.EUR, "EUR"),
+    );
+    expect(convertCurrency(92, "EUR", "USD")).toBe(100);
+    expect(convertCurrency(10, "USD", "INR")).toBe(
+      roundToCurrency(10 * REFERENCE_FX_RATES.INR, "INR"),
+    );
+    expect(convertCurrency(835, "INR", "USD")).toBe(10);
+    expect(convertCurrency(10, "USD", "JPY")).toBe(
+      roundToCurrency(10 * REFERENCE_FX_RATES.JPY, "JPY"),
+    );
+    expect(convertCurrency(1500, "JPY", "USD")).toBe(10);
+    expect(convertCurrency(10, "USD", "KRW")).toBe(
+      roundToCurrency(10 * REFERENCE_FX_RATES.KRW, "KRW"),
+    );
+    expect(convertCurrency(13800, "KRW", "USD")).toBe(10);
+
+    // Target-currency decimal rounding (0-decimal KRW/JPY vs 2-decimal USD)
+    expect(convertCurrency(0.01, "USD", "KRW")).toBe(14);
+    expect(convertCurrency(1000, "KRW", "USD")).toBe(0.72);
+    expect(convertCurrency(0.01, "USD", "JPY")).toBe(2);
+    expect(convertCurrency(100, "JPY", "USD")).toBe(0.67);
+
+    // Round-trip precision tolerance across all supported currencies
+    for (const code of Object.keys(SUPPORTED_CURRENCIES) as SupportedCurrencyCode[]) {
+      const converted = convertCurrency(12.34, "USD", code);
+      const roundTrip = convertCurrency(converted, code, "USD");
+      expect(Math.abs(roundTrip - 12.34)).toBeLessThanOrEqual(0.01);
+    }
+
+    // Same-currency stability and code trimming/case normalization
+    expect(convertCurrency(10, "USD", "USD")).toBe(10);
+    expect(convertCurrency(1234, "KRW", "KRW")).toBe(1234);
+    expect(convertCurrency(10, "usd", " krw ")).toBe(13800);
+    expect(convertCurrency(1380, "  krw ", "  usd ")).toBe(1);
+
+    // Non-finite, unknown codes, target rounding fallback, and -0 normalization
+    expect(convertCurrency(Number.NaN, "USD", "EUR")).toBe(0);
+    expect(convertCurrency(Number.POSITIVE_INFINITY, "USD", "EUR")).toBe(0);
+    expect(convertCurrency(Number.NEGATIVE_INFINITY, "USD", "KRW")).toBe(0);
+    expect(convertCurrency(10, "BAD", "EUR")).toBe(10);
+    expect(convertCurrency(10.4, "BAD", "KRW")).toBe(10);
+    expect(convertCurrency(10.456, "USD", "BAD")).toBe(10.46);
+    expect(Object.is(convertCurrency(-0, "USD", "KRW"), 0)).toBe(true);
+    expect(Object.is(convertCurrency(-0, "BAD", "EUR"), 0)).toBe(true);
+    expect(Object.is(convertCurrency(-0, "BAD", "UNKNOWN"), 0)).toBe(true);
+  });
+
+  it("validates categories, individual line-item failures, and profile updates", () => {
+    for (const category of BILL_CATEGORIES) {
+      expect(billCategorySchema.safeParse(category).success).toBe(true);
+    }
+    expect(billCategorySchema.safeParse("unknown").success).toBe(false);
+    expect(billCategorySchema.safeParse("").success).toBe(false);
+
+    const validItem = billLineItemSchema.safeParse({
+      id: "  i1  ",
+      name: "  Ramen  ",
+      amount: 12,
+      participants: ["  Maya  "],
+    });
+    expect(validItem.success).toBe(true);
+    if (validItem.success) {
+      expect(validItem.data).toEqual({
+        id: "i1",
+        name: "Ramen",
+        amount: 12,
+        participants: ["Maya"],
+      });
+    }
+    expect(
+      billLineItemSchema.safeParse({ id: "i0", name: "Free", amount: 0, participants: ["Maya"] })
+        .success,
+    ).toBe(true);
+
+    // Individual billLineItemSchema rejections
+    expect(
+      billLineItemSchema.safeParse({ id: "   ", name: "Ramen", amount: 12, participants: ["Maya"] })
+        .success,
+    ).toBe(false);
+    expect(
+      billLineItemSchema.safeParse({ id: "i1", name: "   ", amount: 12, participants: ["Maya"] })
+        .success,
+    ).toBe(false);
+    expect(
+      billLineItemSchema.safeParse({ id: "i1", name: "Ramen", amount: -1, participants: ["Maya"] })
+        .success,
+    ).toBe(false);
+    expect(
+      billLineItemSchema.safeParse({
+        id: "i1",
+        name: "Ramen",
+        amount: Number.NaN,
+        participants: ["Maya"],
+      }).success,
+    ).toBe(false);
+    expect(
+      billLineItemSchema.safeParse({
+        id: "i1",
+        name: "Ramen",
+        amount: Number.POSITIVE_INFINITY,
+        participants: ["Maya"],
+      }).success,
+    ).toBe(false);
+    expect(
+      billLineItemSchema.safeParse({ id: "i1", name: "Ramen", amount: 12, participants: [] })
+        .success,
+    ).toBe(false);
+    expect(
+      billLineItemSchema.safeParse({ id: "i1", name: "Ramen", amount: 12, participants: ["   "] })
+        .success,
+    ).toBe(false);
+    expect(
+      billLineItemSchema.safeParse({
+        id: "i1",
+        name: "Ramen",
+        amount: 12,
+        participants: ["Maya", ""],
+      }).success,
+    ).toBe(false);
+
+    // updateProfileSchema partial, trimmed, and invalid inputs
+    expect(updateProfileSchema.safeParse({}).success).toBe(true);
+    expect(updateProfileSchema.safeParse({ handle: null }).success).toBe(true);
+    expect(updateProfileSchema.safeParse({ autoSplitTaxTip: false }).success).toBe(true);
+    expect(updateProfileSchema.safeParse({ defaultCurrency: "KRW" }).success).toBe(true);
+    const trimmedHandle = updateProfileSchema.safeParse({ handle: "  @maya  " });
+    expect(trimmedHandle.success).toBe(true);
+    if (trimmedHandle.success) {
+      expect(trimmedHandle.data.handle).toBe("@maya");
+    }
+    expect(
+      updateProfileSchema.safeParse({
+        handle: "@maya",
+        defaultCurrency: "KRW",
+        autoSplitTaxTip: true,
+      }).success,
+    ).toBe(true);
+
+    expect(updateProfileSchema.safeParse({ defaultCurrency: "BTC" }).success).toBe(false);
+    expect(updateProfileSchema.safeParse({ handle: "a" }).success).toBe(false);
+    expect(updateProfileSchema.safeParse({ handle: "@" }).success).toBe(false);
+    expect(updateProfileSchema.safeParse({ handle: "bad handle!" }).success).toBe(false);
+    expect(updateProfileSchema.safeParse({ handle: `@${"a".repeat(31)}` }).success).toBe(false);
+  });
+
+  it("validates additive create/update bill fields, rejects malformed ones, and preserves legacy normalization", () => {
+    const items = [{ id: "i1", name: "Ramen", amount: 12, participants: ["Maya", "Lee"] }];
+    const body = {
+      title: "Meal",
+      totalAmount: 12,
+      participants: ["Maya", "Lee"],
+      paidBy: "Maya",
+      category: "dining" as const,
+      items,
+    };
+    expect(createBillSchema.safeParse(body).success).toBe(true);
+    expect(updateBillSchema.safeParse({ category: "dining", items }).success).toBe(true);
+
+    // Negative createBillSchema & updateBillSchema checks for invalid category and items
+    expect(createBillSchema.safeParse({ ...body, category: "groceries" }).success).toBe(false);
+    expect(
+      createBillSchema.safeParse({
+        ...body,
+        items: [{ id: " ", name: "Ramen", amount: 12, participants: ["Maya"] }],
+      }).success,
+    ).toBe(false);
+    expect(
+      createBillSchema.safeParse({
+        ...body,
+        items: [{ id: "i1", name: "Ramen", amount: -5, participants: ["Maya"] }],
+      }).success,
+    ).toBe(false);
+    expect(updateBillSchema.safeParse({ category: "groceries" }).success).toBe(false);
+    expect(
+      updateBillSchema.safeParse({
+        items: [{ id: "i1", name: "   ", amount: 12, participants: ["Maya"] }],
+      }).success,
+    ).toBe(false);
+    expect(
+      updateBillSchema.safeParse({
+        items: [{ id: "i1", name: "Ramen", amount: Number.NaN, participants: ["Maya"] }],
+      }).success,
+    ).toBe(false);
+
+    // Legacy normalization with supplied category/items and deep-copy immutability
+    const normalized = normalizeLegacyBill({
+      ...body,
+      group: "Seoul",
+      shareToken: "tok-1",
+      createdAt: "2026-12-05T00:00:00Z",
+    });
+    expect(normalized.category).toBe("dining");
+    expect(normalized.items).toEqual(items);
+    expect(normalized.group).toBe("Seoul");
+    expect(normalized.shareToken).toBe("tok-1");
+
+    body.participants.push("Mutated");
+    items[0].name = "Changed";
+    items[0].participants.push("Mutated");
+    expect(normalized.participants).toEqual(["Maya", "Lee"]);
+    expect(normalized.items).toEqual([
+      { id: "i1", name: "Ramen", amount: 12, participants: ["Maya", "Lee"] },
+    ]);
+
+    // Legacy normalization without optional category/items leaves both undefined
+    const legacy = normalizeLegacyBill({
+      id: "legacy-1",
+      title: "Taxi",
+      totalAmount: 20,
+      participants: ["Maya", "Lee"],
+      group: "Seoul",
+      shareToken: "tok-legacy",
+      createdAt: "2026-12-05T00:00:00Z",
+    });
+    expect(legacy.category).toBeUndefined();
+    expect(legacy.items).toBeUndefined();
+    expect("category" in legacy).toBe(false);
+    expect("items" in legacy).toBe(false);
+    expect(legacy.group).toBe("Seoul");
+    expect(legacy.shareToken).toBe("tok-legacy");
+    expect(legacy.splits).toHaveLength(2);
+  });
+
+  it("binds canonical preference, response, and ledger-complete group-detail DTOs", () => {
+    const preferences = {
+      userId: "u1",
+      handle: null,
+      defaultCurrency: "KRW",
+      autoSplitTaxTip: true,
+      updatedAt: "2026-12-05T00:00:00Z",
+    } satisfies UserProfilePreferences;
+    expect("name" in preferences).toBe(false);
+    expect("email" in preferences).toBe(false);
+
+    const responseNullableName = {
+      ...preferences,
+      name: null,
+      email: "maya@example.com",
+    } satisfies ProfileResponse;
+    const responseNullableEmail = {
+      ...preferences,
+      name: "Maya",
+      email: null,
+    } satisfies ProfileResponse;
+    expect(responseNullableName.userId).toBe(preferences.userId);
+    expect(responseNullableName.handle).toBeNull();
+    expect(responseNullableName.defaultCurrency).toBe("KRW");
+    expect(responseNullableName.autoSplitTaxTip).toBe(true);
+    expect(responseNullableName.updatedAt).toBe(preferences.updatedAt);
+    expect(responseNullableEmail.name).toBe("Maya");
+    expect(responseNullableEmail.email).toBeNull();
+
+    const detail = {
+      group: {
+        id: "trip~12345678",
+        name: "Trip",
+        billCount: 2,
+        currencies: ["KRW", "USD"],
+        members: ["Maya", "Lee"],
+        totalSpendDisplay: 100,
+        netBalanceDisplay: 25,
+        transfers: [{ currency: "USD", from: "Lee", to: "Maya", amount: 25 }],
+      },
+      bills: [
+        {
+          id: "b2",
+          title: "KTX",
+          totalAmount: 50,
+          currency: "USD",
+          paidBy: "Maya",
+          participants: ["Maya", "Lee"],
+          splitAmount: 25,
+          splitMode: "equal",
+          splits: [
+            { participant: "Maya", amount: 25, settled: true },
+            { participant: "Lee", amount: 25, settled: false },
+          ],
+          group: "Trip",
+          category: "transit",
+          createdAt: "2026-12-05T12:00:00Z",
+        },
+        {
+          id: "b1",
+          title: "Ramen",
+          totalAmount: 20000,
+          currency: "KRW",
+          paidBy: "Lee",
+          participants: ["Maya", "Lee"],
+          splitAmount: 10000,
+          splitMode: "exact",
+          splits: [
+            { participant: "Maya", amount: 10000, settled: true },
+            { participant: "Lee", amount: 10000, settled: true },
+          ],
+          group: "Trip",
+          category: "dining",
+          items: [{ id: "i1", name: "Ramen", amount: 20000, participants: ["Maya", "Lee"] }],
+          createdAt: "2026-12-04T12:00:00Z",
+        },
+      ],
+    } satisfies GroupDetail;
+
+    expect(detail.bills).toHaveLength(2);
+    for (const bill of detail.bills) {
+      expect("settled" in bill).toBe(false);
+      expect(bill.splits?.every((split) => typeof split.settled === "boolean")).toBe(true);
+    }
+
+    // Compile-time @ts-expect-error contract guards
+    // @ts-expect-error updatedAt is required on UserProfilePreferences
+    const missingUpdatedAt: UserProfilePreferences = {
+      userId: "u1",
+      handle: null,
+      defaultCurrency: "USD",
+      autoSplitTaxTip: true,
+    };
+    // @ts-expect-error name and email are required on ProfileResponse
+    const missingIdentity: ProfileResponse = {
+      userId: "u1",
+      handle: null,
+      defaultCurrency: "USD",
+      autoSplitTaxTip: true,
+      updatedAt: "2026-12-05T00:00:00Z",
+    };
+    // @ts-expect-error bills is required on GroupDetail
+    const missingBills: GroupDetail = {
+      group: detail.group,
+    };
+    const billWithTopLevelSettled: Bill = {
+      id: "b3",
+      title: "Coffee",
+      totalAmount: 5,
+      participants: ["Maya"],
+      splitAmount: 5,
+      createdAt: "2026-12-05T00:00:00Z",
+      // @ts-expect-error settled belongs only on BillSplit, never top-level Bill
+      settled: true,
+    };
+
+    expect(missingUpdatedAt.userId).toBe("u1");
+    expect(missingIdentity.userId).toBe("u1");
+    expect(missingBills.group.id).toBe("trip~12345678");
+    expect(billWithTopLevelSettled.id).toBe("b3");
+  });
+});
 
 describe("ST-002 Currency & Schemas", () => {
   afterEach(() => {

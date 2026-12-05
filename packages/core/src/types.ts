@@ -1,10 +1,19 @@
-import type { SPLIT_MODES, SUPPORTED_CURRENCIES } from "./constants.js";
+import type { BILL_CATEGORIES, SPLIT_MODES, SUPPORTED_CURRENCIES } from "./constants.js";
 
 /** Supported split modes: equal, exact, or percentage */
 export type SplitMode = (typeof SPLIT_MODES)[number];
 
 /** Supported ISO currency codes */
 export type SupportedCurrencyCode = keyof typeof SUPPORTED_CURRENCIES;
+
+export type BillCategory = (typeof BILL_CATEGORIES)[number];
+
+export interface BillLineItem {
+  id: string;
+  name: string;
+  amount: number;
+  participants: string[];
+}
 
 /** Currency metadata record */
 export interface CurrencyMetadata {
@@ -35,6 +44,8 @@ export interface Bill {
   splits?: BillSplit[];
   group?: string | null;
   shareToken?: string | null;
+  category?: BillCategory;
+  items?: BillLineItem[];
   createdAt: string;
 }
 
@@ -50,6 +61,8 @@ export interface PublicBillSummary {
   participants: string[];
   splitAmount: number;
   group?: string | null;
+  category?: BillCategory;
+  items?: BillLineItem[];
   createdAt: string;
 }
 
@@ -80,7 +93,56 @@ export interface LegacyBillRecord {
   }> | null;
   group?: string | null;
   shareToken?: string | null;
+  category?: BillCategory;
+  items?: BillLineItem[];
   createdAt: string | Date;
+}
+
+export interface UserProfilePreferences {
+  userId: string;
+  handle: string | null;
+  defaultCurrency: SupportedCurrencyCode;
+  autoSplitTaxTip: boolean;
+  updatedAt: string;
+}
+
+export type ProfileResponse = UserProfilePreferences & {
+  name: string | null;
+  email: string | null;
+};
+
+export interface GroupSummary {
+  id: string;
+  name: string;
+  billCount: number;
+  currencies: string[];
+  members: string[];
+  totalSpendDisplay: number;
+  netBalanceDisplay: number;
+  transfers: NetTransfer[];
+}
+
+export interface GroupDetail {
+  group: GroupSummary;
+  bills: Bill[];
+}
+
+export interface NetBalanceSummary {
+  netAmount: number;
+  owedToYou: number;
+  youOwe: number;
+  openBillCount: number;
+  currencyCount: number;
+}
+
+export interface SpendAnalyticsSummary {
+  billCount: number;
+  currencyCount: number;
+  totalSplit: number;
+  yourShare: number;
+  sharePercentage: number;
+  categories: Array<{ category: BillCategory; amount: number; percentage: number }>;
+  topPartner: { name: string; billCount: number } | null;
 }
 
 /** Standard API response wrapper */

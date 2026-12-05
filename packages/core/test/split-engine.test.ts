@@ -7,7 +7,252 @@ import {
   calculateNetBalances,
   formatSplitForChat,
   Bill,
+  computeItemizedSplits,
+  createBillSchema,
 } from "../src/index.js";
+
+describe("ST-002 itemized split engine", () => {
+  it("allocates zero-delta assigned items in exact minor units", () => {
+    const result = computeItemizedSplits({
+      totalAmount: 10,
+      currency: "USD",
+      items: [
+        { id: "1", name: "A", amount: 6, participants: ["Maya"] },
+        { id: "2", name: "B", amount: 4, participants: ["Lee"] },
+      ],
+    });
+    expect(result.roundedTotal).toBe(10);
+    expect(result.splits).toEqual([
+      { participant: "Maya", amount: 6, settled: false },
+      { participant: "Lee", amount: 4, settled: false },
+    ]);
+    expect(result.splits.reduce((sum, split) => sum + split.amount, 0)).toBe(10);
+  });
+
+  it("distributes shared item remainders deterministically in encounter order", () => {
+    const result = computeItemizedSplits({
+      totalAmount: 10,
+      currency: "USD",
+      items: [{ id: "1", name: "Pizza", amount: 10, participants: ["A", "B", "C"] }],
+    });
+    expect(result.roundedTotal).toBe(10);
+    expect(result.splits.map((split) => split.amount)).toEqual([3.34, 3.33, 3.33]);
+    expect(result.splits.reduce((sum, split) => sum + split.amount, 0)).toBe(10);
+  });
+
+  it("allocates proportional tax/tip and breaks exact tied remainders in encounter order", () => {
+    // Zero-remainder proportional tax/tip
+    const exactResult = computeItemizedSplits({
+      totalAmount: 13,
+      currency: "USD",
+      items: [
+        { id: "1", name: "A", amount: 6, participants: ["Maya"] },
+        { id: "2", name: "B", amount: 4, participants: ["Lee", "Maya"] },
+      ],
+    });
+    expect(exactResult.roundedTotal).toBe(13);
+    expect(exactResult.splits).toEqual([
+      { participant: "Maya", amount: 10.4, settled: false },
+      { participant: "Lee", amount: 2.6, settled: false },
+    ]);
+
+    // Non-zero non-tied remainder
+    const nonTied = computeItemizedSplits({
+      totalAmount: 10,
+      currency: "USD",
+      items: [
+        { id: "1", name: "Small", amount: 3, participants: ["A"] },
+        { id: "2", name: "Large", amount: 6, participants: ["B"] },
+      ],
+    });
+    expect(nonTied.splits).toEqual([
+      { participant: "A", amount: 3.33, settled: false },
+      { participant: "B", amount: 6.67, settled: false },
+    ]);
+
+    // Exact tied remainder (6/15) across differing subtotals when totalAmount < itemSubtotal
+    // IEEE-754 (2.4 - 2 = 0.3999999999999999 < 0.4) must NOT break P1_six encounter-order priority
+    const tiedBelowSubtotal = computeItemizedSplits({
+      totalAmount: 0.06,
+      currency: "USD",
+      items: [
+        { id: "1", name: "Item 1", amount: 0.06, participants: ["P1_six"] },
+        { id: "2", name: "Item 2", amount: 0.01, participants: ["P2_one"] },
+        { id: "3", name: "Item 3", amount: 0.08, participants: ["P3_eight"] },
+      ],
+    });
+    expect(tiedBelowSubtotal.roundedTotal).toBe(0.06);
+    expect(tiedBelowSubtotal.splits).toEqual([
+      { participant: "P1_six", amount: 0.03, settled: false },
+      { participant: "P2_one", amount: 0, settled: false },
+      { participant: "P3_eight", amount: 0.03, settled: false },
+    ]);
+
+    // Exact tied remainder (6/15) across differing subtotals when totalAmount > itemSubtotal
+    const tiedAboveSubtotal = computeItemizedSplits({
+      totalAmount: 0.21,
+      currency: "USD",
+      items: [
+        { id: "1", name: "Item 1", amount: 0.06, participants: ["P1_six"] },
+        { id: "2", name: "Item 2", amount: 0.01, participants: ["P2_one"] },
+        { id: "3", name: "Item 3", amount: 0.08, participants: ["P3_eight"] },
+      ],
+    });
+    expect(tiedAboveSubtotal.roundedTotal).toBe(0.21);
+    expect(tiedAboveSubtotal.splits).toEqual([
+      { participant: "P1_six", amount: 0.09, settled: false },
+      { participant: "P2_one", amount: 0.01, settled: false },
+      { participant: "P3_eight", amount: 0.11, settled: false },
+    ]);
+  });
+
+  it("uses deterministic integer minor units for fractional raw JPY and KRW totals and passes createBillSchema", () => {
+    const jpyResult = computeItemizedSplits({
+      totalAmount: 1000.4,
+      currency: "JPY",
+      items: [
+        { id: "1", name: "Ramen", amount: 400, participants: ["A"] },
+        { id: "2", name: "Sushi", amount: 500, participants: ["B"] },
+      ],
+    });
+    expect(jpyResult.roundedTotal).toBe(1000);
+    expect(jpyResult.splits).toEqual([
+      { participant: "A", amount: 444, settled: false },
+      { participant: "B", amount: 556, settled: false },
+    ]);
+    expect(jpyResult.splits.every((split) => Number.isInteger(split.amount))).toBe(true);
+    expect(
+      createBillSchema.safeParse({
+        title: "Tokyo Meal",
+        totalAmount: jpyResult.roundedTotal,
+        currency: "JPY",
+        participants: jpyResult.splits.map((s) => s.participant),
+        paidBy: "A",
+        splitMode: "exact",
+        splits: jpyResult.splits,
+      }).success,
+    ).toBe(true);
+
+    const krwResult = computeItemizedSplits({
+      totalAmount: 1000.4,
+      currency: "KRW",
+      items: [{ id: "1", name: "Meal", amount: 900, participants: ["A", "B"] }],
+    });
+    expect(krwResult.roundedTotal).toBe(1000);
+    expect(krwResult.splits.every((split) => Number.isInteger(split.amount))).toBe(true);
+    expect(
+      createBillSchema.safeParse({
+        title: "Seoul Meal",
+        totalAmount: krwResult.roundedTotal,
+        currency: "KRW",
+        participants: krwResult.splits.map((s) => s.participant),
+        paidBy: "A",
+        splitMode: "exact",
+        splits: krwResult.splits,
+      }).success,
+    ).toBe(true);
+  });
+
+  it("guards empty items, empty participants, duplicates, zero subtotal, negative values, and non-finite inputs", () => {
+    expect(computeItemizedSplits({ totalAmount: 10, currency: "USD", items: [] })).toEqual({
+      roundedTotal: 10,
+      splits: [],
+    });
+
+    expect(
+      computeItemizedSplits({
+        totalAmount: 10,
+        currency: "USD",
+        items: [
+          { id: "1", name: "Unassigned", amount: 5, participants: [] },
+          { id: "2", name: "Blank", amount: 5, participants: ["   ", ""] },
+        ],
+      }),
+    ).toEqual({
+      roundedTotal: 10,
+      splits: [],
+    });
+
+    // Valid item with duplicate/whitespace participants deduplicates before splitting
+    expect(
+      computeItemizedSplits({
+        totalAmount: 10,
+        currency: "USD",
+        items: [{ id: "1", name: "Shared", amount: 10, participants: ["A", "A", " B "] }],
+      }),
+    ).toEqual({
+      roundedTotal: 10,
+      splits: [
+        { participant: "A", amount: 5, settled: false },
+        { participant: "B", amount: 5, settled: false },
+      ],
+    });
+
+    // Zero item subtotal with positive totalAmount distributes equally in minor units
+    expect(
+      computeItemizedSplits({
+        totalAmount: 10,
+        currency: "USD",
+        items: [{ id: "1", name: "Promo", amount: 0, participants: ["A", "B", "C"] }],
+      }),
+    ).toEqual({
+      roundedTotal: 10,
+      splits: [
+        { participant: "A", amount: 3.34, settled: false },
+        { participant: "B", amount: 3.33, settled: false },
+        { participant: "C", amount: 3.33, settled: false },
+      ],
+    });
+
+    // Negative totalAmount clamps safely to 0 without -0
+    const negTotal = computeItemizedSplits({
+      totalAmount: -10,
+      currency: "USD",
+      items: [{ id: "1", name: "Meal", amount: 10, participants: ["A", "B"] }],
+    });
+    expect(negTotal.roundedTotal).toBe(0);
+    expect(negTotal.splits).toEqual([
+      { participant: "A", amount: 0, settled: false },
+      { participant: "B", amount: 0, settled: false },
+    ]);
+    expect(negTotal.splits.every((s) => !Object.is(s.amount, -0))).toBe(true);
+
+    // Negative and non-finite item amounts are ignored without affecting valid items
+    const mixedInvalidItems = computeItemizedSplits({
+      totalAmount: 10,
+      currency: "USD",
+      items: [
+        { id: "1", name: "Neg", amount: -5, participants: ["A"] },
+        { id: "2", name: "Inf", amount: Number.POSITIVE_INFINITY, participants: ["A"] },
+        { id: "3", name: "Valid", amount: 10, participants: ["B"] },
+      ],
+    });
+    expect(mixedInvalidItems.splits).toEqual([{ participant: "B", amount: 10, settled: false }]);
+
+    // Non-finite totalAmount returns roundedTotal 0 and zeroed finite splits
+    const nonFiniteTotal = computeItemizedSplits({
+      totalAmount: Number.NaN,
+      currency: "USD",
+      items: [{ id: "1", name: "Valid", amount: 10, participants: ["A"] }],
+    });
+    expect(nonFiniteTotal.roundedTotal).toBe(0);
+    expect(nonFiniteTotal.splits).toEqual([{ participant: "A", amount: 0, settled: false }]);
+
+    // Total below subtotal scales down cleanly with non-negative splits
+    const discounted = computeItemizedSplits({
+      totalAmount: 8,
+      currency: "USD",
+      items: [
+        { id: "1", name: "A", amount: 6, participants: ["Maya"] },
+        { id: "2", name: "B", amount: 4, participants: ["Lee"] },
+      ],
+    });
+    expect(discounted.splits).toEqual([
+      { participant: "Maya", amount: 4.8, settled: false },
+      { participant: "Lee", amount: 3.2, settled: false },
+    ]);
+  });
+});
 
 describe("ST-002 Split Engine & Utilities", () => {
   describe("roundToCurrency & calculateSplit", () => {

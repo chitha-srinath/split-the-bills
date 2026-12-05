@@ -1,0 +1,64 @@
+import mongoose, { type Model } from "mongoose";
+import {
+  DEFAULT_CURRENCY,
+  SUPPORTED_CURRENCIES,
+  type SupportedCurrencyCode,
+} from "@bill-splitter/core";
+
+const { Schema } = mongoose;
+
+const CURRENCY_CODES = Object.keys(SUPPORTED_CURRENCIES) as SupportedCurrencyCode[];
+
+export interface ProfileDocument {
+  userId: string;
+  handle: string | null;
+  defaultCurrency: SupportedCurrencyCode;
+  autoSplitTaxTip: boolean;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export function normalizeHandle(handle: string | null | undefined): string | null {
+  if (handle === null || handle === undefined) {
+    return null;
+  }
+  const trimmed = handle.trim();
+  if (trimmed.length === 0) {
+    return null;
+  }
+  return trimmed.startsWith("@") ? trimmed : `@${trimmed}`;
+}
+
+export const profileSchema = new Schema<ProfileDocument>(
+  {
+    userId: { type: String, required: true },
+    handle: {
+      type: String,
+      trim: true,
+      default: null,
+      set: (value: string | null | undefined) => normalizeHandle(value),
+      validate: {
+        validator: (value: string | null) => value === null || /^@[A-Za-z0-9_]{2,30}$/.test(value),
+        message: "Handle must be 2-30 alphanumeric or underscore characters",
+      },
+    },
+    defaultCurrency: {
+      type: String,
+      enum: CURRENCY_CODES,
+      required: true,
+      default: DEFAULT_CURRENCY,
+    },
+    autoSplitTaxTip: {
+      type: Boolean,
+      required: true,
+      default: true,
+    },
+  },
+  { timestamps: true },
+);
+
+profileSchema.index({ userId: 1 }, { unique: true });
+
+export const ProfileModel: Model<ProfileDocument> =
+  (mongoose.models.Profile as Model<ProfileDocument> | undefined) ??
+  mongoose.model<ProfileDocument>("Profile", profileSchema);
