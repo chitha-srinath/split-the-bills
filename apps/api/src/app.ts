@@ -1,40 +1,87 @@
-import type { IncomingHttpHeaders } from "node:http";
 import cors from "@fastify/cors";
-import Fastify, { type FastifyInstance } from "fastify";
+import Fastify, { type FastifyInstance, type FastifyPluginAsync } from "fastify";
 import type { BillRepository } from "./repositories/bill-repository.js";
-import { authRoute } from "./routes/auth.js";
+import { createRequireAuth } from "./plugins/require-auth.js";
 import { billsRoute } from "./routes/bills.js";
+import { publicBillsRoute } from "./routes/public-bills.js";
+import { groupsRoute } from "./routes/groups.js";
+import { profileRoute } from "./routes/profile.js";
 import { healthRoute } from "./routes/health.js";
-import { shareRoute } from "./routes/share.js";
+import { authRoute } from "./routes/auth.js";
+import {
+  InMemoryProfileRepository,
+  type ProfileRepository,
+} from "./repositories/profile-repository.js";
 
-export interface BuildAppOptions {
-  billRepo: BillRepository;
-  sessionResolver: (headers: IncomingHttpHeaders) => Promise<{ user: { id: string } } | null>;
-  authHandler: (request: Request) => Promise<Response>;
+interface SessionUser {
+  id: string;
+  name?: string | null;
+  email?: string | null;
+}
+
+interface Session {
+  user: SessionUser;
+}
+
+type GetSession = (args: { headers: Record<string, unknown> }) => Promise<Session | null>;
+
+export interface AppDependencies {
   corsOrigin?: string | string[] | boolean;
+  billRepository?: BillRepository;
+  profileRepository?: ProfileRepository;
+  getSession?: GetSession;
+  authPlugin?: FastifyPluginAsync;
+  billRepo?: BillRepository;
+  sessionResolver?: (headers: Record<string, unknown>) => Promise<Session | null>;
+  authHandler?: (request: Request) => Promise<Response>;
   logger?: boolean;
 }
 
-export async function buildApp(options: BuildAppOptions): Promise<FastifyInstance> {
-  const {
-    billRepo,
-    sessionResolver,
-    authHandler,
-    corsOrigin = process.env.CLIENT_ORIGIN ?? "http://localhost:5173",
-    logger = false,
-  } = options;
-
-  const app = Fastify({ logger });
+export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> {
+  const app = Fastify({ logger: deps.logger ?? false });
+  const billRepository = deps.billRepository ?? deps.billRepo;
+  if (!billRepository) throw new Error("billRepository is required");
+  const profileRepository = deps.profileRepository ?? new InMemoryProfileRepository();
+  const getSession = deps.getSession ?? deps.sessionResolver;
+  if (!getSession) throw new Error("getSession is required");
 
   await app.register(cors, {
-    origin: corsOrigin,
+    origin: deps.corsOrigin ?? false,
     credentials: true,
   });
 
-  await app.register(authRoute, { authHandler });
+  const requireAuth = createRequireAuth(getSession);
+
+  if (deps.authHandler) {
+    await app.register(authRoute, { authHandler: deps.authHandler });
+  }
+
+  // Register auth plugin at root if provided (preserves /api/auth/* without double-prefixing)
+  if (deps.authPlugin) {
+    await app.register(deps.authPlugin);
+  }
+
+  // Register public routes under /api (no auth)
   app.register(healthRoute, { prefix: "/api" });
-  app.register(shareRoute, { prefix: "/api", billRepo });
-  app.register(billsRoute, { prefix: "/api", billRepo, sessionResolver });
+  app.register(publicBillsRoute, { prefix: "/api", billRepository });
+
+  // Register authenticated routes under /api
+  app.register(billsRoute, {
+    prefix: "/api",
+    billRepository,
+    requireAuth,
+  });
+  app.register(groupsRoute, {
+    prefix: "/api",
+    billRepository,
+    profileRepository,
+    requireAuth,
+  });
+  app.register(profileRoute, {
+    prefix: "/api",
+    profileRepository,
+    requireAuth,
+  });
 
   return app;
 }

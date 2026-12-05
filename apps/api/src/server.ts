@@ -1,13 +1,17 @@
 import "dotenv/config";
+import type { IncomingHttpHeaders } from "node:http";
 import { fromNodeHeaders } from "better-auth/node";
 import { buildApp } from "./app.js";
 import { auth, authClient } from "./auth.js";
 import { connectToDatabase, disconnectFromDatabase } from "./database.js";
 import { MongooseBillRepository } from "./repositories/bill-repository.js";
+import { MongooseProfileRepository } from "./repositories/profile-repository.js";
 
 const app = await buildApp({
-  billRepo: new MongooseBillRepository(),
-  sessionResolver: (headers) => auth.api.getSession({ headers: fromNodeHeaders(headers) }),
+  billRepository: new MongooseBillRepository(),
+  profileRepository: new MongooseProfileRepository(),
+  getSession: (headers: Record<string, unknown>) =>
+    auth.api.getSession({ headers: fromNodeHeaders(headers as IncomingHttpHeaders) }),
   authHandler: (request) => auth.handler(request),
   corsOrigin: process.env.CLIENT_ORIGIN ?? "http://localhost:5173",
   logger: true,
