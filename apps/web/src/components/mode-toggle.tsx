@@ -1,4 +1,4 @@
-import { Moon, Sun } from "lucide-react";
+import { Check, Moon, Sun } from "lucide-react";
 
 import { Button } from "@bill-splitter/ui/components/button";
 import {
@@ -8,24 +8,34 @@ import {
   DropdownMenuTrigger,
 } from "@bill-splitter/ui/components/dropdown-menu";
 
-import { useThemeStore } from "../stores/theme-store";
+import { useThemeStore, type Theme } from "../stores/theme-store";
+
+const THEME_OPTIONS: { value: Theme; label: string }[] = [
+  { value: "light", label: "Light" },
+  { value: "dark", label: "Dark" },
+  { value: "system", label: "System" },
+];
 
 export function ModeToggle() {
+  const theme = useThemeStore((state) => state.theme);
   const setTheme = useThemeStore((state) => state.setTheme);
 
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
-        render={<Button variant="outline" size="icon" aria-label="Choose color theme" />}
+        render={<Button variant="outline" size="icon-touch" aria-label="Choose color theme" />}
       >
         <Sun className="size-5 scale-100 rotate-0 transition-all dark:scale-0 dark:-rotate-90" />
         <Moon className="absolute size-5 scale-0 rotate-90 transition-all dark:scale-100 dark:rotate-0" />
         <span className="sr-only">Choose color theme</span>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
-        <DropdownMenuItem onClick={() => setTheme("light")}>Light</DropdownMenuItem>
-        <DropdownMenuItem onClick={() => setTheme("dark")}>Dark</DropdownMenuItem>
-        <DropdownMenuItem onClick={() => setTheme("system")}>System</DropdownMenuItem>
+        {THEME_OPTIONS.map(({ value, label }) => (
+          <DropdownMenuItem key={value} className="min-h-11 gap-2" onClick={() => setTheme(value)}>
+            {label}
+            {theme === value && <Check className="ml-auto size-4" />}
+          </DropdownMenuItem>
+        ))}
       </DropdownMenuContent>
     </DropdownMenu>
   );

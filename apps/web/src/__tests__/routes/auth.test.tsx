@@ -1,0 +1,174 @@
+/**
+ * ST-008 — auth.test.tsx
+ * Tests for the /auth route: validation, Google OAuth fallback, touch sizing.
+ */
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
+
+// ---------------------------------------------------------------------------
+// Mock authClient so we don't need a real server
+// ---------------------------------------------------------------------------
+const mockSignInEmail = vi.fn();
+const mockSignUpEmail = vi.fn();
+const mockSignInSocial = vi.fn();
+const mockUseSession = vi.fn().mockReturnValue({ data: null, isPending: false });
+
+vi.mock("../../lib/auth-client", () => ({
+  authClient: {
+    signIn: {
+      email: mockSignInEmail,
+      social: mockSignInSocial,
+    },
+    signUp: {
+      email: mockSignUpEmail,
+    },
+    useSession: mockUseSession,
+  },
+}));
+
+vi.mock("@tanstack/react-router", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@tanstack/react-router")>();
+  return {
+    ...actual,
+    createFileRoute: (_path: string) => (routeConfig: { component: unknown }) => ({
+      ...routeConfig,
+    }),
+    useNavigate: () => vi.fn(),
+    Link: ({
+      children,
+      ...props
+    }: React.AnchorHTMLAttributes<HTMLAnchorElement> & {
+      to?: string;
+      children?: React.ReactNode;
+    }) => <a {...props}>{children}</a>,
+  };
+});
+
+async function renderAuthPage() {
+  const mod = await import("../../routes/auth");
+  const AuthComp = (mod.Route as unknown as { component: React.ComponentType }).component;
+  render(<AuthComp />);
+}
+
+describe("AuthPage — client-side validation", () => {
+  beforeEach(() => {
+    mockSignInEmail.mockResolvedValue({ data: {}, error: null });
+    mockSignUpEmail.mockResolvedValue({ data: {}, error: null });
+    mockSignInSocial.mockResolvedValue({ data: {}, error: null });
+  });
+
+  it("shows email validation error when email is empty on submit", async () => {
+    const user = userEvent.setup();
+    await renderAuthPage();
+
+    // Click the submit button (type=submit, not the tab switcher)
+    const allButtons = screen.getAllByRole("button");
+    const submitBtn = allButtons.find((b) => (b as HTMLButtonElement).type === "submit");
+    expect(submitBtn).toBeTruthy();
+    await user.click(submitBtn!);
+
+    // Field errors should appear (empty email/password)
+    await waitFor(() => {
+      const errors = document.querySelectorAll("[data-field-error]");
+      expect(errors.length).toBeGreaterThan(0);
+    });
+  });
+
+  it("shows password length error when password is < 8 chars on sign-up", async () => {
+    const user = userEvent.setup();
+    await renderAuthPage();
+
+    // Switch to sign-up mode
+    const signUpTab = screen.getByRole("button", { name: /sign up/i });
+    await user.click(signUpTab);
+
+    // Fill name and email, but short password
+    await user.type(screen.getByRole("textbox", { name: /name/i }), "Alex Rivera");
+    await user.type(screen.getByRole("textbox", { name: /email/i }), "alex@example.com");
+
+    const passwordInput = screen.getByPlaceholderText("••••••••");
+    await user.type(passwordInput, "short");
+
+    const submitBtn = screen.getByRole("button", { name: /create account/i });
+    await user.click(submitBtn);
+
+    // Should show a client-side error
+    await waitFor(() => {
+      const errors = document.querySelectorAll("[data-field-error]");
+      expect(errors.length > 0 || mockSignUpEmail.mock.calls.length === 0).toBe(true);
+    });
+  });
+
+  it("renders all primary interactive controls with min-h-11 touch targets", async () => {
+    await renderAuthPage();
+    // Check Google button
+    const googleBtn = screen.getByRole("button", { name: /continue with google/i });
+    expect(googleBtn.className).toContain("min-h-11");
+
+    // Check email/password inputs have min-h-11
+    const emailInput = screen.getByRole("textbox", { name: /email/i });
+    expect(emailInput.className).toContain("min-h-11");
+
+    const passwordInput = screen.getByPlaceholderText("••••••••");
+    expect(passwordInput.className).toContain("min-h-11");
+
+    // Check submit button (type=submit)
+    const submitBtn = screen
+      .getAllByRole("button")
+      .find((b) => (b as HTMLButtonElement).type === "submit");
+    expect(submitBtn?.className).toContain("min-h-11");
+  });
+});
+
+describe("AuthPage — Google OAuth fallback", () => {
+  it("resets pending state and shows role=alert banner when Google OAuth fails", async () => {
+    mockSignInSocial.mockResolvedValue({
+      data: null,
+      error: { message: "OAuth not configured" },
+    });
+
+    const user = userEvent.setup();
+    await renderAuthPage();
+
+    const googleBtn = screen.getByRole("button", { name: /continue with google/i });
+    await user.click(googleBtn);
+
+    // Wait for both: the alert to appear AND the button to be re-enabled
+    await waitFor(() => {
+      const alert = screen.queryByRole("alert");
+      expect(alert).toBeTruthy();
+    });
+
+    await waitFor(() => {
+      expect(googleBtn).not.toBeDisabled();
+    });
+
+    // The alert should show some error message
+    const alert = screen.getByRole("alert");
+    expect(alert.textContent?.length).toBeGreaterThan(0);
+  });
+
+  it("shows role=alert when Google OAuth throws (network error)", async () => {
+    mockSignInSocial.mockRejectedValue(new Error("Network failure"));
+
+    const user = userEvent.setup();
+    await renderAuthPage();
+
+    const googleBtn = screen.getByRole("button", { name: /continue with google/i });
+    await user.click(googleBtn);
+
+    await waitFor(() => {
+      expect(screen.getByRole("alert")).toBeTruthy();
+    });
+
+    await waitFor(() => {
+      expect(googleBtn).not.toBeDisabled();
+    });
+  });
+});

@@ -13,6 +13,11 @@ export const Route = createFileRoute("/about")({
   component: AboutPage,
 });
 
+/** Exported without route wrapper for direct test rendering. */
+export function AboutPageExport() {
+  return <AboutPage />;
+}
+
 function AboutPage() {
   return (
     <div className="mx-auto max-w-5xl space-y-12 py-6">

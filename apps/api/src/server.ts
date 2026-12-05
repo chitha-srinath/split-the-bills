@@ -1,22 +1,17 @@
-import cors from "@fastify/cors";
-import Fastify from "fastify";
-import { authClient } from "./auth.js";
-import { env } from "./config.js";
+import "dotenv/config";
+import { fromNodeHeaders } from "better-auth/node";
+import { buildApp } from "./app.js";
+import { auth, authClient } from "./auth.js";
 import { connectToDatabase, disconnectFromDatabase } from "./database.js";
-import { authRoute } from "./routes/auth.js";
-import { billsRoute } from "./routes/bills.js";
-import { healthRoute } from "./routes/health.js";
+import { MongooseBillRepository } from "./repositories/bill-repository.js";
 
-const app = Fastify({ logger: true });
-
-await app.register(cors, {
-  origin: env.CLIENT_ORIGIN,
-  credentials: true,
+const app = await buildApp({
+  billRepo: new MongooseBillRepository(),
+  sessionResolver: (headers) => auth.api.getSession({ headers: fromNodeHeaders(headers) }),
+  authHandler: (request) => auth.handler(request),
+  corsOrigin: process.env.CLIENT_ORIGIN ?? "http://localhost:5173",
+  logger: true,
 });
-
-await app.register(authRoute);
-app.register(healthRoute, { prefix: "/api" });
-app.register(billsRoute, { prefix: "/api" });
 
 app.addHook("onClose", async () => {
   await authClient.close();
@@ -26,8 +21,9 @@ app.addHook("onClose", async () => {
 const start = async () => {
   try {
     await connectToDatabase();
-    await app.listen({ port: env.PORT, host: env.HOST });
-    app.log.info(`Backend running at http://${env.HOST}:${env.PORT}`);
+    const port = Number(process.env.PORT ?? 3000);
+    await app.listen({ port, host: "0.0.0.0" });
+    app.log.info(`Backend running at http://localhost:${port}`);
   } catch (error) {
     app.log.error(error);
     process.exit(1);

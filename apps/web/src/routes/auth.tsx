@@ -7,6 +7,11 @@ export const Route = createFileRoute("/auth")({
   component: AuthPage,
 });
 
+/** Exported without the route wrapper for direct test rendering. */
+export function AuthPageExport() {
+  return <AuthPage />;
+}
+
 function GoogleIcon() {
   return (
     <svg className="size-4" viewBox="0 0 24 24" aria-hidden="true">
@@ -34,15 +39,44 @@ function AuthPage() {
   const navigate = useNavigate();
   const [mode, setMode] = useState<"sign-in" | "sign-up">("sign-in");
   const [error, setError] = useState("");
+  const [oauthFallback, setOauthFallback] = useState(false);
   const [pending, setPending] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<{
+    email?: string;
+    password?: string;
+    name?: string;
+  }>({});
+
+  function validateFields(data: FormData): boolean {
+    const errors: typeof fieldErrors = {};
+    const email = String(data.get("email") ?? "");
+    const password = String(data.get("password") ?? "");
+    const name = mode === "sign-up" ? String(data.get("name") ?? "") : undefined;
+
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      errors.email = "Enter a valid email address.";
+    }
+    if (!password || password.length < 8) {
+      errors.password = "Password must be at least 8 characters.";
+    }
+    if (mode === "sign-up" && (!name || name.trim().length === 0)) {
+      errors.name = "Enter your name.";
+    }
+    setFieldErrors(errors);
+    return Object.keys(errors).length === 0;
+  }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
-    setPending(true);
+    setOauthFallback(false);
 
     const data = new FormData(event.currentTarget);
+    if (!validateFields(data)) return;
+
+    setPending(true);
+
     const email = String(data.get("email"));
     const password = String(data.get("password"));
     const result =
@@ -65,17 +99,28 @@ function AuthPage() {
 
   async function handleGoogleSignIn() {
     setError("");
+    setOauthFallback(false);
     setPending(true);
 
-    const result = await authClient.signIn.social({
-      provider: "google",
-      callbackURL: `${window.location.origin}/`,
-    });
+    try {
+      const result = await authClient.signIn.social({
+        provider: "google",
+        callbackURL: `${window.location.origin}/`,
+      });
 
-    if (result.error) {
-      setError(result.error.message ?? "Google sign-in failed");
+      if (result.error) {
+        setOauthFallback(true);
+        setError(
+          result.error.message ??
+            "Google sign-in is unavailable. Please use Email/Password sign-in.",
+        );
+        setPending(false);
+        return;
+      }
+    } catch {
+      setOauthFallback(true);
+      setError("Google sign-in failed. Please use Email/Password sign-in instead.");
       setPending(false);
-      return;
     }
   }
 
@@ -104,8 +149,10 @@ function AuthPage() {
             onClick={() => {
               setMode("sign-in");
               setError("");
+              setFieldErrors({});
+              setOauthFallback(false);
             }}
-            className={`rounded-lg py-1.5 text-xs font-bold transition-all ${
+            className={`min-h-11 rounded-lg py-1.5 text-xs font-bold transition-all ${
               mode === "sign-in"
                 ? "bg-card text-foreground shadow-xs"
                 : "text-muted-foreground hover:text-foreground"
@@ -118,8 +165,10 @@ function AuthPage() {
             onClick={() => {
               setMode("sign-up");
               setError("");
+              setFieldErrors({});
+              setOauthFallback(false);
             }}
-            className={`rounded-lg py-1.5 text-xs font-bold transition-all ${
+            className={`min-h-11 rounded-lg py-1.5 text-xs font-bold transition-all ${
               mode === "sign-up"
                 ? "bg-card text-foreground shadow-xs"
                 : "text-muted-foreground hover:text-foreground"
@@ -149,66 +198,92 @@ function AuthPage() {
           </span>
         </div>
 
-        {/* Error Alert */}
-        {error && (
-          <div className="rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-xs font-medium text-destructive">
-            {error}
+        {/* Error / OAuth fallback alert */}
+        {(error || oauthFallback) && (
+          <div
+            role="alert"
+            className="rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-xs font-medium text-destructive"
+          >
+            {error || "Google sign-in is unavailable. Please use Email/Password sign-in."}
           </div>
         )}
 
         {/* Form */}
-        <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
+        <form noValidate onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
           {mode === "sign-up" && (
             <div className="space-y-1.5">
-              <label className="text-xs font-bold text-muted-foreground">Your name</label>
+              <label className="text-xs font-bold text-muted-foreground" htmlFor="auth-name">
+                Your name
+              </label>
               <div className="relative flex items-center">
                 <User className="absolute left-3.5 size-4 text-muted-foreground pointer-events-none" />
                 <input
+                  id="auth-name"
                   name="name"
                   type="text"
                   placeholder="Alex Rivera"
-                  required
+                  aria-label="Name"
                   className="min-h-11 w-full rounded-xl border border-border/80 bg-background/80 pl-10 pr-3.5 text-sm text-foreground outline-hidden transition-colors focus:border-primary"
                 />
               </div>
+              {fieldErrors.name && (
+                <p className="text-[0.7rem] text-destructive" data-field-error="name">
+                  {fieldErrors.name}
+                </p>
+              )}
             </div>
           )}
 
           <div className="space-y-1.5">
-            <label className="text-xs font-bold text-muted-foreground">Email address</label>
+            <label className="text-xs font-bold text-muted-foreground" htmlFor="auth-email">
+              Email address
+            </label>
             <div className="relative flex items-center">
               <Mail className="absolute left-3.5 size-4 text-muted-foreground pointer-events-none" />
               <input
+                id="auth-email"
                 name="email"
                 type="email"
-                placeholder="alex@squad.com"
-                required
+                placeholder="alex@example.com"
+                aria-label="Email"
                 className="min-h-11 w-full rounded-xl border border-border/80 bg-background/80 pl-10 pr-3.5 text-sm text-foreground outline-hidden transition-colors focus:border-primary"
               />
             </div>
+            {fieldErrors.email && (
+              <p className="text-[0.7rem] text-destructive" data-field-error="email">
+                {fieldErrors.email}
+              </p>
+            )}
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-xs font-bold text-muted-foreground">Password</label>
+            <label className="text-xs font-bold text-muted-foreground" htmlFor="auth-password">
+              Password
+            </label>
             <div className="relative flex items-center">
               <Lock className="absolute left-3.5 size-4 text-muted-foreground pointer-events-none" />
               <input
+                id="auth-password"
                 name="password"
                 type={showPassword ? "text" : "password"}
                 placeholder="••••••••"
-                required
-                minLength={8}
+                aria-label="Password"
                 className="min-h-11 w-full rounded-xl border border-border/80 bg-background/80 pl-10 pr-10 text-sm text-foreground outline-hidden transition-colors focus:border-primary"
               />
               <button
                 type="button"
                 onClick={() => setShowPassword(!showPassword)}
-                className="absolute right-3 text-muted-foreground hover:text-foreground"
+                className="absolute right-3 inline-flex min-h-11 min-w-11 items-center justify-center text-muted-foreground hover:text-foreground"
                 aria-label={showPassword ? "Hide password" : "Show password"}
               >
                 {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
               </button>
             </div>
+            {fieldErrors.password && (
+              <p className="text-[0.7rem] text-destructive" data-field-error="password">
+                {fieldErrors.password}
+              </p>
+            )}
           </div>
 
           <button

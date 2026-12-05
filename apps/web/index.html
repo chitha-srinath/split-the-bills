@@ -4,7 +4,27 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/vite.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Bill Splitter</title>
+    <title>Splitly</title>
+    <script>
+      try {
+        var raw = localStorage.getItem("bill-splitter-theme");
+        var theme = null;
+        if (raw) {
+          try {
+            var parsed = JSON.parse(raw);
+            theme = parsed && parsed.state && parsed.state.theme ? parsed.state.theme : parsed;
+          } catch (_) {
+            theme = null;
+          }
+        }
+        if (theme !== "light" && theme !== "dark") {
+          theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+        }
+        document.documentElement.classList.remove("light", "dark");
+        document.documentElement.classList.add(theme);
+        document.documentElement.style.colorScheme = theme;
+      } catch (_) {}
+    </script>
   </head>
   <body>
     <div id="root"></div>
