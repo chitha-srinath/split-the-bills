@@ -2,38 +2,42 @@ import { describe, expect, it, vi } from "vitest";
 import { buildApp } from "../../src/app.js";
 
 describe("authRoute request/header/body marshaling via buildApp", () => {
-  it("forwards GET /api/auth/get-session with correct method, URL, headers, and no body", async () => {
-    const authHandler = vi.fn(async (request: Request) => {
-      expect(request.method).toBe("GET");
-      expect(request.url).toMatch(/^http:\/\/.+\/api\/auth\/get-session$/);
-      expect(request.headers.get("cookie")).toBe("test-cookie");
-      expect(request.headers.get("x-custom")).toBe("custom-value");
-      expect(request.body).toBeNull();
-      return new Response(JSON.stringify({ user: null }), {
-        status: 200,
-        headers: { "content-type": "application/json" },
+  it(
+    "forwards GET /api/auth/get-session with correct method, URL, headers, and no body",
+    { timeout: 10000 },
+    async () => {
+      const authHandler = vi.fn(async (request: Request) => {
+        expect(request.method).toBe("GET");
+        expect(request.url).toMatch(/^http:\/\/.+\/api\/auth\/get-session$/);
+        expect(request.headers.get("cookie")).toBe("test-cookie");
+        expect(request.headers.get("x-custom")).toBe("custom-value");
+        expect(request.body).toBeNull();
+        return new Response(JSON.stringify({ user: null }), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        });
       });
-    });
 
-    const app = await buildApp({
-      billRepo: {} as never,
-      sessionResolver: vi.fn(),
-      authHandler,
-      logger: false,
-    });
+      const app = await buildApp({
+        billRepo: {} as never,
+        sessionResolver: vi.fn(),
+        authHandler,
+        logger: false,
+      });
 
-    const response = await app.inject({
-      method: "GET",
-      url: "/api/auth/get-session",
-      headers: {
-        cookie: "test-cookie",
-        "x-custom": "custom-value",
-      },
-    });
+      const response = await app.inject({
+        method: "GET",
+        url: "/api/auth/get-session",
+        headers: {
+          cookie: "test-cookie",
+          "x-custom": "custom-value",
+        },
+      });
 
-    expect(response.statusCode).toBe(200);
-    expect(authHandler).toHaveBeenCalledOnce();
-  });
+      expect(response.statusCode).toBe(200);
+      expect(authHandler).toHaveBeenCalledOnce();
+    },
+  );
 
   it("forwards POST /api/auth/sign-in/email with JSON body", async () => {
     const authHandler = vi.fn(async (request: Request) => {

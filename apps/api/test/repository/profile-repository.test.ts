@@ -57,9 +57,8 @@ function ensureApiBuild(pairs: ReadonlyArray<readonly [string, string]>): string
     }
     try {
       if (!isFresh()) {
-        const require = createRequire(import.meta.url);
-        const tscBin = require.resolve("typescript/bin/tsc");
-        execFileSync(process.execPath, [tscBin, "-b"], {
+        // TypeScript 5.x doesn't export bin/tsc, use pnpm tsc directly
+        execFileSync("pnpm", ["exec", "tsc", "-b"], {
           cwd: apiRoot,
           encoding: "utf-8",
         });
