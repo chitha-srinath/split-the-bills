@@ -7,7 +7,6 @@ import { publicBillsRoute } from "./routes/public-bills.js";
 import { groupsRoute } from "./routes/groups.js";
 import { profileRoute } from "./routes/profile.js";
 import { healthRoute } from "./routes/health.js";
-import { authRoute } from "./routes/auth.js";
 import { shareRoute } from "./routes/share.js";
 import {
   InMemoryProfileRepository,
@@ -32,8 +31,11 @@ export interface AppDependencies {
   profileRepository?: ProfileRepository;
   getSession?: GetSession;
   authPlugin?: FastifyPluginAsync;
+  /** @deprecated compatibility alias; new composition uses billRepository. */
   billRepo?: BillRepository;
-  sessionResolver?: (headers: Record<string, unknown>) => Promise<Session | null>;
+  /** @deprecated compatibility alias; new composition uses getSession. */
+  sessionResolver?: GetSession;
+  /** @deprecated compatibility input; production composition supplies authPlugin. */
   authHandler?: (request: Request) => Promise<Response>;
   logger?: boolean;
 }
@@ -54,6 +56,7 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
   const requireAuth = createRequireAuth(getSession);
 
   if (deps.authHandler) {
+    const { authRoute } = await import("./routes/auth.js");
     await app.register(authRoute, { authHandler: deps.authHandler });
   }
 

@@ -2,7 +2,6 @@ import { describe, it, expect, vi } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
-import { createRequire } from "node:module";
 import { pathToFileURL } from "node:url";
 import { type Model } from "mongoose";
 import {
@@ -58,7 +57,12 @@ function ensureApiBuild(pairs: ReadonlyArray<readonly [string, string]>): string
     try {
       if (!isFresh()) {
         // TypeScript 5.x doesn't export bin/tsc, use pnpm tsc directly
-        execFileSync("pnpm", ["exec", "tsc", "-b"], {
+        const command = process.platform === "win32" ? "cmd.exe" : "pnpm";
+        const args =
+          process.platform === "win32"
+            ? ["/d", "/s", "/c", "pnpm exec tsc -b"]
+            : ["exec", "tsc", "-b"];
+        execFileSync(command, args, {
           cwd: apiRoot,
           encoding: "utf-8",
         });
@@ -73,7 +77,7 @@ function ensureApiBuild(pairs: ReadonlyArray<readonly [string, string]>): string
 describe("ST-005 — Profile model and ProfileRepository", () => {
   describe("1. Node 24 ESM smoke for built profile model and repository", () => {
     it(
-      "loads built dist/models/profile.js under native Node ESM without runtime named Mongoose imports",
+      "loads built dist/models/profile.js and dist/repositories/profile-repository.js under native Node ESM without runtime named Mongoose imports",
       { timeout: 15000 },
       () => {
         const apiRoot = ensureApiBuild([
@@ -94,9 +98,13 @@ describe("ST-005 — Profile model and ProfileRepository", () => {
         expect(modelSource).toMatch(/import\s+mongoose\s+from\s+["']mongoose["']/);
 
         const script = [
-          `import(${JSON.stringify(pathToFileURL(distProfileModelPath).href)})`,
-          `  .then((m) => {`,
-          `    if (!m.ProfileModel || !m.profileSchema) process.exit(2);`,
+          `Promise.all([`,
+          `  import(${JSON.stringify(pathToFileURL(distProfileModelPath).href)}),`,
+          `  import(${JSON.stringify(pathToFileURL(distProfileRepoPath).href)}),`,
+          `])`,
+          `  .then(([modelMod, repoMod]) => {`,
+          `    if (!modelMod.ProfileModel || !modelMod.profileSchema || typeof modelMod.normalizeHandle !== "function") process.exit(2);`,
+          `    if (!repoMod.MongooseProfileRepository || !repoMod.InMemoryProfileRepository || typeof repoMod.toUserProfilePreferences !== "function") process.exit(3);`,
           `    console.log("OK");`,
           `  })`,
           `  .catch((err) => { console.error(err); process.exit(1); });`,
@@ -166,16 +174,18 @@ describe("ST-005 — Profile model and ProfileRepository", () => {
     });
 
     it("toUserProfilePreferences maps timestamps and strips non-preference fields", () => {
-      const mapped = toUserProfilePreferences({
+      const rawDoc = {
         userId: "user-1",
         handle: "maya",
         defaultCurrency: "EUR",
         autoSplitTaxTip: false,
+        createdAt: new Date("2026-12-05T12:00:00.000Z"),
         updatedAt: new Date("2026-12-05T12:00:00.000Z"),
         _id: "507f1f77bcf86cd799439011",
         name: "Maya",
         email: "maya@example.com",
-      } as ProfileDocument & Record<string, unknown>);
+      } satisfies ProfileDocument & Record<string, unknown>;
+      const mapped = toUserProfilePreferences(rawDoc);
 
       expect(mapped).toEqual({
         userId: "user-1",
@@ -360,7 +370,199 @@ describe("ST-005 — Profile model and ProfileRepository", () => {
         } as UpdateProfileInput),
       ).rejects.toThrow(RepositoryValidationError);
 
+      for (const nonObject of [null, undefined, [], "invalid", 42]) {
+        await expect(
+          repo.updateProfile("user-1", nonObject as unknown as UpdateProfileInput),
+        ).rejects.toThrow(RepositoryValidationError);
+      }
+
       expect(findOneAndUpdateMock).not.toHaveBeenCalled();
+    });
+
+    it("updateProfile isolates single-field partial upserts between $set and $setOnInsert", async () => {
+      const currencyUpdatedDoc = {
+        userId: "user-1",
+        handle: "@existing",
+        defaultCurrency: "KRW" as const,
+        autoSplitTaxTip: true,
+        createdAt: new Date("2026-12-05T12:00:00.000Z"),
+        updatedAt: new Date("2026-12-05T14:30:00.000Z"),
+      };
+      const handleUpdatedDoc = {
+        userId: "user-2",
+        handle: "@maya",
+        defaultCurrency: "USD" as const,
+        autoSplitTaxTip: true,
+        createdAt: new Date("2026-12-05T12:00:00.000Z"),
+        updatedAt: new Date("2026-12-05T14:35:00.000Z"),
+      };
+      const findOneAndUpdateMock = vi
+        .fn()
+        .mockReturnValueOnce({ lean: vi.fn().mockResolvedValue(currencyUpdatedDoc) })
+        .mockReturnValueOnce({ lean: vi.fn().mockResolvedValue(handleUpdatedDoc) });
+      const mockModel = {
+        findOneAndUpdate: findOneAndUpdateMock,
+      } as unknown as Model<ProfileDocument>;
+
+      const repo = new MongooseProfileRepository(mockModel);
+
+      const currencyResult = await repo.updateProfile("user-1", { defaultCurrency: "KRW" });
+      expect(findOneAndUpdateMock).toHaveBeenNthCalledWith(
+        1,
+        { userId: "user-1" },
+        {
+          $set: { defaultCurrency: "KRW" },
+          $setOnInsert: {
+            userId: "user-1",
+            handle: null,
+            autoSplitTaxTip: true,
+          },
+        },
+        expect.objectContaining({
+          upsert: true,
+          returnDocument: "after",
+          setDefaultsOnInsert: true,
+          runValidators: true,
+        }),
+      );
+      expect(currencyResult).toEqual({
+        userId: "user-1",
+        handle: "@existing",
+        defaultCurrency: "KRW",
+        autoSplitTaxTip: true,
+        updatedAt: "2026-12-05T14:30:00.000Z",
+      });
+
+      const handleResult = await repo.updateProfile("user-2", { handle: "maya" });
+      expect(findOneAndUpdateMock).toHaveBeenNthCalledWith(
+        2,
+        { userId: "user-2" },
+        {
+          $set: { handle: "@maya" },
+          $setOnInsert: {
+            userId: "user-2",
+            defaultCurrency: DEFAULT_CURRENCY,
+            autoSplitTaxTip: true,
+          },
+        },
+        expect.objectContaining({
+          upsert: true,
+          returnDocument: "after",
+          setDefaultsOnInsert: true,
+          runValidators: true,
+        }),
+      );
+      expect(handleResult.handle).toBe("@maya");
+      expect(handleResult.defaultCurrency).toBe(DEFAULT_CURRENCY);
+    });
+
+    it("updateProfile handles empty {} upsert via $setOnInsert without an empty $set", async () => {
+      const defaultDoc = {
+        userId: "user-empty",
+        handle: null,
+        defaultCurrency: "USD" as const,
+        autoSplitTaxTip: true,
+        createdAt: new Date("2026-12-05T12:00:00.000Z"),
+        updatedAt: new Date("2026-12-05T15:00:00.000Z"),
+      };
+      const findOneAndUpdateMock = vi.fn().mockReturnValue({
+        lean: vi.fn().mockResolvedValue(defaultDoc),
+      });
+      const mockModel = {
+        findOneAndUpdate: findOneAndUpdateMock,
+      } as unknown as Model<ProfileDocument>;
+
+      const repo = new MongooseProfileRepository(mockModel);
+      const result = await repo.updateProfile("user-empty", {});
+
+      expect(findOneAndUpdateMock).toHaveBeenCalledWith(
+        { userId: "user-empty" },
+        {
+          $setOnInsert: {
+            userId: "user-empty",
+            handle: null,
+            defaultCurrency: DEFAULT_CURRENCY,
+            autoSplitTaxTip: true,
+          },
+        },
+        expect.objectContaining({
+          upsert: true,
+          returnDocument: "after",
+          setDefaultsOnInsert: true,
+          runValidators: true,
+        }),
+      );
+      const updateArg = findOneAndUpdateMock.mock.calls[0]?.[1] as Record<string, unknown>;
+      expect("$set" in updateArg).toBe(false);
+      expect(result).toEqual({
+        userId: "user-empty",
+        handle: null,
+        defaultCurrency: DEFAULT_CURRENCY,
+        autoSplitTaxTip: true,
+        updatedAt: "2026-12-05T15:00:00.000Z",
+      });
+    });
+
+    it("updateProfile recovers from concurrent upsert duplicate key error (11000) for both non-empty and empty payloads", async () => {
+      const dupError = Object.assign(new Error("E11000 duplicate key"), { code: 11000 });
+      const retriedUpdatedDoc = {
+        userId: "user-race-1",
+        handle: null,
+        defaultCurrency: "JPY" as const,
+        autoSplitTaxTip: false,
+        createdAt: new Date("2026-12-05T12:00:00.000Z"),
+        updatedAt: new Date("2026-12-05T16:00:00.000Z"),
+      };
+      const findOneAndUpdateMock = vi
+        .fn()
+        .mockReturnValueOnce({ lean: vi.fn().mockRejectedValue(dupError) })
+        .mockReturnValueOnce({ lean: vi.fn().mockResolvedValue(retriedUpdatedDoc) })
+        .mockReturnValueOnce({ lean: vi.fn().mockRejectedValue(dupError) });
+      const existingEmptyRaceDoc = {
+        userId: "user-race-2",
+        handle: "@existing",
+        defaultCurrency: "EUR" as const,
+        autoSplitTaxTip: true,
+        createdAt: new Date("2026-12-05T12:00:00.000Z"),
+        updatedAt: new Date("2026-12-05T16:05:00.000Z"),
+      };
+      const findOneMock = vi.fn().mockReturnValue({
+        lean: vi.fn().mockResolvedValue(existingEmptyRaceDoc),
+      });
+      const mockModel = {
+        findOneAndUpdate: findOneAndUpdateMock,
+        findOne: findOneMock,
+      } as unknown as Model<ProfileDocument>;
+
+      const repo = new MongooseProfileRepository(mockModel);
+
+      const retried = await repo.updateProfile("user-race-1", {
+        defaultCurrency: "JPY",
+        autoSplitTaxTip: false,
+      });
+      expect(findOneAndUpdateMock).toHaveBeenNthCalledWith(
+        2,
+        { userId: "user-race-1" },
+        { $set: { defaultCurrency: "JPY", autoSplitTaxTip: false } },
+        { returnDocument: "after", runValidators: true },
+      );
+      expect(retried).toEqual({
+        userId: "user-race-1",
+        handle: null,
+        defaultCurrency: "JPY",
+        autoSplitTaxTip: false,
+        updatedAt: "2026-12-05T16:00:00.000Z",
+      });
+
+      const emptyRetried = await repo.updateProfile("user-race-2", {});
+      expect(findOneMock).toHaveBeenCalledWith({ userId: "user-race-2" });
+      expect(emptyRetried).toEqual({
+        userId: "user-race-2",
+        handle: "@existing",
+        defaultCurrency: "EUR",
+        autoSplitTaxTip: true,
+        updatedAt: "2026-12-05T16:05:00.000Z",
+      });
     });
   });
 
@@ -430,6 +632,17 @@ describe("ST-005 — Profile model and ProfileRepository", () => {
       await expect(repo.updateProfile("user-a", { handle: "@" })).rejects.toThrow(
         RepositoryValidationError,
       );
+
+      for (const nonObject of [null, undefined, [], "invalid", 42]) {
+        await expect(
+          repo.updateProfile("user-a", nonObject as unknown as UpdateProfileInput),
+        ).rejects.toThrow(RepositoryValidationError);
+      }
+
+      const emptyUpdated = await repo.updateProfile("user-a", {});
+      expect(emptyUpdated.handle).toBe("@maya");
+      expect(emptyUpdated.defaultCurrency).toBe("EUR");
+      expect(emptyUpdated.autoSplitTaxTip).toBe(true);
 
       const fetched = await repo.getOrCreateDefault("user-a");
       expect(fetched.defaultCurrency).toBe("EUR");

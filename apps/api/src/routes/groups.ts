@@ -1,5 +1,11 @@
 import type { FastifyInstance, FastifyPluginOptions, FastifyReply, FastifyRequest } from "fastify";
-import { resolveSelfAliases, summarizeGroups, toGroupId } from "@bill-splitter/core";
+import {
+  resolveSelfAliases,
+  summarizeGroups,
+  SUPPORTED_CURRENCIES,
+  toGroupId,
+  type SupportedCurrencyCode,
+} from "@bill-splitter/core";
 import type { BillRepository } from "../repositories/bill-repository.js";
 import type { ProfileRepository } from "../repositories/profile-repository.js";
 
@@ -16,7 +22,7 @@ export async function groupsRoute(app: FastifyInstance, options: GroupsRouteOpti
 
   app.addHook("preHandler", requireAuth);
 
-  app.get<{ Querystring: { currency?: string } }>("/groups", async (request) => {
+  app.get<{ Querystring: { currency?: string } }>("/groups", async (request, reply) => {
     const profile = await profileRepository.getOrCreateDefault(request.userId);
     const bills = await billRepository.listByUser(request.userId, {});
 
@@ -25,10 +31,10 @@ export async function groupsRoute(app: FastifyInstance, options: GroupsRouteOpti
       handle: profile.handle,
     });
 
-    const currency = request.query.currency || profile.defaultCurrency;
+    const currency = resolveCurrency(request.query.currency, profile.defaultCurrency);
+    if (!currency) return reply.status(400).send({ error: "Unsupported currency" });
 
-    const groups = summarizeGroups(bills, selfAliases, currency);
-    return { groups };
+    return summarizeGroups(bills, selfAliases, currency);
   });
 
   app.get<{ Params: { groupId: string }; Querystring: { currency?: string } }>(
@@ -42,7 +48,8 @@ export async function groupsRoute(app: FastifyInstance, options: GroupsRouteOpti
         handle: profile.handle,
       });
 
-      const currency = request.query.currency || profile.defaultCurrency;
+      const currency = resolveCurrency(request.query.currency, profile.defaultCurrency);
+      if (!currency) return reply.status(400).send({ error: "Unsupported currency" });
       const groups = summarizeGroups(bills, selfAliases, currency);
 
       const group = groups.find((g) => g.id === request.params.groupId);
@@ -60,4 +67,12 @@ export async function groupsRoute(app: FastifyInstance, options: GroupsRouteOpti
       return { group, bills: groupBills };
     },
   );
+}
+
+function resolveCurrency(
+  explicit: string | undefined,
+  fallback: SupportedCurrencyCode,
+): SupportedCurrencyCode | null {
+  if (!explicit) return fallback;
+  return explicit in SUPPORTED_CURRENCIES ? (explicit as SupportedCurrencyCode) : null;
 }

@@ -1,37 +1,75 @@
-import "dotenv/config";
 import type { IncomingHttpHeaders } from "node:http";
 import { fromNodeHeaders } from "better-auth/node";
 import { buildApp } from "./app.js";
-import { auth, authClient } from "./auth.js";
-import { connectToDatabase, disconnectFromDatabase } from "./database.js";
-import { MongooseBillRepository } from "./repositories/bill-repository.js";
-import { MongooseProfileRepository } from "./repositories/profile-repository.js";
+import { InMemoryBillRepository, MongooseBillRepository } from "./repositories/bill-repository.js";
+import {
+  InMemoryProfileRepository,
+  MongooseProfileRepository,
+} from "./repositories/profile-repository.js";
 
-const app = await buildApp({
-  billRepository: new MongooseBillRepository(),
-  profileRepository: new MongooseProfileRepository(),
-  getSession: (headers: Record<string, unknown>) =>
-    auth.api.getSession({ headers: fromNodeHeaders(headers as IncomingHttpHeaders) }),
-  authHandler: (request) => auth.handler(request),
-  corsOrigin: process.env.CLIENT_ORIGIN ?? "http://localhost:5173",
-  logger: true,
-});
+async function runSmoke(): Promise<void> {
+  let authMounts = 0;
+  const app = await buildApp({
+    corsOrigin: false,
+    billRepository: new InMemoryBillRepository(),
+    profileRepository: new InMemoryProfileRepository(),
+    getSession: async () => null,
+    authPlugin: async (instance) => {
+      authMounts += 1;
+      instance.get("/api/auth/sentinel", async () => ({ ok: true }));
+    },
+  });
 
-app.addHook("onClose", async () => {
-  await authClient.close();
-  await disconnectFromDatabase();
-});
-
-const start = async () => {
-  try {
-    await connectToDatabase();
-    const port = Number(process.env.PORT ?? 3000);
-    await app.listen({ port, host: "0.0.0.0" });
-    app.log.info(`Backend running at http://localhost:${port}`);
-  } catch (error) {
-    app.log.error(error);
-    process.exit(1);
+  await app.ready();
+  const response = await app.inject({ method: "GET", url: "/api/auth/sentinel" });
+  if (authMounts !== 1 || response.statusCode !== 200) {
+    throw new Error("Auth plugin smoke verification failed");
   }
-};
+  await app.close();
+}
 
-start();
+async function runProduction(): Promise<void> {
+  await import("dotenv/config");
+  const [{ env }, { auth, authClient }, database, { authRoute }] = await Promise.all([
+    import("./config.js"),
+    import("./auth.js"),
+    import("./database.js"),
+    import("./routes/auth.js"),
+  ]);
+
+  const app = await buildApp({
+    corsOrigin: env.CLIENT_ORIGIN,
+    billRepository: new MongooseBillRepository(),
+    profileRepository: new MongooseProfileRepository(),
+    getSession: (headers: Record<string, unknown>) =>
+      auth.api.getSession({ headers: fromNodeHeaders(headers as IncomingHttpHeaders) }),
+    authPlugin: async (instance) => {
+      await authRoute(instance, { authHandler: (request) => auth.handler(request) });
+    },
+    logger: true,
+  });
+
+  app.addHook("onClose", async () => {
+    await authClient.close();
+    await database.disconnectFromDatabase();
+  });
+
+  await database.connectToDatabase();
+  await app.listen({ port: env.PORT, host: env.HOST });
+  app.log.info(`Backend running at http://${env.HOST}:${env.PORT}`);
+}
+
+async function start(): Promise<void> {
+  try {
+    if (process.argv.includes("--smoke")) {
+      await runSmoke();
+      return;
+    }
+    await runProduction();
+  } catch (error) {
+    console.error(error);
+    process.exitCode = 1;
+  }
+}
+
+await start();

@@ -1,0 +1,120 @@
+import { createFileRoute, useParams } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import { CheckCircle2, Circle, ReceiptText } from "lucide-react";
+import { formatCurrency } from "@bill-splitter/core";
+import { AmountText } from "../components/amount-text";
+import { sharedBillQueryOptions } from "../lib/api-client";
+import { formatters } from "../lib/formatters";
+
+export const Route = createFileRoute("/shared/$token")({ component: SharedBillPage });
+
+export function SharedBillPage() {
+  const params = useParams({ strict: false });
+  const rawToken = "token" in params && typeof params.token === "string" ? params.token.trim() : "";
+  const token = /^[A-Za-z0-9_-]{3,128}$/.test(rawToken) ? rawToken : undefined;
+  const query = useQuery({ ...sharedBillQueryOptions(token) });
+
+  if (!token) {
+    return (
+      <main
+        role="alert"
+        className="mx-auto max-w-xl rounded-3xl bg-destructive/10 p-6 text-destructive"
+      >
+        This share link is invalid.
+      </main>
+    );
+  }
+
+  if (query.isPending) {
+    return (
+      <main
+        aria-busy="true"
+        aria-label="Loading shared bill"
+        className="mx-auto max-w-xl rounded-3xl border bg-card p-6"
+      >
+        Loading shared bill…
+      </main>
+    );
+  }
+
+  if (query.isError || !query.data) {
+    return (
+      <main
+        role="alert"
+        className="mx-auto max-w-xl rounded-3xl bg-destructive/10 p-6 text-destructive"
+      >
+        This shared bill was not found or is no longer available.
+      </main>
+    );
+  }
+
+  const bill = query.data;
+  const currency = bill.currency ?? "USD";
+  const splits = bill.splits?.length
+    ? bill.splits
+    : bill.participants.map((participant) => ({
+        participant,
+        amount: bill.splitAmount,
+        settled: false,
+      }));
+  const createdLabel = bill.createdAt ? formatters.formatDate(bill.createdAt) : "";
+
+  return (
+    <main className="mx-auto max-w-xl space-y-6 p-4 py-10">
+      <header className="bento-card space-y-3 rounded-3xl bg-primary/10 p-6">
+        <div className="flex items-center justify-between gap-2 text-xs font-bold uppercase tracking-wider text-primary">
+          <span className="inline-flex items-center gap-1.5">
+            <ReceiptText className="size-4" aria-hidden="true" />
+            Shared bill
+          </span>
+          <span className="rounded-full bg-background/80 px-2.5 py-0.5">{currency}</span>
+        </div>
+        <h1 className="text-3xl font-black">{bill.title}</h1>
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <AmountText className="text-2xl font-black">
+            {formatCurrency(bill.totalAmount, currency)}
+          </AmountText>
+          <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+            {bill.group && <span className="font-semibold">{bill.group}</span>}
+            {bill.group && createdLabel && <span aria-hidden="true">·</span>}
+            {createdLabel && <span>{createdLabel}</span>}
+          </div>
+        </div>
+      </header>
+
+      <section className="bento-card rounded-3xl border bg-card p-6">
+        <h2 className="text-lg font-bold">Paid by {bill.paidBy ?? "Unknown"}</h2>
+        <ul className="mt-4 space-y-3">
+          {splits.map((split) => (
+            <li
+              key={split.participant}
+              className="flex items-center justify-between gap-3 rounded-xl bg-muted p-3"
+            >
+              <span className="font-semibold">{split.participant}</span>
+              <span className="flex items-center gap-2">
+                <AmountText>{formatCurrency(split.amount, currency)}</AmountText>
+                <span className="inline-flex items-center gap-1 text-xs font-bold">
+                  {split.settled ? (
+                    <>
+                      <CheckCircle2 className="size-3.5 text-primary" aria-hidden="true" />
+                      Settled
+                    </>
+                  ) : (
+                    <>
+                      <Circle className="size-3.5 text-muted-foreground" aria-hidden="true" />
+                      Unsettled
+                    </>
+                  )}
+                </span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <p className="text-center text-sm text-muted-foreground">
+        Read-only summary · shared securely with Splitly
+      </p>
+    </main>
+  );
+}

@@ -2,7 +2,6 @@ import { describe, it, expect, vi } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
-import { createRequire } from "node:module";
 import { pathToFileURL } from "node:url";
 import { type Model } from "mongoose";
 import { billSchema, BillModel, type BillDocument } from "../../src/models/bill.js";
@@ -15,7 +14,7 @@ import {
   MongooseBillRepository,
   InMemoryBillRepository,
 } from "../../src/repositories/bill-repository.js";
-import { BILL_CATEGORIES, DEFAULT_CURRENCY, type BillLineItem } from "@bill-splitter/core";
+import { BILL_CATEGORIES, type BillCategory, type BillLineItem } from "@bill-splitter/core";
 
 const VALID_ID = "507f1f77bcf86cd799439011";
 const VALID_ID_2 = "507f1f77bcf86cd799439012";
@@ -771,7 +770,7 @@ function ensureApiBuild(pairs: ReadonlyArray<readonly [string, string]>): string
 describe("ST-005 — Node 24 ESM compatibility and additive category/items persistence", () => {
   describe("1. Node 24 ESM smoke for built bill model and repository", () => {
     it(
-      "loads built dist/models/bill.js under native Node ESM without runtime named Mongoose imports",
+      "loads built dist/models/bill.js and dist/repositories/bill-repository.js under native Node ESM without runtime named Mongoose imports",
       { timeout: 15000 },
       () => {
         const apiRoot = ensureApiBuild([
@@ -793,9 +792,13 @@ describe("ST-005 — Node 24 ESM compatibility and additive category/items persi
         expect(repoSource).toMatch(/import\s+mongoose\s+from\s+["']mongoose["']/);
 
         const script = [
-          `import(${JSON.stringify(pathToFileURL(distBillModelPath).href)})`,
-          `  .then((m) => {`,
-          `    if (!m.BillModel || !m.billSchema) process.exit(2);`,
+          `Promise.all([`,
+          `  import(${JSON.stringify(pathToFileURL(distBillModelPath).href)}),`,
+          `  import(${JSON.stringify(pathToFileURL(distBillRepoPath).href)}),`,
+          `])`,
+          `  .then(([modelMod, repoMod]) => {`,
+          `    if (!modelMod.BillModel || !modelMod.billSchema) process.exit(2);`,
+          `    if (!repoMod.MongooseBillRepository || !repoMod.InMemoryBillRepository || typeof repoMod.toBill !== "function" || typeof repoMod.toPublicBillSummary !== "function") process.exit(3);`,
           `    console.log("OK");`,
           `  })`,
           `  .catch((err) => { console.error(err); process.exit(1); });`,
@@ -822,14 +825,16 @@ describe("ST-005 — Node 24 ESM compatibility and additive category/items persi
       const shareTokenPath = billSchema.path("shareToken");
       expect(shareTokenPath.options.index).toBeFalsy();
 
-      const validOmitted = new BillModel({
+      const omittedDoc = new BillModel({
         userId: "user-1",
         title: "Legacy Shape",
         totalAmount: 20,
         participants: ["Alice"],
         splitAmount: 20,
-      }).validateSync();
-      expect(validOmitted).toBeUndefined();
+      });
+      expect(omittedDoc.category).toBeUndefined();
+      expect(omittedDoc.items).toBeUndefined();
+      expect(omittedDoc.validateSync()).toBeUndefined();
 
       const validAdditive = new BillModel({
         userId: "user-1",
@@ -851,6 +856,39 @@ describe("ST-005 — Node 24 ESM compatibility and additive category/items persi
         category: "groceries",
       }).validateSync();
       expect(invalidCategory).toBeDefined();
+
+      const negativeItemAmount = new BillModel({
+        userId: "user-1",
+        title: "Bad Amount",
+        totalAmount: 30,
+        participants: ["Alice"],
+        splitAmount: 30,
+        items: [{ id: "item-1", name: "Coffee", amount: -5, participants: ["Alice"] }],
+      }).validateSync();
+      expect(negativeItemAmount).toBeDefined();
+      expect(negativeItemAmount?.errors["items.0.amount"]).toBeDefined();
+
+      const blankItemName = new BillModel({
+        userId: "user-1",
+        title: "Blank Name",
+        totalAmount: 30,
+        participants: ["Alice"],
+        splitAmount: 30,
+        items: [{ id: "item-1", name: "   ", amount: 5, participants: ["Alice"] }],
+      }).validateSync();
+      expect(blankItemName).toBeDefined();
+      expect(blankItemName?.errors["items.0.name"]).toBeDefined();
+
+      const missingItemName = new BillModel({
+        userId: "user-1",
+        title: "Missing Name",
+        totalAmount: 30,
+        participants: ["Alice"],
+        splitAmount: 30,
+        items: [{ id: "item-1", amount: 5, participants: ["Alice"] }] as unknown as BillLineItem[],
+      }).validateSync();
+      expect(missingItemName).toBeDefined();
+      expect(missingItemName?.errors["items.0.name"]).toBeDefined();
     });
   });
 
@@ -1008,6 +1046,131 @@ describe("ST-005 — Node 24 ESM compatibility and additive category/items persi
       expect("userId" in (shared ?? {})).toBe(false);
       expect("shareToken" in (shared ?? {})).toBe(false);
     });
+
+    it("throws RepositoryValidationError on invalid category during create and updateOwned", async () => {
+      const existingDoc = {
+        _id: VALID_ID,
+        userId: "user-1",
+        title: "Lunch",
+        totalAmount: 30,
+        participants: ["Alice", "Bob"],
+        splitAmount: 15,
+        currency: "USD",
+        paidBy: "Alice",
+        splitMode: "equal" as const,
+        splits: [
+          { participant: "Alice", amount: 15, settled: false },
+          { participant: "Bob", amount: 15, settled: false },
+        ],
+        group: null,
+        shareToken: null,
+        category: "dining" as const,
+        createdAt: new Date("2026-12-05T00:00:00.000Z"),
+        updatedAt: new Date("2026-12-05T00:00:00.000Z"),
+        save: vi.fn().mockResolvedValue(undefined),
+      };
+      const createMock = vi.fn();
+      const mockModel = {
+        create: createMock,
+        findOne: vi.fn().mockResolvedValue(existingDoc),
+      } as unknown as Model<BillDocument>;
+
+      const repo = new MongooseBillRepository(mockModel);
+
+      await expect(
+        repo.create("user-1", {
+          title: "Invalid",
+          totalAmount: 20,
+          currency: "USD",
+          participants: ["Alice"],
+          paidBy: "Alice",
+          splitMode: "equal",
+          group: null,
+          category: "groceries" as unknown as BillCategory,
+        }),
+      ).rejects.toThrow(RepositoryValidationError);
+      expect(createMock).not.toHaveBeenCalled();
+
+      await expect(
+        repo.updateOwned(VALID_ID, "user-1", {
+          category: "groceries" as unknown as BillCategory,
+        }),
+      ).rejects.toThrow(RepositoryValidationError);
+      expect(existingDoc.save).not.toHaveBeenCalled();
+    });
+
+    it("hydrates and preserves category and defensive copies of items in findOwnedById, toggleSettle, and setShareToken", async () => {
+      const docItems: BillLineItem[] = [
+        { id: "i1", name: "Ramen", amount: 40, participants: ["Alice", "Bob"] },
+      ];
+      const billDoc = {
+        _id: VALID_ID,
+        userId: "user-1",
+        title: "Ramen Dinner",
+        totalAmount: 40,
+        participants: ["Alice", "Bob"],
+        splitAmount: 20,
+        currency: "USD",
+        paidBy: "Alice",
+        splitMode: "equal" as const,
+        splits: [
+          { participant: "Alice", amount: 20, settled: false },
+          { participant: "Bob", amount: 20, settled: false },
+        ],
+        group: null,
+        shareToken: null,
+        category: "dining" as const,
+        items: docItems,
+        createdAt: new Date("2026-12-05T00:00:00.000Z"),
+        updatedAt: new Date("2026-12-05T00:00:00.000Z"),
+        save: vi.fn().mockResolvedValue(undefined),
+      };
+      const findOneMock = vi
+        .fn()
+        .mockReturnValueOnce({ lean: vi.fn().mockResolvedValue(billDoc) })
+        .mockResolvedValueOnce(billDoc)
+        .mockResolvedValueOnce(billDoc);
+      const mockModel = {
+        findOne: findOneMock,
+      } as unknown as Model<BillDocument>;
+
+      const repo = new MongooseBillRepository(mockModel);
+
+      const found = await repo.findOwnedById(VALID_ID, "user-1");
+      expect(found?.category).toBe("dining");
+      expect(found?.items).toEqual([
+        { id: "i1", name: "Ramen", amount: 40, participants: ["Alice", "Bob"] },
+      ]);
+      found!.items![0].name = "MutatedRead";
+      found!.items![0].participants.push("Eve");
+      expect(billDoc.items[0].name).toBe("Ramen");
+      expect(billDoc.items[0].participants).toEqual(["Alice", "Bob"]);
+
+      const settled = await repo.toggleSettle(VALID_ID, "user-1", {
+        participant: "Bob",
+        settled: true,
+      });
+      expect(billDoc.save).toHaveBeenCalledTimes(1);
+      expect(settled?.category).toBe("dining");
+      expect(settled?.items).toEqual([
+        { id: "i1", name: "Ramen", amount: 40, participants: ["Alice", "Bob"] },
+      ]);
+      settled!.items![0].name = "MutatedSettled";
+      settled!.items![0].participants.push("Mallory");
+      expect(billDoc.items[0].name).toBe("Ramen");
+      expect(billDoc.items[0].participants).toEqual(["Alice", "Bob"]);
+
+      const shared = await repo.setShareToken(VALID_ID, "user-1", { enabled: true });
+      expect(billDoc.save).toHaveBeenCalledTimes(2);
+      expect(shared?.category).toBe("dining");
+      expect(shared?.items).toEqual([
+        { id: "i1", name: "Ramen", amount: 40, participants: ["Alice", "Bob"] },
+      ]);
+      shared!.items![0].name = "MutatedShared";
+      shared!.items![0].participants.push("Intruder");
+      expect(billDoc.items[0].name).toBe("Ramen");
+      expect(billDoc.items[0].participants).toEqual(["Alice", "Bob"]);
+    });
   });
 
   describe("5. InMemoryBillRepository additive category and items parity", () => {
@@ -1052,15 +1215,26 @@ describe("ST-005 — Node 24 ESM compatibility and additive category/items persi
         { id: "i1", name: "Sushi", amount: 40, participants: ["Alice", "Bob"] },
       ]);
 
-      // Settle & share preserve category/items
+      // Settle & share preserve category/items and return defensive copies
       const settled = await repo.toggleSettle(created.id, "user-1", {
         participant: "Bob",
         settled: true,
       });
       expect(settled?.category).toBe("stays");
-      expect(settled?.items).toHaveLength(1);
+      expect(settled?.items).toEqual([
+        { id: "i1", name: "Sushi", amount: 40, participants: ["Alice", "Bob"] },
+      ]);
+      settled!.items![0].name = "MutatedSettled";
+      settled!.items![0].participants.push("Mallory");
 
       const shared = await repo.setShareToken(created.id, "user-1", { enabled: true });
+      expect(shared?.category).toBe("stays");
+      expect(shared?.items).toEqual([
+        { id: "i1", name: "Sushi", amount: 40, participants: ["Alice", "Bob"] },
+      ]);
+      shared!.items![0].name = "MutatedShared";
+      shared!.items![0].participants.push("Intruder");
+
       const publicSummary = await repo.findByShareToken(shared!.shareToken!);
       expect(publicSummary?.category).toBe("stays");
       expect(publicSummary?.items).toEqual([
@@ -1068,6 +1242,32 @@ describe("ST-005 — Node 24 ESM compatibility and additive category/items persi
       ]);
       expect("userId" in (publicSummary ?? {})).toBe(false);
       expect("shareToken" in (publicSummary ?? {})).toBe(false);
+
+      // Invalid category throws RepositoryValidationError on create and updateOwned
+      await expect(
+        repo.create("user-1", {
+          title: "Invalid Category",
+          totalAmount: 25,
+          currency: "USD",
+          participants: ["Alice"],
+          paidBy: "Alice",
+          splitMode: "equal",
+          group: null,
+          category: "groceries" as unknown as BillCategory,
+        }),
+      ).rejects.toThrow(RepositoryValidationError);
+
+      await expect(
+        repo.updateOwned(created.id, "user-1", {
+          category: "groceries" as unknown as BillCategory,
+        }),
+      ).rejects.toThrow(RepositoryValidationError);
+
+      const unchanged = await repo.findOwnedById(created.id, "user-1");
+      expect(unchanged?.category).toBe("stays");
+      expect(unchanged?.items).toEqual([
+        { id: "i1", name: "Sushi", amount: 40, participants: ["Alice", "Bob"] },
+      ]);
 
       // Seed legacy with optional category/items
       const seedItems: BillLineItem[] = [

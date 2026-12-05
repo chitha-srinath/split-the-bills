@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 420" role="img" aria-labelledby="title desc">
+  <title id="title">Receipt preview</title>
+  <desc id="desc">A warm paper receipt with item lines and a total</desc>
+  <rect width="320" height="420" rx="32" fill="#fcf9f3"/>
+  <path d="M48 36h224v348l-16-10-16 10-16-10-16 10-16-10-16 10-16-10-16 10-16-10-16 10-16-10-16 10V36Z" fill="#fff" stroke="#d8c8b9" stroke-width="4"/>
+  <circle cx="160" cy="84" r="22" fill="#9b2f00"/>
+  <path d="M151 84h18M160 75v18" stroke="#fff" stroke-width="4" stroke-linecap="round"/>
+  <g stroke="#7c6f65" stroke-width="5" stroke-linecap="round">
+    <path d="M86 132h148"/><path d="M86 170h96"/><path d="M210 170h24"/>
+    <path d="M86 204h112"/><path d="M210 204h24"/><path d="M86 238h88"/>
+    <path d="M210 238h24"/><path d="M86 284h148"/>
+  </g>
+  <path d="M86 326h74" stroke="#9b2f00" stroke-width="8" stroke-linecap="round"/>
+  <path d="M202 326h32" stroke="#9b2f00" stroke-width="8" stroke-linecap="round"/>
+</svg>
