@@ -604,9 +604,7 @@ export class InMemoryBillRepository implements BillRepository {
     if (!this.isValidId(id)) return null;
     const record = this.storage.get(id);
     if (!record || record.userId !== userId) return null;
-    const view = this.cloneBill(toBill(record as unknown as BillDocument & { _id: unknown }));
-    this.views.set(id, view);
-    return view;
+    return this.cloneBill(toBill(record as unknown as BillDocument & { _id: unknown }));
   }
 
   async create(userId: string, input: CreateBillInput): Promise<Bill> {
@@ -647,7 +645,9 @@ export class InMemoryBillRepository implements BillRepository {
       updatedAt: now,
     };
     this.storage.set(id, record);
-    return this.cloneBill(toBill(record as unknown as BillDocument & { _id: unknown }));
+    const view = this.cloneBill(toBill(record as unknown as BillDocument & { _id: unknown }));
+    this.views.set(id, view);
+    return view;
   }
 
   async updateOwned(id: string, userId: string, input: UpdateBillInput): Promise<Bill | null> {
