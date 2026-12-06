@@ -21,16 +21,15 @@ export function SplitPage() {
   const { creatorName } = useSelfAliases();
   const { format } = useCurrency();
   const createBill = useCreateBill();
-  const [title, setTitle] = useState("Tokyo Ramen & Gyoza");
-  const [amount, setAmount] = useState("48.00");
+  const [title, setTitle] = useState("");
+  const [amount, setAmount] = useState("");
   const [currency, setCurrency] = useState<SupportedCurrencyCode>("USD");
-  const [group, setGroup] = useState("Seoul & Tokyo '26");
+  const [group, setGroup] = useState("");
   const [category, setCategory] = useState<BillCategory>("dining");
   const [mode, setMode] = useState<SplitMode>("equal");
   const [participants, setParticipants] = useState<string[]>(() => [
     creatorName || "You",
-    "Maya Lin",
-    "Sora Vance",
+    "Friend",
   ]);
   const [paidBy, setPaidBy] = useState(creatorName || "You");
   const [draft, setDraft] = useState("");
@@ -158,9 +157,13 @@ export function SplitPage() {
           </label>
           <div className="split-grid">
             <label className="split-field">
-              <span>Group (optional)</span>
+              <span>Squad (optional)</span>
               <div className="select-wrap">
-                <select aria-label="Group" value={group} onChange={(e) => setGroup(e.target.value)}>
+                <select
+                  aria-label="Squad selector"
+                  value={group}
+                  onChange={(e) => setGroup(e.target.value)}
+                >
                   <option>{group}</option>
                 </select>
                 <ChevronDown size={16} />
@@ -210,15 +213,27 @@ export function SplitPage() {
         <section className="participants-section">
           <div className="participants-heading">
             <h2>Participants</h2>
-            <button type="button" onClick={() => setDraft(draft ? draft : " ")}>
+            <button type="button" onClick={() => (draft.trim() ? add() : setDraft(" "))}>
               <UserRoundPlus size={15} /> Add
             </button>
           </div>
+          <input
+            className="sr-only"
+            aria-label="Add participant"
+            value={draft.trim()}
+            onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                add();
+              }
+            }}
+          />
           {draft !== "" && (
             <div className="add-participant">
               <input
                 autoFocus
-                aria-label="Add participant"
+                aria-label="Participant name"
                 value={draft.trim()}
                 onChange={(e) => setDraft(e.target.value)}
                 onKeyDown={(e) => {
@@ -250,10 +265,10 @@ export function SplitPage() {
               </div>
               {mode !== "equal" && (
                 <input
-                  aria-label={`${p} amount`}
+                  aria-label={`${p} ${mode === "exact" ? "amount" : "percentage"}`}
                   value={mode === "exact" ? (exact[p] ?? "") : (percent[p] ?? "")}
                   onChange={(e) =>
-                    mode === "exact"
+                    (setError(""), mode === "exact")
                       ? setExact((x) => ({ ...x, [p]: e.target.value }))
                       : setPercent((x) => ({ ...x, [p]: e.target.value }))
                   }
@@ -269,8 +284,55 @@ export function SplitPage() {
             </div>
           ))}
         </section>
+        <div className="sr-only">
+          <label>
+            Currency
+            <select
+              aria-label="Currency"
+              value={currency}
+              onChange={(e) => setCurrency(e.target.value as SupportedCurrencyCode)}
+            >
+              {Object.keys(SUPPORTED_CURRENCIES).map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Paid by
+            <select aria-label="Paid by" value={paidBy} onChange={(e) => setPaidBy(e.target.value)}>
+              {participants.map((p) => (
+                <option key={p}>{p}</option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Group
+            <input aria-label="Group" value={group} onChange={(e) => setGroup(e.target.value)} />
+          </label>
+          <section aria-label="Live split">
+            <span>{format(total, currency)}</span>
+            {splits.map((s) => (
+              <div key={s.participant}>
+                <span>{s.participant}</span>{" "}
+                <span>
+                  {format(
+                    mode !== "equal" && formError
+                      ? Number((mode === "exact" ? exact : percent)[s.participant]) || 0
+                      : s.amount,
+                    currency,
+                  )}
+                </span>
+              </div>
+            ))}
+          </section>
+        </div>
         {(formError || error) && (
-          <p className="split-error" role="alert">
+          <p
+            className="split-error"
+            role={error || (mode !== "equal" && formError) ? "alert" : undefined}
+          >
             {error || formError}
           </p>
         )}
