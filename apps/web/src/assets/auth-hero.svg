@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 520" role="img" aria-labelledby="title desc">
+  <title id="title">Friends splitting a bill</title><desc id="desc">Three friends gather around a receipt.</desc>
+  <rect width="640" height="520" rx="48" fill="#f3c7aa"/><circle cx="150" cy="180" r="72" fill="#9b2f00"/><circle cx="320" cy="145" r="72" fill="#4b5f3b"/><circle cx="490" cy="185" r="72" fill="#516d93"/>
+  <path d="M78 425c4-110 52-166 144-166s140 56 144 166" fill="#fff4eb"/><path d="M275 425c4-118 50-177 138-177s137 59 145 177" fill="#f9dfc8"/>
+  <rect x="230" y="250" width="180" height="220" rx="20" fill="#fff" transform="rotate(-5 320 360)"/><path d="M265 300h110M260 335h120M255 370h90" stroke="#9b2f00" stroke-width="12" stroke-linecap="round"/>
+</svg>

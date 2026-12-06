@@ -1,5 +1,28 @@
 import { z } from "zod";
-import { DEFAULT_CURRENCY, SPLIT_MODES } from "./constants.js";
+import { BILL_CATEGORIES, DEFAULT_CURRENCY, SPLIT_MODES } from "./constants.js";
+
+export const billCategorySchema = z.enum(BILL_CATEGORIES);
+export type BillCategoryInput = z.infer<typeof billCategorySchema>;
+
+export const billLineItemSchema = z.object({
+  id: z.string().trim().min(1, "Item id is required"),
+  name: z.string().trim().min(1, "Item name is required"),
+  amount: z.number().finite().nonnegative(),
+  participants: z.array(z.string().trim().min(1)).min(1),
+});
+export type BillLineItemInput = z.infer<typeof billLineItemSchema>;
+
+export const updateProfileSchema = z.object({
+  handle: z
+    .string()
+    .trim()
+    .regex(/^@?[A-Za-z0-9_]{2,30}$/)
+    .nullable()
+    .optional(),
+  defaultCurrency: z.enum(["USD", "EUR", "GBP", "INR", "JPY", "CAD", "AUD", "KRW"]).optional(),
+  autoSplitTaxTip: z.boolean().optional(),
+});
+export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;
 
 /** Zod schema for supported split modes */
 export const splitModeSchema = z.enum(SPLIT_MODES);
@@ -51,6 +74,8 @@ export const createBillSchema = z
       .optional()
       .transform((v) => (v && v.length > 0 ? v : null)),
     splits: z.array(billSplitInputSchema).optional(),
+    category: billCategorySchema.optional(),
+    items: z.array(billLineItemSchema).optional(),
   })
   .superRefine((data, ctx) => {
     // 1. Unique participants check
@@ -222,6 +247,8 @@ export const updateBillSchema = z
       .optional()
       .transform((v) => (v && v.length > 0 ? v : null)),
     splits: z.array(billSplitInputSchema).optional(),
+    category: billCategorySchema.optional(),
+    items: z.array(billLineItemSchema).optional(),
   })
   .superRefine((data, ctx) => {
     if (data.participants) {
@@ -299,17 +326,19 @@ export type UpdateBillInput = z.infer<typeof updateBillSchema>;
 /** Zod schema for settling a participant's share */
 export const settleBillSchema = z.object({
   participant: z.string().trim().min(1, "Participant name is required"),
-  settled: z.boolean(),
+  settled: z.boolean().default(true),
 });
 
 /** Inferred type for settling a bill */
 export type SettleBillInput = z.infer<typeof settleBillSchema>;
 
 /** Zod schema for sharing a bill */
-export const shareBillSchema = z.object({
-  enabled: z.boolean(),
-  rotate: z.boolean().optional(),
-});
+export const shareBillSchema = z
+  .object({
+    enabled: z.boolean().default(true),
+    rotate: z.boolean().optional(),
+  })
+  .strict();
 
 /** Inferred type for sharing a bill */
 export type ShareBillInput = z.infer<typeof shareBillSchema>;

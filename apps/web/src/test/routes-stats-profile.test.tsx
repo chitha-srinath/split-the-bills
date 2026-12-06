@@ -1,0 +1,835 @@
+// @vitest-environment jsdom
+import fs from "node:fs";
+import path from "node:path";
+import type { ReactNode } from "react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  computeSpendAnalytics,
+  formatCurrency,
+  resolveSelfAliases,
+  SUPPORTED_CURRENCIES,
+  type Bill,
+  type ProfileResponse,
+  type PublicBillSummary,
+  type UpdateProfileInput,
+} from "@bill-splitter/core";
+
+const { mockUseSession, mockSignOut, mockNavigate, mockUseParams, registeredRoutePaths } =
+  vi.hoisted(() => {
+    const registeredRoutePaths: string[] = [];
+    return {
+      mockUseSession: vi.fn(),
+      mockSignOut: vi.fn().mockResolvedValue({}),
+      mockNavigate: vi.fn(),
+      mockUseParams: vi.fn<() => Record<string, string | undefined>>(() => ({})),
+      registeredRoutePaths,
+    };
+  });
+
+vi.mock("../lib/auth-client", () => ({
+  authClient: {
+    useSession: () => mockUseSession(),
+    signOut: () => mockSignOut(),
+  },
+  useAuthSetupPending: () => false,
+}));
+
+vi.mock("@tanstack/react-router", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@tanstack/react-router")>();
+  return {
+    ...actual,
+    createFileRoute: (routePath: string) => {
+      registeredRoutePaths.push(routePath);
+      return <TConfig,>(routeConfig: TConfig): TConfig => routeConfig;
+    },
+    useParams: () => mockUseParams(),
+    useNavigate: () => mockNavigate,
+    Link: ({
+      children,
+      to,
+      ...props
+    }: React.AnchorHTMLAttributes<HTMLAnchorElement> & {
+      to?: string;
+      children?: ReactNode;
+    }) => (
+      <a href={to ?? "#"} {...props}>
+        {children}
+      </a>
+    ),
+  };
+});
+
+import { ProfilePage, profileInitials, shareTargetForProfile } from "../routes/profile";
+import { SharedBillPage } from "../routes/shared.$token";
+import { StatsPage, analyticsRangeLabel, buildCategoryTotals } from "../routes/stats";
+import { useThemeStore } from "../stores/theme-store";
+
+const FIXED_NOW = new Date("2026-12-05T12:00:00.000Z");
+const CURRENCY_STORAGE_KEY = "splitly_currency";
+const THEME_STORAGE_KEY = "splitly-theme";
+const LEGACY_THEME_KEY = "bill-splitter-theme";
+
+const MOCK_PROFILE = {
+  userId: "user-1",
+  handle: "@maya",
+  defaultCurrency: "EUR",
+  autoSplitTaxTip: true,
+  updatedAt: "2026-12-01T10:00:00.000Z",
+  name: "Maya Chen",
+  email: "maya@example.com",
+} satisfies ProfileResponse;
+
+const NULLABLE_IDENTITY_PROFILE = {
+  ...MOCK_PROFILE,
+  name: null,
+  email: null,
+  handle: "@maya",
+} satisfies ProfileResponse;
+
+const MOCK_BILLS: Bill[] = [
+  {
+    id: "bill-1",
+    title: "Sushi Dinner",
+    totalAmount: 100,
+    currency: "USD",
+    paidBy: "You",
+    participants: ["You", "Alex"],
+    splitAmount: 50,
+    splitMode: "equal",
+    splits: [
+      { participant: "You", amount: 50, settled: true },
+      { participant: "Alex", amount: 50, settled: false },
+    ],
+    category: "dining",
+    createdAt: "2026-12-02T10:00:00.000Z",
+  },
+  {
+    id: "bill-2",
+    title: "Eurostar Train",
+    totalAmount: 92,
+    currency: "EUR",
+    paidBy: "Alex",
+    participants: ["Alex", "@maya"],
+    splitAmount: 46,
+    splitMode: "equal",
+    splits: [
+      { participant: "Alex", amount: 46, settled: false },
+      { participant: "@maya", amount: 46, settled: false },
+    ],
+    category: "transit",
+    createdAt: "2026-12-03T10:00:00.000Z",
+  },
+  {
+    id: "bill-3",
+    title: "Cabin Stay",
+    totalAmount: 200,
+    currency: "USD",
+    paidBy: "Maya Chen",
+    participants: ["Maya Chen", "Sam"],
+    splitAmount: 100,
+    splitMode: "equal",
+    splits: [
+      { participant: "Maya Chen", amount: 100, settled: true },
+      { participant: "Sam", amount: 100, settled: false },
+    ],
+    category: "stays",
+    createdAt: "2026-12-04T10:00:00.000Z",
+  },
+  {
+    id: "bill-4",
+    title: "Tokyo Ramen",
+    totalAmount: 15000,
+    currency: "JPY",
+    paidBy: "Alex",
+    participants: ["Alex", "You"],
+    splitAmount: 7500,
+    splitMode: "equal",
+    splits: [
+      { participant: "Alex", amount: 7500, settled: false },
+      { participant: "You", amount: 7500, settled: false },
+    ],
+    category: "meal",
+    createdAt: "2026-10-15T10:00:00.000Z",
+  },
+  {
+    id: "bill-5",
+    title: "London Museum",
+    totalAmount: 79,
+    currency: "GBP",
+    paidBy: "Sam",
+    participants: ["Sam", "You"],
+    splitAmount: 39.5,
+    splitMode: "equal",
+    splits: [
+      { participant: "Sam", amount: 39.5, settled: true },
+      { participant: "You", amount: 39.5, settled: false },
+    ],
+    category: "other",
+    createdAt: "2026-07-01T10:00:00.000Z",
+  },
+];
+
+const MOCK_PUBLIC_BILL = {
+  id: "bill-pub-1",
+  title: "Kyoto Ryokan",
+  totalAmount: 24000,
+  currency: "JPY",
+  paidBy: "Kenji",
+  splitMode: "equal",
+  splits: [
+    { participant: "Kenji", amount: 12000, settled: true },
+    { participant: "Maya", amount: 12000, settled: false },
+  ],
+  participants: ["Kenji", "Maya"],
+  splitAmount: 12000,
+  group: "Japan Autumn",
+  createdAt: "2026-12-01T00:00:00.000Z",
+} satisfies PublicBillSummary;
+
+function createJsonResponse(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json" },
+  });
+}
+
+function createTestQueryClient(): QueryClient {
+  return new QueryClient({
+    defaultOptions: {
+      queries: {
+        retry: false,
+      },
+    },
+  });
+}
+
+function renderWithQueryClient(ui: ReactNode, client = createTestQueryClient()) {
+  const result = render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>);
+  return {
+    ...result,
+    client,
+  };
+}
+
+function createDeferred<T>() {
+  let resolve!: (value: T) => void;
+  let reject!: (reason?: unknown) => void;
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
+}
+
+function source(name: string): string {
+  return fs.readFileSync(path.resolve(import.meta.dirname, `../routes/${name}`), "utf8");
+}
+
+function getRequestUrl(input: RequestInfo | URL): string {
+  if (typeof input === "string") return input;
+  if (input instanceof URL) return input.toString();
+  return input.url;
+}
+
+describe("ST-012 Stitch analytics, profile, and public-share routes", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    useThemeStore.setState({ theme: "light" });
+    mockSignOut.mockReset().mockResolvedValue({});
+    mockNavigate.mockReset();
+    mockUseParams.mockReset().mockReturnValue({});
+    mockUseSession.mockReset().mockReturnValue({
+      data: {
+        user: {
+          id: "user-1",
+          name: "Maya Chen",
+          email: "maya@example.com",
+        },
+      },
+      isPending: false,
+    });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    cleanup();
+    vi.restoreAllMocks();
+    localStorage.clear();
+  });
+
+  it("1. renders default month analytics matching computeSpendAnalytics with cross-currency bills", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(FIXED_NOW);
+
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = getRequestUrl(input);
+      if (url.endsWith("/api/bills")) {
+        return createJsonResponse({ bills: MOCK_BILLS });
+      }
+      if (url.endsWith("/api/profile")) {
+        return createJsonResponse(MOCK_PROFILE);
+      }
+      return createJsonResponse({ error: "Unexpected route" }, 404);
+    });
+
+    const aliases = resolveSelfAliases({
+      userName: "Maya Chen",
+      handle: MOCK_PROFILE.handle,
+    });
+    const expected = computeSpendAnalytics(MOCK_BILLS, "month", aliases, "USD", FIXED_NOW);
+
+    renderWithQueryClient(<StatsPage />);
+
+    await waitFor(() => {
+      const summarySection = screen.getByLabelText("Spend summary");
+      expect(
+        within(summarySection).getByText(formatCurrency(expected.yourShare, "USD")),
+      ).toBeInTheDocument();
+    });
+
+    const monthBtn = screen.getByRole("button", { name: "This month" });
+    const quarterBtn = screen.getByRole("button", { name: "3 months" });
+    const allBtn = screen.getByRole("button", { name: "All time" });
+    expect(monthBtn).toHaveAttribute("aria-pressed", "true");
+    expect(quarterBtn).toHaveAttribute("aria-pressed", "false");
+    expect(allBtn).toHaveAttribute("aria-pressed", "false");
+
+    const summarySection = screen.getByLabelText("Spend summary");
+    expect(within(summarySection).getByText("Total split")).toBeInTheDocument();
+    expect(
+      within(summarySection).getByText(formatCurrency(expected.totalSplit, "USD")),
+    ).toBeInTheDocument();
+    expect(within(summarySection).getByText("Your share")).toBeInTheDocument();
+    expect(
+      within(summarySection).getByText(formatCurrency(expected.yourShare, "USD")),
+    ).toBeInTheDocument();
+    expect(within(summarySection).getByText(String(expected.billCount))).toBeInTheDocument();
+    expect(within(summarySection).getByText(String(expected.currencyCount))).toBeInTheDocument();
+    expect(screen.getAllByText(/Dining:/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Transit:/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Stays\/Other:/i).length).toBeGreaterThan(0);
+    expect(screen.getByText(/Alex · 2 bills/i)).toBeInTheDocument();
+  });
+
+  it("2. switches between This month, 3 months, and All time and updates active pills and totals", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(FIXED_NOW);
+
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = getRequestUrl(input);
+      if (url.endsWith("/api/bills")) {
+        return createJsonResponse({ bills: MOCK_BILLS });
+      }
+      if (url.endsWith("/api/profile")) {
+        return createJsonResponse(MOCK_PROFILE);
+      }
+      return createJsonResponse({ error: "Unexpected route" }, 404);
+    });
+
+    const aliases = resolveSelfAliases({
+      userName: "Maya Chen",
+      handle: MOCK_PROFILE.handle,
+    });
+    const monthExpected = computeSpendAnalytics(MOCK_BILLS, "month", aliases, "USD", FIXED_NOW);
+    const quarterExpected = computeSpendAnalytics(MOCK_BILLS, "quarter", aliases, "USD", FIXED_NOW);
+    const allExpected = computeSpendAnalytics(MOCK_BILLS, "all", aliases, "USD", FIXED_NOW);
+
+    renderWithQueryClient(<StatsPage />);
+
+    await waitFor(() => {
+      const summarySection = screen.getByLabelText("Spend summary");
+      expect(
+        within(summarySection).getByText(formatCurrency(monthExpected.yourShare, "USD")),
+      ).toBeInTheDocument();
+    });
+
+    const monthBtn = screen.getByRole("button", { name: "This month" });
+    const quarterBtn = screen.getByRole("button", { name: "3 months" });
+    const allBtn = screen.getByRole("button", { name: "All time" });
+    const summarySection = screen.getByLabelText("Spend summary");
+
+    fireEvent.click(quarterBtn);
+    expect(quarterBtn).toHaveAttribute("aria-pressed", "true");
+    expect(monthBtn).toHaveAttribute("aria-pressed", "false");
+    expect(
+      within(summarySection).getByText(formatCurrency(quarterExpected.totalSplit, "USD")),
+    ).toBeInTheDocument();
+    expect(
+      within(summarySection).getByText(formatCurrency(quarterExpected.yourShare, "USD")),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Alex · 3 bills/i)).toBeInTheDocument();
+
+    fireEvent.click(allBtn);
+    expect(allBtn).toHaveAttribute("aria-pressed", "true");
+    expect(quarterBtn).toHaveAttribute("aria-pressed", "false");
+    expect(
+      within(summarySection).getByText(formatCurrency(allExpected.totalSplit, "USD")),
+    ).toBeInTheDocument();
+    expect(
+      within(summarySection).getByText(formatCurrency(allExpected.yourShare, "USD")),
+    ).toBeInTheDocument();
+    expect(within(summarySection).getByText(String(allExpected.billCount))).toBeInTheDocument();
+    expect(within(summarySection).getByText(String(allExpected.currencyCount))).toBeInTheDocument();
+
+    fireEvent.click(monthBtn);
+    expect(monthBtn).toHaveAttribute("aria-pressed", "true");
+    expect(
+      within(summarySection).getByText(formatCurrency(monthExpected.totalSplit, "USD")),
+    ).toBeInTheDocument();
+  });
+
+  it("3. displays USD with 2 decimals and JPY/KRW with 0 decimals when switching display currency", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(FIXED_NOW);
+
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = getRequestUrl(input);
+      if (url.endsWith("/api/bills")) {
+        return createJsonResponse({ bills: MOCK_BILLS });
+      }
+      if (url.endsWith("/api/profile")) {
+        return createJsonResponse(MOCK_PROFILE);
+      }
+      return createJsonResponse({ error: "Unexpected route" }, 404);
+    });
+
+    const aliases = resolveSelfAliases({
+      userName: "Maya Chen",
+      handle: MOCK_PROFILE.handle,
+    });
+    const usdExpected = computeSpendAnalytics(MOCK_BILLS, "month", aliases, "USD", FIXED_NOW);
+    const jpyExpected = computeSpendAnalytics(MOCK_BILLS, "month", aliases, "JPY", FIXED_NOW);
+    const krwExpected = computeSpendAnalytics(MOCK_BILLS, "month", aliases, "KRW", FIXED_NOW);
+
+    renderWithQueryClient(<StatsPage />);
+
+    await waitFor(() => {
+      const summarySection = screen.getByLabelText("Spend summary");
+      expect(
+        within(summarySection).getByText(formatCurrency(usdExpected.yourShare, "USD")),
+      ).toBeInTheDocument();
+    });
+
+    const summarySection = screen.getByLabelText("Spend summary");
+    const usdTotal = formatCurrency(usdExpected.totalSplit, "USD");
+    expect(usdTotal).toMatch(/\.\d{2}$/);
+    expect(within(summarySection).getByText(usdTotal)).toBeInTheDocument();
+
+    const currencySelect = screen.getByLabelText(/display currency/i);
+
+    fireEvent.change(currencySelect, { target: { value: "JPY" } });
+    const jpyTotal = formatCurrency(jpyExpected.totalSplit, "JPY");
+    const jpyShare = formatCurrency(jpyExpected.yourShare, "JPY");
+    expect(jpyTotal).not.toContain(".");
+    expect(jpyShare).not.toContain(".");
+    expect(within(summarySection).getByText(jpyTotal)).toBeInTheDocument();
+    expect(within(summarySection).getByText(jpyShare)).toBeInTheDocument();
+
+    fireEvent.change(currencySelect, { target: { value: "KRW" } });
+    const krwTotal = formatCurrency(krwExpected.totalSplit, "KRW");
+    const krwShare = formatCurrency(krwExpected.yourShare, "KRW");
+    expect(krwTotal).not.toContain(".");
+    expect(krwShare).not.toContain(".");
+    expect(within(summarySection).getByText(krwTotal)).toBeInTheDocument();
+    expect(within(summarySection).getByText(krwShare)).toBeInTheDocument();
+  });
+
+  it("4. renders accessible loading, fetch-error, empty-bills, and unauthenticated states on /stats", async () => {
+    const billsDeferred = createDeferred<Response>();
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = getRequestUrl(input);
+      if (url.endsWith("/api/profile")) {
+        return createJsonResponse(MOCK_PROFILE);
+      }
+      return billsDeferred.promise;
+    });
+
+    const firstRender = renderWithQueryClient(<StatsPage />);
+    expect(screen.getByLabelText(/loading spend analytics/i)).toHaveAttribute("aria-busy", "true");
+    firstRender.unmount();
+
+    fetchSpy.mockImplementation(async (input) => {
+      const url = getRequestUrl(input);
+      if (url.endsWith("/api/profile")) {
+        return createJsonResponse(MOCK_PROFILE);
+      }
+      return createJsonResponse({ error: "Server exploded" }, 500);
+    });
+    const errorRender = renderWithQueryClient(<StatsPage />);
+    await waitFor(() => {
+      expect(screen.getByRole("alert")).toHaveTextContent(/couldn’t load|could not load/i);
+    });
+    errorRender.unmount();
+
+    fetchSpy.mockImplementation(async (input) => {
+      const url = getRequestUrl(input);
+      if (url.endsWith("/api/profile")) {
+        return createJsonResponse(MOCK_PROFILE);
+      }
+      return createJsonResponse({ bills: [] });
+    });
+    const emptyRender = renderWithQueryClient(<StatsPage />);
+    await waitFor(() => {
+      expect(screen.getByText(/no bills yet/i)).toBeInTheDocument();
+    });
+    emptyRender.unmount();
+
+    mockUseSession.mockReturnValue({ data: null, isPending: false });
+    renderWithQueryClient(<StatsPage />);
+    expect(screen.getByText(/sign in/i)).toBeInTheDocument();
+  });
+
+  it("5. loads ProfileResponse identity and enforces splitly_currency precedence rules", async () => {
+    mockUseSession.mockReturnValue({
+      data: {
+        user: {
+          id: "user-1",
+          name: "Session Alias Should Not Overwrite",
+          email: "session@example.com",
+        },
+      },
+      isPending: false,
+    });
+
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = getRequestUrl(input);
+      if (url.endsWith("/api/profile")) {
+        return createJsonResponse(MOCK_PROFILE);
+      }
+      return createJsonResponse({ error: "Not found" }, 404);
+    });
+
+    const firstRender = renderWithQueryClient(<ProfilePage />);
+    await waitFor(() => {
+      expect(screen.getByRole("heading", { name: "Maya Chen" })).toBeInTheDocument();
+    });
+    expect(screen.getByText("MC")).toBeInTheDocument();
+    expect(screen.getByText("maya@example.com")).toBeInTheDocument();
+    expect(screen.queryByText("Session Alias Should Not Overwrite")).not.toBeInTheDocument();
+    expect(localStorage.getItem(CURRENCY_STORAGE_KEY)).toBe("EUR");
+    firstRender.unmount();
+
+    localStorage.setItem(CURRENCY_STORAGE_KEY, "KRW");
+    const secondRender = renderWithQueryClient(<ProfilePage />);
+    await waitFor(() => {
+      expect(screen.getByRole("heading", { name: "Maya Chen" })).toBeInTheDocument();
+    });
+    expect(localStorage.getItem(CURRENCY_STORAGE_KEY)).toBe("KRW");
+    secondRender.unmount();
+
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(createJsonResponse(NULLABLE_IDENTITY_PROFILE));
+    renderWithQueryClient(<ProfilePage />);
+    await waitFor(() => {
+      expect(screen.getByRole("heading", { name: "@maya" })).toBeInTheDocument();
+    });
+    expect(screen.getByText("M")).toBeInTheDocument();
+    expect(screen.getByText("Email unavailable")).toBeInTheDocument();
+  });
+
+  it("6. normalizes handle on profile update, updates splitly_currency only on resolve, and surfaces errors", async () => {
+    const user = userEvent.setup();
+    const patchDeferred = createDeferred<Response>();
+    const patchPayloads: UpdateProfileInput[] = [];
+    let currentProfile: ProfileResponse = { ...MOCK_PROFILE, autoSplitTaxTip: false };
+
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      const url = getRequestUrl(input);
+      if (url.endsWith("/api/profile") && (!init?.method || init.method === "GET")) {
+        return createJsonResponse(currentProfile);
+      }
+      if (url.endsWith("/api/profile") && init?.method === "PATCH") {
+        const parsed = JSON.parse(String(init.body ?? "{}")) as UpdateProfileInput;
+        patchPayloads.push(parsed);
+        return patchDeferred.promise;
+      }
+      return createJsonResponse({ error: "Not found" }, 404);
+    });
+
+    renderWithQueryClient(<ProfilePage />);
+
+    const handleInput = await screen.findByLabelText(/handle/i);
+    const currencySelect = screen.getByLabelText(/currency/i);
+    const taxCheckbox = screen.getByLabelText(/tax/i);
+
+    const optionValues = Array.from(
+      within(currencySelect).getAllByRole("option"),
+      (option) => (option as HTMLOptionElement).value,
+    );
+    expect(optionValues).toEqual(Object.keys(SUPPORTED_CURRENCIES));
+    expect(localStorage.getItem(CURRENCY_STORAGE_KEY)).toBe("EUR");
+
+    await user.clear(handleInput);
+    await user.type(handleInput, "  new_handle  ");
+    await user.selectOptions(currencySelect, "JPY");
+    await user.click(taxCheckbox);
+
+    await user.click(screen.getByRole("button", { name: /save profile/i }));
+
+    await waitFor(() => {
+      expect(patchPayloads).toHaveLength(1);
+    });
+    expect(patchPayloads[0]).toEqual({
+      handle: "@new_handle",
+      defaultCurrency: "JPY",
+      autoSplitTaxTip: true,
+    });
+    expect(localStorage.getItem(CURRENCY_STORAGE_KEY)).toBe("EUR");
+
+    currentProfile = {
+      ...MOCK_PROFILE,
+      handle: "@new_handle",
+      defaultCurrency: "JPY",
+      autoSplitTaxTip: true,
+    };
+    patchDeferred.resolve(createJsonResponse(currentProfile));
+
+    await waitFor(() => {
+      expect(screen.getByRole("status")).toHaveTextContent(/profile saved/i);
+    });
+    expect(localStorage.getItem(CURRENCY_STORAGE_KEY)).toBe("JPY");
+
+    await user.clear(handleInput);
+    await user.type(handleInput, "bad handle!");
+    await user.click(screen.getByRole("button", { name: /save profile/i }));
+    expect(screen.getByRole("alert")).toHaveTextContent(/handle/i);
+    expect(patchPayloads).toHaveLength(1);
+    expect(localStorage.getItem(CURRENCY_STORAGE_KEY)).toBe("JPY");
+
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      const url = getRequestUrl(input);
+      if (url.endsWith("/api/profile") && init?.method === "PATCH") {
+        return createJsonResponse({ error: "Handle already taken" }, 409);
+      }
+      return createJsonResponse(currentProfile);
+    });
+
+    await user.clear(handleInput);
+    await user.type(handleInput, "taken_handle");
+    await user.selectOptions(currencySelect, "GBP");
+    await user.click(screen.getByRole("button", { name: /save profile/i }));
+
+    await waitFor(() => {
+      expect(screen.getByRole("alert")).toHaveTextContent("Handle already taken");
+    });
+    expect(localStorage.getItem(CURRENCY_STORAGE_KEY)).toBe("JPY");
+  });
+
+  it("7. toggles light/dark via splitly-theme without creating the legacy theme key", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(createJsonResponse(MOCK_PROFILE));
+
+    renderWithQueryClient(<ProfilePage />);
+
+    const themeButton = await screen.findByRole("button", { name: /theme/i });
+    expect(useThemeStore.getState().theme).toBe("light");
+
+    await user.click(themeButton);
+    expect(useThemeStore.getState().theme).toBe("dark");
+    expect(JSON.parse(localStorage.getItem(THEME_STORAGE_KEY) ?? "{}").state?.theme).toBe("dark");
+    expect(localStorage.getItem(LEGACY_THEME_KEY)).toBeNull();
+
+    await user.click(themeButton);
+    expect(useThemeStore.getState().theme).toBe("light");
+    expect(JSON.parse(localStorage.getItem(THEME_STORAGE_KEY) ?? "{}").state?.theme).toBe("light");
+    expect(localStorage.getItem(LEGACY_THEME_KEY)).toBeNull();
+  });
+
+  it("8. opens a deterministic inline SVG QR modal with zero network QR requests", async () => {
+    const user = userEvent.setup();
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValue(createJsonResponse(MOCK_PROFILE));
+
+    const client = createTestQueryClient();
+    const { rerender } = renderWithQueryClient(<ProfilePage />, client);
+
+    const qrTrigger = await screen.findByRole("button", { name: /share profile qr/i });
+    const fetchCountBeforeOpen = fetchSpy.mock.calls.length;
+
+    await user.click(qrTrigger);
+
+    const dialog = await screen.findByRole("dialog");
+    const svg = within(dialog).getByRole("img", { name: /qr code for \/shared\/invite-maya/i });
+    expect(within(dialog).getByText("/shared/invite-maya")).toBeInTheDocument();
+    expect(svg.querySelectorAll("rect").length).toBeGreaterThan(10);
+    const firstSvgMarkup = svg.innerHTML;
+
+    rerender(
+      <QueryClientProvider client={client}>
+        <ProfilePage />
+      </QueryClientProvider>,
+    );
+
+    const svgAfterRerender = within(screen.getByRole("dialog")).getByRole("img", {
+      name: /qr code for \/shared\/invite-maya/i,
+    });
+    expect(svgAfterRerender.innerHTML).toBe(firstSvgMarkup);
+    expect(fetchSpy.mock.calls.length).toBe(fetchCountBeforeOpen);
+  });
+
+  it("9. disables Apple Pay and Wise payout rails as Coming soon and invokes signOut", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(createJsonResponse(MOCK_PROFILE));
+
+    renderWithQueryClient(<ProfilePage />);
+
+    const applePay = await screen.findByRole("button", { name: /apple pay/i });
+    const wise = screen.getByRole("button", { name: /wise/i });
+
+    expect(applePay).toBeDisabled();
+    expect(applePay).toHaveTextContent("Coming soon");
+    expect(wise).toBeDisabled();
+    expect(wise).toHaveTextContent("Coming soon");
+
+    await user.click(screen.getByRole("button", { name: /sign out/i }));
+    expect(mockSignOut).toHaveBeenCalledTimes(1);
+  });
+
+  it("10. renders public /shared/$token without session and omits private fields or mutation controls", async () => {
+    mockUseSession.mockReturnValue({ data: null, isPending: false });
+    mockUseParams.mockReturnValue({ token: "share-tok-123456" });
+
+    const requestedUrls: string[] = [];
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = getRequestUrl(input);
+      requestedUrls.push(url);
+      if (url.endsWith("/api/shared/share-tok-123456")) {
+        return createJsonResponse(MOCK_PUBLIC_BILL);
+      }
+      return createJsonResponse({ error: "Unexpected call" }, 500);
+    });
+
+    const { container } = renderWithQueryClient(<SharedBillPage />);
+
+    await waitFor(() => {
+      expect(screen.getByRole("heading", { name: "Kyoto Ryokan" })).toBeInTheDocument();
+    });
+
+    expect(requestedUrls).toEqual(["/api/shared/share-tok-123456"]);
+    expect(screen.getByText(/JPY/i)).toBeInTheDocument();
+    expect(screen.getByText(formatCurrency(24000, "JPY"))).toBeInTheDocument();
+    expect(screen.getByText(/Paid by Kenji/i)).toBeInTheDocument();
+    expect(screen.getByText("Japan Autumn")).toBeInTheDocument();
+    expect(screen.getByText("Maya")).toBeInTheDocument();
+    expect(screen.getAllByText(formatCurrency(12000, "JPY"))).toHaveLength(2);
+    expect(screen.getByText(/Settled/)).toBeInTheDocument();
+    expect(screen.getByText(/Unsettled/)).toBeInTheDocument();
+
+    expect(screen.queryByRole("button", { name: /edit|delete|settle|profile|sign/i })).toBeNull();
+    expect(screen.queryByRole("link", { name: /profile|sign/i })).toBeNull();
+    expect(container.textContent).not.toContain("userId");
+    expect(container.textContent).not.toContain("shareToken");
+    expect(container.textContent).not.toContain("share-tok-123456");
+    expect(mockNavigate).not.toHaveBeenCalled();
+  });
+
+  it("11. handles missing/invalid token, loading, 404/error, and success states without auth redirect", async () => {
+    mockUseSession.mockReturnValue({ data: null, isPending: false });
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+
+    mockUseParams.mockReturnValue({});
+    const missingRender = renderWithQueryClient(<SharedBillPage />);
+    expect(screen.getByRole("alert")).toHaveTextContent(/invalid/i);
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(mockNavigate).not.toHaveBeenCalled();
+    missingRender.unmount();
+
+    mockUseParams.mockReturnValue({ token: "   " });
+    const blankRender = renderWithQueryClient(<SharedBillPage />);
+    expect(screen.getByRole("alert")).toHaveTextContent(/invalid/i);
+    expect(fetchSpy).not.toHaveBeenCalled();
+    blankRender.unmount();
+
+    mockUseParams.mockReturnValue({ token: "bad token!" });
+    const malformedRender = renderWithQueryClient(<SharedBillPage />);
+    expect(screen.getByRole("alert")).toHaveTextContent(/invalid/i);
+    expect(fetchSpy).not.toHaveBeenCalled();
+    malformedRender.unmount();
+
+    mockUseParams.mockReturnValue({ token: "valid-token-001" });
+    const deferred = createDeferred<Response>();
+    fetchSpy.mockReturnValueOnce(deferred.promise);
+    const loadingRender = renderWithQueryClient(<SharedBillPage />);
+    expect(screen.getByLabelText(/loading shared bill/i)).toHaveAttribute("aria-busy", "true");
+    expect(mockNavigate).not.toHaveBeenCalled();
+    loadingRender.unmount();
+
+    fetchSpy.mockResolvedValueOnce(createJsonResponse({ error: "Not found" }, 404));
+    const notFoundRender = renderWithQueryClient(<SharedBillPage />);
+    await waitFor(() => {
+      expect(screen.getByRole("alert")).toHaveTextContent(/not found/i);
+    });
+    expect(mockNavigate).not.toHaveBeenCalled();
+    notFoundRender.unmount();
+
+    fetchSpy.mockResolvedValueOnce(createJsonResponse(MOCK_PUBLIC_BILL));
+    renderWithQueryClient(<SharedBillPage />);
+    await waitFor(() => {
+      expect(screen.getByRole("heading", { name: "Kyoto Ryokan" })).toBeInTheDocument();
+    });
+    expect(mockNavigate).not.toHaveBeenCalled();
+  });
+
+  it("12. enforces route/static contracts and helper functions across all three routes", () => {
+    expect(analyticsRangeLabel("month")).toBe("This month");
+    expect(analyticsRangeLabel("quarter")).toBe("3 months");
+    expect(analyticsRangeLabel("all")).toBe("All time");
+    expect(
+      buildCategoryTotals([
+        { category: "dining", amount: 40, percentage: 40 },
+        { category: "meal", amount: 10, percentage: 10 },
+        { category: "transit", amount: 20, percentage: 20 },
+        { category: "stays", amount: 25, percentage: 25 },
+        { category: "other", amount: 5, percentage: 5 },
+      ]),
+    ).toEqual({ dining: 50, transit: 20, staysOther: 30 });
+
+    expect(profileInitials({ name: "Maya Chen", email: null, handle: "@maya" })).toBe("MC");
+    expect(profileInitials({ name: null, email: "alex@example.com", handle: null })).toBe("A");
+    expect(profileInitials({ name: null, email: null, handle: "@maya" })).toBe("M");
+    expect(profileInitials({ name: null, email: null, handle: null })).toBe("S");
+    expect(shareTargetForProfile("maya")).toBe("/shared/invite-maya");
+    expect(shareTargetForProfile("maya", "share-abc-123")).toBe("/shared/share-abc-123");
+    expect(shareTargetForProfile(null)).toBe("/shared/invite-splitly");
+
+    expect(registeredRoutePaths).toContain("/profile");
+    expect(registeredRoutePaths).toContain("/stats");
+    expect(registeredRoutePaths).toContain("/shared/$token");
+
+    const stats = source("stats.tsx");
+    const profile = source("profile.tsx");
+    const shared = source("shared.$token.tsx");
+
+    expect(stats).toContain('createFileRoute("/stats")');
+    expect(stats).toContain("billsQueryOptions(session?.user?.id)");
+    expect(stats).toContain("computeSpendAnalytics");
+    expect(stats).toContain("useSelfAliases");
+    expect(stats).toContain("useCurrency");
+    expect(stats).toContain("AmountText");
+    expect(stats).toContain("CategoryDonut");
+
+    expect(profile).toContain('createFileRoute("/profile")');
+    expect(profile).toContain("profileQueryOptions(session?.user?.id)");
+    expect(profile).toContain("useUpdateProfile");
+    expect(profile).toContain("useCurrency");
+    expect(profile).toContain("useThemeStore");
+    expect(profile).toContain("QrCodeSvg");
+    expect(profile).toContain("SUPPORTED_CURRENCIES");
+    expect(profile).toContain("ProfileResponse");
+    expect(profile).not.toMatch(/\b(?:interface|type)\s+Profile\b/);
+    expect(profile).not.toContain("bill-splitter-theme");
+
+    expect(shared).toContain('createFileRoute("/shared/$token")');
+    expect(shared).toContain("sharedBillQueryOptions(token)");
+    expect(shared).not.toContain("authClient");
+    expect(shared).not.toContain("billsQueryOptions");
+    expect(shared).not.toContain("profileQueryOptions");
+    expect(shared).not.toMatch(/\b(edit|delete|settle)\b/i);
+
+    expect(`${stats}${profile}${shared}`).not.toContain("fetch(");
+    expect(`${stats}${profile}${shared}`).not.toMatch(/\benabled\s*:/);
+  });
+});

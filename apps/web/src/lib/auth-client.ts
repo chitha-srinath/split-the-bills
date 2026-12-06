@@ -1,5 +1,47 @@
 import { createAuthClient } from "better-auth/react";
+import { useSyncExternalStore } from "react";
+import { getApiBaseUrl } from "./api-base";
 
 export const authClient = createAuthClient({
-  baseURL: import.meta.env.VITE_API_URL ?? window.location.origin,
+  baseURL: getApiBaseUrl() || (typeof window !== "undefined" ? window.location.origin : ""),
 });
+
+let authSetupPending = false;
+const authSetupListeners = new Set<() => void>();
+
+export function subscribeAuthSetup(listener: () => void): () => void {
+  authSetupListeners.add(listener);
+  return () => {
+    authSetupListeners.delete(listener);
+  };
+}
+
+export function isAuthSetupPending(): boolean {
+  return authSetupPending;
+}
+
+function notifyAuthSetupListeners(): void {
+  for (const listener of Array.from(authSetupListeners)) {
+    listener();
+  }
+}
+
+export function beginAuthSetup(): void {
+  if (authSetupPending) {
+    return;
+  }
+  authSetupPending = true;
+  notifyAuthSetupListeners();
+}
+
+export function endAuthSetup(): void {
+  if (!authSetupPending) {
+    return;
+  }
+  authSetupPending = false;
+  notifyAuthSetupListeners();
+}
+
+export function useAuthSetupPending(): boolean {
+  return useSyncExternalStore(subscribeAuthSetup, isAuthSetupPending, () => false);
+}

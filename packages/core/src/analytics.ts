@@ -1,0 +1,488 @@
+import { BILL_CATEGORIES, DEFAULT_CURRENCY } from "./constants.js";
+import type {
+  Bill,
+  BillCategory,
+  GroupSummary,
+  NetBalanceSummary,
+  SpendAnalyticsSummary,
+} from "./types.js";
+import { calculateNetBalances, convertCurrency, roundToCurrency } from "./utils.js";
+
+/** Input accepted when deriving normalized participant aliases for the current user. */
+export interface ResolveSelfAliasesInput {
+  userName?: string | null;
+  handle?: string | null;
+  extraAliases?: readonly (string | null | undefined)[];
+}
+
+/** Supported calendar timeframes for spend analytics aggregation. */
+export type AnalyticsRange = "month" | "quarter" | "all";
+
+const FNV1A_OFFSET_BASIS = 0x811c9dc5;
+const FNV1A_PRIME = 0x01000193;
+const textEncoder = new TextEncoder();
+
+function normalizeCurrencyCode(currencyCode?: string): string {
+  if (typeof currencyCode !== "string") {
+    return DEFAULT_CURRENCY;
+  }
+  const trimmed = currencyCode.trim().toUpperCase();
+  return trimmed.length > 0 ? trimmed : DEFAULT_CURRENCY;
+}
+
+function addNormalizedAlias(
+  target: Set<string>,
+  raw: string | null | undefined,
+  expandLeadingAt: boolean,
+): void {
+  if (typeof raw !== "string") {
+    return;
+  }
+  const trimmed = raw.trim().toLowerCase();
+  if (trimmed.length === 0) {
+    return;
+  }
+
+  if (trimmed.startsWith("@") || expandLeadingAt) {
+    const bare = trimmed.replace(/^@+/, "");
+    if (bare.length === 0) {
+      return;
+    }
+    target.add(bare);
+    target.add(`@${bare}`);
+    return;
+  }
+
+  target.add(trimmed);
+}
+
+function buildAliasSet(selfAliases: readonly string[]): Set<string> {
+  const aliases = new Set<string>();
+  for (const alias of selfAliases) {
+    if (typeof alias !== "string") {
+      continue;
+    }
+    const trimmed = alias.trim().toLowerCase();
+    if (trimmed.length > 0) {
+      aliases.add(trimmed);
+    }
+  }
+  return aliases;
+}
+
+function matchesAliasSet(
+  participantName: string | null | undefined,
+  aliasSet: Set<string>,
+): boolean {
+  if (typeof participantName !== "string") {
+    return false;
+  }
+  const normalized = participantName.trim().toLowerCase();
+  if (normalized.length === 0) {
+    return false;
+  }
+  return aliasSet.has(normalized);
+}
+
+function fnv1aHex8(value: string): string {
+  const bytes = textEncoder.encode(value);
+  let hash = FNV1A_OFFSET_BASIS;
+  for (const byte of bytes) {
+    hash ^= byte;
+    hash = Math.imul(hash, FNV1A_PRIME);
+  }
+  return (hash >>> 0).toString(16).padStart(8, "0");
+}
+
+function resolvePayerName(bill: Bill): string {
+  if (typeof bill.paidBy === "string" && bill.paidBy.trim().length > 0) {
+    return bill.paidBy;
+  }
+  return bill.participants?.[0] ?? "";
+}
+
+function collectBillParticipantNames(bill: Bill): string[] {
+  const names: string[] = [];
+  if (typeof bill.paidBy === "string") {
+    names.push(bill.paidBy);
+  }
+  for (const participant of bill.participants ?? []) {
+    names.push(participant);
+  }
+  for (const split of bill.splits ?? []) {
+    names.push(split.participant);
+  }
+  return names;
+}
+
+function resolveBillCategory(category: Bill["category"]): BillCategory {
+  if (category && BILL_CATEGORIES.some((known) => known === category)) {
+    return category;
+  }
+  return "other";
+}
+
+function matchesAnalyticsRange(createdAt: string, range: AnalyticsRange, now: Date): boolean {
+  if (range === "all") {
+    return true;
+  }
+  if (Number.isNaN(now.getTime())) {
+    return false;
+  }
+  const parsed = new Date(createdAt);
+  if (Number.isNaN(parsed.getTime())) {
+    return false;
+  }
+  const monthDiff =
+    (now.getUTCFullYear() - parsed.getUTCFullYear()) * 12 +
+    (now.getUTCMonth() - parsed.getUTCMonth());
+  if (range === "month") {
+    return monthDiff === 0;
+  }
+  return monthDiff >= 0 && monthDiff < 3;
+}
+
+function computeBillSelfShare(
+  bill: Bill,
+  billCurrency: string,
+  targetCurrency: string,
+  aliasSet: Set<string>,
+): number {
+  if (bill.splits && bill.splits.length > 0) {
+    let share = 0;
+    for (const split of bill.splits) {
+      if (!Number.isFinite(split.amount) || split.amount < 0) {
+        continue;
+      }
+      if (matchesAliasSet(split.participant, aliasSet)) {
+        share += convertCurrency(split.amount, billCurrency, targetCurrency);
+      }
+    }
+    return share;
+  }
+
+  const participants = bill.participants ?? [];
+  if (participants.length === 0) {
+    return 0;
+  }
+  const includesSelf = participants.some((participant) => matchesAliasSet(participant, aliasSet));
+  if (!includesSelf) {
+    return 0;
+  }
+  const fallbackAmount = bill.splitAmount || bill.totalAmount / participants.length;
+  return convertCurrency(fallbackAmount, billCurrency, targetCurrency);
+}
+
+function buildCategoryBreakdown(
+  categoryTotals: Map<BillCategory, number>,
+  totalRaw: number,
+  totalSplit: number,
+  targetCurrency: string,
+): SpendAnalyticsSummary["categories"] {
+  if (totalRaw <= 0 || totalSplit <= 0) {
+    return BILL_CATEGORIES.map((category) => ({
+      category,
+      amount: 0,
+      percentage: 0,
+    }));
+  }
+
+  const allocations = BILL_CATEGORIES.map((category, index) => {
+    const rawAmount = categoryTotals.get(category) ?? 0;
+    const exactPct = (rawAmount / totalRaw) * 100;
+    const floorPct = Math.floor(exactPct);
+    return {
+      category,
+      index,
+      rawAmount,
+      floorPct,
+      remainder: exactPct - floorPct,
+    };
+  });
+
+  const floorSum = allocations.reduce((sum, item) => sum + item.floorPct, 0);
+  const leftover = 100 - floorSum;
+  const percentageByCategory = new Map<BillCategory, number>(
+    allocations.map((item) => [item.category, item.floorPct]),
+  );
+
+  if (leftover > 0) {
+    const byRemainder = [...allocations].sort((a, b) => {
+      const diff = b.remainder - a.remainder;
+      if (Math.abs(diff) > 1e-12) {
+        return diff;
+      }
+      return a.index - b.index;
+    });
+    for (let i = 0; i < leftover && i < byRemainder.length; i += 1) {
+      const cat = byRemainder[i].category;
+      percentageByCategory.set(cat, (percentageByCategory.get(cat) ?? 0) + 1);
+    }
+  }
+
+  return allocations.map((item) => ({
+    category: item.category,
+    amount: roundToCurrency(item.rawAmount, targetCurrency),
+    percentage: percentageByCategory.get(item.category) ?? 0,
+  }));
+}
+
+/**
+ * Derive deduplicated lowercase participant aliases representing the authenticated user.
+ * Always includes `"you"` and expands handle values to both bare and `@`-prefixed forms.
+ */
+export function resolveSelfAliases(input?: ResolveSelfAliasesInput): string[] {
+  const aliases = new Set<string>(["you"]);
+  addNormalizedAlias(aliases, input?.userName, false);
+  addNormalizedAlias(aliases, input?.handle, true);
+
+  for (const extra of input?.extraAliases ?? []) {
+    addNormalizedAlias(aliases, extra, false);
+  }
+
+  return [...aliases];
+}
+
+/** Check whether a participant label refers to the user via normalized self aliases. */
+export function isSelfParticipant(
+  participantName: string | null | undefined,
+  selfAliases: readonly string[],
+): boolean {
+  const aliasSet = buildAliasSet(selfAliases);
+  return matchesAliasSet(participantName, aliasSet);
+}
+
+/**
+ * Build a collision-resistant, URL-safe identifier (`<slug>~<fnv1a8>`) from a group display name.
+ */
+export function toGroupId(groupName: string): string {
+  const trimmed = groupName.trim();
+  const slug =
+    trimmed
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "") || "group";
+  return `${slug}~${fnv1aHex8(trimmed)}`;
+}
+
+/**
+ * Aggregate net unsettled balances for the current user across bills and currencies,
+ * converted into `displayCurrency`.
+ */
+export function computeNetBalanceSummary(
+  bills: readonly Bill[],
+  selfAliases: readonly string[],
+  displayCurrency: string = DEFAULT_CURRENCY,
+): NetBalanceSummary {
+  const targetCurrency = normalizeCurrencyCode(displayCurrency);
+  const aliasSet = buildAliasSet(selfAliases);
+  const currencies = new Set<string>();
+
+  let owedToYouRaw = 0;
+  let youOweRaw = 0;
+  let openBillCount = 0;
+
+  for (const bill of bills) {
+    const billCurrency = normalizeCurrencyCode(bill.currency);
+    currencies.add(billCurrency);
+
+    const paidBy = resolvePayerName(bill);
+    const paidByKey = paidBy.trim().toLowerCase();
+    const payerIsSelf = matchesAliasSet(paidBy, aliasSet);
+    let billHasOpenDebt = false;
+
+    for (const split of bill.splits ?? []) {
+      if (
+        typeof split.participant !== "string" ||
+        split.settled ||
+        !Number.isFinite(split.amount) ||
+        split.amount <= 0
+      ) {
+        continue;
+      }
+
+      const participantKey = split.participant.trim().toLowerCase();
+      const participantIsSelf = matchesAliasSet(split.participant, aliasSet);
+      // computeBillSplits initializes the payer's split with settled: false; skip self-owed share.
+      if (participantKey === paidByKey || (payerIsSelf && participantIsSelf)) {
+        continue;
+      }
+
+      billHasOpenDebt = true;
+      const converted = convertCurrency(split.amount, billCurrency, targetCurrency);
+      if (payerIsSelf && !participantIsSelf) {
+        owedToYouRaw += converted;
+      } else if (!payerIsSelf && participantIsSelf) {
+        youOweRaw += converted;
+      }
+    }
+
+    if (billHasOpenDebt) {
+      openBillCount += 1;
+    }
+  }
+
+  const owedToYou = roundToCurrency(owedToYouRaw, targetCurrency);
+  const youOwe = roundToCurrency(youOweRaw, targetCurrency);
+  const netAmount = roundToCurrency(owedToYou - youOwe, targetCurrency);
+
+  return {
+    netAmount,
+    owedToYou,
+    youOwe,
+    openBillCount,
+    currencyCount: currencies.size,
+  };
+}
+
+/**
+ * Aggregate named bill groups into display-ready summaries including members, totals,
+ * alias-aware net balance, and simplified debt transfers.
+ */
+export function summarizeGroups(
+  bills: readonly Bill[],
+  selfAliases: readonly string[],
+  displayCurrency: string = DEFAULT_CURRENCY,
+): GroupSummary[] {
+  const targetCurrency = normalizeCurrencyCode(displayCurrency);
+  const groupedBills = new Map<string, Bill[]>();
+
+  for (const bill of bills) {
+    const groupName = typeof bill.group === "string" ? bill.group.trim() : "";
+    if (groupName.length === 0) {
+      continue;
+    }
+    const existing = groupedBills.get(groupName);
+    if (existing) {
+      existing.push(bill);
+    } else {
+      groupedBills.set(groupName, [bill]);
+    }
+  }
+
+  const summaries: GroupSummary[] = [];
+  for (const [name, groupBills] of groupedBills.entries()) {
+    const currencies = new Set<string>();
+    const memberMap = new Map<string, string>();
+    let totalSpendRaw = 0;
+
+    for (const bill of groupBills) {
+      const billCurrency = normalizeCurrencyCode(bill.currency);
+      currencies.add(billCurrency);
+      if (Number.isFinite(bill.totalAmount) && bill.totalAmount > 0) {
+        totalSpendRaw += convertCurrency(bill.totalAmount, billCurrency, targetCurrency);
+      }
+
+      for (const rawName of collectBillParticipantNames(bill)) {
+        if (typeof rawName !== "string") {
+          continue;
+        }
+        const trimmed = rawName.trim();
+        if (trimmed.length === 0) {
+          continue;
+        }
+        const key = trimmed.toLowerCase();
+        if (!memberMap.has(key)) {
+          memberMap.set(key, trimmed);
+        }
+      }
+    }
+
+    const { netAmount } = computeNetBalanceSummary(groupBills, selfAliases, targetCurrency);
+    summaries.push({
+      id: toGroupId(name),
+      name,
+      billCount: groupBills.length,
+      currencies: [...currencies].sort(),
+      members: [...memberMap.values()],
+      totalSpendDisplay: roundToCurrency(totalSpendRaw, targetCurrency),
+      netBalanceDisplay: netAmount,
+      transfers: calculateNetBalances(groupBills),
+    });
+  }
+
+  return summaries;
+}
+
+/**
+ * Compute spend totals, personal share, category breakdown, and top split partner
+ * over a UTC calendar timeframe converted into `displayCurrency`.
+ */
+export function computeSpendAnalytics(
+  bills: readonly Bill[],
+  range: AnalyticsRange,
+  selfAliases: readonly string[],
+  displayCurrency: string = DEFAULT_CURRENCY,
+  now: Date = new Date(),
+): SpendAnalyticsSummary {
+  const targetCurrency = normalizeCurrencyCode(displayCurrency);
+  const aliasSet = buildAliasSet(selfAliases);
+  const filteredBills = bills.filter((bill) => matchesAnalyticsRange(bill.createdAt, range, now));
+
+  const currencies = new Set<string>();
+  const categoryTotals = new Map<BillCategory, number>(
+    BILL_CATEGORIES.map((category) => [category, 0]),
+  );
+  const partnerCounts = new Map<string, { name: string; billCount: number }>();
+
+  let totalRaw = 0;
+  let yourShareRaw = 0;
+
+  for (const bill of filteredBills) {
+    const billCurrency = normalizeCurrencyCode(bill.currency);
+    currencies.add(billCurrency);
+
+    const convertedTotal =
+      Number.isFinite(bill.totalAmount) && bill.totalAmount > 0
+        ? convertCurrency(bill.totalAmount, billCurrency, targetCurrency)
+        : 0;
+    totalRaw += convertedTotal;
+
+    const category = resolveBillCategory(bill.category);
+    categoryTotals.set(category, (categoryTotals.get(category) ?? 0) + convertedTotal);
+
+    yourShareRaw += computeBillSelfShare(bill, billCurrency, targetCurrency, aliasSet);
+
+    const seenInBill = new Set<string>();
+    for (const rawName of collectBillParticipantNames(bill)) {
+      if (typeof rawName !== "string") {
+        continue;
+      }
+      const trimmed = rawName.trim();
+      if (trimmed.length === 0 || matchesAliasSet(trimmed, aliasSet)) {
+        continue;
+      }
+      const key = trimmed.toLowerCase();
+      if (seenInBill.has(key)) {
+        continue;
+      }
+      seenInBill.add(key);
+
+      const existing = partnerCounts.get(key);
+      if (existing) {
+        existing.billCount += 1;
+      } else {
+        partnerCounts.set(key, { name: trimmed, billCount: 1 });
+      }
+    }
+  }
+
+  const totalSplit = roundToCurrency(totalRaw, targetCurrency);
+  const yourShare = roundToCurrency(yourShareRaw, targetCurrency);
+  const sharePercentage = totalSplit > 0 ? Math.round((yourShare / totalSplit) * 100) : 0;
+  const categories = buildCategoryBreakdown(categoryTotals, totalRaw, totalSplit, targetCurrency);
+
+  const sortedPartners = [...partnerCounts.values()].sort(
+    (a, b) => b.billCount - a.billCount || a.name.localeCompare(b.name),
+  );
+
+  return {
+    billCount: filteredBills.length,
+    currencyCount: currencies.size,
+    totalSplit,
+    yourShare,
+    sharePercentage,
+    categories,
+    topPartner: sortedPartners[0] ?? null,
+  };
+}

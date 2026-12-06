@@ -1,93 +1,176 @@
-import { createBillSchema, type Bill } from "@bill-splitter/core";
-import type { FastifyInstance } from "fastify";
-import { fromNodeHeaders } from "better-auth/node";
-import { isValidObjectId } from "mongoose";
-import { auth } from "../auth.js";
-import { BillModel, type BillDocument } from "../models/bill.js";
+import {
+  createBillSchema,
+  settleBillSchema,
+  shareBillSchema,
+  updateBillSchema,
+} from "@bill-splitter/core";
+import { z } from "zod";
+import type { FastifyInstance, FastifyPluginOptions, FastifyReply, FastifyRequest } from "fastify";
+import type {} from "../types/fastify.js";
+import { type BillRepository, RepositoryValidationError } from "../repositories/bill-repository.js";
 
-function toBill(document: BillDocument & { _id: unknown }): Bill {
-  return {
-    id: String(document._id),
-    title: document.title,
-    totalAmount: document.totalAmount,
-    participants: document.participants,
-    splitAmount: document.splitAmount,
-    createdAt: document.createdAt.toISOString(),
-  };
+type RequireAuth = (request: FastifyRequest, reply: FastifyReply) => Promise<unknown>;
+
+export interface BillsRouteOptions extends FastifyPluginOptions {
+  billRepository: BillRepository;
+  requireAuth: RequireAuth;
 }
 
-export async function billsRoute(app: FastifyInstance) {
-  app.addHook("preHandler", async (request, reply) => {
-    const session = await auth.api.getSession({
-      headers: fromNodeHeaders(request.headers),
+const compile = (z as { compile?: <T>(schema: T) => T }).compile ?? ((schema) => schema);
+
+const compiledCreateBillSchema = compile(createBillSchema);
+const compiledUpdateBillSchema = compile(updateBillSchema);
+const compiledSettleBillSchema = compile(settleBillSchema);
+const compiledShareBillSchema = compile(shareBillSchema);
+
+function sendInvalidBillData(
+  reply: FastifyReply,
+  issues: ReadonlyArray<{ path: PropertyKey[]; message: string }>,
+) {
+  return reply.status(400).send({
+    error: "Invalid bill data",
+    issues: issues.map((issue) => ({
+      path: issue.path.map(String).join("."),
+      message: issue.message,
+    })),
+  });
+}
+
+function handleRepositoryError(reply: FastifyReply, error: unknown) {
+  if (error instanceof RepositoryValidationError) {
+    return reply.status(400).send({
+      error: error.message,
+      issues: error.issues ?? [],
     });
+  }
+  throw error;
+}
 
-    if (!session) {
-      return reply.status(401).send({ error: "Unauthorized" });
-    }
+export async function billsRoute(app: FastifyInstance, options: BillsRouteOptions) {
+  const { billRepository, requireAuth } = options;
 
-    request.userId = session.user.id;
-  });
+  app.addHook("preHandler", requireAuth);
 
-  app.get("/bills", async (request) => {
-    const documents = await BillModel.find({ userId: request.userId })
-      .sort({ createdAt: -1 })
-      .lean();
-    return { bills: documents.map(toBill) };
-  });
+  app.get<{ Querystring: { q?: string; group?: string; status?: string; currency?: string } }>(
+    "/bills",
+    async (request, reply) => {
+      try {
+        const bills = await billRepository.listByUser(request.userId, {
+          q: request.query.q,
+          group: request.query.group,
+          status:
+            request.query.status === "settled" || request.query.status === "unsettled"
+              ? request.query.status
+              : undefined,
+          currency: request.query.currency,
+        });
+        return { bills };
+      } catch (error) {
+        return handleRepositoryError(reply, error);
+      }
+    },
+  );
 
   app.get<{ Params: { id: string } }>("/bills/:id", async (request, reply) => {
-    if (!isValidObjectId(request.params.id)) {
-      return reply.status(404).send({ error: "Bill not found" });
+    try {
+      const bill = await billRepository.findOwnedById(request.params.id, request.userId);
+      if (!bill) {
+        return reply.status(404).send({ error: "Bill not found" });
+      }
+      return bill;
+    } catch (error) {
+      return handleRepositoryError(reply, error);
     }
-
-    const document = await BillModel.findOne({
-      _id: request.params.id,
-      userId: request.userId,
-    }).lean();
-    if (!document) {
-      return reply.status(404).send({ error: "Bill not found" });
-    }
-    return toBill(document);
   });
 
   app.post<{ Body: unknown }>("/bills", async (request, reply) => {
-    const result = createBillSchema.safeParse(request.body);
+    const result = compiledCreateBillSchema.safeParse(request.body);
     if (!result.success) {
-      return reply.status(400).send({
-        error: "Invalid bill data",
-        issues: result.error.issues.map((issue) => ({
-          path: issue.path.join("."),
-          message: issue.message,
-        })),
-      });
+      return sendInvalidBillData(reply, result.error.issues);
     }
 
-    const { title, totalAmount, participants } = result.data;
-
-    const document = await BillModel.create({
-      userId: request.userId,
-      title,
-      totalAmount,
-      participants,
-      splitAmount: totalAmount / participants.length,
-    });
-
-    return reply.status(201).send(toBill(document));
+    try {
+      const bill = await billRepository.create(request.userId, result.data);
+      return reply.status(201).send(bill);
+    } catch (error) {
+      return handleRepositoryError(reply, error);
+    }
   });
 
-  app.delete<{ Params: { id: string } }>("/bills/:id", async (request, reply) => {
-    if (!isValidObjectId(request.params.id)) {
-      return reply.status(404).send({ error: "Bill not found" });
+  app.patch<{ Params: { id: string }; Body: unknown }>("/bills/:id", async (request, reply) => {
+    const result = compiledUpdateBillSchema.safeParse(request.body);
+    if (!result.success) {
+      return sendInvalidBillData(reply, result.error.issues);
     }
 
-    const document = await BillModel.findOneAndDelete({
-      _id: request.params.id,
-      userId: request.userId,
-    });
-    if (!document) {
-      return reply.status(404).send({ error: "Bill not found" });
+    try {
+      const bill = await billRepository.updateOwned(request.params.id, request.userId, result.data);
+      if (!bill) {
+        return reply.status(404).send({ error: "Bill not found" });
+      }
+      return bill;
+    } catch (error) {
+      return handleRepositoryError(reply, error);
     }
-    return { success: true };
+  });
+
+  app.patch<{ Params: { id: string }; Body: unknown }>(
+    "/bills/:id/settle",
+    async (request, reply) => {
+      const result = compiledSettleBillSchema.safeParse(request.body);
+      if (!result.success) {
+        return sendInvalidBillData(reply, result.error.issues);
+      }
+
+      try {
+        const bill = await billRepository.toggleSettle(
+          request.params.id,
+          request.userId,
+          result.data,
+        );
+        if (!bill) {
+          return reply.status(404).send({ error: "Bill not found" });
+        }
+        return bill;
+      } catch (error) {
+        return handleRepositoryError(reply, error);
+      }
+    },
+  );
+
+  app.post<{ Params: { id: string }; Body: unknown }>(
+    "/bills/:id/share",
+    async (request, reply) => {
+      const result = compiledShareBillSchema.safeParse(request.body);
+      if (!result.success) {
+        return sendInvalidBillData(reply, result.error.issues);
+      }
+
+      try {
+        const bill = await billRepository.setShareToken(
+          request.params.id,
+          request.userId,
+          result.data,
+        );
+        if (!bill) {
+          return reply.status(404).send({ error: "Bill not found" });
+        }
+        return bill;
+      } catch (error) {
+        return handleRepositoryError(reply, error);
+      }
+    },
+  );
+
+  app.delete<{ Params: { id: string } }>("/bills/:id", async (request, reply) => {
+    try {
+      const deleted = await billRepository.deleteOwned(request.params.id, request.userId);
+      if (!deleted) {
+        return reply.status(404).send({ error: "Bill not found" });
+      }
+      return { success: true };
+    } catch (error) {
+      return handleRepositoryError(reply, error);
+    }
   });
 }

@@ -1,0 +1,12 @@
+{
+  "name": "Splitly",
+  "short_name": "Splitly",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#FCF9F3",
+  "theme_color": "#9B2F00",
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

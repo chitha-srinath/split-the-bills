@@ -1,8 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 import { render, screen, act } from "@testing-library/react";
+import { twMerge } from "cn";
 import fs from "node:fs";
 import path from "node:path";
-import { Button } from "../src/components/button";
+import { Button, buttonVariants } from "../src/components/button";
+import { Badge, badgeVariants } from "../src/components/badge";
 import { Sheet, SheetContent, SheetTitle } from "../src/components/sheet";
 import { Dialog, DialogContent, DialogTitle } from "../src/components/dialog";
 import { Toaster, toast } from "../src/components/toast";
@@ -92,22 +94,162 @@ function parseCustomProperties(block: string): Map<string, string> {
   return map;
 }
 
+function findDuplicateProperties(block: string): string[] {
+  const seen = new Set<string>();
+  const duplicates: string[] = [];
+  for (const line of block.split(";")) {
+    const trimmed = line.trim();
+    if (!trimmed || !trimmed.startsWith("--")) continue;
+    const colonIdx = trimmed.indexOf(":");
+    if (colonIdx === -1) continue;
+    const prop = trimmed.slice(0, colonIdx).trim();
+    if (seen.has(prop)) {
+      duplicates.push(prop);
+    } else {
+      seen.add(prop);
+    }
+  }
+  return duplicates;
+}
+
+function resolveRadiusPx(
+  rawValue: string,
+  props: Map<string, string>,
+  fallbackProps?: Map<string, string>,
+): number {
+  const trimmed = rawValue.trim();
+  const varMatch = trimmed.match(/^var\((--[a-zA-Z0-9-]+)\)$/);
+  if (varMatch) {
+    const target = props.get(varMatch[1]) ?? fallbackProps?.get(varMatch[1]);
+    if (!target) {
+      throw new Error(`Unresolved CSS variable: ${varMatch[1]}`);
+    }
+    return resolveRadiusPx(target, props, fallbackProps);
+  }
+  if (trimmed.endsWith("rem")) {
+    return parseFloat(trimmed) * 16;
+  }
+  if (trimmed.endsWith("px")) {
+    return parseFloat(trimmed);
+  }
+  throw new Error(`Unsupported radius value: "${rawValue}"`);
+}
+
 describe("ST-003: Tokens & Accessibility", () => {
   const globalsCssPath = path.resolve(import.meta.dirname, "../src/styles/globals.css");
   const globalsCss = fs.readFileSync(globalsCssPath, "utf-8");
 
-  describe("Case 1 — Cross-platform fonts & zero Windows-only declarations (AC-002)", () => {
-    it("removes Windows-only fonts and hardcoded colors", () => {
-      expect(globalsCss).not.toContain("Segoe UI Variable");
-      expect(globalsCss).not.toContain("Aptos");
-      expect(globalsCss).not.toContain("#d9ff6a");
+  describe("Case 1 — Stitch token and typography contract (AC-001)", () => {
+    const rootBlock = extractCssBlock(globalsCss, ":root");
+    const darkBlock = extractCssBlock(globalsCss, ".dark");
+    const rootProps = parseCustomProperties(rootBlock);
+    const darkProps = parseCustomProperties(darkBlock);
+    const themeBlock = extractCssBlock(globalsCss, "@theme inline");
+    const themeProps = parseCustomProperties(themeBlock);
+
+    it("has zero duplicate CSS custom properties in :root, .dark, and @theme inline", () => {
+      expect(findDuplicateProperties(rootBlock)).toEqual([]);
+      expect(findDuplicateProperties(darkBlock)).toEqual([]);
+      expect(findDuplicateProperties(themeBlock)).toEqual([]);
     });
 
-    it("defines cross-platform fonts in @theme inline", () => {
-      const themeBlock = extractCssBlock(globalsCss, "@theme inline");
-      expect(themeBlock).toContain("Plus Jakarta Sans");
-      expect(themeBlock).toContain("system-ui");
-      expect(themeBlock).toContain("Space Grotesk");
+    it("defines Stitch warm-paper light canvas (#FCF9F3 equivalent)", () => {
+      const bg = parseOklch(rootProps.get("--background")!);
+      expect(bg.l).toBeGreaterThanOrEqual(0.97);
+      expect(bg.l).toBeLessThanOrEqual(0.99);
+    });
+
+    it("defines Stitch dark canvas (#131410 equivalent)", () => {
+      const bg = parseOklch(darkProps.get("--background")!);
+      expect(bg.l).toBeGreaterThanOrEqual(0.11);
+      expect(bg.l).toBeLessThanOrEqual(0.14);
+    });
+
+    it("defines terracotta primary (#9B2F00 light, #FFB59D dark)", () => {
+      const lightPrimary = parseOklch(rootProps.get("--primary")!);
+      expect(lightPrimary.h).toBeGreaterThanOrEqual(20);
+      expect(lightPrimary.h).toBeLessThanOrEqual(40);
+
+      const darkPrimary = parseOklch(darkProps.get("--primary")!);
+      expect(darkPrimary.l).toBeGreaterThanOrEqual(0.78);
+      expect(darkPrimary.l).toBeLessThanOrEqual(0.85);
+    });
+
+    it("defines mint accent/success (#006242 light, #4EDEA3 dark)", () => {
+      const lightAccent = parseOklch(rootProps.get("--accent")!);
+      expect(lightAccent.h).toBeGreaterThanOrEqual(145);
+      expect(lightAccent.h).toBeLessThanOrEqual(165);
+
+      const darkAccent = parseOklch(darkProps.get("--accent")!);
+      expect(darkAccent.l).toBeGreaterThanOrEqual(0.75);
+      expect(darkAccent.l).toBeLessThanOrEqual(0.85);
+
+      const lightSuccess = parseOklch(rootProps.get("--success")!);
+      expect(lightSuccess.h).toBeGreaterThanOrEqual(145);
+      expect(lightSuccess.h).toBeLessThanOrEqual(165);
+      expect(lightSuccess.l).toBeGreaterThanOrEqual(0.38);
+      expect(lightSuccess.l).toBeLessThanOrEqual(0.48);
+
+      const darkSuccess = parseOklch(darkProps.get("--success")!);
+      expect(darkSuccess.h).toBeGreaterThanOrEqual(145);
+      expect(darkSuccess.h).toBeLessThanOrEqual(165);
+      expect(darkSuccess.l).toBeGreaterThanOrEqual(0.75);
+      expect(darkSuccess.l).toBeLessThanOrEqual(0.85);
+    });
+
+    it("defines tonal container tokens in :root, .dark, and @theme inline", () => {
+      const tonalTokens = [
+        "--surface-container-lowest",
+        "--surface-container-low",
+        "--surface-container",
+        "--surface-container-high",
+        "--surface-container-highest",
+        "--primary-container",
+        "--on-primary-container",
+      ] as const;
+
+      for (const token of tonalTokens) {
+        expect(rootProps.has(token), `:root missing ${token}`).toBe(true);
+        expect(darkProps.has(token), `.dark missing ${token}`).toBe(true);
+        const themeKey = `--color-${token.slice(2)}`;
+        expect(themeProps.get(themeKey), `@theme inline missing ${themeKey}`).toBe(`var(${token})`);
+      }
+    });
+
+    it("defines Stitch radii (24px, 16px, 12px, 9999px) monotonically without inverted calc()", () => {
+      const radius = rootProps.get("--radius");
+      const radiusMedium = rootProps.get("--radius-medium");
+      const radiusSmall = rootProps.get("--radius-small");
+      const radiusPill = rootProps.get("--radius-pill");
+
+      expect(radius).toMatch(/^(24px|1\.5rem)$/);
+      expect(radiusMedium).toMatch(/^(16px|1rem)$/);
+      expect(radiusSmall).toMatch(/^(12px|0\.75rem)$/);
+      expect(radiusPill).toBe("9999px");
+
+      expect(themeBlock).not.toContain("calc(var(--radius) -");
+
+      const smPx = resolveRadiusPx(themeProps.get("--radius-sm") ?? "", themeProps, rootProps);
+      const mdPx = resolveRadiusPx(themeProps.get("--radius-md") ?? "", themeProps, rootProps);
+      const lgPx = resolveRadiusPx(themeProps.get("--radius-lg") ?? "", themeProps, rootProps);
+      const xlPx = resolveRadiusPx(themeProps.get("--radius-xl") ?? "", themeProps, rootProps);
+      const x2lPx = resolveRadiusPx(themeProps.get("--radius-2xl") ?? "", themeProps, rootProps);
+      const x3lPx = resolveRadiusPx(themeProps.get("--radius-3xl") ?? "", themeProps, rootProps);
+      const fullPx = resolveRadiusPx(themeProps.get("--radius-full") ?? "", themeProps, rootProps);
+
+      expect(smPx).toBeLessThan(mdPx);
+      expect(mdPx).toBeLessThan(lgPx);
+      expect(lgPx).toBeLessThan(xlPx);
+      expect(xlPx).toBe(12);
+      expect(x2lPx).toBe(16);
+      expect(x3lPx).toBe(24);
+      expect(fullPx).toBe(9999);
+    });
+
+    it("maps Plus Jakarta Sans, Rubik, and Red Hat Mono in @theme inline", () => {
+      expect(themeProps.get("--font-sans")).toContain("Plus Jakarta Sans");
+      expect(themeProps.get("--font-display")).toContain("Rubik");
+      expect(themeProps.get("--font-mono")).toContain("Red Hat Mono");
     });
 
     it("preserves apps/web @source and custom dark variant", () => {
@@ -209,6 +351,17 @@ describe("ST-003: Tokens & Accessibility", () => {
       ["--warning-foreground", "--warning"],
       ["--info", "--background"],
       ["--info-foreground", "--info"],
+      ["--on-primary-container", "--primary-container"],
+      ["--foreground", "--surface-container-lowest"],
+      ["--foreground", "--surface-container-low"],
+      ["--foreground", "--surface-container"],
+      ["--foreground", "--surface-container-high"],
+      ["--foreground", "--surface-container-highest"],
+      ["--muted-foreground", "--surface-container-lowest"],
+      ["--muted-foreground", "--surface-container-low"],
+      ["--muted-foreground", "--surface-container"],
+      ["--muted-foreground", "--surface-container-high"],
+      ["--muted-foreground", "--surface-container-highest"],
     ] as const;
 
     const uiControlPairs = [
@@ -281,6 +434,31 @@ describe("ST-003: Tokens & Accessibility", () => {
       expect(btnIconTouch.className).toContain("min-h-11");
       expect(btnIconTouch.className).toContain("min-w-11");
     });
+
+    it("renders pill and tonal variants additively", () => {
+      render(
+        <div>
+          <Button variant="pill" data-testid="btn-pill">
+            Pill
+          </Button>
+          <Button variant="tonal" data-testid="btn-tonal">
+            Tonal
+          </Button>
+        </div>,
+      );
+
+      const btnPill = screen.getByTestId("btn-pill");
+      const btnTonal = screen.getByTestId("btn-tonal");
+      const btnPillClasses = btnPill.className.split(/\s+/);
+      const mergedPillClasses = twMerge(buttonVariants({ variant: "pill" })).split(/\s+/);
+
+      expect(btnPillClasses).toContain("rounded-full");
+      expect(btnPillClasses).not.toContain("rounded-lg");
+      expect(btnPill.className).not.toContain("rounded-lg");
+      expect(mergedPillClasses).toContain("rounded-full");
+      expect(mergedPillClasses).not.toContain("rounded-lg");
+      expect(btnTonal.className).toMatch(/surface-container/);
+    });
   });
 
   describe("Case 5 — Close-button hit expansion on SheetContent & DialogContent (AC-004)", () => {
@@ -316,6 +494,33 @@ describe("ST-003: Tokens & Accessibility", () => {
       expect(closeBtn?.className).toContain("after:absolute");
       expect(closeBtn?.className).toContain("after:-inset-2");
       expect(closeBtn?.className).toContain("after:content-['']");
+    });
+  });
+
+  describe("Case 5.5 — Badge pill and tonal variants (AC-001)", () => {
+    it("renders pill and tonal Badge variants additively", () => {
+      render(
+        <div>
+          <Badge variant="pill" data-testid="badge-pill">
+            Pill
+          </Badge>
+          <Badge variant="tonal" data-testid="badge-tonal">
+            Tonal
+          </Badge>
+        </div>,
+      );
+
+      const badgePill = screen.getByTestId("badge-pill");
+      const badgeTonal = screen.getByTestId("badge-tonal");
+      const badgePillClasses = badgePill.className.split(/\s+/);
+      const mergedPillClasses = twMerge(badgeVariants({ variant: "pill" })).split(/\s+/);
+
+      expect(badgePillClasses).toContain("rounded-full");
+      expect(badgePillClasses).not.toContain("rounded-4xl");
+      expect(badgePill.className).not.toContain("rounded-4xl");
+      expect(mergedPillClasses).toContain("rounded-full");
+      expect(mergedPillClasses).not.toContain("rounded-4xl");
+      expect(badgeTonal.className).toMatch(/surface-container/);
     });
   });
 

@@ -1,206 +1,221 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { ArrowRight, Eye, EyeOff, LockKeyhole } from "lucide-react";
-import { type FormEvent, useState } from "react";
-import { Button } from "@bill-splitter/ui/components/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@bill-splitter/ui/components/card";
-import {
-  Field,
-  FieldError,
-  FieldGroup,
-  FieldLabel,
-  FieldSeparator,
-} from "@bill-splitter/ui/components/field";
-import { Input } from "@bill-splitter/ui/components/input";
-import { authClient } from "../lib/auth-client";
+import { type FormEvent, useEffect, useState } from "react";
+import { useUpdateProfile } from "../lib/api-client";
+import { authClient, beginAuthSetup, endAuthSetup } from "../lib/auth-client";
+import { isSupportedCurrency, useCurrency } from "../hooks/use-currency";
+import authHero from "../assets/auth-hero.svg";
 
-export const Route = createFileRoute("/auth")({
-  component: AuthPage,
-});
+export const Route = createFileRoute("/auth")({ component: AuthPage });
+export function AuthPageExport() {
+  return <AuthPage />;
+}
 
 function AuthPage() {
   const navigate = useNavigate();
+  const { currency, setCurrency, supportedCurrencies } = useCurrency();
+  const { mutateAsync: updateProfile } = useUpdateProfile();
   const [mode, setMode] = useState<"sign-in" | "sign-up">("sign-in");
-  const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
+  const [pendingProfileRetry, setPendingProfileRetry] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const [error, setError] = useState("");
+  useEffect(() => () => endAuthSetup(), []);
 
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setError("");
-    setPending(true);
-
     const data = new FormData(event.currentTarget);
-    const email = String(data.get("email"));
-    const password = String(data.get("password"));
-    const result =
-      mode === "sign-up"
-        ? await authClient.signUp.email({
-            name: String(data.get("name")),
-            email,
-            password,
-          })
-        : await authClient.signIn.email({ email, password });
-
-    setPending(false);
-    if (result.error) {
-      setError(result.error.message ?? "Authentication failed");
+    const email = String(data.get("email") ?? "").trim();
+    const password = String(data.get("password") ?? "");
+    const name = String(data.get("name") ?? "").trim();
+    const handle = String(data.get("handle") ?? "").trim() || null;
+    const rawCurrency = String(data.get("currency") ?? currency).toUpperCase();
+    const selectedCurrency = isSupportedCurrency(rawCurrency) ? rawCurrency : currency;
+    const validEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+    const validHandle = !handle || /^@?[a-zA-Z0-9_]{2,30}$/.test(handle);
+    if (!validEmail || password.length < 8 || (mode === "sign-up" && (!name || !validHandle))) {
+      setError(
+        password.length < 8
+          ? "Password must be at least 8 characters."
+          : "Complete all required fields.",
+      );
       return;
     }
-
-    await navigate({ to: "/" });
+    setPending(true);
+    setError("");
+    let signUpSucceeded = pendingProfileRetry;
+    try {
+      if (mode === "sign-in") {
+        const result = await authClient.signIn.email({ email, password });
+        if (result.error) throw new Error(result.error.message ?? "Log in failed");
+        await navigate({ to: "/" });
+        return;
+      }
+      beginAuthSetup();
+      if (!pendingProfileRetry) {
+        const result = await authClient.signUp.email({ name, email, password });
+        if (result.error) {
+          endAuthSetup();
+          throw new Error(result.error.message ?? "Sign up failed");
+        }
+        signUpSucceeded = true;
+        setPendingProfileRetry(true);
+      }
+      setCurrency(selectedCurrency);
+      await updateProfile({ handle, defaultCurrency: selectedCurrency });
+      setPendingProfileRetry(false);
+      endAuthSetup();
+      await navigate({ to: "/" });
+    } catch (cause) {
+      if (mode === "sign-up" && !signUpSucceeded) endAuthSetup();
+      setError(cause instanceof Error ? cause.message : "Authentication failed");
+    } finally {
+      setPending(false);
+    }
   }
 
-  async function handleGoogleSignIn() {
-    setError("");
+  async function google() {
     setPending(true);
-
-    const result = await authClient.signIn.social({
-      provider: "google",
-      callbackURL: `${window.location.origin}/`,
-    });
-
-    if (result.error) {
-      setError(result.error.message ?? "Google sign-in failed");
+    setError("");
+    try {
+      const result = await authClient.signIn.social({
+        provider: "google",
+        callbackURL: `${window.location.origin}/`,
+      });
+      if (result.error) throw new Error(result.error.message ?? "Google sign in failed");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Google sign in failed");
+    } finally {
       setPending(false);
-      return;
     }
   }
 
   return (
-    <Card className="auth-card">
-      <CardHeader className="auth-card-header">
-        <span className="auth-lock" aria-hidden="true">
-          <LockKeyhole size={20} />
-        </span>
-        <CardTitle className="auth-title">
-          {mode === "sign-in" ? "Welcome back" : "Create your account"}
-        </CardTitle>
-        <CardDescription>
-          {mode === "sign-in"
-            ? "Sign in to continue to Splitly."
-            : "Start managing shared expenses."}
-        </CardDescription>
-      </CardHeader>
-
-      <CardContent>
-        <Button
-          className="auth-google"
-          variant="outline"
-          size="lg"
-          type="button"
-          disabled={pending}
-          onClick={() => void handleGoogleSignIn()}
-        >
-          <GoogleIcon /> Continue with Google
-        </Button>
-
-        <FieldSeparator className="auth-divider">or</FieldSeparator>
-
-        <form className="auth-form" onSubmit={handleSubmit}>
-          <FieldGroup>
+    <main className="grid min-h-[calc(100vh-4rem)] overflow-hidden rounded-3xl bg-card lg:grid-cols-2">
+      <section className="flex items-center justify-center p-6 sm:p-10">
+        <div className="w-full max-w-md space-y-6">
+          <div>
+            <p className="font-bold text-primary">Splitly</p>
+            <h1 className="text-3xl font-black">Split life, not friendships.</h1>
+          </div>
+          <div className="grid grid-cols-2 rounded-full bg-muted p-1" role="tablist">
+            {(["sign-up", "sign-in"] as const).map((value) => (
+              <button
+                key={value}
+                type="button"
+                role="tab"
+                aria-selected={mode === value}
+                disabled={pending}
+                onClick={() => {
+                  if (pending) return;
+                  setMode(value);
+                  setError("");
+                }}
+                className={`min-h-11 rounded-full font-bold ${mode === value ? "bg-background shadow" : ""}`}
+              >
+                {value === "sign-up" ? "Create account" : "Log in"}
+              </button>
+            ))}
+          </div>
+          <form className="space-y-4" noValidate onSubmit={submit}>
             {mode === "sign-up" && (
-              <Field>
-                <FieldLabel htmlFor="name">Full name</FieldLabel>
-                <Input
-                  className="auth-input"
-                  id="name"
-                  name="name"
-                  autoComplete="name"
-                  placeholder="Aarav Kumar"
-                  required
-                />
-              </Field>
+              <>
+                <label className="block text-sm font-bold">
+                  Name
+                  <input
+                    name="name"
+                    className="mt-1 min-h-11 w-full rounded-xl border bg-background px-3"
+                  />
+                </label>
+                <label className="block text-sm font-bold">
+                  @handle (optional)
+                  <input
+                    name="handle"
+                    className="mt-1 min-h-11 w-full rounded-xl border bg-background px-3"
+                  />
+                </label>
+              </>
             )}
-            <Field>
-              <FieldLabel htmlFor="email">Email address</FieldLabel>
-              <Input
-                className="auth-input"
-                id="email"
+            <label className="block text-sm font-bold">
+              Email
+              <input
                 name="email"
                 type="email"
-                autoComplete="email"
-                placeholder="you@example.com"
-                required
+                className="mt-1 min-h-11 w-full rounded-xl border bg-background px-3"
               />
-            </Field>
-            <Field>
-              <FieldLabel htmlFor="password">Password</FieldLabel>
-              <div className="auth-password">
-                <Input
-                  className="auth-input"
-                  id="password"
-                  name="password"
-                  type={showPassword ? "text" : "password"}
-                  minLength={8}
-                  autoComplete={mode === "sign-in" ? "current-password" : "new-password"}
-                  placeholder="At least 8 characters"
-                  required
-                />
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  type="button"
-                  aria-label={showPassword ? "Hide password" : "Show password"}
-                  onClick={() => setShowPassword((value) => !value)}
+            </label>
+            <label className="block text-sm font-bold">
+              Password
+              <input
+                name="password"
+                type={showPassword ? "text" : "password"}
+                minLength={8}
+                className="mt-1 min-h-11 w-full rounded-xl border bg-background px-3"
+              />
+              <button
+                type="button"
+                className="mt-1 min-h-11 min-w-11 rounded-full border px-3"
+                aria-label={showPassword ? "Hide password" : "Show password"}
+                onClick={() => setShowPassword((value) => !value)}
+              >
+                {showPassword ? "Hide" : "Show"}
+              </button>
+            </label>
+            {mode === "sign-up" && (
+              <label className="block text-sm font-bold">
+                Home currency
+                <select
+                  name="currency"
+                  defaultValue={currency}
+                  className="mt-1 min-h-11 w-full rounded-xl border bg-background px-3"
                 >
-                  {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-                </Button>
-              </div>
-            </Field>
-          </FieldGroup>
-
-          {error && <FieldError className="auth-error">{error}</FieldError>}
-
-          <Button className="auth-submit" size="lg" type="submit" disabled={pending}>
-            {pending ? "Please wait…" : mode === "sign-in" ? "Sign in" : "Create account"}
-            {!pending && <ArrowRight size={18} />}
-          </Button>
-        </form>
-
-        <p className="auth-switch">
-          {mode === "sign-in" ? "No account?" : "Already registered?"}
-          <Button
-            variant="link"
-            size="sm"
+                  {supportedCurrencies.map((item) => (
+                    <option key={item.code} value={item.code}>
+                      {item.code} · {item.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            {error && (
+              <p role="alert" className="text-sm font-semibold text-destructive">
+                {error}
+              </p>
+            )}
+            <button
+              type="submit"
+              disabled={pending}
+              className="min-h-12 w-full rounded-full bg-primary font-bold text-primary-foreground"
+            >
+              {pending
+                ? "Please wait…"
+                : mode === "sign-up"
+                  ? pendingProfileRetry
+                    ? "Retry profile setup"
+                    : "Create account"
+                  : "Log in"}
+            </button>
+          </form>
+          <button
             type="button"
-            onClick={() => {
-              setMode(mode === "sign-in" ? "sign-up" : "sign-in");
-              setError("");
-            }}
+            disabled={pending}
+            onClick={() => void google()}
+            className="min-h-11 w-full rounded-full border font-bold"
           >
-            {mode === "sign-in" ? "Sign up" : "Sign in"}
-          </Button>
-        </p>
-      </CardContent>
-    </Card>
-  );
-}
-
-function GoogleIcon() {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 24 24" className="size-5">
-      <path
-        fill="#4285F4"
-        d="M21.6 12.23c0-.71-.06-1.4-.18-2.07H12v3.92h5.38a4.6 4.6 0 0 1-2 3.02v2.54h3.24c1.9-1.75 2.98-4.32 2.98-7.41Z"
-      />
-      <path
-        fill="#34A853"
-        d="M12 22c2.7 0 4.98-.9 6.63-2.43l-3.24-2.53c-.9.6-2.05.96-3.39.96-2.61 0-4.82-1.76-5.61-4.13H3.04v2.61A10 10 0 0 0 12 22Z"
-      />
-      <path
-        fill="#FBBC05"
-        d="M6.39 13.87A6 6 0 0 1 6.08 12c0-.65.11-1.28.31-1.87V7.52H3.04A10 10 0 0 0 2 12c0 1.61.39 3.14 1.04 4.48l3.35-2.61Z"
-      />
-      <path
-        fill="#EA4335"
-        d="M12 6c1.47 0 2.79.51 3.82 1.5l2.88-2.88A9.65 9.65 0 0 0 12 2a10 10 0 0 0-8.96 5.52l3.35 2.61C7.18 7.76 9.39 6 12 6Z"
-      />
-    </svg>
+            Continue with Google
+          </button>
+          <div className="grid grid-cols-2 gap-2">
+            <button type="button" disabled className="min-h-11 rounded-full border opacity-60">
+              Apple · Coming soon
+            </button>
+            <button type="button" disabled className="min-h-11 rounded-full border opacity-60">
+              Face ID / Passkey · Coming soon
+            </button>
+          </div>
+        </div>
+      </section>
+      <section className="hidden items-center justify-center bg-primary-container p-12 lg:flex">
+        <img src={authHero} alt="Friends sharing an expense" className="max-h-[34rem] w-full" />
+      </section>
+    </main>
   );
 }

@@ -63,6 +63,7 @@ export default defineConfig({
             "apps/web/src/**/*.{test,spec}.{ts,tsx}",
             "packages/ui/test/**/*.{test,spec}.{ts,tsx}",
           ],
+          css: true,
         },
       },
     ],

@@ -23,11 +23,12 @@ if (typeof window !== "undefined") {
   });
 
   if (!globalThis.ResizeObserver) {
-    globalThis.ResizeObserver = vi.fn().mockImplementation(() => ({
-      observe: vi.fn(),
-      unobserve: vi.fn(),
-      disconnect: vi.fn(),
-    }));
+    class MockResizeObserver {
+      observe = vi.fn();
+      unobserve = vi.fn();
+      disconnect = vi.fn();
+    }
+    globalThis.ResizeObserver = MockResizeObserver as unknown as typeof ResizeObserver;
   }
 
   Object.defineProperty(navigator, "clipboard", {
