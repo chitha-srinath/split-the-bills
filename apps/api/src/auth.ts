@@ -1,7 +1,7 @@
 import { mongodbAdapter } from "@better-auth/mongo-adapter";
 import { betterAuth } from "better-auth/minimal";
 import { MongoClient } from "mongodb";
-import { env } from "./config.js";
+import { clientOrigins, env } from "./config.js";
 
 export const authClient = new MongoClient(env.MONGODB_URI);
 
@@ -9,7 +9,7 @@ export const auth = betterAuth({
   database: mongodbAdapter(authClient.db()),
   secret: env.BETTER_AUTH_SECRET,
   baseURL: env.BETTER_AUTH_URL,
-  trustedOrigins: [env.CLIENT_ORIGIN],
+  trustedOrigins: clientOrigins,
   emailAndPassword: {
     enabled: true,
   },

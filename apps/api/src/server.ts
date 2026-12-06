@@ -32,16 +32,17 @@ async function runSmoke(): Promise<void> {
 }
 
 async function runProduction(): Promise<void> {
-  await import("dotenv/config");
-  const [{ env }, { auth, authClient }, database, { authRoute }] = await Promise.all([
-    import("./config.js"),
-    import("./auth.js"),
-    import("./database.js"),
-    import("./routes/auth.js"),
-  ]);
+  const [{ clientOrigins, env }, { auth, authClient }, database, { authRoute }] = await Promise.all(
+    [
+      import("./config.js"),
+      import("./auth.js"),
+      import("./database.js"),
+      import("./routes/auth.js"),
+    ],
+  );
 
   const app = await buildApp({
-    corsOrigin: env.CLIENT_ORIGIN,
+    corsOrigin: clientOrigins,
     billRepository: new MongooseBillRepository(),
     profileRepository: new MongooseProfileRepository(),
     getSession: (headers: Record<string, unknown>) =>

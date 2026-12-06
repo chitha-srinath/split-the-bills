@@ -1,14 +1,20 @@
-import dotenv from "dotenv";
+import dotenvx from "@dotenvx/dotenvx";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
-// Attempt to load .env from process.cwd(), apps/api/.env, and repo root .env
-dotenv.config();
-dotenv.config({ path: path.resolve(__dirname, "../.env") });
-dotenv.config({ path: path.resolve(__dirname, "../../../.env") });
+// Load the first value found across the current directory, API app, and repo root.
+dotenvx.config({
+  path: [
+    path.resolve(process.cwd(), ".env"),
+    path.resolve(__dirname, "../.env"),
+    path.resolve(__dirname, "../../../.env"),
+  ],
+  ignore: ["MISSING_ENV_FILE"],
+  quiet: true,
+});
 
 export const envSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
@@ -24,6 +30,19 @@ export const envSchema = z.object({
     .string()
     .url("CLIENT_ORIGIN must be a valid URL")
     .default("http://localhost:3000"),
+  CLIENT_ORIGINS: z
+    .string()
+    .optional()
+    .refine(
+      (value) =>
+        value === undefined ||
+        value
+          .split(",")
+          .map((origin) => origin.trim())
+          .filter(Boolean)
+          .every((origin) => URL.canParse(origin)),
+      "CLIENT_ORIGINS must be a comma-separated list of valid URLs",
+    ),
   GOOGLE_CLIENT_ID: z.string().min(1, "GOOGLE_CLIENT_ID is required"),
   GOOGLE_CLIENT_SECRET: z.string().min(1, "GOOGLE_CLIENT_SECRET is required"),
 });
@@ -45,5 +64,9 @@ if (!result.success) {
 
 export const env: Env = result.data;
 export const config: Config = result.data;
+export const clientOrigins = (env.CLIENT_ORIGINS ?? env.CLIENT_ORIGIN)
+  .split(",")
+  .map((origin) => origin.trim().replace(/\/$/, ""))
+  .filter(Boolean);
 
 export default config;
