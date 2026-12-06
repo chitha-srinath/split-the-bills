@@ -111,7 +111,15 @@ export type ProfileResponse = UserProfilePreferences & {
   email: string | null;
 };
 
+export type GroupCategory = "Home" | "Dining" | "Groceries" | "Friends";
+export interface CreateGroupInput {
+  name: string;
+  category: GroupCategory;
+  members: string[];
+}
+
 export interface GroupSummary {
+  category?: GroupCategory;
   id: string;
   name: string;
   billCount: number;

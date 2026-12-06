@@ -3,7 +3,9 @@ import { type FormEvent, useEffect, useState } from "react";
 import { useUpdateProfile } from "../lib/api-client";
 import { authClient, beginAuthSetup, endAuthSetup } from "../lib/auth-client";
 import { isSupportedCurrency, useCurrency } from "../hooks/use-currency";
-import authHero from "../assets/auth-hero.svg";
+import authHero from "../assets/auth-stickers.jpg";
+import { Eye, EyeOff, Moon, ReceiptText, Sun } from "lucide-react";
+import { useThemeStore } from "../stores/theme-store";
 
 export const Route = createFileRoute("/auth")({ component: AuthPage });
 export function AuthPageExport() {
@@ -12,6 +14,7 @@ export function AuthPageExport() {
 
 function AuthPage() {
   const navigate = useNavigate();
+  const { theme, setTheme } = useThemeStore();
   const { currency, setCurrency, supportedCurrencies } = useCurrency();
   const { mutateAsync: updateProfile } = useUpdateProfile();
   const [mode, setMode] = useState<"sign-in" | "sign-up">("sign-in");
@@ -90,132 +93,166 @@ function AuthPage() {
   }
 
   return (
-    <main className="grid min-h-dvh overflow-hidden bg-background md:grid-cols-2 md:rounded-3xl">
-      <section className="flex items-center justify-center p-6 sm:p-10 lg:p-16">
-        <div className="w-full max-w-md space-y-6">
-          <div>
-            <p className="font-bold text-primary">Tabby</p>
-            <h1 className="text-3xl font-black">Split life, not friendships.</h1>
-          </div>
-          <div className="grid grid-cols-2 rounded-full bg-surface-container p-1" role="tablist">
-            {(["sign-up", "sign-in"] as const).map((value) => (
-              <button
-                key={value}
-                type="button"
-                role="tab"
-                aria-selected={mode === value}
-                disabled={pending}
-                onClick={() => {
-                  if (pending) return;
-                  setMode(value);
-                  setError("");
-                }}
-                className={`min-h-11 rounded-full font-bold ${mode === value ? "bg-surface-container-lowest shadow-sm" : ""}`}
-              >
-                {value === "sign-up" ? "Create account" : "Log in"}
-              </button>
-            ))}
-          </div>
-          <form className="space-y-4" noValidate onSubmit={submit}>
-            {mode === "sign-up" && (
-              <>
-                <label className="block text-sm font-bold">
-                  Name
-                  <input
-                    name="name"
-                    className="mt-1 min-h-11 w-full rounded-xl border-0 bg-surface-container px-3"
-                  />
-                </label>
-                <label className="block text-sm font-bold">
-                  @handle (optional)
-                  <input
-                    name="handle"
-                    className="mt-1 min-h-11 w-full rounded-xl border-0 bg-surface-container px-3"
-                  />
-                </label>
-              </>
-            )}
-            <label className="block text-sm font-bold">
-              Email
-              <input
-                name="email"
-                type="email"
-                className="mt-1 min-h-11 w-full rounded-xl border-0 bg-surface-container px-3"
-              />
-            </label>
-            <label className="block text-sm font-bold">
-              Password
-              <input
-                name="password"
-                type={showPassword ? "text" : "password"}
-                minLength={8}
-                className="mt-1 min-h-11 w-full rounded-xl border-0 bg-surface-container px-3"
-              />
-              <button
-                type="button"
-                className="mt-1 min-h-11 min-w-11 rounded-full border px-3"
-                aria-label={showPassword ? "Hide password" : "Show password"}
-                onClick={() => setShowPassword((value) => !value)}
-              >
-                {showPassword ? "Hide" : "Show"}
-              </button>
-            </label>
-            {mode === "sign-up" && (
-              <label className="block text-sm font-bold">
-                Home currency
-                <select
-                  name="currency"
-                  defaultValue={currency}
-                  className="mt-1 min-h-11 w-full rounded-xl border bg-background px-3"
-                >
-                  {supportedCurrencies.map((item) => (
-                    <option key={item.code} value={item.code}>
-                      {item.code} · {item.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )}
-            {error && (
-              <p role="alert" className="text-sm font-semibold text-destructive">
-                {error}
-              </p>
-            )}
-            <button
-              type="submit"
-              disabled={pending}
-              className="min-h-12 w-full rounded-full bg-primary font-bold text-primary-foreground"
-            >
-              {pending
-                ? "Please wait…"
-                : mode === "sign-up"
-                  ? pendingProfileRetry
-                    ? "Retry profile setup"
-                    : "Create account"
-                  : "Log in"}
-            </button>
-          </form>
-          <button
-            type="button"
-            disabled={pending}
-            onClick={() => void google()}
-            className="min-h-11 w-full rounded-full border font-bold"
-          >
-            Continue with Google
-          </button>
-          <div className="grid grid-cols-2 gap-2">
-            <button type="button" disabled className="min-h-11 rounded-full border opacity-60">
-              Apple · Coming soon
-            </button>
-            <button type="button" disabled className="min-h-11 rounded-full border opacity-60">
-              Face ID / Passkey · Coming soon
-            </button>
-          </div>
+    <main className="mx-auto flex min-h-dvh w-full max-w-6xl flex-col p-4 sm:p-6">
+      <header className="mb-6 flex items-center justify-between">
+        <div className="flex items-center gap-2 text-2xl font-black">
+          <ReceiptText aria-hidden="true" className="text-primary" />
+          Splitly
         </div>
-      </section>
-      <section className="hidden items-center justify-center bg-primary-container p-8 md:flex lg:p-12">
-        <img src={authHero} alt="Friends sharing an expense" className="max-h-[34rem] w-full" />
-      </section>
+        <button
+          type="button"
+          aria-label="Toggle appearance"
+          aria-pressed={theme === "dark"}
+          onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+          className="grid size-11 place-items-center rounded-full bg-surface-container"
+        >
+          {theme === "dark" ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}
+        </button>
+      </header>
+      <div className="grid gap-5 md:my-auto md:grid-cols-2 lg:grid-cols-[7fr_5fr] lg:gap-6">
+        <section className="flex min-w-0 flex-col overflow-hidden rounded-3xl bg-surface-container">
+          <img
+            src={authHero}
+            alt="Travel tickets, a ramen bowl and currency coins"
+            className="h-32 w-full object-cover sm:h-52 md:h-64 md:grow lg:h-80"
+          />
+          <div className="space-y-2 p-4 md:p-6">
+            <span className="rounded-full bg-secondary px-3 py-1 text-xs font-bold">
+              {supportedCurrencies.length} currencies · Zero math
+            </span>
+            <h1 className="text-2xl font-black tracking-tight lg:text-5xl">
+              Split life, not friendships.
+            </h1>
+            <p className="text-muted-foreground">
+              Scan receipts, track group trips, and settle in one tap.
+            </p>
+          </div>
+        </section>
+        <section className="flex items-center rounded-3xl bg-card p-5 shadow-sm md:p-6 lg:p-9">
+          <div className="w-full space-y-3">
+            <div className="grid grid-cols-2 rounded-full bg-surface-container p-1" role="tablist">
+              {(["sign-up", "sign-in"] as const).map((value) => (
+                <button
+                  key={value}
+                  type="button"
+                  role="tab"
+                  aria-selected={mode === value}
+                  disabled={pending}
+                  onClick={() => {
+                    if (pending) return;
+                    setMode(value);
+                    setError("");
+                  }}
+                  className={`min-h-11 rounded-full font-bold ${mode === value ? "bg-surface-container-lowest shadow-sm" : ""}`}
+                >
+                  {value === "sign-up" ? "Create account" : "Log in"}
+                </button>
+              ))}
+            </div>
+            <form className="space-y-3" noValidate onSubmit={submit}>
+              {mode === "sign-up" && (
+                <div className="grid grid-cols-2 gap-2">
+                  <label className="block text-sm font-bold">
+                    Name
+                    <input
+                      name="name"
+                      className="mt-1 min-h-11 w-full rounded-xl border-0 bg-surface-container px-3"
+                    />
+                  </label>
+                  <label className="block text-sm font-bold">
+                    @handle (optional)
+                    <input
+                      name="handle"
+                      className="mt-1 min-h-11 w-full rounded-xl border-0 bg-surface-container px-3"
+                    />
+                  </label>
+                </div>
+              )}
+              <label className="block text-sm font-bold">
+                Email
+                <input
+                  name="email"
+                  type="email"
+                  className="mt-1 min-h-11 w-full rounded-xl border-0 bg-surface-container px-3"
+                />
+              </label>
+              <label className="block text-sm font-bold">
+                Password
+                <span className="relative mt-1 block">
+                  <input
+                    name="password"
+                    type={showPassword ? "text" : "password"}
+                    minLength={8}
+                    className="min-h-11 w-full rounded-xl border-0 bg-surface-container px-3 pr-12"
+                  />
+                  <button
+                    type="button"
+                    className="absolute inset-y-0 right-0 grid w-11 place-items-center rounded-xl"
+                    aria-label={showPassword ? "Hide password" : "Show password"}
+                    onClick={() => setShowPassword((value) => !value)}
+                  >
+                    {showPassword ? (
+                      <EyeOff aria-hidden="true" size={18} />
+                    ) : (
+                      <Eye aria-hidden="true" size={18} />
+                    )}
+                  </button>
+                </span>
+              </label>
+              {mode === "sign-up" && (
+                <label className="block text-sm font-bold">
+                  Home currency
+                  <select
+                    name="currency"
+                    defaultValue={currency}
+                    className="mt-1 min-h-11 w-full rounded-xl border bg-background px-3"
+                  >
+                    {supportedCurrencies.map((item) => (
+                      <option key={item.code} value={item.code}>
+                        {item.code} · {item.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              {error && (
+                <p role="alert" className="text-sm font-semibold text-destructive">
+                  {error}
+                </p>
+              )}
+              <button
+                type="submit"
+                disabled={pending}
+                className="min-h-12 w-full rounded-full bg-primary font-bold text-primary-foreground"
+              >
+                {pending
+                  ? "Please wait…"
+                  : mode === "sign-up"
+                    ? pendingProfileRetry
+                      ? "Retry profile setup"
+                      : "Create account"
+                    : "Log in"}
+              </button>
+            </form>
+            <button
+              type="button"
+              disabled={pending}
+              onClick={() => void google()}
+              className="min-h-11 w-full rounded-full border font-bold"
+            >
+              Continue with Google
+            </button>
+            <div className="grid grid-cols-2 gap-2">
+              <button type="button" disabled className="min-h-11 rounded-full border opacity-60">
+                Apple · Coming soon
+              </button>
+              <button type="button" disabled className="min-h-11 rounded-full border opacity-60">
+                Face ID / Passkey · Coming soon
+              </button>
+            </div>
+          </div>
+        </section>
+      </div>
     </main>
   );
 }

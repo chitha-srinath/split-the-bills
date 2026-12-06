@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { BarChart3, Coins, PieChart, Receipt, Users } from "lucide-react";
+import { BarChart3, PieChart, Users } from "lucide-react";
 import {
   computeSpendAnalytics,
   type AnalyticsRange,
@@ -108,11 +108,16 @@ export function StatsPage() {
   const categories = buildCategoryTotals(summary.categories);
 
   return (
-    <main className="mx-auto max-w-5xl space-y-6 p-4 md:p-8">
+    <main className="mx-auto max-w-5xl space-y-5">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-sm font-semibold text-primary">Your money, clearly</p>
-          <h1 className="text-3xl font-black">Spend Dashboard &amp; Analytics</h1>
+          <h1 className="text-3xl font-black tracking-tight">
+            <span className="lg:hidden">Spend stats</span>
+            <span className="hidden lg:inline">Spend Dashboard &amp; Analytics</span>
+          </h1>
+          <p className="mt-1 hidden text-muted-foreground lg:block">
+            Category breakdown and squad split insights
+          </p>
         </div>
         <label className="flex items-center gap-2 text-sm font-semibold">
           <span>Display currency</span>
@@ -145,75 +150,69 @@ export function StatsPage() {
         ))}
       </div>
 
-      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4" aria-label="Spend summary">
-        <article className="bento-card rounded-3xl bg-primary/10 p-5">
-          <div className="flex items-center justify-between text-sm text-muted-foreground">
-            <p>Total split</p>
-            <BarChart3 className="size-4 text-primary" aria-hidden="true" />
-          </div>
-          <AmountText className="mt-2 block text-2xl font-black">
-            {format(summary.totalSplit)}
-          </AmountText>
-          <p className="mt-1 text-xs text-muted-foreground">Converted to {currency}</p>
-        </article>
-
-        <article className="bento-card rounded-3xl bg-secondary p-5">
-          <div className="flex items-center justify-between text-sm text-muted-foreground">
-            <p>Your share</p>
-            <PieChart className="size-4 text-primary" aria-hidden="true" />
-          </div>
-          <AmountText className="mt-2 block text-2xl font-black">
-            {format(summary.yourShare)}
-          </AmountText>
-          <p className="mt-1 text-xs text-muted-foreground">{summary.sharePercentage}% of total</p>
-        </article>
-
-        <article className="bento-card rounded-3xl bg-muted p-5">
-          <div className="flex items-center justify-between text-sm text-muted-foreground">
-            <p>Bills</p>
-            <Receipt className="size-4 text-primary" aria-hidden="true" />
-          </div>
-          <p className="mt-2 text-2xl font-black">{summary.billCount}</p>
-          <p className="mt-1 text-xs text-muted-foreground">{analyticsRangeLabel(range)}</p>
-        </article>
-
-        <article className="bento-card rounded-3xl bg-muted p-5">
-          <div className="flex items-center justify-between text-sm text-muted-foreground">
-            <p>Currencies</p>
-            <Coins className="size-4 text-primary" aria-hidden="true" />
-          </div>
-          <p className="mt-2 text-2xl font-black">{summary.currencyCount}</p>
-          <p className="mt-1 text-xs text-muted-foreground">Active in range</p>
-        </article>
-      </section>
-
-      <section className="bento-card grid gap-6 rounded-3xl border bg-card p-6 md:grid-cols-2">
-        <div className="space-y-4">
-          <h2 className="text-xl font-bold">Category breakdown</h2>
-          <CategoryDonut {...categories} />
-          <dl className="grid gap-2 text-sm">
-            <div className="flex items-center justify-between rounded-xl bg-muted/50 px-3 py-2">
-              <dt className="font-semibold">Dining</dt>
-              <dd>
-                <AmountText>{format(categories.dining)}</AmountText>
-              </dd>
+      <div className="grid gap-4 lg:grid-cols-[5fr_7fr]">
+        <section className="grid grid-cols-2 gap-3 lg:grid-cols-1" aria-label="Spend summary">
+          <article className="bento-card rounded-3xl bg-primary-container p-5">
+            <div className="flex items-center justify-between text-sm text-muted-foreground">
+              <p>Total split</p>
+              <BarChart3 className="size-4 text-primary" aria-hidden="true" />
             </div>
-            <div className="flex items-center justify-between rounded-xl bg-muted/50 px-3 py-2">
-              <dt className="font-semibold">Transit</dt>
-              <dd>
-                <AmountText>{format(categories.transit)}</AmountText>
-              </dd>
-            </div>
-            <div className="flex items-center justify-between rounded-xl bg-muted/50 px-3 py-2">
-              <dt className="font-semibold">Stays/Other</dt>
-              <dd>
-                <AmountText>{format(categories.staysOther)}</AmountText>
-              </dd>
-            </div>
-          </dl>
-        </div>
+            <AmountText className="mt-2 block text-2xl font-black">
+              {format(summary.totalSplit)}
+            </AmountText>
+            <p className="mt-1 text-xs text-muted-foreground">
+              <span>{summary.billCount}</span> bills · <span>{summary.currencyCount}</span>{" "}
+              currencies
+            </p>
+          </article>
 
-        <div className="space-y-4">
+          <article className="bento-card rounded-3xl bg-secondary p-5">
+            <div className="flex items-center justify-between text-sm text-muted-foreground">
+              <p>Your share</p>
+              <PieChart className="size-4 text-primary" aria-hidden="true" />
+            </div>
+            <AmountText className="mt-2 block text-2xl font-black">
+              {format(summary.yourShare)}
+            </AmountText>
+            <p className="mt-1 text-xs text-muted-foreground">
+              {summary.sharePercentage}% of group spend
+            </p>
+          </article>
+        </section>
+
+        <section className="bento-card rounded-3xl bg-surface-container p-6 lg:col-start-2 lg:row-span-2 lg:row-start-1">
+          <div className="space-y-4">
+            <h2 className="text-xl font-bold">Category breakdown</h2>
+            <CategoryDonut
+              {...categories}
+              className="flex flex-wrap items-center justify-evenly gap-6 py-4 [&_svg]:size-36 md:[&_svg]:size-48"
+            />
+            <details className="text-sm">
+              <summary className="cursor-pointer font-semibold">Category amounts</summary>
+              <dl className="mt-3 grid gap-2 text-sm">
+                <div className="flex items-center justify-between rounded-xl bg-muted/50 px-3 py-2">
+                  <dt className="font-semibold">Dining</dt>
+                  <dd>
+                    <AmountText>{format(categories.dining)}</AmountText>
+                  </dd>
+                </div>
+                <div className="flex items-center justify-between rounded-xl bg-muted/50 px-3 py-2">
+                  <dt className="font-semibold">Transit</dt>
+                  <dd>
+                    <AmountText>{format(categories.transit)}</AmountText>
+                  </dd>
+                </div>
+                <div className="flex items-center justify-between rounded-xl bg-muted/50 px-3 py-2">
+                  <dt className="font-semibold">Stays/Other</dt>
+                  <dd>
+                    <AmountText>{format(categories.staysOther)}</AmountText>
+                  </dd>
+                </div>
+              </dl>
+            </details>
+          </div>
+        </section>
+        <section className="rounded-3xl bg-surface-container p-5">
           <div className="flex items-center gap-2">
             <Users className="size-5 text-primary" aria-hidden="true" />
             <h2 className="text-xl font-bold">Top split partner</h2>
@@ -223,8 +222,8 @@ export function StatsPage() {
               ? `${summary.topPartner.name} · ${summary.topPartner.billCount} ${summary.topPartner.billCount === 1 ? "bill" : "bills"}`
               : "No partner data yet"}
           </p>
-        </div>
-      </section>
+        </section>
+      </div>
     </main>
   );
 }

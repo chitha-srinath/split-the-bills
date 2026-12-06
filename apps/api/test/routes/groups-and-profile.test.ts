@@ -83,6 +83,34 @@ describe("ST-009 groups/profile composition", () => {
     await app.close();
   });
 
+  it("creates empty groups with selected members and isolates groups by owner", async () => {
+    let userId = "user-1";
+    const app = await buildApp({
+      billRepository: new InMemoryBillRepository(),
+      getSession: async () => ({ user: { id: userId, name: "Alex" } }),
+    });
+    const payload = { name: "Flat 4B", category: "Home", members: ["Alex", "Maya"] };
+    const create = () => app.inject({ method: "POST", url: "/api/groups", payload });
+    try {
+      const response = await create();
+      expect(response.statusCode).toBe(201);
+      const id = response.json().id;
+      expect((await create()).statusCode).toBe(409);
+      expect((await app.inject({ method: "GET", url: "/api/groups" })).json()).toMatchObject([
+        payload,
+      ]);
+      expect((await app.inject({ method: "GET", url: `/api/groups/${id}` })).json()).toMatchObject({
+        group: { ...payload, billCount: 0 },
+        bills: [],
+      });
+      userId = "user-2";
+      expect((await app.inject({ method: "GET", url: `/api/groups/${id}` })).statusCode).toBe(404);
+      expect((await create()).statusCode).toBe(201);
+    } finally {
+      await app.close();
+    }
+  });
+
   it("returns canonical group detail and rejects display-name lookup", async () => {
     const bills = new InMemoryBillRepository();
     const profiles = new InMemoryProfileRepository();

@@ -402,7 +402,22 @@ describe("ST-011 SplitPage and ScanPage RTL suite", () => {
     const deferred = createDeferred<{ id: string }>();
     mockMutateAsync.mockReturnValueOnce(deferred.promise);
 
-    renderWithQuery(<SplitPage />);
+    renderWithQuery(
+      <SplitPage
+        groups={[
+          {
+            id: "group-trip",
+            name: "Seoul & Tokyo '26",
+            members: ["Friend"],
+            currencies: ["JPY"],
+            billCount: 0,
+            netBalanceDisplay: 0,
+            totalSpendDisplay: 0,
+            transfers: [],
+          },
+        ]}
+      />,
+    );
 
     await user.type(screen.getByLabelText(/description/i), "Kyoto Hotel");
     await user.selectOptions(screen.getByLabelText(/currency/i), "JPY");

@@ -13,6 +13,8 @@ import {
   type ProfileRepository,
 } from "./repositories/profile-repository.js";
 
+import { InMemoryGroupRepository, type GroupRepository } from "./repositories/group-repository.js";
+
 interface SessionUser {
   id: string;
   name?: string | null;
@@ -29,6 +31,7 @@ export interface AppDependencies {
   corsOrigin?: string | string[] | boolean;
   billRepository?: BillRepository;
   profileRepository?: ProfileRepository;
+  groupRepository?: GroupRepository;
   getSession?: GetSession;
   authPlugin?: FastifyPluginAsync;
   /** @deprecated compatibility alias; new composition uses billRepository. */
@@ -80,6 +83,7 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
     prefix: "/api",
     billRepository,
     profileRepository,
+    groupRepository: deps.groupRepository ?? new InMemoryGroupRepository(),
     requireAuth,
   });
   app.register(profileRoute, {

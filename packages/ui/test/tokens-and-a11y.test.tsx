@@ -161,8 +161,8 @@ describe("ST-003: Tokens & Accessibility", () => {
 
     it("defines Stitch dark canvas (#131410 equivalent)", () => {
       const bg = parseOklch(darkProps.get("--background")!);
-      expect(bg.l).toBeGreaterThanOrEqual(0.11);
-      expect(bg.l).toBeLessThanOrEqual(0.14);
+      expect(bg.l).toBeCloseTo(0.188548, 5);
+      expect(bg.c).toBeCloseTo(0.008041, 5);
     });
 
     it("defines terracotta primary (#9B2F00 light, #FFB59D dark)", () => {

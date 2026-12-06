@@ -8,6 +8,7 @@ import {
 import type {
   Bill,
   CreateBillInput,
+  CreateGroupInput,
   GroupDetail,
   GroupSummary,
   ProfileResponse,
@@ -207,6 +208,18 @@ export function sharedBillQueryOptions(token?: string) {
     queryFn: normalizedToken
       ? () => requestJson<PublicBillSummary>(`/api/shared/${encodeURIComponent(normalizedToken)}`)
       : skipToken,
+  });
+}
+
+export function useCreateGroup() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (group: CreateGroupInput) =>
+      requestJson<GroupSummary>("/api/groups", {
+        method: "POST",
+        body: JSON.stringify(group),
+      }),
+    onSuccess: () => client.invalidateQueries({ queryKey: ["groups"] }),
   });
 }
 

@@ -7,6 +7,8 @@ import {
   MongooseProfileRepository,
 } from "./repositories/profile-repository.js";
 
+import { MongooseGroupRepository } from "./repositories/group-repository.js";
+
 async function runSmoke(): Promise<void> {
   let authMounts = 0;
   const app = await buildApp({
@@ -45,6 +47,7 @@ async function runProduction(): Promise<void> {
     corsOrigin: clientOrigins,
     billRepository: new MongooseBillRepository(),
     profileRepository: new MongooseProfileRepository(),
+    groupRepository: new MongooseGroupRepository(),
     getSession: (headers: Record<string, unknown>) =>
       auth.api.getSession({ headers: fromNodeHeaders(headers as IncomingHttpHeaders) }),
     authPlugin: async (instance) => {
