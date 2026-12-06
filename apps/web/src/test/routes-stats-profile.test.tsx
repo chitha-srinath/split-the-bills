@@ -793,7 +793,7 @@ describe("ST-012 Stitch analytics, profile, and public-share routes", () => {
     expect(profileInitials({ name: null, email: null, handle: null })).toBe("S");
     expect(shareTargetForProfile("maya")).toBe("/shared/invite-maya");
     expect(shareTargetForProfile("maya", "share-abc-123")).toBe("/shared/share-abc-123");
-    expect(shareTargetForProfile(null)).toBe("/shared/invite-splitly");
+    expect(shareTargetForProfile(null)).toBe("/shared/invite-tabby");
 
     expect(registeredRoutePaths).toContain("/profile");
     expect(registeredRoutePaths).toContain("/stats");

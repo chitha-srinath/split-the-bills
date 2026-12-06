@@ -48,7 +48,7 @@ function GroupLedgerPage() {
           <div>
             <h1 className="text-3xl font-black">{detail.group.name}</h1>
             <p className="text-muted-foreground">
-              {detail.group.members.map(initials).join(" · ")} · {detail.group.billCount} bills
+              {detail.group.members.map(initials).join(" · ")} · {detail.group.billCount} expenses
             </p>
           </div>
           <div>
@@ -64,7 +64,7 @@ function GroupLedgerPage() {
         </Link>
       </header>
       <section>
-        <h2 className="mb-3 text-xl font-black">Simplified debts</h2>
+        <h2 className="mb-3 text-xl font-black">Simplified debt</h2>
         {transfers.length === 0 ? (
           <p className="rounded-2xl bg-card p-5">Everyone is settled.</p>
         ) : (

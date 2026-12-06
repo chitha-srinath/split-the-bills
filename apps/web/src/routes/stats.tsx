@@ -70,7 +70,7 @@ export function StatsPage() {
   if (!session?.user?.id) {
     return (
       <main role="status" className="mx-auto max-w-5xl rounded-3xl border bg-card p-6 text-center">
-        <h1 className="text-2xl font-black">Spend analytics</h1>
+        <h1 className="text-2xl font-black">Spend Dashboard &amp; Analytics</h1>
         <p className="mt-2 text-muted-foreground">Sign in to view your spending trends.</p>
       </main>
     );
@@ -98,7 +98,7 @@ export function StatsPage() {
   if (!query.data?.length) {
     return (
       <main className="mx-auto max-w-5xl space-y-2 rounded-3xl border bg-card p-6">
-        <h1 className="text-2xl font-black">Spend analytics</h1>
+        <h1 className="text-2xl font-black">Spend Dashboard &amp; Analytics</h1>
         <p className="text-muted-foreground">No bills yet. Add a split to see your trends.</p>
       </main>
     );
@@ -112,7 +112,7 @@ export function StatsPage() {
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="text-sm font-semibold text-primary">Your money, clearly</p>
-          <h1 className="text-3xl font-black">Spend analytics</h1>
+          <h1 className="text-3xl font-black">Spend Dashboard &amp; Analytics</h1>
         </div>
         <label className="flex items-center gap-2 text-sm font-semibold">
           <span>Display currency</span>

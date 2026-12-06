@@ -90,14 +90,14 @@ function AuthPage() {
   }
 
   return (
-    <main className="grid min-h-[calc(100vh-4rem)] overflow-hidden rounded-3xl bg-card lg:grid-cols-2">
-      <section className="flex items-center justify-center p-6 sm:p-10">
+    <main className="grid min-h-dvh overflow-hidden bg-background md:grid-cols-2 md:rounded-3xl">
+      <section className="flex items-center justify-center p-6 sm:p-10 lg:p-16">
         <div className="w-full max-w-md space-y-6">
           <div>
-            <p className="font-bold text-primary">Splitly</p>
+            <p className="font-bold text-primary">Tabby</p>
             <h1 className="text-3xl font-black">Split life, not friendships.</h1>
           </div>
-          <div className="grid grid-cols-2 rounded-full bg-muted p-1" role="tablist">
+          <div className="grid grid-cols-2 rounded-full bg-surface-container p-1" role="tablist">
             {(["sign-up", "sign-in"] as const).map((value) => (
               <button
                 key={value}
@@ -110,7 +110,7 @@ function AuthPage() {
                   setMode(value);
                   setError("");
                 }}
-                className={`min-h-11 rounded-full font-bold ${mode === value ? "bg-background shadow" : ""}`}
+                className={`min-h-11 rounded-full font-bold ${mode === value ? "bg-surface-container-lowest shadow-sm" : ""}`}
               >
                 {value === "sign-up" ? "Create account" : "Log in"}
               </button>
@@ -123,14 +123,14 @@ function AuthPage() {
                   Name
                   <input
                     name="name"
-                    className="mt-1 min-h-11 w-full rounded-xl border bg-background px-3"
+                    className="mt-1 min-h-11 w-full rounded-xl border-0 bg-surface-container px-3"
                   />
                 </label>
                 <label className="block text-sm font-bold">
                   @handle (optional)
                   <input
                     name="handle"
-                    className="mt-1 min-h-11 w-full rounded-xl border bg-background px-3"
+                    className="mt-1 min-h-11 w-full rounded-xl border-0 bg-surface-container px-3"
                   />
                 </label>
               </>
@@ -140,7 +140,7 @@ function AuthPage() {
               <input
                 name="email"
                 type="email"
-                className="mt-1 min-h-11 w-full rounded-xl border bg-background px-3"
+                className="mt-1 min-h-11 w-full rounded-xl border-0 bg-surface-container px-3"
               />
             </label>
             <label className="block text-sm font-bold">
@@ -149,7 +149,7 @@ function AuthPage() {
                 name="password"
                 type={showPassword ? "text" : "password"}
                 minLength={8}
-                className="mt-1 min-h-11 w-full rounded-xl border bg-background px-3"
+                className="mt-1 min-h-11 w-full rounded-xl border-0 bg-surface-container px-3"
               />
               <button
                 type="button"
@@ -213,7 +213,7 @@ function AuthPage() {
           </div>
         </div>
       </section>
-      <section className="hidden items-center justify-center bg-primary-container p-12 lg:flex">
+      <section className="hidden items-center justify-center bg-primary-container p-8 md:flex lg:p-12">
         <img src={authHero} alt="Friends sharing an expense" className="max-h-[34rem] w-full" />
       </section>
     </main>

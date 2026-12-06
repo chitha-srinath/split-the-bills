@@ -407,7 +407,7 @@ describe("ST-011 SplitPage and ScanPage RTL suite", () => {
     await user.type(screen.getByLabelText(/description/i), "Kyoto Hotel");
     await user.selectOptions(screen.getByLabelText(/currency/i), "JPY");
     await user.type(screen.getByLabelText(/^amount$/i), "24000");
-    await user.type(screen.getByLabelText(/group/i), "  Japan Trip  ");
+    await user.selectOptions(screen.getByLabelText(/squad selector/i), "Seoul & Tokyo '26");
     await user.selectOptions(screen.getByLabelText(/category/i), "stays");
     await user.type(screen.getByLabelText(/add participant/i), "Alex{enter}");
     await user.selectOptions(screen.getByLabelText(/paid by/i), "Alex");
@@ -431,7 +431,7 @@ describe("ST-011 SplitPage and ScanPage RTL suite", () => {
       paidBy: "Alex",
       participants: ["Maya Chen", "Friend", "Alex"],
       splitMode: "equal",
-      group: "Japan Trip",
+      group: "Seoul & Tokyo '26",
       category: "stays",
     });
     expect(createBillSchema.safeParse(payload).success).toBe(true);

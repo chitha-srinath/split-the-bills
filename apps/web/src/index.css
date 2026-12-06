@@ -1,7 +1,7 @@
 @layer base {
   body {
     min-height: 100dvh;
-    font-family: var(--font-sans);
+    font-family: "Rubik", var(--font-sans);
     line-height: 1.5;
     -webkit-font-smoothing: antialiased;
     letter-spacing: -0.015em;
@@ -32,6 +32,20 @@
 }
 
 @layer utilities {
+  .material-symbols-outlined {
+    display: inline-block;
+    width: 1em;
+    height: 1em;
+    overflow: hidden;
+    white-space: nowrap;
+    line-height: 1;
+    font-variation-settings:
+      "FILL" 0,
+      "wght" 500,
+      "GRAD" 0,
+      "opsz" 24;
+  }
+
   .tabular-nums {
     font-variant-numeric: tabular-nums;
   }

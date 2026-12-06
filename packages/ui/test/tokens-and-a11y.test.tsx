@@ -248,7 +248,8 @@ describe("ST-003: Tokens & Accessibility", () => {
 
     it("maps Plus Jakarta Sans, Rubik, and Red Hat Mono in @theme inline", () => {
       expect(themeProps.get("--font-sans")).toContain("Plus Jakarta Sans");
-      expect(themeProps.get("--font-display")).toContain("Rubik");
+      expect(themeProps.get("--font-sans")).toContain("Rubik");
+      expect(themeProps.get("--font-display")).toContain("Plus Jakarta Sans");
       expect(themeProps.get("--font-mono")).toContain("Red Hat Mono");
     });
 

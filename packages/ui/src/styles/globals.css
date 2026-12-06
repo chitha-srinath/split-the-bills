@@ -83,8 +83,9 @@
 
 @theme inline {
   --font-sans:
-    "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-display: "Rubik", var(--font-sans);
+    "Plus Jakarta Sans", "Rubik", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
+    sans-serif;
+  --font-display: "Plus Jakarta Sans", var(--font-sans);
   --font-mono: "Red Hat Mono", ui-monospace, SFMono-Regular, monospace;
   --color-background: var(--background);
   --color-foreground: var(--foreground);

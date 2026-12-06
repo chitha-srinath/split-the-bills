@@ -59,7 +59,7 @@ export function shareTargetForProfile(handle: string | null, shareToken?: string
       ?.trim()
       .replace(/^@+/, "")
       .toLowerCase()
-      .replace(/[^a-z0-9_-]/g, "") || "splitly";
+      .replace(/[^a-z0-9_-]/g, "") || "tabby";
   return `/shared/invite-${safe}`;
 }
 
@@ -97,8 +97,8 @@ export function ProfilePage() {
   if (!session?.user?.id) {
     return (
       <main role="status" className="mx-auto max-w-3xl rounded-3xl border bg-card p-6 text-center">
-        <h1 className="text-2xl font-black">Profile</h1>
-        <p className="mt-2 text-muted-foreground">Sign in to manage your Splitly profile.</p>
+        <h1 className="text-2xl font-black">User Profile &amp; Settings</h1>
+        <p className="mt-2 text-muted-foreground">Sign in to manage your Tabby profile.</p>
       </main>
     );
   }
@@ -181,7 +181,7 @@ export function ProfilePage() {
         </span>
         <div className="min-w-0">
           <h1 className="truncate text-2xl font-black">
-            {profile.name ?? profile.handle ?? "Splitly member"}
+            {profile.name ?? profile.handle ?? "Tabby member"}
           </h1>
           <p className="truncate text-muted-foreground">{profile.email ?? "Email unavailable"}</p>
         </div>
@@ -271,7 +271,7 @@ export function ProfilePage() {
           </DialogTrigger>
           <DialogContent>
             <DialogTitle>Share a split</DialogTitle>
-            <DialogDescription>Invite friends with this local Splitly link.</DialogDescription>
+            <DialogDescription>Invite friends with this local Tabby link.</DialogDescription>
             <QrCodeSvg value={shareTarget} className="mx-auto" />
             <code className="block truncate rounded-lg bg-muted px-3 py-2 text-center text-xs">
               {shareTarget}

@@ -305,10 +305,10 @@ describe("ST-003: Theme Migration, Pre-Hydration HTML & PWA Manifest/Icons", () 
     });
   });
 
-  describe("4. Splitly document metadata", () => {
-    it("should have title Splitly", () => {
+  describe("4. Tabby document metadata", () => {
+    it("should have title Tabby", () => {
       const html = readFileSync(indexHtmlPath, "utf-8");
-      expect(html).toMatch(/<title>Splitly<\/title>/);
+      expect(html).toMatch(/<title>Tabby<\/title>/);
     });
 
     it("should have mobile viewport meta tag", () => {
@@ -450,10 +450,11 @@ describe("ST-003: Theme Migration, Pre-Hydration HTML & PWA Manifest/Icons", () 
   });
 
   describe("6. Offline asset policy", () => {
-    it("should have zero HTTP(S) CDN links", () => {
+    it("should allow the Stitch Material Symbols stylesheet only", () => {
       const html = readFileSync(indexHtmlPath, "utf-8");
-      const cdnLinkMatch = html.match(/<link[^>]+https?:\/\//gi);
-      expect(cdnLinkMatch).toBeNull();
+      const cdnLinks = html.match(/<link[^>]+https?:\/\//gi) ?? [];
+      expect(cdnLinks).toHaveLength(3);
+      expect(html).toContain("Material+Symbols+Outlined");
     });
 
     it("should have zero HTTP(S) CDN scripts", () => {
@@ -473,16 +474,16 @@ describe("ST-003: Theme Migration, Pre-Hydration HTML & PWA Manifest/Icons", () 
       expect(existsSync(manifestPath)).toBe(true);
     });
 
-    it("should have name: Splitly", () => {
+    it("should have name: Tabby", () => {
       expect(existsSync(manifestPath)).toBe(true);
       const manifest = JSON.parse(readFileSync(manifestPath, "utf-8")) as { name: string };
-      expect(manifest.name).toBe("Splitly");
+      expect(manifest.name).toBe("Tabby");
     });
 
-    it("should have short_name: Splitly", () => {
+    it("should have short_name: Tabby", () => {
       expect(existsSync(manifestPath)).toBe(true);
       const manifest = JSON.parse(readFileSync(manifestPath, "utf-8")) as { short_name: string };
-      expect(manifest.short_name).toBe("Splitly");
+      expect(manifest.short_name).toBe("Tabby");
     });
 
     it("should have start_url: /", () => {

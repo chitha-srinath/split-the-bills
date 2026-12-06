@@ -158,8 +158,8 @@ export function ScanPage() {
   return (
     <main className="mx-auto max-w-4xl space-y-6 p-4 pb-24 md:p-8">
       <header>
-        <p className="text-sm font-semibold text-primary">Smart receipt</p>
-        <h1 className="text-3xl font-bold">Scan and assign</h1>
+        <p className="text-sm font-semibold text-primary">Receipt scan</p>
+        <h1 className="text-3xl font-bold">Receipt Scan &amp; Itemized Split</h1>
       </header>
       <form className="grid gap-6 lg:grid-cols-[18rem_1fr]" onSubmit={submit}>
         <aside className="space-y-4 rounded-3xl bg-card p-4">
@@ -169,8 +169,9 @@ export function ScanPage() {
             src={preview || receiptPreview}
           />
           <label className="grid gap-2">
-            Sample receipt
+            Receipt source
             <select
+              aria-label="Sample receipt"
               className="min-h-11 rounded-xl border px-3"
               value={preset}
               onChange={(e) => choosePreset(e.target.value)}
@@ -181,9 +182,10 @@ export function ScanPage() {
             </select>
           </label>
           <label className="grid gap-2">
-            Upload receipt
+            Upload an image
             <input
               accept="image/*"
+              aria-label="Upload receipt"
               className="min-h-11"
               onChange={(e) => upload(e.target.files?.[0])}
               type="file"
@@ -386,11 +388,12 @@ export function ScanPage() {
           )}
           {saved && <p role="status">Receipt saved.</p>}
           <button
+            aria-label="Confirm itemized split"
             className="min-h-11 w-full rounded-full bg-primary text-primary-foreground disabled:opacity-50"
             disabled={createBill.isPending || pending || Boolean(scanError)}
             type="submit"
           >
-            {createBill.isPending || pending ? "Saving…" : "Confirm itemized split"}
+            {createBill.isPending || pending ? "Saving…" : "Split & send"}
           </button>
         </section>
       </form>

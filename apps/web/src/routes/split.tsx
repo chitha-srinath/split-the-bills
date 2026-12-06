@@ -157,14 +157,16 @@ export function SplitPage() {
           </label>
           <div className="split-grid">
             <label className="split-field">
-              <span>Squad (optional)</span>
+              <span>Group (optional)</span>
               <div className="select-wrap">
                 <select
                   aria-label="Squad selector"
                   value={group}
                   onChange={(e) => setGroup(e.target.value)}
                 >
-                  <option>{group}</option>
+                  <option value="">No group</option>
+                  <option value="Seoul & Tokyo '26">Seoul &amp; Tokyo '26</option>
+                  <option value="Flat 4B Roomies">Flat 4B Roomies</option>
                 </select>
                 <ChevronDown size={16} />
               </div>
@@ -306,10 +308,6 @@ export function SplitPage() {
                 <option key={p}>{p}</option>
               ))}
             </select>
-          </label>
-          <label>
-            Group
-            <input aria-label="Group" value={group} onChange={(e) => setGroup(e.target.value)} />
           </label>
           <section aria-label="Live split">
             <span>{format(total, currency)}</span>

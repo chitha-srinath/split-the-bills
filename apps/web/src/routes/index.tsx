@@ -57,7 +57,7 @@ function DashboardPage() {
     <main className="space-y-8 pb-24">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="font-bold text-primary">Groups & balances</p>
+          <p className="font-bold text-primary">Home &amp; group balances</p>
           <h1 className="text-3xl font-black">Hey {session?.user?.name ?? "friend"}</h1>
         </div>
         <label className="text-sm font-bold">
@@ -75,14 +75,14 @@ function DashboardPage() {
         </label>
       </header>
       <section className="rounded-3xl bg-primary p-7 text-primary-foreground">
-        <p className="text-sm font-bold">Net Balance · {currency}</p>
+        <p className="text-sm font-bold">Net balance</p>
         <AmountText className="block py-2 text-4xl font-black">
           {summary.netAmount > 0 ? "+" : ""}
           {format(summary.netAmount)}
         </AmountText>
         <p>
           {summary.netAmount > 0
-            ? "You are ahead"
+            ? "You're ahead"
             : summary.netAmount < 0
               ? "You have payments due"
               : "All settled up"}
@@ -116,11 +116,14 @@ function DashboardPage() {
           to="/split"
           className="flex min-h-16 items-center gap-3 rounded-2xl bg-card p-4 font-bold"
         >
-          <Users /> Split expense
+          <Users /> Quick split
         </Link>
       </div>
       <section>
-        <h2 className="mb-3 text-xl font-black">Active Squads</h2>
+        <div className="mb-3 flex items-center justify-between gap-4">
+          <h2 className="text-xl font-black">Active groups</h2>
+          <span className="text-sm font-semibold text-muted-foreground">See all</span>
+        </div>
         {(groups.data ?? []).length === 0 ? (
           <p className="rounded-2xl bg-card p-6">No active squads yet.</p>
         ) : (
@@ -156,7 +159,10 @@ function DashboardPage() {
         )}
       </section>
       <section>
-        <h2 className="mb-3 text-xl font-black">Open Bills / Friend IOUs</h2>
+        <div className="mb-3 flex items-center justify-between gap-4">
+          <h2 className="text-xl font-black">Friend IOUs</h2>
+          <span className="text-sm font-semibold text-muted-foreground">{open.length} open</span>
+        </div>
         {open.length === 0 ? (
           <p className="rounded-2xl bg-card p-6">Nothing open. Nice work.</p>
         ) : (
