@@ -14,7 +14,7 @@ type Filter = "All" | "Owed to you" | "You owe";
 function GroupLedgerPage() {
   const { groupId } = Route.useParams();
   const { data: session } = authClient.useSession();
-  const { currency, format, convertAndFormat } = useCurrency();
+  const { currency, format } = useCurrency();
   const { selfAliases } = useSelfAliases();
   const query = useQuery({ ...groupQueryOptions(session?.user?.id, groupId, currency) });
   const [filter, setFilter] = useState<Filter>("All");
@@ -76,7 +76,7 @@ function GroupLedgerPage() {
               >
                 <b>{transfer.from}</b> → <b>{transfer.to}</b>
                 <AmountText className="ml-2">
-                  {convertAndFormat(transfer.amount, transfer.currency)}
+                  {format(transfer.amount, transfer.currency)}
                 </AmountText>
               </p>
             ))}
@@ -88,6 +88,7 @@ function GroupLedgerPage() {
           {(["All", "Owed to you", "You owe"] as const).map((value) => (
             <button
               key={value}
+              type="button"
               onClick={() => setFilter(value)}
               aria-pressed={filter === value}
               className={`min-h-11 rounded-full px-4 font-bold ${filter === value ? "bg-primary text-primary-foreground" : "bg-card"}`}
@@ -103,12 +104,7 @@ function GroupLedgerPage() {
         ) : (
           <div className="space-y-3">
             {visible.map((bill) => (
-              <BillRow
-                key={bill.id}
-                bill={bill}
-                aliases={selfAliases}
-                formatAmount={convertAndFormat}
-              />
+              <BillRow key={bill.id} bill={bill} aliases={selfAliases} formatAmount={format} />
             ))}
           </div>
         )}

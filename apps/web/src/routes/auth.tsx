@@ -2,7 +2,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { type FormEvent, useEffect, useState } from "react";
 import { useUpdateProfile } from "../lib/api-client";
 import { authClient, beginAuthSetup, endAuthSetup } from "../lib/auth-client";
-import { useCurrency } from "../hooks/use-currency";
+import { isSupportedCurrency, useCurrency } from "../hooks/use-currency";
 import authHero from "../assets/auth-hero.svg";
 
 export const Route = createFileRoute("/auth")({ component: AuthPage });
@@ -17,6 +17,7 @@ function AuthPage() {
   const [mode, setMode] = useState<"sign-in" | "sign-up">("sign-in");
   const [pending, setPending] = useState(false);
   const [pendingProfileRetry, setPendingProfileRetry] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   useEffect(() => () => endAuthSetup(), []);
 
@@ -27,8 +28,11 @@ function AuthPage() {
     const password = String(data.get("password") ?? "");
     const name = String(data.get("name") ?? "").trim();
     const handle = String(data.get("handle") ?? "").trim() || null;
-    const selectedCurrency = String(data.get("currency") ?? currency);
-    if (!email.includes("@") || password.length < 8 || (mode === "sign-up" && !name)) {
+    const rawCurrency = String(data.get("currency") ?? currency).toUpperCase();
+    const selectedCurrency = isSupportedCurrency(rawCurrency) ? rawCurrency : currency;
+    const validEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+    const validHandle = !handle || /^@?[a-zA-Z0-9_]{2,30}$/.test(handle);
+    if (!validEmail || password.length < 8 || (mode === "sign-up" && (!name || !validHandle))) {
       setError(
         password.length < 8
           ? "Password must be at least 8 characters."
@@ -38,6 +42,7 @@ function AuthPage() {
     }
     setPending(true);
     setError("");
+    let signUpSucceeded = pendingProfileRetry;
     try {
       if (mode === "sign-in") {
         const result = await authClient.signIn.email({ email, password });
@@ -52,15 +57,16 @@ function AuthPage() {
           endAuthSetup();
           throw new Error(result.error.message ?? "Sign up failed");
         }
+        signUpSucceeded = true;
         setPendingProfileRetry(true);
       }
       setCurrency(selectedCurrency);
-      await updateProfile({ handle, defaultCurrency: selectedCurrency, autoSplitTaxTip: true });
+      await updateProfile({ handle, defaultCurrency: selectedCurrency });
       setPendingProfileRetry(false);
       endAuthSetup();
       await navigate({ to: "/" });
     } catch (cause) {
-      if (mode === "sign-up" && !pendingProfileRetry) endAuthSetup();
+      if (mode === "sign-up" && !signUpSucceeded) endAuthSetup();
       setError(cause instanceof Error ? cause.message : "Authentication failed");
     } finally {
       setPending(false);
@@ -98,7 +104,9 @@ function AuthPage() {
                 type="button"
                 role="tab"
                 aria-selected={mode === value}
+                disabled={pending}
                 onClick={() => {
+                  if (pending) return;
                   setMode(value);
                   setError("");
                 }}
@@ -108,7 +116,7 @@ function AuthPage() {
               </button>
             ))}
           </div>
-          <form className="space-y-4" onSubmit={submit}>
+          <form className="space-y-4" noValidate onSubmit={submit}>
             {mode === "sign-up" && (
               <>
                 <label className="block text-sm font-bold">
@@ -139,10 +147,18 @@ function AuthPage() {
               Password
               <input
                 name="password"
-                type="password"
+                type={showPassword ? "text" : "password"}
                 minLength={8}
                 className="mt-1 min-h-11 w-full rounded-xl border bg-background px-3"
               />
+              <button
+                type="button"
+                className="mt-1 min-h-11 min-w-11 rounded-full border px-3"
+                aria-label={showPassword ? "Hide password" : "Show password"}
+                onClick={() => setShowPassword((value) => !value)}
+              >
+                {showPassword ? "Hide" : "Show"}
+              </button>
             </label>
             {mode === "sign-up" && (
               <label className="block text-sm font-bold">
@@ -166,6 +182,7 @@ function AuthPage() {
               </p>
             )}
             <button
+              type="submit"
               disabled={pending}
               className="min-h-12 w-full rounded-full bg-primary font-bold text-primary-foreground"
             >
@@ -179,6 +196,7 @@ function AuthPage() {
             </button>
           </form>
           <button
+            type="button"
             disabled={pending}
             onClick={() => void google()}
             className="min-h-11 w-full rounded-full border font-bold"
@@ -186,10 +204,10 @@ function AuthPage() {
             Continue with Google
           </button>
           <div className="grid grid-cols-2 gap-2">
-            <button disabled className="min-h-11 rounded-full border opacity-60">
+            <button type="button" disabled className="min-h-11 rounded-full border opacity-60">
               Apple · Coming soon
             </button>
-            <button disabled className="min-h-11 rounded-full border opacity-60">
+            <button type="button" disabled className="min-h-11 rounded-full border opacity-60">
               Face ID / Passkey · Coming soon
             </button>
           </div>

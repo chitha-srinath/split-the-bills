@@ -19,20 +19,22 @@ export function DashboardPageExport() {
 }
 
 function DashboardPage() {
-  const { data: session } = authClient.useSession();
+  const { data: session, isPending: sessionPending } = authClient.useSession();
   const { currency, setCurrency, supportedCurrencies, format, convertAndFormat } = useCurrency();
   const { selfAliases } = useSelfAliases();
   const bills = useQuery({ ...billsQueryOptions(session?.user?.id) });
   const groups = useQuery({ ...groupsQueryOptions(session?.user?.id, currency) });
   useQuery({ ...profileQueryOptions(session?.user?.id) });
   const settle = useSettleBill();
-  if (bills.isPending || groups.isPending)
+  if (sessionPending)
     return (
       <div className="grid min-h-72 place-items-center" aria-label="Loading dashboard">
         Loading your balances…
       </div>
     );
-  if (bills.isError || groups.isError)
+  if (!session?.user?.id)
+    return <p className="rounded-2xl bg-card p-6">Sign in to view your balances.</p>;
+  if (bills.isPending || groups.isPending)
     return (
       <div role="alert" className="rounded-2xl bg-destructive/10 p-6 text-destructive">
         Could not load your workspace.
@@ -45,8 +47,9 @@ function DashboardPage() {
       .filter(
         (split) =>
           !split.settled &&
-          (isSelfParticipant(bill.paidBy ?? "", selfAliases) ||
-            isSelfParticipant(split.participant, selfAliases)),
+          split.amount > 0 &&
+          isSelfParticipant(bill.paidBy?.trim() || bill.participants?.[0] || "", selfAliases) !==
+            isSelfParticipant(split.participant, selfAliases),
       )
       .map((split) => ({ bill, split })),
   );
@@ -74,6 +77,7 @@ function DashboardPage() {
       <section className="rounded-3xl bg-primary p-7 text-primary-foreground">
         <p className="text-sm font-bold">Net Balance · {currency}</p>
         <AmountText className="block py-2 text-4xl font-black">
+          {summary.netAmount > 0 ? "+" : ""}
           {format(summary.netAmount)}
         </AmountText>
         <p>
@@ -130,7 +134,18 @@ function DashboardPage() {
               >
                 <h3 className="font-black">{group.name}</h3>
                 <p className="text-sm text-muted-foreground">
-                  {group.members.join(" · ")} · {group.billCount} bills
+                  {group.members
+                    .map((member) =>
+                      member
+                        .trim()
+                        .split(/\s+/)
+                        .map((part) => part[0])
+                        .join("")
+                        .slice(0, 2)
+                        .toUpperCase(),
+                    )
+                    .join(" · ")}{" "}
+                  · {group.billCount} bills · {group.currencies.join(", ")}
                 </p>
                 <AmountText className="mt-3 block text-xl">
                   {format(group.totalSpendDisplay)}
@@ -163,7 +178,8 @@ function DashboardPage() {
                       <h3 className="font-bold">{bill.title}</h3>
                       <p className="text-sm text-muted-foreground">
                         {owed ? `${split.participant} owes you` : `You owe ${bill.paidBy}`} ·{" "}
-                        {bill.group ?? "Ungrouped"}
+                        {bill.group ?? "Ungrouped"} · {bill.category ?? "Other"} ·{" "}
+                        {new Date(bill.createdAt).toLocaleDateString()}
                       </p>
                     </div>
                   </div>
@@ -172,6 +188,8 @@ function DashboardPage() {
                       {convertAndFormat(split.amount, bill.currency ?? currency)}
                     </AmountText>
                     <button
+                      type="button"
+                      aria-label={`Settle ${bill.title} for ${split.participant}`}
                       disabled={settle.isPending}
                       onClick={() =>
                         settle.mutate({

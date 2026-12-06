@@ -267,6 +267,47 @@ describe("ST-011 SplitPage and ScanPage RTL suite", () => {
     expect(within(liveSummary).getAllByText("$40.00")).toHaveLength(3);
   });
 
+  it("keeps the hydrated creator as payer in both split flows", async () => {
+    const user = userEvent.setup();
+    mockCreatorState.userName = null;
+    mockCreatorState.handle = null;
+    const client = createTestQueryClient();
+
+    const split = renderWithQuery(<SplitPage />, client);
+    mockCreatorState.userName = "Maya Chen";
+    mockCreatorState.handle = "@maya";
+    split.rerender(
+      <QueryClientProvider client={client}>
+        <SplitPage />
+      </QueryClientProvider>,
+    );
+    await user.type(screen.getByLabelText(/description/i), "Hydrated bill");
+    await user.type(screen.getByLabelText(/^amount$/i), "20");
+    await user.click(screen.getByRole("button", { name: /save split/i }));
+    await waitFor(() => expect(mockMutateAsync).toHaveBeenCalledTimes(1));
+    expect(mockMutateAsync.mock.calls[0]?.[0]).toMatchObject({
+      paidBy: "Maya Chen",
+      participants: expect.arrayContaining(["Maya Chen"]),
+    });
+
+    mockMutateAsync.mockClear();
+    split.unmount();
+    const scan = renderWithQuery(<ScanPage />, client);
+    mockCreatorState.userName = "Maya Chen";
+    mockCreatorState.handle = "@maya";
+    scan.rerender(
+      <QueryClientProvider client={client}>
+        <ScanPage />
+      </QueryClientProvider>,
+    );
+    await user.click(screen.getByRole("button", { name: /confirm itemized split/i }));
+    await waitFor(() => expect(mockMutateAsync).toHaveBeenCalledTimes(1));
+    expect(mockMutateAsync.mock.calls[0]?.[0]).toMatchObject({
+      paidBy: "Maya Chen",
+      participants: expect.arrayContaining(["Maya Chen"]),
+    });
+  });
+
   it("3. enforces pre-submit Exact/Percent validation without silent rounding drift and isolates mode inputs", async () => {
     const user = userEvent.setup();
     renderWithQuery(<SplitPage />);
@@ -422,7 +463,7 @@ describe("ST-011 SplitPage and ScanPage RTL suite", () => {
 
     const preset = parseReceiptPreset("ichiran-shibuya");
     for (const item of preset.items) {
-      expect(screen.getByDisplayValue(item.name)).toBeInTheDocument();
+      expect(screen.getAllByDisplayValue(item.name).length).toBeGreaterThan(0);
     }
     expect(screen.getAllByText(formatCurrency(7200, "JPY")).length).toBeGreaterThan(0);
     // 7200 JPY -> 48.00 USD via deterministic FX rates

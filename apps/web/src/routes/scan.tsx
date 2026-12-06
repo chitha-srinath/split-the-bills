@@ -1,6 +1,6 @@
 import { computeItemizedSplits, createBillSchema, type BillLineItem } from "@bill-splitter/core";
 import { createFileRoute } from "@tanstack/react-router";
-import { type FormEvent, useMemo, useState } from "react";
+import { type FormEvent, useEffect, useMemo, useState } from "react";
 import receiptPreview from "../assets/receipt-preview.svg";
 import { AmountText } from "../components/amount-text";
 import { useCurrency } from "../hooks/use-currency";
@@ -16,12 +16,15 @@ export const Route = createFileRoute("/scan")({ component: ScanPage });
 
 export function ScanPage() {
   const { creatorName, isSelf } = useSelfAliases();
-  const { convertAndFormat } = useCurrency();
+  const { convertAndFormat, format } = useCurrency();
   const createBill = useCreateBill();
   const [receipt, setReceipt] = useState<ParsedReceipt>(() =>
     parseReceiptPreset("ichiran-shibuya"),
   );
-  const [participants] = useState([creatorName, "Friend"]);
+  const [participants, setParticipants] = useState([creatorName, "Friend"]);
+  const [paidBy, setPaidBy] = useState(creatorName);
+  const [group, setGroup] = useState("");
+  const [category, setCategory] = useState("dining");
   const [active, setActive] = useState(creatorName);
   const [assignments, setAssignments] = useState<Record<string, string[]>>(() =>
     Object.fromEntries(
@@ -30,27 +33,69 @@ export function ScanPage() {
   );
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
+  const [pending, setPending] = useState(false);
+  const [preset, setPreset] = useState("ichiran-shibuya");
+  const [preview, setPreview] = useState<string | null>(null);
+  const [tax, setTax] = useState(() => parseReceiptPreset("ichiran-shibuya").tax);
+  const [tip, setTip] = useState(() => parseReceiptPreset("ichiran-shibuya").tip);
+  useEffect(
+    () => () => {
+      if (preview) URL.revokeObjectURL(preview);
+    },
+    [preview],
+  );
+  useEffect(() => {
+    setParticipants((p) => p.map((x, i) => (i === 0 ? creatorName : x)));
+  }, [creatorName]);
+  useEffect(() => {
+    setPaidBy((p) => (participants.includes(p) ? p : creatorName));
+  }, [creatorName, participants]);
 
   const items: BillLineItem[] = receipt.items.map((item) => ({
     ...item,
-    participants: assignments[item.id] ?? [],
+    participants: (assignments[item.id] ?? []).filter((name) => participants.includes(name)),
   }));
-  const itemized = useMemo(
-    () => computeItemizedSplits({ totalAmount: receipt.total, currency: receipt.currency, items }),
-    [items, receipt.currency, receipt.total],
-  );
+  const itemized = useMemo(() => {
+    const calculated = computeItemizedSplits({
+      totalAmount: items.reduce((sum, item) => sum + item.amount, 0) + tax + tip,
+      currency: receipt.currency,
+      items,
+    });
+    const present = new Set(calculated.splits.map((split) => split.participant));
+    return {
+      ...calculated,
+      splits: [
+        ...calculated.splits,
+        ...participants
+          .filter((participant) => !present.has(participant))
+          .map((participant) => ({ participant, amount: 0, settled: false })),
+      ],
+    };
+  }, [items, participants, receipt.currency, receipt.subtotal, tax, tip]);
   const yourShare = itemized.splits
     .filter((split) => isSelf(split.participant))
     .reduce((sum, split) => sum + split.amount, 0);
+  const scanError =
+    participants.length === 0
+      ? "Add at least one participant."
+      : items.some((item) => item.participants.length === 0)
+        ? "Assign every item before saving; check each participant."
+        : "";
 
   const choosePreset = (key: string) => {
+    if (preview) {
+      URL.revokeObjectURL(preview);
+      setPreview(null);
+    }
+    setPreset(key);
     const next = parseReceiptPreset(key);
     setReceipt(next);
-    setAssignments(
-      Object.fromEntries(next.items.map((item) => [item.id, [creatorName, "Friend"]])),
-    );
+    setTax(next.tax);
+    setTip(next.tip);
+    setAssignments(Object.fromEntries(next.items.map((item) => [item.id, participants])));
   };
-  const toggle = (itemId: string) =>
+  const toggle = (itemId: string) => {
+    setError("");
     setAssignments((current) => {
       const assigned = current[itemId] ?? [];
       return {
@@ -60,17 +105,24 @@ export function ScanPage() {
           : [...assigned, active],
       };
     });
+  };
   const upload = (file?: File) => {
     if (!file) return;
     const next = parseUploadedReceipt(file);
+    if (preview) URL.revokeObjectURL(preview);
+    setPreview(typeof URL.createObjectURL === "function" ? URL.createObjectURL(file) : null);
     setReceipt(next);
-    setAssignments(
-      Object.fromEntries(next.items.map((item) => [item.id, [creatorName, "Friend"]])),
-    );
+    setTax(next.tax);
+    setTip(next.tip);
+    setAssignments(Object.fromEntries(next.items.map((item) => [item.id, participants])));
   };
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     setSaved(false);
+    if (!participants.length) {
+      setError("Add at least one participant.");
+      return;
+    }
     if (items.some((item) => item.participants.length === 0)) {
       setError("Assign every item before saving.");
       return;
@@ -79,12 +131,13 @@ export function ScanPage() {
       title: receipt.merchant,
       totalAmount: itemized.roundedTotal,
       currency: receipt.currency,
-      paidBy: participants[0],
+      paidBy,
       participants,
       splitMode: "exact",
       splits: itemized.splits,
-      category: "dining",
+      category,
       items,
+      group: group.trim() || null,
     });
     if (!parsed.success) {
       setError(parsed.error.issues[0]?.message ?? "Check the receipt.");
@@ -92,10 +145,13 @@ export function ScanPage() {
     }
     setError("");
     try {
+      setPending(true);
       await createBill.mutateAsync(parsed.data);
       setSaved(true);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not save receipt.");
+    } finally {
+      setPending(false);
     }
   };
 
@@ -107,12 +163,16 @@ export function ScanPage() {
       </header>
       <form className="grid gap-6 lg:grid-cols-[18rem_1fr]" onSubmit={submit}>
         <aside className="space-y-4 rounded-3xl bg-card p-4">
-          <img alt="Illustrated receipt preview" className="w-full" src={receiptPreview} />
+          <img
+            alt={preview ? "Uploaded receipt preview" : "Illustrated receipt preview"}
+            className="w-full"
+            src={preview || receiptPreview}
+          />
           <label className="grid gap-2">
             Sample receipt
             <select
               className="min-h-11 rounded-xl border px-3"
-              defaultValue="ichiran-shibuya"
+              value={preset}
               onChange={(e) => choosePreset(e.target.value)}
             >
               <option value="ichiran-shibuya">Ichiran Shibuya</option>
@@ -132,19 +192,41 @@ export function ScanPage() {
         </aside>
         <section className="space-y-5 rounded-3xl bg-card p-5">
           <div>
-            <h2 className="text-xl font-bold">{receipt.merchant}</h2>
-            <AmountText>
-              {new Intl.NumberFormat(undefined, {
-                style: "currency",
-                currency: receipt.currency,
-              }).format(receipt.total)}
-            </AmountText>
+            <label>
+              Merchant
+              <input
+                aria-label="Merchant"
+                value={receipt.merchant}
+                onChange={(e) => setReceipt((r) => ({ ...r, merchant: e.target.value }))}
+              />
+            </label>
+            <AmountText>{format(itemized.roundedTotal, receipt.currency)}</AmountText>
+            <small>{convertAndFormat(itemized.roundedTotal, receipt.currency)}</small>
+            <label>
+              Tax
+              <input
+                aria-label="Tax"
+                type="number"
+                value={tax}
+                onChange={(e) => setTax(Number(e.target.value) || 0)}
+              />
+            </label>
+            <label>
+              Tip
+              <input
+                aria-label="Tip"
+                type="number"
+                value={tip}
+                onChange={(e) => setTip(Number(e.target.value) || 0)}
+              />
+            </label>
           </div>
-          <div className="flex flex-wrap gap-2" aria-label="Active participant">
+          <div role="group" className="flex flex-wrap gap-2" aria-label="Active participant">
             {participants.map((person) => (
               <button
                 className="min-h-11 rounded-full border px-4 data-[active=true]:bg-primary data-[active=true]:text-primary-foreground"
                 data-active={active === person}
+                aria-pressed={active === person}
                 key={person}
                 onClick={() => setActive(person)}
                 type="button"
@@ -153,53 +235,162 @@ export function ScanPage() {
               </button>
             ))}
           </div>
-          <div className="space-y-2">
-            {receipt.items.map((item) => (
-              <button
-                className="flex min-h-14 w-full items-center justify-between rounded-2xl border p-3 text-left"
-                key={item.id}
-                onClick={() => toggle(item.id)}
-                type="button"
+          <div>
+            <label>
+              Payer
+              <select
+                aria-label="Paid by"
+                value={paidBy}
+                onChange={(e) => setPaidBy(e.target.value)}
               >
-                <span>
-                  <strong>{item.name}</strong>
-                  <small className="block">
-                    {(assignments[item.id] ?? []).join(", ") || "Unassigned"}
-                  </small>
-                </span>
-                <span className="text-right">
-                  <AmountText>
-                    {new Intl.NumberFormat(undefined, {
-                      style: "currency",
-                      currency: receipt.currency,
-                    }).format(item.amount)}
-                  </AmountText>
-                  <small className="block">{convertAndFormat(item.amount, receipt.currency)}</small>
-                </span>
+                {participants.map((p) => (
+                  <option key={p}>{p}</option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Group
+              <input aria-label="Group" value={group} onChange={(e) => setGroup(e.target.value)} />
+            </label>
+            <label>
+              Category
+              <select
+                aria-label="Category"
+                value={category}
+                onChange={(e) => setCategory(e.target.value)}
+              >
+                <option value="dining">dining</option>
+                <option value="meal">meal</option>
+              </select>
+            </label>
+          </div>
+          <div>
+            <input
+              aria-label="Add participant"
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  const n = e.currentTarget.value.trim();
+                  if (n && !participants.includes(n)) {
+                    setParticipants((p) => [...p, n]);
+                    e.currentTarget.value = "";
+                  }
+                }
+              }}
+            />
+            <button
+              type="button"
+              onClick={() => {
+                const el = document.querySelector<HTMLInputElement>(
+                  '[aria-label="Add participant"]',
+                );
+                const n = el?.value.trim();
+                if (n && !participants.includes(n)) {
+                  setParticipants((p) => [...p, n]);
+                  if (el) el.value = "";
+                }
+              }}
+            >
+              Add
+            </button>
+            {participants.map((p) => (
+              <button
+                type="button"
+                aria-label={`Remove ${p}`}
+                key={p}
+                onClick={() => {
+                  setParticipants((x) => x.filter((y) => y !== p));
+                  setAssignments((current) =>
+                    Object.fromEntries(
+                      Object.entries(current).map(([itemId, names]) => [
+                        itemId,
+                        names.filter((name) => name !== p),
+                      ]),
+                    ),
+                  );
+                  if (active === p) setActive(creatorName);
+                  if (paidBy === p) setPaidBy(creatorName);
+                }}
+              >
+                Remove {p}
               </button>
             ))}
           </div>
-          <div className="flex justify-between rounded-2xl bg-muted p-4">
-            <strong>Your share</strong>
-            <AmountText>
-              {new Intl.NumberFormat(undefined, {
-                style: "currency",
-                currency: receipt.currency,
-              }).format(yourShare)}
-            </AmountText>
+          <div className="space-y-2">
+            {receipt.items.map((item) => (
+              <div key={item.id} className="flex gap-2">
+                <input
+                  aria-label={`${item.name} name`}
+                  value={item.name}
+                  onChange={(e) =>
+                    setReceipt((r) => ({
+                      ...r,
+                      items: r.items.map((i) =>
+                        i.id === item.id ? { ...i, name: e.target.value } : i,
+                      ),
+                    }))
+                  }
+                />
+                <input
+                  aria-label={`${item.name} amount`}
+                  value={item.amount}
+                  onChange={(e) =>
+                    setReceipt((r) => ({
+                      ...r,
+                      items: r.items.map((i) =>
+                        i.id === item.id ? { ...i, amount: Number(e.target.value) || 0 } : i,
+                      ),
+                    }))
+                  }
+                />
+                <button
+                  className="flex min-h-14 w-full items-center justify-between rounded-2xl border p-3 text-left"
+                  key={item.id}
+                  aria-label={`Toggle ${item.name} assignment`}
+                  aria-pressed={(assignments[item.id] ?? []).includes(active)}
+                  onClick={() => toggle(item.id)}
+                  type="button"
+                >
+                  <span>
+                    <strong>{item.name}</strong>
+                    <small className="block">
+                      {(assignments[item.id] ?? []).join(", ") || "Unassigned"}
+                    </small>
+                  </span>
+                  <span className="text-right">
+                    <AmountText>{format(item.amount, receipt.currency)}</AmountText>
+                    <small className="block">
+                      {convertAndFormat(item.amount, receipt.currency)}
+                    </small>
+                  </span>
+                </button>
+              </div>
+            ))}
           </div>
-          {error && (
+          <div aria-label="Your share" className="flex justify-between rounded-2xl bg-muted p-4">
+            <strong>Your share</strong>
+            <AmountText>{format(yourShare, receipt.currency)}</AmountText>
+          </div>
+          <div aria-label="Per-person shares" className="space-y-2">
+            {itemized.splits.map((split) => (
+              <div className="flex justify-between" key={split.participant}>
+                <span>{split.participant}</span>
+                <AmountText>{format(split.amount, receipt.currency)}</AmountText>
+              </div>
+            ))}
+          </div>
+          {(error || scanError) && (
             <p role="alert" className="text-destructive">
-              {error}
+              {scanError || error}
             </p>
           )}
           {saved && <p role="status">Receipt saved.</p>}
           <button
             className="min-h-11 w-full rounded-full bg-primary text-primary-foreground disabled:opacity-50"
-            disabled={createBill.isPending}
+            disabled={createBill.isPending || pending || Boolean(scanError)}
             type="submit"
           >
-            {createBill.isPending ? "Saving…" : "Confirm itemized split"}
+            {createBill.isPending || pending ? "Saving…" : "Confirm itemized split"}
           </button>
         </section>
       </form>

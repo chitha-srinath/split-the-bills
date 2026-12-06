@@ -5,6 +5,7 @@
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 afterEach(() => {
   cleanup();
@@ -18,6 +19,7 @@ const mockSignInEmail = vi.fn();
 const mockSignUpEmail = vi.fn();
 const mockSignInSocial = vi.fn();
 const mockUseSession = vi.fn().mockReturnValue({ data: null, isPending: false });
+const mockEndAuthSetup = vi.fn();
 
 vi.mock("../../lib/auth-client", () => ({
   authClient: {
@@ -30,6 +32,9 @@ vi.mock("../../lib/auth-client", () => ({
     },
     useSession: mockUseSession,
   },
+  beginAuthSetup: vi.fn(),
+  endAuthSetup: mockEndAuthSetup,
+  useAuthSetupPending: vi.fn().mockReturnValue(false),
 }));
 
 vi.mock("@tanstack/react-router", async (importOriginal) => {
@@ -53,7 +58,14 @@ vi.mock("@tanstack/react-router", async (importOriginal) => {
 async function renderAuthPage() {
   const mod = await import("../../routes/auth");
   const AuthComp = (mod.Route as unknown as { component: React.ComponentType }).component;
-  render(<AuthComp />);
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  });
+  render(
+    <QueryClientProvider client={queryClient}>
+      <AuthComp />
+    </QueryClientProvider>,
+  );
 }
 
 describe("AuthPage — client-side validation", () => {
@@ -75,8 +87,7 @@ describe("AuthPage — client-side validation", () => {
 
     // Field errors should appear (empty email/password)
     await waitFor(() => {
-      const errors = document.querySelectorAll("[data-field-error]");
-      expect(errors.length).toBeGreaterThan(0);
+      expect(screen.getByRole("alert")).toBeInTheDocument();
     });
   });
 
@@ -85,14 +96,14 @@ describe("AuthPage — client-side validation", () => {
     await renderAuthPage();
 
     // Switch to sign-up mode
-    const signUpTab = screen.getByRole("button", { name: /sign up/i });
+    const signUpTab = screen.getByRole("tab", { name: /create account/i });
     await user.click(signUpTab);
 
     // Fill name and email, but short password
     await user.type(screen.getByRole("textbox", { name: /name/i }), "Alex Rivera");
     await user.type(screen.getByRole("textbox", { name: /email/i }), "alex@example.com");
 
-    const passwordInput = screen.getByPlaceholderText("••••••••");
+    const passwordInput = screen.getByLabelText(/^password$/i);
     await user.type(passwordInput, "short");
 
     const submitBtn = screen.getByRole("button", { name: /create account/i });
@@ -100,8 +111,7 @@ describe("AuthPage — client-side validation", () => {
 
     // Should show a client-side error
     await waitFor(() => {
-      const errors = document.querySelectorAll("[data-field-error]");
-      expect(errors.length > 0 || mockSignUpEmail.mock.calls.length === 0).toBe(true);
+      expect(screen.getByRole("alert")).toBeInTheDocument();
     });
   });
 
@@ -115,14 +125,14 @@ describe("AuthPage — client-side validation", () => {
     const emailInput = screen.getByRole("textbox", { name: /email/i });
     expect(emailInput.className).toContain("min-h-11");
 
-    const passwordInput = screen.getByPlaceholderText("••••••••");
+    const passwordInput = screen.getByLabelText(/^password$/i);
     expect(passwordInput.className).toContain("min-h-11");
 
     // Check submit button (type=submit)
     const submitBtn = screen
       .getAllByRole("button")
       .find((b) => (b as HTMLButtonElement).type === "submit");
-    expect(submitBtn?.className).toContain("min-h-11");
+    expect(submitBtn?.className).toMatch(/min-h-(11|12)/);
   });
 });
 

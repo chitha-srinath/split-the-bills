@@ -75,6 +75,11 @@ describe("ST-009 groups/profile composition", () => {
         })
       ).statusCode,
     ).toBe(400);
+    for (const payload of [{ unknownKey: "x" }, { name: "Spoof" }, []]) {
+      expect((await app.inject({ method: "PATCH", url: "/api/profile", payload })).statusCode).toBe(
+        400,
+      );
+    }
     await app.close();
   });
 
@@ -117,6 +122,11 @@ describe("ST-009 groups/profile composition", () => {
     expect((await app.inject({ method: "GET", url: "/api/groups?currency=XYZ" })).statusCode).toBe(
       400,
     );
+    for (const currency of ["", "toString", "constructor"]) {
+      expect(
+        (await app.inject({ method: "GET", url: `/api/groups?currency=${currency}` })).statusCode,
+      ).toBe(400);
+    }
     await app.close();
   });
 });

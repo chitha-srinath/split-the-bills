@@ -20,12 +20,15 @@ async function runSmoke(): Promise<void> {
     },
   });
 
-  await app.ready();
-  const response = await app.inject({ method: "GET", url: "/api/auth/sentinel" });
-  if (authMounts !== 1 || response.statusCode !== 200) {
-    throw new Error("Auth plugin smoke verification failed");
+  try {
+    await app.ready();
+    const response = await app.inject({ method: "GET", url: "/api/auth/sentinel" });
+    if (authMounts !== 1 || response.statusCode !== 200) {
+      throw new Error("Auth plugin smoke verification failed");
+    }
+  } finally {
+    await app.close();
   }
-  await app.close();
 }
 
 async function runProduction(): Promise<void> {
@@ -67,7 +70,9 @@ async function start(): Promise<void> {
     }
     await runProduction();
   } catch (error) {
-    console.error(error);
+    process.stderr.write(
+      `${error instanceof Error ? (error.stack ?? error.message) : String(error)}\n`,
+    );
     process.exitCode = 1;
   }
 }

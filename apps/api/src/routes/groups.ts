@@ -58,7 +58,8 @@ export async function groupsRoute(app: FastifyInstance, options: GroupsRouteOpti
       }
 
       const groupBills = bills
-        .filter((b) => toGroupId(b.group || "") === request.params.groupId)
+        .filter((b) => typeof b.group === "string" && b.group.trim().length > 0)
+        .filter((b) => toGroupId(b.group!) === request.params.groupId)
         .sort((a, b) => {
           const timeCompare = new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
           return timeCompare !== 0 ? timeCompare : a.id.localeCompare(b.id);
@@ -73,6 +74,7 @@ function resolveCurrency(
   explicit: string | undefined,
   fallback: SupportedCurrencyCode,
 ): SupportedCurrencyCode | null {
-  if (!explicit) return fallback;
-  return explicit in SUPPORTED_CURRENCIES ? (explicit as SupportedCurrencyCode) : null;
+  if (explicit === undefined) return fallback;
+  if (typeof explicit !== "string" || explicit.length === 0) return null;
+  return Object.hasOwn(SUPPORTED_CURRENCIES, explicit) ? (explicit as SupportedCurrencyCode) : null;
 }
