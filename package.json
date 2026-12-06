@@ -9,6 +9,8 @@
     "dev": "turbo run dev",
     "dev:web": "turbo run dev --filter=@bill-splitter/web",
     "dev:api": "turbo run dev --filter=@bill-splitter/api",
+    "demo:seed": "pnpm --filter @bill-splitter/api demo:seed",
+    "demo:clear": "pnpm --filter @bill-splitter/api demo:clear",
     "build": "turbo run build",
     "build:turbo": "turbo run build",
     "build:web": "turbo run build --filter=@bill-splitter/web",
@@ -48,5 +50,5 @@
     ],
     "*.{css,json,jsonc,md,yaml,yml}": "oxfmt"
   },
-  "packageManager": "pnpm@10.11.0"
+  "packageManager": "pnpm@12.26.0"
 }

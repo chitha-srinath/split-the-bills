@@ -14,6 +14,15 @@ describe("ST-013 responsive shell and root seam", () => {
     expect(source).toContain("hidden w-20");
     expect(source).toContain("w-64");
   });
+  it("contains scrolling inside the viewport shell", () => {
+    const source = fs.readFileSync(
+      path.resolve(process.cwd(), "src/components/app-shell.tsx"),
+      "utf8",
+    );
+    expect(source).toContain("h-dvh w-full overflow-hidden");
+    expect(source).toContain("min-h-0 min-w-0 flex-1");
+    expect(source).toContain("min-h-0 flex-1 overflow-y-auto overscroll-contain");
+  });
   it("uses the public route allowlist and query provider seam", () => {
     expect(fs.readFileSync(path.resolve(process.cwd(), "src/routes/__root.tsx"), "utf8")).toContain(
       'pathname.startsWith("/shared/")',

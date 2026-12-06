@@ -66,6 +66,22 @@ pnpm dev:web
 pnpm dev:api
 ```
 
+### Demo data
+
+With MongoDB running and the API environment configured, create a login-ready demo account with
+representative bills, groups, currencies, split modes, and settlement states:
+
+```bash
+pnpm demo:seed
+```
+
+Sign in with `demo@splitly.local` / `SplitlyDemo123!`. The command is repeatable and replaces only
+this fixed demo account's data. Remove it without affecting other users with:
+
+```bash
+pnpm demo:clear
+```
+
 ### Build
 
 ```bash

@@ -51,11 +51,11 @@ export function AppShell() {
       hydrateDefaultCurrency(profile.data.defaultCurrency);
   }, [authSetupPending, hydrateDefaultCurrency, profile.data?.defaultCurrency]);
   return (
-    <div className="flex min-h-dvh bg-background text-foreground">
+    <div className="flex h-dvh w-full overflow-hidden bg-background text-foreground">
       <Navigation region="tablet" />
       <Navigation region="desktop" />
-      <div className="min-w-0 flex-1 pb-16 md:pb-0">
-        <header className="flex min-h-16 items-center justify-between border-b px-4 lg:px-8">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+        <header className="flex min-h-16 shrink-0 items-center justify-between border-b px-4 lg:px-8">
           <Link to="/" className="font-black tracking-tight">
             Split<span className="text-primary">ly</span>
           </Link>
@@ -75,8 +75,10 @@ export function AppShell() {
             </select>
           </label>
         </header>
-        <main className="mx-auto w-full max-w-7xl p-4 lg:p-8">
-          <Outlet />
+        <main className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-20 md:pb-0">
+          <div className="mx-auto w-full max-w-7xl p-4 lg:p-8">
+            <Outlet />
+          </div>
         </main>
       </div>
       <Navigation region="mobile" />
