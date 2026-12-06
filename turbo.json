@@ -14,12 +14,12 @@
       "inputs": ["src/**", "test/**", "tests/**", "tsconfig*.json"]
     },
     "test": {
-      "dependsOn": ["^build"],
+      "dependsOn": ["build", "^build"],
       "inputs": ["src/**", "test/**", "tests/**", "tsconfig*.json", "vitest.config.ts"],
       "outputs": ["coverage/**"]
     },
     "test:coverage": {
-      "dependsOn": ["^build"],
+      "dependsOn": ["build", "^build"],
       "inputs": ["src/**", "test/**", "tests/**", "tsconfig*.json", "vitest.config.ts"],
       "outputs": ["coverage/**"]
     },
