@@ -245,7 +245,8 @@ export const updateBillSchema = z
       .max(60, "Group name must be 60 characters or fewer")
       .nullable()
       .optional()
-      .transform((v) => (v && v.length > 0 ? v : null)),
+      // Keep undefined as "not sent" so a partial update leaves the group alone.
+      .transform((v) => (v === undefined ? undefined : v && v.length > 0 ? v : null)),
     splits: z.array(billSplitInputSchema).optional(),
     category: billCategorySchema.optional(),
     items: z.array(billLineItemSchema).optional(),

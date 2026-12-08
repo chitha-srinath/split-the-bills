@@ -1252,4 +1252,39 @@ describe("ST-007 — Bills and Public Routes", () => {
 
     await app.close();
   });
+
+  it("update: PATCH without group keeps the bill in its group", async () => {
+    const repo = new InMemoryBillRepository();
+    const userId = "user123";
+    const app = buildTestApp(repo, async () => ({ user: { id: userId } }));
+    const bill = await repo.create(userId, {
+      title: "Dinner",
+      totalAmount: 40,
+      currency: "USD",
+      participants: ["Alice", "Bob"],
+      paidBy: "Alice",
+      splitMode: "equal",
+      group: "Flatmates",
+    });
+
+    const response = await app.inject({
+      method: "PATCH",
+      url: `/bills/${bill.id}`,
+      payload: { title: "Team dinner" },
+    });
+    expect(response.statusCode).toBe(200);
+    expect(JSON.parse(response.body) as Bill).toMatchObject({
+      title: "Team dinner",
+      group: "Flatmates",
+    });
+
+    const cleared = await app.inject({
+      method: "PATCH",
+      url: `/bills/${bill.id}`,
+      payload: { group: null },
+    });
+    expect((JSON.parse(cleared.body) as Bill).group).toBeNull();
+
+    await app.close();
+  });
 });
