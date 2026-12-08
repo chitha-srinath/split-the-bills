@@ -62,7 +62,7 @@ vi.mock("@tanstack/react-router", async (importOriginal) => {
   };
 });
 
-import { ProfilePage, profileInitials, shareTargetForProfile } from "../routes/profile";
+import { ProfilePage, profileInitials, shareLinkForToken } from "../routes/profile";
 import { SharedBillPage } from "../routes/shared.$token";
 import { StatsPage, analyticsRangeLabel, buildCategoryTotals } from "../routes/stats";
 import { useThemeStore } from "../stores/theme-store";
@@ -637,23 +637,34 @@ describe("ST-012 Stitch analytics, profile, and public-share routes", () => {
     expect(localStorage.getItem(LEGACY_THEME_KEY)).toBeNull();
   });
 
-  it("8. opens a deterministic inline SVG QR modal with zero network QR requests", async () => {
+  it("8a. hides the share QR when no bill has a real share link", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(createJsonResponse(MOCK_PROFILE));
+
+    renderWithQueryClient(<ProfilePage />);
+
+    await screen.findByRole("button", { name: /save profile/i });
+    expect(screen.queryByRole("button", { name: /share/i })).not.toBeInTheDocument();
+  });
+
+  it("8b. opens a deterministic inline SVG QR modal with a full share link and zero network QR requests", async () => {
     const user = userEvent.setup();
     const fetchSpy = vi
       .spyOn(globalThis, "fetch")
       .mockResolvedValue(createJsonResponse(MOCK_PROFILE));
 
     const client = createTestQueryClient();
+    client.setQueryData(["bills", "user-1"], [{ id: "bill-1", shareToken: "share-abc-123" }]);
     const { rerender } = renderWithQueryClient(<ProfilePage />, client);
 
-    const qrTrigger = await screen.findByRole("button", { name: /share profile qr/i });
+    const qrTrigger = await screen.findByRole("button", { name: /share bill qr/i });
     const fetchCountBeforeOpen = fetchSpy.mock.calls.length;
 
     await user.click(qrTrigger);
 
+    const link = `${window.location.origin}/shared/share-abc-123`;
     const dialog = await screen.findByRole("dialog");
-    const svg = within(dialog).getByRole("img", { name: /qr code for \/shared\/invite-maya/i });
-    expect(within(dialog).getByText("/shared/invite-maya")).toBeInTheDocument();
+    const svg = within(dialog).getByRole("img", { name: `QR code for ${link}` });
+    expect(within(dialog).getByText(link)).toBeInTheDocument();
     expect(svg.querySelectorAll("rect").length).toBeGreaterThan(10);
     const firstSvgMarkup = svg.innerHTML;
 
@@ -664,7 +675,7 @@ describe("ST-012 Stitch analytics, profile, and public-share routes", () => {
     );
 
     const svgAfterRerender = within(screen.getByRole("dialog")).getByRole("img", {
-      name: /qr code for \/shared\/invite-maya/i,
+      name: `QR code for ${link}`,
     });
     expect(svgAfterRerender.innerHTML).toBe(firstSvgMarkup);
     expect(fetchSpy.mock.calls.length).toBe(fetchCountBeforeOpen);
@@ -791,9 +802,14 @@ describe("ST-012 Stitch analytics, profile, and public-share routes", () => {
     expect(profileInitials({ name: null, email: "alex@example.com", handle: null })).toBe("A");
     expect(profileInitials({ name: null, email: null, handle: "@maya" })).toBe("M");
     expect(profileInitials({ name: null, email: null, handle: null })).toBe("S");
-    expect(shareTargetForProfile("maya")).toBe("/shared/invite-maya");
-    expect(shareTargetForProfile("maya", "share-abc-123")).toBe("/shared/share-abc-123");
-    expect(shareTargetForProfile(null)).toBe("/shared/invite-tabby");
+    expect(shareLinkForToken("share-abc-123", "https://splitly.app")).toBe(
+      "https://splitly.app/shared/share-abc-123",
+    );
+    expect(shareLinkForToken(" a b ", "https://splitly.app")).toBe(
+      "https://splitly.app/shared/a%20b",
+    );
+    expect(shareLinkForToken(null, "https://splitly.app")).toBeNull();
+    expect(shareLinkForToken("  ", "https://splitly.app")).toBeNull();
 
     expect(registeredRoutePaths).toContain("/profile");
     expect(registeredRoutePaths).toContain("/stats");
