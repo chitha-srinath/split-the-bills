@@ -82,6 +82,10 @@ this fixed demo account's data. Remove it without affecting other users with:
 pnpm demo:clear
 ```
 
+Both commands refuse to run when `NODE_ENV=production` or `MONGODB_URI` points anywhere other than
+`localhost`, `127.0.0.1` or `[::1]`, because the demo password is public. Add `--force` only for a
+disposable non-local database: `pnpm demo:seed --force`.
+
 ### Build
 
 ```bash

@@ -6,11 +6,7 @@ import { AmountText } from "../components/amount-text";
 import { useCurrency } from "../hooks/use-currency";
 import { useSelfAliases } from "../hooks/use-self-aliases";
 import { useCreateBill } from "../lib/api-client";
-import {
-  parseReceiptPreset,
-  parseUploadedReceipt,
-  type ParsedReceipt,
-} from "../lib/receipt-parser";
+import { parseReceiptPreset, type ParsedReceipt } from "../lib/receipt-parser";
 
 export const Route = createFileRoute("/scan")({ component: ScanPage });
 
@@ -35,15 +31,8 @@ export function ScanPage() {
   const [saved, setSaved] = useState(false);
   const [pending, setPending] = useState(false);
   const [preset, setPreset] = useState("ichiran-shibuya");
-  const [preview, setPreview] = useState<string | null>(null);
   const [tax, setTax] = useState(() => parseReceiptPreset("ichiran-shibuya").tax);
   const [tip, setTip] = useState(() => parseReceiptPreset("ichiran-shibuya").tip);
-  useEffect(
-    () => () => {
-      if (preview) URL.revokeObjectURL(preview);
-    },
-    [preview],
-  );
   useEffect(() => {
     setParticipants((p) => p.map((x, i) => (i === 0 ? creatorName : x)));
   }, [creatorName]);
@@ -83,10 +72,6 @@ export function ScanPage() {
         : "";
 
   const choosePreset = (key: string) => {
-    if (preview) {
-      URL.revokeObjectURL(preview);
-      setPreview(null);
-    }
     setPreset(key);
     const next = parseReceiptPreset(key);
     setReceipt(next);
@@ -105,16 +90,6 @@ export function ScanPage() {
           : [...assigned, active],
       };
     });
-  };
-  const upload = (file?: File) => {
-    if (!file) return;
-    const next = parseUploadedReceipt(file);
-    if (preview) URL.revokeObjectURL(preview);
-    setPreview(typeof URL.createObjectURL === "function" ? URL.createObjectURL(file) : null);
-    setReceipt(next);
-    setTax(next.tax);
-    setTip(next.tip);
-    setAssignments(Object.fromEntries(next.items.map((item) => [item.id, participants])));
   };
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -163,11 +138,7 @@ export function ScanPage() {
       </header>
       <form className="grid gap-6 lg:grid-cols-[18rem_1fr]" onSubmit={submit}>
         <aside className="space-y-4 rounded-3xl bg-card p-4">
-          <img
-            alt={preview ? "Uploaded receipt preview" : "Illustrated receipt preview"}
-            className="w-full"
-            src={preview || receiptPreview}
-          />
+          <img alt="Illustrated receipt preview" className="w-full" src={receiptPreview} />
           <label className="grid gap-2">
             Receipt source
             <select
@@ -180,16 +151,6 @@ export function ScanPage() {
               <option value="subway-usd">Subway</option>
               <option value="cafe-krw">Seoul Cafe</option>
             </select>
-          </label>
-          <label className="grid gap-2">
-            Upload an image
-            <input
-              accept="image/*"
-              aria-label="Upload receipt"
-              className="min-h-11"
-              onChange={(e) => upload(e.target.files?.[0])}
-              type="file"
-            />
           </label>
         </aside>
         <section className="space-y-5 rounded-3xl bg-card p-5">

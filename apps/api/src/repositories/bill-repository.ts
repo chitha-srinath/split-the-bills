@@ -291,6 +291,7 @@ export class MongooseBillRepository implements BillRepository {
       const splitParts = new Set(splitsToCheck.map((s) => s.participant));
       if (
         splitParts.size !== splitsToCheck.length ||
+        splitParts.size !== mergedParticipants.length ||
         !mergedParticipants.every((p) => splitParts.has(p))
       ) {
         throw new RepositoryValidationError(
@@ -316,6 +317,7 @@ export class MongooseBillRepository implements BillRepository {
       const splitParts = new Set(splitsToCheck.map((s) => s.participant));
       if (
         splitParts.size !== splitsToCheck.length ||
+        splitParts.size !== mergedParticipants.length ||
         !mergedParticipants.every((p) => splitParts.has(p))
       ) {
         throw new RepositoryValidationError(
@@ -706,6 +708,7 @@ export class InMemoryBillRepository implements BillRepository {
       const splitParts = new Set(splitsToCheck.map((s) => s.participant));
       if (
         splitParts.size !== splitsToCheck.length ||
+        splitParts.size !== mergedParticipants.length ||
         !mergedParticipants.every((p) => splitParts.has(p))
       ) {
         throw new RepositoryValidationError(
@@ -731,6 +734,7 @@ export class InMemoryBillRepository implements BillRepository {
       const splitParts = new Set(splitsToCheck.map((s) => s.participant));
       if (
         splitParts.size !== splitsToCheck.length ||
+        splitParts.size !== mergedParticipants.length ||
         !mergedParticipants.every((p) => splitParts.has(p))
       ) {
         throw new RepositoryValidationError(

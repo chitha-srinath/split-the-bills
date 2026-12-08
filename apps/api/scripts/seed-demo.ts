@@ -1,9 +1,15 @@
 /* eslint-disable no-console -- This CLI reports seed progress and credentials. */
 import { auth, authClient } from "../src/auth.js";
+import { env } from "../src/config.js";
 import { connectToDatabase, disconnectFromDatabase } from "../src/database.js";
 import { BillModel } from "../src/models/bill.js";
 import { ProfileModel } from "../src/models/profile.js";
-import { buildDemoBills, DEMO_ACCOUNT, toBillDocuments } from "./demo-data.js";
+import {
+  assertSafeSeedTarget,
+  buildDemoBills,
+  DEMO_ACCOUNT,
+  toBillDocuments,
+} from "./demo-data.js";
 
 async function removeDemoData() {
   const database = authClient.db();
@@ -25,6 +31,7 @@ async function removeDemoData() {
 }
 
 async function main() {
+  assertSafeSeedTarget(env, process.argv.includes("--force"));
   await connectToDatabase();
   const removedUserIds = await removeDemoData();
 

@@ -7,6 +7,27 @@ export const DEMO_ACCOUNT = {
   handle: "@aarav_demo",
 } as const;
 
+const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
+
+/** Throws unless the target is a local, non-production database, so the public demo login never reaches real data. */
+export function assertSafeSeedTarget(
+  env: { NODE_ENV?: string; MONGODB_URI: string },
+  force: boolean,
+): void {
+  if (force) return;
+  let host = "";
+  try {
+    host = new URL(env.MONGODB_URI).hostname;
+  } catch {
+    // Multi-host or unparsable URIs are treated as remote.
+  }
+  if (env.NODE_ENV === "production" || !LOCAL_HOSTS.has(host)) {
+    throw new Error(
+      "Refusing to touch demo data outside a local development database. Pass --force to do it anyway.",
+    );
+  }
+}
+
 interface DemoBill extends CreateBillInput {
   createdAt: Date;
   settledParticipants?: string[];

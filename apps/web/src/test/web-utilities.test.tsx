@@ -5,7 +5,7 @@ import { AmountText } from "../components/amount-text";
 import { CategoryDonut } from "../components/category-donut";
 import { useSelfAliases } from "../hooks/use-self-aliases";
 import { generateQrMatrix, QrCodeSvg } from "../lib/qr";
-import { parseReceiptPreset, parseUploadedReceipt } from "../lib/receipt-parser";
+import { parseReceiptPreset } from "../lib/receipt-parser";
 
 const { useSessionMock } = vi.hoisted(() => ({ useSessionMock: vi.fn() }));
 
@@ -50,16 +50,11 @@ describe("web shared utilities", () => {
     expect(within(chart).getAllByText(/Stays\/Other: 30\.0%/).length).toBeGreaterThan(0);
   });
 
-  it("parses deterministic receipt presets and uploads", () => {
+  it("parses deterministic receipt presets", () => {
     const preset = parseReceiptPreset("ichiran-shibuya");
     expect(preset).toMatchObject({ merchant: "Ichiran Shibuya", currency: "JPY", total: 7200 });
     expect(preset.items).toHaveLength(4);
     expect(parseReceiptPreset("ichiran-shibuya")).not.toBe(preset);
-
-    const uploaded = parseUploadedReceipt(new File(["x".repeat(7200)], "Ichiran.txt"));
-    expect(uploaded).toMatchObject({ merchant: "Ichiran", subtotal: 72, total: 88.56 });
-    expect(uploaded.items.map(({ name }) => name)).toEqual(["Item 1", "Item 2"]);
-    expect(parseUploadedReceipt(new File(["x".repeat(7200)], "Ichiran.txt"))).toEqual(uploaded);
   });
 
   it("generates deterministic inline QR SVG without network access", () => {

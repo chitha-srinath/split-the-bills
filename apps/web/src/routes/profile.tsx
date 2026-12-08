@@ -49,18 +49,13 @@ export function normalizeProfileHandle(raw: string | null | undefined): string |
   return trimmed.startsWith("@") ? trimmed : `@${trimmed}`;
 }
 
-export function shareTargetForProfile(handle: string | null, shareToken?: string | null): string {
-  const normalizedToken = shareToken?.trim();
-  if (normalizedToken) {
-    return `/shared/${encodeURIComponent(normalizedToken)}`;
-  }
-  const safe =
-    handle
-      ?.trim()
-      .replace(/^@+/, "")
-      .toLowerCase()
-      .replace(/[^a-z0-9_-]/g, "") || "tabby";
-  return `/shared/invite-${safe}`;
+/** Full public link for a bill's share token, or null when the token is missing. */
+export function shareLinkForToken(
+  shareToken: string | null | undefined,
+  origin: string,
+): string | null {
+  const token = shareToken?.trim();
+  return token ? `${origin}/shared/${encodeURIComponent(token)}` : null;
 }
 
 export function ProfilePage() {
@@ -127,7 +122,7 @@ export function ProfilePage() {
   const cachedShareToken = cachedBills?.find(
     (bill) => typeof bill.shareToken === "string" && bill.shareToken.trim().length > 0,
   )?.shareToken;
-  const shareTarget = shareTargetForProfile(profile.handle, cachedShareToken);
+  const shareTarget = shareLinkForToken(cachedShareToken, window.location.origin);
 
   function save(event: FormEvent) {
     event.preventDefault();
@@ -162,6 +157,7 @@ export function ProfilePage() {
   }
 
   async function copyShareLink() {
+    if (!shareTarget) return;
     try {
       await navigator.clipboard.writeText(shareTarget);
       setCopiedLink(true);
@@ -196,37 +192,39 @@ export function ProfilePage() {
             <p className="truncate text-muted-foreground">{profile.email ?? "Email unavailable"}</p>
           </div>
 
-          <Dialog>
-            <DialogTrigger className="flex min-h-11 items-center justify-between gap-3 rounded-full bg-secondary p-4 text-left font-semibold">
-              <span>Share profile QR</span>
-              <QrCode className="size-4 text-primary" aria-hidden="true" />
-            </DialogTrigger>
-            <DialogContent>
-              <DialogTitle>Share a split</DialogTitle>
-              <DialogDescription>Invite friends with this local Splitly link.</DialogDescription>
-              <QrCodeSvg value={shareTarget} className="mx-auto" />
-              <code className="block truncate rounded-lg bg-muted px-3 py-2 text-center text-xs">
-                {shareTarget}
-              </code>
-              <button
-                type="button"
-                onClick={() => void copyShareLink()}
-                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full border px-4 text-sm font-bold"
-              >
-                {copiedLink ? (
-                  <>
-                    <Check className="size-4" aria-hidden="true" />
-                    <span>Copied link</span>
-                  </>
-                ) : (
-                  <>
-                    <Copy className="size-4" aria-hidden="true" />
-                    <span>Copy link</span>
-                  </>
-                )}
-              </button>
-            </DialogContent>
-          </Dialog>
+          {shareTarget && (
+            <Dialog>
+              <DialogTrigger className="flex min-h-11 items-center justify-between gap-3 rounded-full bg-secondary p-4 text-left font-semibold">
+                <span>Share bill QR</span>
+                <QrCode className="size-4 text-primary" aria-hidden="true" />
+              </DialogTrigger>
+              <DialogContent>
+                <DialogTitle>Share a split</DialogTitle>
+                <DialogDescription>Anyone with this link can view the bill.</DialogDescription>
+                <QrCodeSvg value={shareTarget} className="mx-auto" />
+                <code className="block truncate rounded-lg bg-muted px-3 py-2 text-center text-xs">
+                  {shareTarget}
+                </code>
+                <button
+                  type="button"
+                  onClick={() => void copyShareLink()}
+                  className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full border px-4 text-sm font-bold"
+                >
+                  {copiedLink ? (
+                    <>
+                      <Check className="size-4" aria-hidden="true" />
+                      <span>Copied link</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="size-4" aria-hidden="true" />
+                      <span>Copy link</span>
+                    </>
+                  )}
+                </button>
+              </DialogContent>
+            </Dialog>
+          )}
         </section>
         <div className="space-y-5 lg:col-start-2 lg:row-span-2">
           <section className="grid grid-cols-2 gap-3" aria-label="Payout rails">
