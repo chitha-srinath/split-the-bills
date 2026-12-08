@@ -16,7 +16,7 @@ import {
   resolveSelfAliases,
   type CreateBillInput,
 } from "@bill-splitter/core";
-import { parseReceiptPreset, parseUploadedReceipt } from "../lib/receipt-parser";
+import { parseReceiptPreset } from "../lib/receipt-parser";
 
 const {
   mockMutateAsync,
@@ -507,64 +507,12 @@ describe("ST-011 SplitPage and ScanPage RTL suite", () => {
     expect(screen.getAllByText(formatCurrency(50, "USD")).length).toBeGreaterThan(0);
   });
 
-  it("6. parses uploaded receipt deterministically with zero fetch calls and cleans up object URLs", async () => {
-    const user = userEvent.setup();
-    const fetchSpy = vi.spyOn(globalThis, "fetch");
+  it("6. offers only sample receipts, with no upload that would invent amounts", () => {
+    renderWithQuery(<ScanPage />);
 
-    let urlCounter = 0;
-    const createObjectUrlSpy = vi.fn((_blob: Blob | MediaSource) => `blob:receipt-${++urlCounter}`);
-    const revokeObjectUrlSpy = vi.fn((_url: string) => {});
-    Object.defineProperty(URL, "createObjectURL", {
-      configurable: true,
-      writable: true,
-      value: createObjectUrlSpy,
-    });
-    Object.defineProperty(URL, "revokeObjectURL", {
-      configurable: true,
-      writable: true,
-      value: revokeObjectUrlSpy,
-    });
-
-    const { unmount } = renderWithQuery(<ScanPage />);
-
-    const fileInput = screen.getByLabelText(/upload receipt/i);
-    const fileOne = new File(["receipt-bytes-one"], "bistro-lunch.png", { type: "image/png" });
-    const parsedOne = parseUploadedReceipt(fileOne);
-
-    await user.upload(fileInput, fileOne);
-
-    expect(fetchSpy).not.toHaveBeenCalled();
-    expect(createObjectUrlSpy).toHaveBeenCalledTimes(1);
-    expect((screen.getByLabelText(/merchant/i) as HTMLInputElement).value).toBe(parsedOne.merchant);
-    expect(screen.getByRole("img", { name: /uploaded receipt preview/i })).toHaveAttribute(
-      "src",
-      "blob:receipt-1",
-    );
-
-    // Replacing upload revokes previous URL
-    const fileTwo = new File(["receipt-bytes-two-longer"], "cafe-stop.png", { type: "image/png" });
-    await user.upload(fileInput, fileTwo);
-    expect(revokeObjectUrlSpy).toHaveBeenCalledWith("blob:receipt-1");
-    expect(screen.getByRole("img", { name: /uploaded receipt preview/i })).toHaveAttribute(
-      "src",
-      "blob:receipt-2",
-    );
-
-    // Re-selecting prior preset works (controlled select!) and revokes upload preview URL
-    const presetSelect = screen.getByLabelText(/sample receipt/i);
-    await user.selectOptions(presetSelect, "ichiran-shibuya");
-    expect(revokeObjectUrlSpy).toHaveBeenCalledWith("blob:receipt-2");
-    expect((screen.getByLabelText(/merchant/i) as HTMLInputElement).value).toBe("Ichiran Shibuya");
-
-    // Upload again and verify unmount revokes the final URL
-    const fileThree = new File(["receipt-bytes-three"], "bar.png", { type: "image/png" });
-    await user.upload(fileInput, fileThree);
-    expect(screen.getByRole("img", { name: /uploaded receipt preview/i })).toHaveAttribute(
-      "src",
-      "blob:receipt-3",
-    );
-    unmount();
-    expect(revokeObjectUrlSpy).toHaveBeenCalledWith("blob:receipt-3");
+    expect(screen.queryByLabelText(/upload receipt/i)).not.toBeInTheDocument();
+    expect(screen.getByLabelText(/sample receipt/i)).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: /illustrated receipt preview/i })).toBeInTheDocument();
   });
 
   it("7. manages participants, active pill, item assignment toggles, and proportional tax/tip calculation", async () => {

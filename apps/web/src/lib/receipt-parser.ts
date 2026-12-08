@@ -65,41 +65,6 @@ export function parseReceiptPreset(key: string): ParsedReceipt {
   return JSON.parse(JSON.stringify(preset));
 }
 
-export function parseUploadedReceipt(file: File): ParsedReceipt {
-  const { name, size } = file;
-
-  // Deterministic parsing based on file metadata
-  const baseAmount = Math.min(size / 100, 100);
-  const hash = Array.from(name).reduce((acc, char) => acc + char.charCodeAt(0), 0);
-  const currency = hash % 2 === 0 ? "USD" : "EUR";
-
-  const subtotal = Math.round(baseAmount * 100) / 100;
-  const tax = Math.round(subtotal * 0.08 * 100) / 100;
-  const tip = Math.round(subtotal * 0.15 * 100) / 100;
-  const total = subtotal + tax + tip;
-
-  return {
-    merchant: name.replace(/\.[^/.]+$/, ""),
-    currency,
-    subtotal,
-    tax,
-    tip,
-    total,
-    items: [
-      {
-        id: `item-${hash}-1`,
-        name: "Item 1",
-        amount: Math.round(subtotal * 0.6 * 100) / 100,
-      },
-      {
-        id: `item-${hash}-2`,
-        name: "Item 2",
-        amount: Math.round(subtotal * 0.4 * 100) / 100,
-      },
-    ],
-  };
-}
-
 export function getAvailablePresets(): string[] {
   return Object.keys(PRESETS);
 }
