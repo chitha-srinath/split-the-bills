@@ -4,6 +4,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowLeft, Receipt, Plus } from "lucide-react";
 import { useState } from "react";
 import { AmountText } from "../components/amount-text";
+import { ShareBillSheet } from "../components/share-bill-sheet";
 import { useCurrency } from "../hooks/use-currency";
 import { useSelfAliases } from "../hooks/use-self-aliases";
 import { groupQueryOptions } from "../lib/api-client";
@@ -175,10 +176,13 @@ function BillRow({
           </p>
         </div>
       </div>
-      <AmountText className="font-black">
-        {balance > 0 ? "+" : ""}
-        {formatAmount(balance, bill.currency ?? "USD")}
-      </AmountText>
+      <div className="flex items-center gap-3">
+        <AmountText className="font-black">
+          {balance > 0 ? "+" : ""}
+          {formatAmount(balance, bill.currency ?? "USD")}
+        </AmountText>
+        <ShareBillSheet bill={bill} />
+      </div>
     </article>
   );
 }

@@ -1,0 +1,116 @@
+import { toGroupId, type Bill } from "@bill-splitter/core";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import type { ComponentType, ReactNode } from "react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { Route as GroupRoute } from "../routes/groups.$groupId";
+import { Route as HomeRoute } from "../routes/index";
+
+const GROUP_ID = toGroupId("Trip");
+
+vi.mock("../lib/auth-client", () => ({
+  authClient: {
+    useSession: () => ({ data: { user: { id: "user-1", name: "Maya" } }, isPending: false }),
+  },
+  useAuthSetupPending: () => false,
+}));
+
+vi.mock("@tanstack/react-router", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@tanstack/react-router")>();
+  return {
+    ...actual,
+    createFileRoute:
+      () =>
+      <TConfig extends object>(config: TConfig) => ({
+        ...config,
+        useParams: () => ({ groupId: GROUP_ID }),
+        useSearch: () => ({}),
+      }),
+    Link: ({ children }: { children: ReactNode }) => <a href="#test">{children}</a>,
+    useNavigate: () => vi.fn(),
+  };
+});
+
+const BILL: Bill = {
+  id: "bill-1",
+  title: "Ichiran dinner",
+  totalAmount: 40,
+  currency: "USD",
+  participants: ["Maya", "Ravi"],
+  splitAmount: 20,
+  paidBy: "Maya",
+  splitMode: "equal",
+  splits: [
+    { participant: "Maya", amount: 20, settled: false },
+    { participant: "Ravi", amount: 20, settled: false },
+  ],
+  group: "Trip",
+  shareToken: null,
+  createdAt: "2026-12-01T12:00:00.000Z",
+};
+
+const GROUP = {
+  id: GROUP_ID,
+  name: "Trip",
+  billCount: 1,
+  totalSpendDisplay: 40,
+  netBalanceDisplay: 20,
+  currencies: ["USD"],
+  members: ["Maya", "Ravi"],
+  transfers: [],
+};
+
+function mockApi() {
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+    const url = String(input);
+    const body = url.includes("/api/bills")
+      ? { bills: [BILL] }
+      : url.includes(`/api/groups/${encodeURIComponent(GROUP_ID)}`)
+        ? { group: GROUP, bills: [BILL] }
+        : url.includes("/api/groups")
+          ? [GROUP]
+          : { userId: "user-1", handle: null, defaultCurrency: "USD", autoSplitTaxTip: true };
+    return new Response(JSON.stringify(body), { headers: { "Content-Type": "application/json" } });
+  });
+}
+
+// The mocked createFileRoute spreads the route config, so `component` sits on the route itself.
+function renderRoute(route: unknown) {
+  const Page = (route as { component: ComponentType }).component;
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <QueryClientProvider client={client}>
+      <Page />
+    </QueryClientProvider>,
+  );
+}
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+describe("Share bill triggers", () => {
+  it("home rows offer an icon share next to Settle that opens the bill's sheet", async () => {
+    const user = userEvent.setup();
+    mockApi();
+    renderRoute(HomeRoute);
+
+    const share = await screen.findByRole("button", { name: "Share Ichiran dinner" });
+    expect(screen.getByRole("button", { name: /settle ichiran dinner for ravi/i })).toBeVisible();
+
+    await user.click(share);
+    const sheet = await screen.findByRole("dialog");
+    expect(within(sheet).getByRole("heading", { name: "Ichiran dinner" })).toBeInTheDocument();
+  });
+
+  it("group bill rows offer a full Share bill button", async () => {
+    const user = userEvent.setup();
+    mockApi();
+    renderRoute(GroupRoute);
+
+    await user.click(await screen.findByRole("button", { name: "Share bill" }));
+    const sheet = await screen.findByRole("dialog");
+    expect(within(sheet).getByRole("heading", { name: "Ichiran dinner" })).toBeInTheDocument();
+  });
+});
