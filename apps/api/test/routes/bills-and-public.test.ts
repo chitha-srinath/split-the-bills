@@ -1287,4 +1287,38 @@ describe("ST-007 — Bills and Public Routes", () => {
 
     await app.close();
   });
+
+  it("update: exact splits naming someone outside the bill are rejected", async () => {
+    const repo = new InMemoryBillRepository();
+    const userId = "user123";
+    const app = buildTestApp(repo, async () => ({ user: { id: userId } }));
+    const bill = await repo.create(userId, {
+      title: "Groceries",
+      totalAmount: 100,
+      currency: "USD",
+      participants: ["Alice", "Bob"],
+      paidBy: "Alice",
+      splitMode: "equal",
+      group: null,
+    });
+
+    const response = await app.inject({
+      method: "PATCH",
+      url: `/bills/${bill.id}`,
+      payload: {
+        splitMode: "exact",
+        splits: [
+          { participant: "Alice", amount: 30 },
+          { participant: "Bob", amount: 30 },
+          { participant: "Charlie", amount: 40 },
+        ],
+      },
+    });
+    expect(response.statusCode).toBe(400);
+    expect((JSON.parse(response.body) as ErrorBody).issues?.[0]?.path).toBe("splits");
+    const unchanged = await repo.findOwnedById(bill.id, userId);
+    expect(unchanged?.splitMode).toBe("equal");
+
+    await app.close();
+  });
 });
