@@ -130,6 +130,183 @@ export function toPublicBillSummary(bill: Bill): PublicBillSummary {
   };
 }
 
+/** List filters both repositories apply after loading a user's bills. */
+function filterBills(bills: Bill[], filters?: BillListFilters): Bill[] {
+  if (filters?.currency) {
+    const cur = filters.currency.trim().toUpperCase();
+    bills = bills.filter((b) => b.currency?.toUpperCase() === cur);
+  }
+
+  if (filters?.status === "settled") {
+    bills = bills.filter(
+      (b) => b.splits && b.splits.length > 0 && b.splits.every((s) => s.settled),
+    );
+  } else if (filters?.status === "unsettled") {
+    bills = bills.filter(
+      (b) => !b.splits || b.splits.length === 0 || b.splits.some((s) => !s.settled),
+    );
+  }
+
+  if (filters?.q) {
+    const q = filters.q.trim().toLowerCase();
+    if (q.length > 0) {
+      bills = bills.filter((b) => {
+        if (b.title.toLowerCase().includes(q)) return true;
+        if (b.paidBy && b.paidBy.toLowerCase().includes(q)) return true;
+        if (b.group && b.group.toLowerCase().includes(q)) return true;
+        if (b.participants.some((p) => p.toLowerCase().includes(q))) return true;
+        return false;
+      });
+    }
+  }
+
+  return bills;
+}
+
+/**
+ * Merges a partial update into the current bill, validates the result, and recomputes splits.
+ * Throws RepositoryValidationError when the merged bill is invalid.
+ */
+function planBillUpdate(current: Bill, input: UpdateBillInput) {
+  const mergedTitle = input.title ?? current.title;
+  const mergedTotal = input.totalAmount ?? current.totalAmount;
+  const mergedCurrency = input.currency ?? current.currency ?? DEFAULT_CURRENCY;
+  const mergedParticipants = input.participants
+    ? [...input.participants]
+    : [...current.participants];
+  const mergedPaidBy = input.paidBy ?? current.paidBy ?? mergedParticipants[0];
+  const mergedSplitMode = input.splitMode ?? current.splitMode ?? "equal";
+  const mergedGroup = input.group !== undefined ? input.group : (current.group ?? null);
+  const mergedCategory =
+    input.category !== undefined ? assertValidOptionalCategory(input.category) : current.category;
+  const mergedItems =
+    input.items !== undefined
+      ? cloneLineItems(input.items)
+      : current.items !== undefined
+        ? cloneLineItems(current.items)
+        : undefined;
+
+  if (mergedTotal <= 0 || !Number.isFinite(mergedTotal)) {
+    throw new RepositoryValidationError("Total amount must be greater than zero", [
+      { path: "totalAmount", message: "Total amount must be greater than zero" },
+    ]);
+  }
+  if (!mergedParticipants || mergedParticipants.length === 0) {
+    throw new RepositoryValidationError("At least one participant is required", [
+      { path: "participants", message: "At least one participant is required" },
+    ]);
+  }
+  const uniqueParticipants = new Set(mergedParticipants);
+  if (uniqueParticipants.size !== mergedParticipants.length) {
+    throw new RepositoryValidationError("Participants must be unique", [
+      { path: "participants", message: "Participants must be unique" },
+    ]);
+  }
+  if (!uniqueParticipants.has(mergedPaidBy)) {
+    throw new RepositoryValidationError("Payer must be one of the participants", [
+      { path: "paidBy", message: "Payer must be one of the participants" },
+    ]);
+  }
+
+  if (mergedSplitMode === "exact") {
+    const splitsToCheck = input.splits ?? current.splits;
+    if (!splitsToCheck || splitsToCheck.length === 0) {
+      throw new RepositoryValidationError("Splits are required for exact split mode", [
+        { path: "splits", message: "Splits are required for exact split mode" },
+      ]);
+    }
+    const splitParts = new Set(splitsToCheck.map((s) => s.participant));
+    if (
+      splitParts.size !== splitsToCheck.length ||
+      splitParts.size !== mergedParticipants.length ||
+      !mergedParticipants.every((p) => splitParts.has(p))
+    ) {
+      throw new RepositoryValidationError("Splits must cover all participants without duplicates", [
+        { path: "splits", message: "Splits must cover all participants without duplicates" },
+      ]);
+    }
+    const sum = splitsToCheck.reduce((acc, s) => acc + (s.amount ?? 0), 0);
+    if (Math.abs(sum - mergedTotal) > 0.01) {
+      throw new RepositoryValidationError("Sum of exact splits must equal total amount", [
+        { path: "splits", message: "Sum of exact splits must equal total amount" },
+      ]);
+    }
+  }
+
+  if (mergedSplitMode === "percentage") {
+    const splitsToCheck = input.splits ?? current.splits;
+    if (!splitsToCheck || splitsToCheck.length === 0) {
+      throw new RepositoryValidationError("Splits are required for percentage split mode", [
+        { path: "splits", message: "Splits are required for percentage split mode" },
+      ]);
+    }
+    const splitParts = new Set(splitsToCheck.map((s) => s.participant));
+    if (
+      splitParts.size !== splitsToCheck.length ||
+      splitParts.size !== mergedParticipants.length ||
+      !mergedParticipants.every((p) => splitParts.has(p))
+    ) {
+      throw new RepositoryValidationError("Splits must cover all participants without duplicates", [
+        { path: "splits", message: "Splits must cover all participants without duplicates" },
+      ]);
+    }
+    const sumPct = splitsToCheck.reduce((acc, s) => acc + (s.percentage ?? 0), 0);
+    if (Math.abs(sumPct - 100) > 0.01) {
+      throw new RepositoryValidationError("Sum of percentage splits must equal 100%", [
+        { path: "splits", message: "Sum of percentage splits must equal 100%" },
+      ]);
+    }
+  }
+
+  const settledMap = new Map<string, boolean>();
+  for (const s of current.splits ?? []) {
+    settledMap.set(s.participant, s.settled);
+  }
+
+  const splitsInput = (
+    input.splits ?? (mergedSplitMode === current.splitMode ? current.splits : undefined)
+  )?.map((s) => ({
+    participant: s.participant,
+    amount: s.amount,
+    percentage: s.percentage,
+    settled: s.settled !== undefined ? s.settled : (settledMap.get(s.participant) ?? false),
+  }));
+
+  const recomputedSplits = computeBillSplits({
+    totalAmount: mergedTotal,
+    currency: mergedCurrency,
+    participants: mergedParticipants,
+    paidBy: mergedPaidBy,
+    splitMode: mergedSplitMode,
+    splits: splitsInput,
+  });
+
+  for (const split of recomputedSplits) {
+    if (split.settled === undefined) {
+      split.settled = settledMap.get(split.participant) ?? false;
+    }
+  }
+
+  const splitAmount = roundToCurrency(
+    mergedTotal / Math.max(mergedParticipants.length, 1),
+    mergedCurrency,
+  );
+
+  return {
+    title: mergedTitle,
+    totalAmount: mergedTotal,
+    currency: mergedCurrency,
+    participants: mergedParticipants,
+    paidBy: mergedPaidBy,
+    splitMode: mergedSplitMode,
+    splits: recomputedSplits,
+    splitAmount,
+    group: mergedGroup,
+    category: mergedCategory,
+    items: mergedItems,
+  };
+}
+
 export interface BillRepository {
   listByUser(userId: string, filters?: BillListFilters): Promise<Bill[]>;
   findOwnedById(id: string, userId: string): Promise<Bill | null>;
@@ -153,35 +330,7 @@ export class MongooseBillRepository implements BillRepository {
     const documents = await this.billModel.find(query).sort({ createdAt: -1 }).lean();
     let bills = documents.map((doc) => toBill(doc as unknown as BillDocument & { _id: unknown }));
 
-    if (filters?.currency) {
-      const cur = filters.currency.trim().toUpperCase();
-      bills = bills.filter((b) => b.currency?.toUpperCase() === cur);
-    }
-
-    if (filters?.status === "settled") {
-      bills = bills.filter(
-        (b) => b.splits && b.splits.length > 0 && b.splits.every((s) => s.settled),
-      );
-    } else if (filters?.status === "unsettled") {
-      bills = bills.filter(
-        (b) => !b.splits || b.splits.length === 0 || b.splits.some((s) => !s.settled),
-      );
-    }
-
-    if (filters?.q) {
-      const q = filters.q.trim().toLowerCase();
-      if (q.length > 0) {
-        bills = bills.filter((b) => {
-          if (b.title.toLowerCase().includes(q)) return true;
-          if (b.paidBy && b.paidBy.toLowerCase().includes(q)) return true;
-          if (b.group && b.group.toLowerCase().includes(q)) return true;
-          if (b.participants.some((p) => p.toLowerCase().includes(q))) return true;
-          return false;
-        });
-      }
-    }
-
-    return bills;
+    return filterBills(bills, filters);
   }
 
   async findOwnedById(id: string, userId: string): Promise<Bill | null> {
@@ -241,146 +390,21 @@ export class MongooseBillRepository implements BillRepository {
     }
 
     const current = toBill(doc as unknown as BillDocument & { _id: unknown });
-    const mergedTitle = input.title ?? current.title;
-    const mergedTotal = input.totalAmount ?? current.totalAmount;
-    const mergedCurrency = input.currency ?? current.currency ?? DEFAULT_CURRENCY;
-    const mergedParticipants = input.participants
-      ? [...input.participants]
-      : [...current.participants];
-    const mergedPaidBy = input.paidBy ?? current.paidBy ?? mergedParticipants[0];
-    const mergedSplitMode = input.splitMode ?? current.splitMode ?? "equal";
-    const mergedGroup = input.group !== undefined ? input.group : (current.group ?? null);
-    const mergedCategory =
-      input.category !== undefined ? assertValidOptionalCategory(input.category) : current.category;
-    const mergedItems =
-      input.items !== undefined
-        ? cloneLineItems(input.items)
-        : current.items !== undefined
-          ? cloneLineItems(current.items)
-          : undefined;
-
-    if (mergedTotal <= 0 || !Number.isFinite(mergedTotal)) {
-      throw new RepositoryValidationError("Total amount must be greater than zero", [
-        { path: "totalAmount", message: "Total amount must be greater than zero" },
-      ]);
+    const plan = planBillUpdate(current, input);
+    doc.title = plan.title;
+    doc.totalAmount = plan.totalAmount;
+    doc.currency = plan.currency;
+    doc.participants = plan.participants;
+    doc.paidBy = plan.paidBy;
+    doc.splitMode = plan.splitMode;
+    doc.splits = plan.splits;
+    doc.splitAmount = plan.splitAmount;
+    doc.group = plan.group;
+    if (plan.category !== undefined) {
+      doc.category = plan.category;
     }
-    if (!mergedParticipants || mergedParticipants.length === 0) {
-      throw new RepositoryValidationError("At least one participant is required", [
-        { path: "participants", message: "At least one participant is required" },
-      ]);
-    }
-    const uniqueParticipants = new Set(mergedParticipants);
-    if (uniqueParticipants.size !== mergedParticipants.length) {
-      throw new RepositoryValidationError("Participants must be unique", [
-        { path: "participants", message: "Participants must be unique" },
-      ]);
-    }
-    if (!uniqueParticipants.has(mergedPaidBy)) {
-      throw new RepositoryValidationError("Payer must be one of the participants", [
-        { path: "paidBy", message: "Payer must be one of the participants" },
-      ]);
-    }
-
-    if (mergedSplitMode === "exact") {
-      const splitsToCheck = input.splits ?? current.splits;
-      if (!splitsToCheck || splitsToCheck.length === 0) {
-        throw new RepositoryValidationError("Splits are required for exact split mode", [
-          { path: "splits", message: "Splits are required for exact split mode" },
-        ]);
-      }
-      const splitParts = new Set(splitsToCheck.map((s) => s.participant));
-      if (
-        splitParts.size !== splitsToCheck.length ||
-        splitParts.size !== mergedParticipants.length ||
-        !mergedParticipants.every((p) => splitParts.has(p))
-      ) {
-        throw new RepositoryValidationError(
-          "Splits must cover all participants without duplicates",
-          [{ path: "splits", message: "Splits must cover all participants without duplicates" }],
-        );
-      }
-      const sum = splitsToCheck.reduce((acc, s) => acc + (s.amount ?? 0), 0);
-      if (Math.abs(sum - mergedTotal) > 0.01) {
-        throw new RepositoryValidationError("Sum of exact splits must equal total amount", [
-          { path: "splits", message: "Sum of exact splits must equal total amount" },
-        ]);
-      }
-    }
-
-    if (mergedSplitMode === "percentage") {
-      const splitsToCheck = input.splits ?? current.splits;
-      if (!splitsToCheck || splitsToCheck.length === 0) {
-        throw new RepositoryValidationError("Splits are required for percentage split mode", [
-          { path: "splits", message: "Splits are required for percentage split mode" },
-        ]);
-      }
-      const splitParts = new Set(splitsToCheck.map((s) => s.participant));
-      if (
-        splitParts.size !== splitsToCheck.length ||
-        splitParts.size !== mergedParticipants.length ||
-        !mergedParticipants.every((p) => splitParts.has(p))
-      ) {
-        throw new RepositoryValidationError(
-          "Splits must cover all participants without duplicates",
-          [{ path: "splits", message: "Splits must cover all participants without duplicates" }],
-        );
-      }
-      const sumPct = splitsToCheck.reduce((acc, s) => acc + (s.percentage ?? 0), 0);
-      if (Math.abs(sumPct - 100) > 0.01) {
-        throw new RepositoryValidationError("Sum of percentage splits must equal 100%", [
-          { path: "splits", message: "Sum of percentage splits must equal 100%" },
-        ]);
-      }
-    }
-
-    const settledMap = new Map<string, boolean>();
-    for (const s of current.splits ?? []) {
-      settledMap.set(s.participant, s.settled);
-    }
-
-    const splitsInput = (
-      input.splits ?? (mergedSplitMode === current.splitMode ? current.splits : undefined)
-    )?.map((s) => ({
-      participant: s.participant,
-      amount: s.amount,
-      percentage: s.percentage,
-      settled: s.settled !== undefined ? s.settled : (settledMap.get(s.participant) ?? false),
-    }));
-
-    const recomputedSplits = computeBillSplits({
-      totalAmount: mergedTotal,
-      currency: mergedCurrency,
-      participants: mergedParticipants,
-      paidBy: mergedPaidBy,
-      splitMode: mergedSplitMode,
-      splits: splitsInput,
-    });
-
-    for (const split of recomputedSplits) {
-      if (split.settled === undefined) {
-        split.settled = settledMap.get(split.participant) ?? false;
-      }
-    }
-
-    const splitAmount = roundToCurrency(
-      mergedTotal / Math.max(mergedParticipants.length, 1),
-      mergedCurrency,
-    );
-
-    doc.title = mergedTitle;
-    doc.totalAmount = mergedTotal;
-    doc.currency = mergedCurrency;
-    doc.participants = mergedParticipants;
-    doc.paidBy = mergedPaidBy;
-    doc.splitMode = mergedSplitMode;
-    doc.splits = recomputedSplits;
-    doc.splitAmount = splitAmount;
-    doc.group = mergedGroup;
-    if (mergedCategory !== undefined) {
-      doc.category = mergedCategory;
-    }
-    if (mergedItems !== undefined) {
-      doc.items = mergedItems;
+    if (plan.items !== undefined) {
+      doc.items = plan.items;
     }
 
     await doc.save();
@@ -571,35 +595,7 @@ export class InMemoryBillRepository implements BillRepository {
       this.cloneBill(toBill(r as unknown as BillDocument & { _id: unknown })),
     );
 
-    if (filters?.currency) {
-      const cur = filters.currency.trim().toUpperCase();
-      bills = bills.filter((b) => b.currency?.toUpperCase() === cur);
-    }
-
-    if (filters?.status === "settled") {
-      bills = bills.filter(
-        (b) => b.splits && b.splits.length > 0 && b.splits.every((s) => s.settled),
-      );
-    } else if (filters?.status === "unsettled") {
-      bills = bills.filter(
-        (b) => !b.splits || b.splits.length === 0 || b.splits.some((s) => !s.settled),
-      );
-    }
-
-    if (filters?.q) {
-      const q = filters.q.trim().toLowerCase();
-      if (q.length > 0) {
-        bills = bills.filter((b) => {
-          if (b.title.toLowerCase().includes(q)) return true;
-          if (b.paidBy && b.paidBy.toLowerCase().includes(q)) return true;
-          if (b.group && b.group.toLowerCase().includes(q)) return true;
-          if (b.participants.some((p) => p.toLowerCase().includes(q))) return true;
-          return false;
-        });
-      }
-    }
-
-    return bills;
+    return filterBills(bills, filters);
   }
 
   async findOwnedById(id: string, userId: string): Promise<Bill | null> {
@@ -658,142 +654,18 @@ export class InMemoryBillRepository implements BillRepository {
     if (!record || record.userId !== userId) return null;
 
     const current = toBill(record as unknown as BillDocument & { _id: unknown });
-    const mergedTitle = input.title ?? current.title;
-    const mergedTotal = input.totalAmount ?? current.totalAmount;
-    const mergedCurrency = input.currency ?? current.currency ?? DEFAULT_CURRENCY;
-    const mergedParticipants = input.participants
-      ? [...input.participants]
-      : [...current.participants];
-    const mergedPaidBy = input.paidBy ?? current.paidBy ?? mergedParticipants[0];
-    const mergedSplitMode = input.splitMode ?? current.splitMode ?? "equal";
-    const mergedGroup = input.group !== undefined ? input.group : (current.group ?? null);
-    const mergedCategory =
-      input.category !== undefined ? assertValidOptionalCategory(input.category) : current.category;
-    const mergedItems =
-      input.items !== undefined
-        ? cloneLineItems(input.items)
-        : current.items !== undefined
-          ? cloneLineItems(current.items)
-          : undefined;
-
-    if (mergedTotal <= 0 || !Number.isFinite(mergedTotal)) {
-      throw new RepositoryValidationError("Total amount must be greater than zero", [
-        { path: "totalAmount", message: "Total amount must be greater than zero" },
-      ]);
-    }
-    if (!mergedParticipants || mergedParticipants.length === 0) {
-      throw new RepositoryValidationError("At least one participant is required", [
-        { path: "participants", message: "At least one participant is required" },
-      ]);
-    }
-    const uniqueParticipants = new Set(mergedParticipants);
-    if (uniqueParticipants.size !== mergedParticipants.length) {
-      throw new RepositoryValidationError("Participants must be unique", [
-        { path: "participants", message: "Participants must be unique" },
-      ]);
-    }
-    if (!uniqueParticipants.has(mergedPaidBy)) {
-      throw new RepositoryValidationError("Payer must be one of the participants", [
-        { path: "paidBy", message: "Payer must be one of the participants" },
-      ]);
-    }
-
-    if (mergedSplitMode === "exact") {
-      const splitsToCheck = input.splits ?? current.splits;
-      if (!splitsToCheck || splitsToCheck.length === 0) {
-        throw new RepositoryValidationError("Splits are required for exact split mode", [
-          { path: "splits", message: "Splits are required for exact split mode" },
-        ]);
-      }
-      const splitParts = new Set(splitsToCheck.map((s) => s.participant));
-      if (
-        splitParts.size !== splitsToCheck.length ||
-        splitParts.size !== mergedParticipants.length ||
-        !mergedParticipants.every((p) => splitParts.has(p))
-      ) {
-        throw new RepositoryValidationError(
-          "Splits must cover all participants without duplicates",
-          [{ path: "splits", message: "Splits must cover all participants without duplicates" }],
-        );
-      }
-      const sum = splitsToCheck.reduce((acc, s) => acc + (s.amount ?? 0), 0);
-      if (Math.abs(sum - mergedTotal) > 0.01) {
-        throw new RepositoryValidationError("Sum of exact splits must equal total amount", [
-          { path: "splits", message: "Sum of exact splits must equal total amount" },
-        ]);
-      }
-    }
-
-    if (mergedSplitMode === "percentage") {
-      const splitsToCheck = input.splits ?? current.splits;
-      if (!splitsToCheck || splitsToCheck.length === 0) {
-        throw new RepositoryValidationError("Splits are required for percentage split mode", [
-          { path: "splits", message: "Splits are required for percentage split mode" },
-        ]);
-      }
-      const splitParts = new Set(splitsToCheck.map((s) => s.participant));
-      if (
-        splitParts.size !== splitsToCheck.length ||
-        splitParts.size !== mergedParticipants.length ||
-        !mergedParticipants.every((p) => splitParts.has(p))
-      ) {
-        throw new RepositoryValidationError(
-          "Splits must cover all participants without duplicates",
-          [{ path: "splits", message: "Splits must cover all participants without duplicates" }],
-        );
-      }
-      const sumPct = splitsToCheck.reduce((acc, s) => acc + (s.percentage ?? 0), 0);
-      if (Math.abs(sumPct - 100) > 0.01) {
-        throw new RepositoryValidationError("Sum of percentage splits must equal 100%", [
-          { path: "splits", message: "Sum of percentage splits must equal 100%" },
-        ]);
-      }
-    }
-
-    const settledMap = new Map<string, boolean>();
-    for (const s of current.splits ?? []) {
-      settledMap.set(s.participant, s.settled);
-    }
-    const splitsInput = (
-      input.splits ?? (mergedSplitMode === current.splitMode ? current.splits : undefined)
-    )?.map((s) => ({
-      participant: s.participant,
-      amount: s.amount,
-      percentage: s.percentage,
-      settled: s.settled !== undefined ? s.settled : (settledMap.get(s.participant) ?? false),
-    }));
-
-    const recomputedSplits = computeBillSplits({
-      totalAmount: mergedTotal,
-      currency: mergedCurrency,
-      participants: mergedParticipants,
-      paidBy: mergedPaidBy,
-      splitMode: mergedSplitMode,
-      splits: splitsInput,
-    });
-
-    for (const split of recomputedSplits) {
-      if (split.settled === undefined) {
-        split.settled = settledMap.get(split.participant) ?? false;
-      }
-    }
-
-    const splitAmount = roundToCurrency(
-      mergedTotal / Math.max(mergedParticipants.length, 1),
-      mergedCurrency,
-    );
-
-    record.title = mergedTitle;
-    record.totalAmount = mergedTotal;
-    record.currency = mergedCurrency;
-    record.participants = mergedParticipants;
-    record.paidBy = mergedPaidBy;
-    record.splitMode = mergedSplitMode;
-    record.splits = recomputedSplits;
-    record.splitAmount = splitAmount;
-    record.group = mergedGroup;
-    record.category = mergedCategory;
-    record.items = mergedItems;
+    const plan = planBillUpdate(current, input);
+    record.title = plan.title;
+    record.totalAmount = plan.totalAmount;
+    record.currency = plan.currency;
+    record.participants = plan.participants;
+    record.paidBy = plan.paidBy;
+    record.splitMode = plan.splitMode;
+    record.splits = plan.splits;
+    record.splitAmount = plan.splitAmount;
+    record.group = plan.group;
+    record.category = plan.category;
+    record.items = plan.items;
     record.updatedAt = new Date();
 
     return this.cloneBill(toBill(record as unknown as BillDocument & { _id: unknown }));
