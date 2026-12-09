@@ -13,6 +13,7 @@ import {
   Zap,
 } from "lucide-react";
 import { AmountText } from "../components/amount-text";
+import { ShareBillSheet } from "../components/share-bill-sheet";
 import { useCurrency } from "../hooks/use-currency";
 import { useSelfAliases } from "../hooks/use-self-aliases";
 import {
@@ -219,6 +220,7 @@ function DashboardPage() {
                     <AmountText>
                       {convertAndFormat(split.amount, bill.currency ?? currency)}
                     </AmountText>
+                    <ShareBillSheet bill={bill} variant="icon" />
                     <button
                       type="button"
                       aria-label={`Settle ${bill.title} for ${split.participant}`}

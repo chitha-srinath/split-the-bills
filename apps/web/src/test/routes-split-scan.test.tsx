@@ -399,7 +399,7 @@ describe("ST-011 SplitPage and ScanPage RTL suite", () => {
 
   it("4. submits createBillSchema-valid payload once, disables pending double-submit, and surfaces mutation errors", async () => {
     const user = userEvent.setup();
-    const deferred = createDeferred<{ id: string }>();
+    const deferred = createDeferred<{ id: string; title: string; shareToken: null }>();
     mockMutateAsync.mockReturnValueOnce(deferred.promise);
 
     renderWithQuery(
@@ -451,10 +451,11 @@ describe("ST-011 SplitPage and ScanPage RTL suite", () => {
     });
     expect(createBillSchema.safeParse(payload).success).toBe(true);
 
-    deferred.resolve({ id: "bill-1" });
+    deferred.resolve({ id: "bill-1", title: "Kyoto Hotel", shareToken: null });
     await waitFor(() => {
       expect(screen.getByRole("status")).toHaveTextContent(/split saved/i);
     });
+    expect(screen.getByRole("button", { name: "Share bill" })).toBeInTheDocument();
 
     // Mutation error visibility
     mockMutateAsync.mockRejectedValueOnce(new Error("API unavailable"));
@@ -513,6 +514,22 @@ describe("ST-011 SplitPage and ScanPage RTL suite", () => {
     expect(screen.queryByLabelText(/upload receipt/i)).not.toBeInTheDocument();
     expect(screen.getByLabelText(/sample receipt/i)).toBeInTheDocument();
     expect(screen.getByRole("img", { name: /illustrated receipt preview/i })).toBeInTheDocument();
+  });
+
+  it("6b. offers Share bill right after a receipt is saved", async () => {
+    const user = userEvent.setup();
+    mockMutateAsync.mockResolvedValueOnce({
+      id: "bill-2",
+      title: "Ichiran Shibuya",
+      shareToken: null,
+    });
+    renderWithQuery(<ScanPage />);
+
+    expect(screen.queryByRole("button", { name: "Share bill" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /confirm itemized split/i }));
+
+    expect(await screen.findByRole("status")).toHaveTextContent("Receipt saved.");
+    expect(screen.getByRole("button", { name: "Share bill" })).toBeInTheDocument();
   });
 
   it("7. manages participants, active pill, item assignment toggles, and proportional tax/tip calculation", async () => {

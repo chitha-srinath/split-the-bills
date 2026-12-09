@@ -1,4 +1,9 @@
-import { computeItemizedSplits, createBillSchema, type BillLineItem } from "@bill-splitter/core";
+import {
+  computeItemizedSplits,
+  createBillSchema,
+  type Bill,
+  type BillLineItem,
+} from "@bill-splitter/core";
 import { createFileRoute } from "@tanstack/react-router";
 import { type FormEvent, useEffect, useMemo, useState } from "react";
 import receiptPreview from "../assets/receipt-preview.svg";
@@ -6,6 +11,7 @@ import { AmountText } from "../components/amount-text";
 import { useCurrency } from "../hooks/use-currency";
 import { useSelfAliases } from "../hooks/use-self-aliases";
 import { useCreateBill } from "../lib/api-client";
+import { ShareBillSheet } from "../components/share-bill-sheet";
 import { parseReceiptPreset, type ParsedReceipt } from "../lib/receipt-parser";
 
 export const Route = createFileRoute("/scan")({ component: ScanPage });
@@ -28,7 +34,7 @@ export function ScanPage() {
     ),
   );
   const [error, setError] = useState("");
-  const [saved, setSaved] = useState(false);
+  const [savedBill, setSavedBill] = useState<Bill | null>(null);
   const [pending, setPending] = useState(false);
   const [preset, setPreset] = useState("ichiran-shibuya");
   const [tax, setTax] = useState(() => parseReceiptPreset("ichiran-shibuya").tax);
@@ -93,7 +99,7 @@ export function ScanPage() {
   };
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    setSaved(false);
+    setSavedBill(null);
     if (!participants.length) {
       setError("Add at least one participant.");
       return;
@@ -121,8 +127,7 @@ export function ScanPage() {
     setError("");
     try {
       setPending(true);
-      await createBill.mutateAsync(parsed.data);
-      setSaved(true);
+      setSavedBill(await createBill.mutateAsync(parsed.data));
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not save receipt.");
     } finally {
@@ -347,7 +352,12 @@ export function ScanPage() {
               {scanError || error}
             </p>
           )}
-          {saved && <p role="status">Receipt saved.</p>}
+          {savedBill && (
+            <div className="flex flex-wrap items-center gap-3">
+              <p role="status">Receipt saved.</p>
+              <ShareBillSheet bill={savedBill} />
+            </div>
+          )}
           <button
             aria-label="Confirm itemized split"
             className="min-h-11 w-full rounded-full bg-primary text-primary-foreground disabled:opacity-50"

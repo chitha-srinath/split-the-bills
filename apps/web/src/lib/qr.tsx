@@ -60,9 +60,11 @@ interface QrCodeSvgProps {
   value: string;
   size?: number;
   className?: string;
+  /** Module color; keep it dark so cameras can read it against the white background. */
+  color?: string;
 }
 
-export function QrCodeSvg({ value, size = 200, className }: QrCodeSvgProps) {
+export function QrCodeSvg({ value, size = 200, className, color = "black" }: QrCodeSvgProps) {
   const matrix = generateQrMatrix(value);
   const moduleSize = size / matrix.length;
 
@@ -87,7 +89,7 @@ export function QrCodeSvg({ value, size = 200, className }: QrCodeSvgProps) {
                 y={rowIndex * moduleSize}
                 width={moduleSize}
                 height={moduleSize}
-                fill="black"
+                fill={color}
               />
             ),
         ),

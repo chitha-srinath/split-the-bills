@@ -5,6 +5,7 @@ import {
   computeBillSplits,
   createBillSchema,
   roundToCurrency,
+  type Bill,
   type BillCategory,
   type GroupSummary,
   type SplitMode,
@@ -18,6 +19,7 @@ import { useSelfAliases } from "../hooks/use-self-aliases";
 import { useCurrency } from "../hooks/use-currency";
 import { authClient } from "../lib/auth-client";
 import { groupsQueryOptions, useCreateBill } from "../lib/api-client";
+import { ShareBillSheet } from "../components/share-bill-sheet";
 
 export const Route = createFileRoute("/split")({
   validateSearch: (search: Record<string, unknown>): { groupId?: string } =>
@@ -62,7 +64,7 @@ export function SplitPage({
   const [exact, setExact] = useState<Record<string, string>>({});
   const [percent, setPercent] = useState<Record<string, string>>({});
   const [error, setError] = useState("");
-  const [saved, setSaved] = useState(false);
+  const [savedBill, setSavedBill] = useState<Bill | null>(null);
   const [pending, setPending] = useState(false);
   useEffect(() => {
     setParticipants((p) => p.map((x, i) => (i === 0 && x === "You" ? creatorName : x)));
@@ -113,7 +115,7 @@ export function SplitPage({
   };
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    setSaved(false);
+    setSavedBill(null);
     if (formError) {
       setError(formError);
       return;
@@ -136,8 +138,7 @@ export function SplitPage({
     try {
       setError("");
       setPending(true);
-      await createBill.mutateAsync(parsed.data);
-      setSaved(true);
+      setSavedBill(await createBill.mutateAsync(parsed.data));
     } catch (c) {
       setError(c instanceof Error ? c.message : "Could not save this split.");
     } finally {
@@ -373,7 +374,12 @@ export function SplitPage({
             {error || formError}
           </p>
         )}
-        {saved && <p role="status">Split saved.</p>}
+        {savedBill && (
+          <div className="flex flex-wrap items-center gap-3">
+            <p role="status">Split saved.</p>
+            <ShareBillSheet bill={savedBill} />
+          </div>
+        )}
         <footer className="split-dock">
           <div>
             <p>Live split · {participants.length} people</p>

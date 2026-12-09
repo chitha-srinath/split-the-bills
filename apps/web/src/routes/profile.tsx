@@ -1,25 +1,16 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Copy, CreditCard, LogOut, Moon, QrCode, Sun, Wallet } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { CreditCard, LogOut, Moon, Sun, Wallet } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 import {
   SUPPORTED_CURRENCIES,
   updateProfileSchema,
-  type Bill,
   type ProfileResponse,
   type SupportedCurrencyCode,
 } from "@bill-splitter/core";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogTitle,
-  DialogTrigger,
-} from "@bill-splitter/ui/components/dialog";
 import { isSupportedCurrency, useCurrency } from "../hooks/use-currency";
-import { billsQueryOptions, profileQueryOptions, useUpdateProfile } from "../lib/api-client";
+import { profileQueryOptions, useUpdateProfile } from "../lib/api-client";
 import { authClient } from "../lib/auth-client";
-import { QrCodeSvg } from "../lib/qr";
 import { useThemeStore } from "../stores/theme-store";
 
 export const Route = createFileRoute("/profile")({ component: ProfilePage });
@@ -49,18 +40,8 @@ export function normalizeProfileHandle(raw: string | null | undefined): string |
   return trimmed.startsWith("@") ? trimmed : `@${trimmed}`;
 }
 
-/** Full public link for a bill's share token, or null when the token is missing. */
-export function shareLinkForToken(
-  shareToken: string | null | undefined,
-  origin: string,
-): string | null {
-  const token = shareToken?.trim();
-  return token ? `${origin}/shared/${encodeURIComponent(token)}` : null;
-}
-
 export function ProfilePage() {
   const { data: session, isPending: sessionPending } = authClient.useSession();
-  const queryClient = useQueryClient();
   const query = useQuery({ ...profileQueryOptions(session?.user?.id) });
   const updateProfile = useUpdateProfile();
   const { setCurrency, hydrateDefaultCurrency } = useCurrency();
@@ -71,7 +52,6 @@ export function ProfilePage() {
   const [autoSplitTaxTip, setAutoSplitTaxTip] = useState(false);
   const [savedMessage, setSavedMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [copiedLink, setCopiedLink] = useState(false);
 
   useEffect(() => {
     if (!query.data) return;
@@ -118,11 +98,6 @@ export function ProfilePage() {
   }
 
   const profile: ProfileResponse = query.data;
-  const cachedBills = queryClient.getQueryData<Bill[]>(billsQueryOptions(session.user.id).queryKey);
-  const cachedShareToken = cachedBills?.find(
-    (bill) => typeof bill.shareToken === "string" && bill.shareToken.trim().length > 0,
-  )?.shareToken;
-  const shareTarget = shareLinkForToken(cachedShareToken, window.location.origin);
 
   function save(event: FormEvent) {
     event.preventDefault();
@@ -156,16 +131,6 @@ export function ProfilePage() {
     });
   }
 
-  async function copyShareLink() {
-    if (!shareTarget) return;
-    try {
-      await navigator.clipboard.writeText(shareTarget);
-      setCopiedLink(true);
-    } catch {
-      // Clipboard access can be denied in restricted environments.
-    }
-  }
-
   return (
     <main className="mx-auto max-w-5xl space-y-5">
       <header>
@@ -191,40 +156,6 @@ export function ProfilePage() {
             </p>
             <p className="truncate text-muted-foreground">{profile.email ?? "Email unavailable"}</p>
           </div>
-
-          {shareTarget && (
-            <Dialog>
-              <DialogTrigger className="flex min-h-11 items-center justify-between gap-3 rounded-full bg-secondary p-4 text-left font-semibold">
-                <span>Share bill QR</span>
-                <QrCode className="size-4 text-primary" aria-hidden="true" />
-              </DialogTrigger>
-              <DialogContent>
-                <DialogTitle>Share a split</DialogTitle>
-                <DialogDescription>Anyone with this link can view the bill.</DialogDescription>
-                <QrCodeSvg value={shareTarget} className="mx-auto" />
-                <code className="block truncate rounded-lg bg-muted px-3 py-2 text-center text-xs">
-                  {shareTarget}
-                </code>
-                <button
-                  type="button"
-                  onClick={() => void copyShareLink()}
-                  className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full border px-4 text-sm font-bold"
-                >
-                  {copiedLink ? (
-                    <>
-                      <Check className="size-4" aria-hidden="true" />
-                      <span>Copied link</span>
-                    </>
-                  ) : (
-                    <>
-                      <Copy className="size-4" aria-hidden="true" />
-                      <span>Copy link</span>
-                    </>
-                  )}
-                </button>
-              </DialogContent>
-            </Dialog>
-          )}
         </section>
         <div className="space-y-5 lg:col-start-2 lg:row-span-2">
           <section className="grid grid-cols-2 gap-3" aria-label="Payout rails">
