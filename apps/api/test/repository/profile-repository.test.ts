@@ -346,7 +346,7 @@ describe("ST-005 — Profile model and ProfileRepository", () => {
       expect("email" in result).toBe(false);
     });
 
-    it("rejects invalid inputs and name/email-shaped excess data without persisting", async () => {
+    it("rejects a blank user id without persisting", async () => {
       const findOneAndUpdateMock = vi.fn();
       const mockModel = {
         findOneAndUpdate: findOneAndUpdateMock,
@@ -354,27 +354,9 @@ describe("ST-005 — Profile model and ProfileRepository", () => {
       const repo = new MongooseProfileRepository(mockModel);
 
       await expect(repo.getOrCreateDefault("   ")).rejects.toThrow(RepositoryValidationError);
-      await expect(repo.updateProfile("user-1", { handle: "bad handle!" })).rejects.toThrow(
+      await expect(repo.updateProfile("   ", { handle: "maya" })).rejects.toThrow(
         RepositoryValidationError,
       );
-      await expect(
-        repo.updateProfile("user-1", {
-          defaultCurrency: "BTC" as UpdateProfileInput["defaultCurrency"],
-        }),
-      ).rejects.toThrow(RepositoryValidationError);
-      await expect(
-        repo.updateProfile("user-1", {
-          defaultCurrency: "KRW",
-          name: "Maya",
-          email: "maya@example.com",
-        } as UpdateProfileInput),
-      ).rejects.toThrow(RepositoryValidationError);
-
-      for (const nonObject of [null, undefined, [], "invalid", 42]) {
-        await expect(
-          repo.updateProfile("user-1", nonObject as unknown as UpdateProfileInput),
-        ).rejects.toThrow(RepositoryValidationError);
-      }
 
       expect(findOneAndUpdateMock).not.toHaveBeenCalled();
     });
@@ -617,27 +599,9 @@ describe("ST-005 — Profile model and ProfileRepository", () => {
       expect(fetchedA.autoSplitTaxTip).toBe(false);
     });
 
-    it("rejects invalid fields and name/email excess data and returns defensive copies", async () => {
+    it("keeps stored values on an empty update and returns defensive copies", async () => {
       const repo = new InMemoryProfileRepository();
       await repo.updateProfile("user-a", { handle: "maya", defaultCurrency: "EUR" });
-
-      await expect(
-        repo.updateProfile("user-a", {
-          defaultCurrency: "KRW",
-          name: "Maya",
-          email: "maya@example.com",
-        } as UpdateProfileInput),
-      ).rejects.toThrow(RepositoryValidationError);
-
-      await expect(repo.updateProfile("user-a", { handle: "@" })).rejects.toThrow(
-        RepositoryValidationError,
-      );
-
-      for (const nonObject of [null, undefined, [], "invalid", 42]) {
-        await expect(
-          repo.updateProfile("user-a", nonObject as unknown as UpdateProfileInput),
-        ).rejects.toThrow(RepositoryValidationError);
-      }
 
       const emptyUpdated = await repo.updateProfile("user-a", {});
       expect(emptyUpdated.handle).toBe("@maya");

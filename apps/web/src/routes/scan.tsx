@@ -8,7 +8,7 @@ import {
 } from "@bill-splitter/core";
 import { createFileRoute } from "@tanstack/react-router";
 import { Plus, X } from "lucide-react";
-import { type FormEvent, useEffect, useMemo, useState } from "react";
+import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { AmountText } from "../components/amount-text";
 import { ShareBillSheet } from "../components/share-bill-sheet";
 import { useCurrency } from "../hooks/use-currency";
@@ -57,8 +57,20 @@ export function ScanPage() {
   const [pending, setPending] = useState(false);
   const [tax, setTax] = useState(0);
   const [tip, setTip] = useState(0);
+  // The session can load after first render ("You" -> real name); rename the creator everywhere
+  // their name is stored, or items assigned to the old name silently lose them.
+  const previousCreator = useRef(creatorName);
   useEffect(() => {
-    setParticipants((p) => p.map((x, i) => (i === 0 ? creatorName : x)));
+    const old = previousCreator.current;
+    previousCreator.current = creatorName;
+    if (old === creatorName) return;
+    const rename = (name: string) => (name === old ? creatorName : name);
+    setParticipants((p) => p.map(rename));
+    setAssignments((current) =>
+      Object.fromEntries(Object.entries(current).map(([id, names]) => [id, names.map(rename)])),
+    );
+    setActive(rename);
+    setPaidBy(rename);
   }, [creatorName]);
   useEffect(() => {
     setPaidBy((p) => (participants.includes(p) ? p : creatorName));

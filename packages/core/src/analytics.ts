@@ -134,9 +134,9 @@ function matchesAnalyticsRange(createdAt: string, range: AnalyticsRange, now: Da
   if (Number.isNaN(parsed.getTime())) {
     return false;
   }
+  // Local calendar months: runs in the browser, so a bill counts in the month the user saw it.
   const monthDiff =
-    (now.getUTCFullYear() - parsed.getUTCFullYear()) * 12 +
-    (now.getUTCMonth() - parsed.getUTCMonth());
+    (now.getFullYear() - parsed.getFullYear()) * 12 + (now.getMonth() - parsed.getMonth());
   if (range === "month") {
     return monthDiff === 0;
   }
@@ -428,7 +428,7 @@ export function summarizeGroups(
 
 /**
  * Compute spend totals, personal share, category breakdown, and top split partner
- * over a UTC calendar timeframe converted into `displayCurrency`.
+ * over a local calendar timeframe converted into `displayCurrency`.
  */
 export function computeSpendAnalytics(
   bills: readonly Bill[],

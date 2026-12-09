@@ -4,7 +4,6 @@ import { CheckCircle2, Circle, ReceiptText } from "lucide-react";
 import { formatCurrency } from "@bill-splitter/core";
 import { AmountText } from "../components/amount-text";
 import { sharedBillQueryOptions } from "../lib/api-client";
-import { formatters } from "../lib/formatters";
 
 export const Route = createFileRoute("/shared/$token")({ component: SharedBillPage });
 
@@ -57,7 +56,11 @@ export function SharedBillPage() {
         amount: bill.splitAmount,
         settled: false,
       }));
-  const createdLabel = bill.createdAt ? formatters.formatDate(bill.createdAt) : "";
+  // Viewer's own locale; an absent or invalid date shows nothing.
+  const created = new Date(bill.createdAt);
+  const createdLabel = Number.isNaN(created.getTime())
+    ? ""
+    : created.toLocaleDateString(undefined, { dateStyle: "medium" });
 
   return (
     <main className="mx-auto max-w-xl space-y-6 p-4 py-10">

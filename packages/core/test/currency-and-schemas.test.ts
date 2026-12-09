@@ -3,9 +3,7 @@ import {
   APP_NAME,
   DEFAULT_CURRENCY,
   SUPPORTED_CURRENCIES,
-  LOCALE_CURRENCY_MAP,
   SPLIT_MODES,
-  detectDefaultCurrency,
   formatCurrency,
   createBillSchema,
   updateBillSchema,
@@ -28,16 +26,13 @@ import {
 } from "../src/index.js";
 
 describe("ST-002 expanded currency, schema, and DTO contract", () => {
-  it("exposes KRW metadata, locale mapping, finite reference rates, and zero-decimal formatting", () => {
+  it("exposes KRW metadata, finite reference rates, and zero-decimal formatting", () => {
     expect(SUPPORTED_CURRENCIES.KRW).toEqual({
       code: "KRW",
       name: "South Korean Won",
       symbol: "₩",
       decimals: 0,
     });
-    expect(LOCALE_CURRENCY_MAP.KR).toBe("KRW");
-    expect(detectDefaultCurrency("ko-KR")).toBe("KRW");
-    expect(detectDefaultCurrency("ko_KR")).toBe("KRW");
     expect(Object.keys(SUPPORTED_CURRENCIES)).toHaveLength(8);
     expect(Object.keys(REFERENCE_FX_RATES)).toHaveLength(8);
     expect(
@@ -425,35 +420,6 @@ describe("ST-002 Currency & Schemas", () => {
     );
     expect(SUPPORTED_CURRENCIES.JPY.decimals).toBe(0);
     expect(SUPPORTED_CURRENCIES.USD.decimals).toBe(2);
-    expect(LOCALE_CURRENCY_MAP.US).toBe("USD");
-    expect(LOCALE_CURRENCY_MAP.DE).toBe("EUR");
-    expect(LOCALE_CURRENCY_MAP.IN).toBe("INR");
-  });
-
-  it("detectDefaultCurrency resolves ISO code from locale region", () => {
-    expect(detectDefaultCurrency("en-US")).toBe("USD");
-    expect(detectDefaultCurrency("en-GB")).toBe("GBP");
-    expect(detectDefaultCurrency("ja-JP")).toBe("JPY");
-    expect(detectDefaultCurrency("en-IN")).toBe("INR");
-    expect(detectDefaultCurrency("de-DE")).toBe("EUR");
-    expect(detectDefaultCurrency("fr-FR")).toBe("EUR");
-    expect(detectDefaultCurrency("de-AT")).toBe("EUR");
-    expect(detectDefaultCurrency("en-CA")).toBe("CAD");
-    expect(detectDefaultCurrency("en-AU")).toBe("AUD");
-    expect(detectDefaultCurrency("en_GB")).toBe("GBP");
-    expect(detectDefaultCurrency("zh-Latn-IN")).toBe("INR");
-    expect(detectDefaultCurrency("unknown-LOCALE")).toBe("USD");
-    expect(detectDefaultCurrency("xx-ZZ")).toBe("USD");
-    expect(detectDefaultCurrency("")).toBe("USD");
-    expect(detectDefaultCurrency([])).toBe("USD");
-  });
-
-  it("detectDefaultCurrency reads navigator when called without arguments", () => {
-    if (typeof globalThis.navigator !== "undefined") {
-      const spy = vi.spyOn(globalThis.navigator, "languages", "get").mockReturnValue(["ja-JP"]);
-      expect(detectDefaultCurrency()).toBe("JPY");
-      spy.mockRestore();
-    }
   });
 
   it("formatCurrency formats with correct currency decimals and symbol", () => {

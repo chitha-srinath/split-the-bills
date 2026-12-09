@@ -2,7 +2,6 @@ import type { Model } from "mongoose";
 import {
   DEFAULT_CURRENCY,
   SUPPORTED_CURRENCIES,
-  updateProfileSchema,
   type SupportedCurrencyCode,
   type UpdateProfileInput,
   type UserProfilePreferences,
@@ -12,8 +11,6 @@ import { RepositoryValidationError } from "./bill-repository.js";
 
 export { RepositoryValidationError };
 
-const ALLOWED_UPDATE_FIELDS = new Set(["handle", "defaultCurrency", "autoSplitTaxTip"]);
-
 function requireValidUserId(userId: string): string {
   if (typeof userId !== "string" || userId.trim().length === 0) {
     throw new RepositoryValidationError("User ID is required", [
@@ -21,38 +18,6 @@ function requireValidUserId(userId: string): string {
     ]);
   }
   return userId.trim();
-}
-
-function validateUpdateProfileInput(input: UpdateProfileInput): UpdateProfileInput {
-  if (!input || typeof input !== "object" || Array.isArray(input)) {
-    throw new RepositoryValidationError("Invalid profile data", [
-      { path: "", message: "Profile update payload must be an object" },
-    ]);
-  }
-
-  const excessKeys = Object.keys(input).filter((key) => !ALLOWED_UPDATE_FIELDS.has(key));
-  if (excessKeys.length > 0) {
-    throw new RepositoryValidationError(
-      `Unsupported profile fields: ${excessKeys.join(", ")}`,
-      excessKeys.map((key) => ({
-        path: key,
-        message: `Field '${key}' is not a persistable profile preference`,
-      })),
-    );
-  }
-
-  const parsed = updateProfileSchema.safeParse(input);
-  if (!parsed.success) {
-    throw new RepositoryValidationError(
-      "Invalid profile data",
-      parsed.error.issues.map((issue) => ({
-        path: issue.path.join("."),
-        message: issue.message,
-      })),
-    );
-  }
-
-  return parsed.data;
 }
 
 function isDuplicateKeyError(error: unknown): boolean {
@@ -88,6 +53,7 @@ export function toUserProfilePreferences(
   };
 }
 
+/** Callers pass input already parsed by `updateProfileSchema` (the PATCH /profile route does). */
 export interface ProfileRepository {
   getOrCreateDefault(userId: string): Promise<UserProfilePreferences>;
   updateProfile(userId: string, input: UpdateProfileInput): Promise<UserProfilePreferences>;
@@ -136,19 +102,18 @@ export class MongooseProfileRepository implements ProfileRepository {
 
   async updateProfile(userId: string, input: UpdateProfileInput): Promise<UserProfilePreferences> {
     const normalizedUserId = requireValidUserId(userId);
-    const validated = validateUpdateProfileInput(input);
 
     const setFields: Partial<
       Pick<ProfileDocument, "handle" | "defaultCurrency" | "autoSplitTaxTip">
     > = {};
-    if (validated.handle !== undefined) {
-      setFields.handle = normalizeHandle(validated.handle);
+    if (input.handle !== undefined) {
+      setFields.handle = normalizeHandle(input.handle);
     }
-    if (validated.defaultCurrency !== undefined) {
-      setFields.defaultCurrency = validated.defaultCurrency;
+    if (input.defaultCurrency !== undefined) {
+      setFields.defaultCurrency = input.defaultCurrency;
     }
-    if (validated.autoSplitTaxTip !== undefined) {
-      setFields.autoSplitTaxTip = validated.autoSplitTaxTip;
+    if (input.autoSplitTaxTip !== undefined) {
+      setFields.autoSplitTaxTip = input.autoSplitTaxTip;
     }
 
     const setOnInsertFields: Partial<ProfileDocument> = {
@@ -234,7 +199,6 @@ export class InMemoryProfileRepository implements ProfileRepository {
 
   async updateProfile(userId: string, input: UpdateProfileInput): Promise<UserProfilePreferences> {
     const normalizedUserId = requireValidUserId(userId);
-    const validated = validateUpdateProfileInput(input);
 
     let record = this.storage.get(normalizedUserId);
     if (!record) {
@@ -248,14 +212,14 @@ export class InMemoryProfileRepository implements ProfileRepository {
       this.storage.set(normalizedUserId, record);
     }
 
-    if (validated.handle !== undefined) {
-      record.handle = normalizeHandle(validated.handle);
+    if (input.handle !== undefined) {
+      record.handle = normalizeHandle(input.handle);
     }
-    if (validated.defaultCurrency !== undefined) {
-      record.defaultCurrency = validated.defaultCurrency;
+    if (input.defaultCurrency !== undefined) {
+      record.defaultCurrency = input.defaultCurrency;
     }
-    if (validated.autoSplitTaxTip !== undefined) {
-      record.autoSplitTaxTip = validated.autoSplitTaxTip;
+    if (input.autoSplitTaxTip !== undefined) {
+      record.autoSplitTaxTip = input.autoSplitTaxTip;
     }
     record.updatedAt = new Date();
 

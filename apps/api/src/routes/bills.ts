@@ -4,7 +4,6 @@ import {
   shareBillSchema,
   updateBillSchema,
 } from "@bill-splitter/core";
-import { z } from "zod";
 import type { FastifyInstance, FastifyPluginOptions, FastifyReply, FastifyRequest } from "fastify";
 import type {} from "../types/fastify.js";
 import { type BillRepository, RepositoryValidationError } from "../repositories/bill-repository.js";
@@ -15,13 +14,6 @@ export interface BillsRouteOptions extends FastifyPluginOptions {
   billRepository: BillRepository;
   requireAuth: RequireAuth;
 }
-
-const compile = (z as { compile?: <T>(schema: T) => T }).compile ?? ((schema) => schema);
-
-const compiledCreateBillSchema = compile(createBillSchema);
-const compiledUpdateBillSchema = compile(updateBillSchema);
-const compiledSettleBillSchema = compile(settleBillSchema);
-const compiledShareBillSchema = compile(shareBillSchema);
 
 function sendInvalidBillData(
   reply: FastifyReply,
@@ -84,7 +76,7 @@ export async function billsRoute(app: FastifyInstance, options: BillsRouteOption
   });
 
   app.post<{ Body: unknown }>("/bills", async (request, reply) => {
-    const result = compiledCreateBillSchema.safeParse(request.body);
+    const result = createBillSchema.safeParse(request.body);
     if (!result.success) {
       return sendInvalidBillData(reply, result.error.issues);
     }
@@ -98,7 +90,7 @@ export async function billsRoute(app: FastifyInstance, options: BillsRouteOption
   });
 
   app.patch<{ Params: { id: string }; Body: unknown }>("/bills/:id", async (request, reply) => {
-    const result = compiledUpdateBillSchema.safeParse(request.body);
+    const result = updateBillSchema.safeParse(request.body);
     if (!result.success) {
       return sendInvalidBillData(reply, result.error.issues);
     }
@@ -117,7 +109,7 @@ export async function billsRoute(app: FastifyInstance, options: BillsRouteOption
   app.patch<{ Params: { id: string }; Body: unknown }>(
     "/bills/:id/settle",
     async (request, reply) => {
-      const result = compiledSettleBillSchema.safeParse(request.body);
+      const result = settleBillSchema.safeParse(request.body);
       if (!result.success) {
         return sendInvalidBillData(reply, result.error.issues);
       }
@@ -141,7 +133,7 @@ export async function billsRoute(app: FastifyInstance, options: BillsRouteOption
   app.post<{ Params: { id: string }; Body: unknown }>(
     "/bills/:id/share",
     async (request, reply) => {
-      const result = compiledShareBillSchema.safeParse(request.body);
+      const result = shareBillSchema.safeParse(request.body);
       if (!result.success) {
         return sendInvalidBillData(reply, result.error.issues);
       }

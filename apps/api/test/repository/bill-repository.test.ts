@@ -17,6 +17,9 @@ import {
 import { BILL_CATEGORIES, type BillCategory, type BillLineItem } from "@bill-splitter/core";
 
 const VALID_ID = "507f1f77bcf86cd799439011";
+
+/** Mongoose query stand-in: `model.findOne(...).lean()` resolves to `value`. */
+const lean = (value: unknown) => ({ lean: vi.fn().mockResolvedValue(value) });
 const VALID_ID_2 = "507f1f77bcf86cd799439012";
 
 describe("ST-004 — API data layer & BillRepository", () => {
@@ -214,8 +217,45 @@ describe("ST-004 — API data layer & BillRepository", () => {
       expect(result?.id).toBe(VALID_ID);
     });
 
-    it("toggleSettle uses read-hydrate-save on legacy docs and calls doc.save()", async () => {
-      const legacyDoc: any = {
+    it("toggleSettle flips one share with a single atomic positional update", async () => {
+      const updatedDoc = {
+        _id: VALID_ID,
+        userId: "user-1",
+        title: "Coffee",
+        totalAmount: 10,
+        participants: ["Alice", "Bob"],
+        splitAmount: 5,
+        currency: "USD",
+        paidBy: "Alice",
+        splitMode: "equal",
+        splits: [
+          { participant: "Alice", amount: 5, settled: false },
+          { participant: "Bob", amount: 5, settled: true },
+        ],
+        createdAt: new Date("2026-01-01T00:00:00.000Z"),
+      };
+      const mockModel = {
+        findOneAndUpdate: vi.fn().mockReturnValue(lean(updatedDoc)),
+        findOne: vi.fn(),
+      } as unknown as Model<BillDocument>;
+
+      const repo = new MongooseBillRepository(mockModel);
+      const updated = await repo.toggleSettle(VALID_ID, "user-1", {
+        participant: " Bob ",
+        settled: true,
+      });
+
+      expect(mockModel.findOneAndUpdate).toHaveBeenCalledWith(
+        { _id: VALID_ID, userId: "user-1", "splits.participant": "Bob" },
+        { $set: { "splits.$.settled": true } },
+        { returnDocument: "after" },
+      );
+      expect(mockModel.findOne).not.toHaveBeenCalled();
+      expect(updated?.splits?.find((s) => s.participant === "Bob")?.settled).toBe(true);
+    });
+
+    it("toggleSettle stores computed splits once on legacy docs that have none", async () => {
+      const legacyDoc = {
         _id: VALID_ID,
         userId: "user-1",
         title: "Coffee",
@@ -223,11 +263,16 @@ describe("ST-004 — API data layer & BillRepository", () => {
         participants: ["Alice", "Bob"],
         splitAmount: 5,
         createdAt: new Date("2026-01-01T00:00:00.000Z"),
-        save: vi.fn().mockResolvedValue(undefined),
       };
-
+      const findOneAndUpdate = vi
+        .fn()
+        .mockReturnValueOnce(lean(null))
+        .mockImplementationOnce((_filter, update) =>
+          lean({ ...legacyDoc, splits: update.$set.splits }),
+        );
       const mockModel = {
-        findOne: vi.fn().mockResolvedValue(legacyDoc),
+        findOneAndUpdate,
+        findOne: vi.fn().mockReturnValue(lean(legacyDoc)),
       } as unknown as Model<BillDocument>;
 
       const repo = new MongooseBillRepository(mockModel);
@@ -236,16 +281,20 @@ describe("ST-004 — API data layer & BillRepository", () => {
         settled: true,
       });
 
-      expect(mockModel.findOne).toHaveBeenCalledWith({ _id: VALID_ID, userId: "user-1" });
-      expect(legacyDoc.save).toHaveBeenCalled();
+      // The migration write only matches while splits are still missing.
+      expect(findOneAndUpdate.mock.calls[1]?.[0]).toEqual({
+        _id: VALID_ID,
+        userId: "user-1",
+        $or: [{ splits: { $exists: false } }, { splits: { $size: 0 } }],
+      });
       expect(updated?.splits?.find((s) => s.participant === "Bob")?.settled).toBe(true);
       expect(updated?.splits?.find((s) => s.participant === "Alice")?.settled).toBe(false);
       expect(updated?.currency).toBe("USD");
       expect(updated?.paidBy).toBe("Alice");
     });
 
-    it("toggleSettle throws RepositoryValidationError for non-member participant without saving", async () => {
-      const mockDoc: any = {
+    it("toggleSettle throws RepositoryValidationError for non-member participant without writing", async () => {
+      const mockDoc = {
         _id: VALID_ID,
         userId: "user-1",
         title: "Coffee",
@@ -260,11 +309,10 @@ describe("ST-004 — API data layer & BillRepository", () => {
           { participant: "Bob", amount: 5, settled: false },
         ],
         createdAt: new Date(),
-        save: vi.fn(),
       };
-
       const mockModel = {
-        findOne: vi.fn().mockResolvedValue(mockDoc),
+        findOneAndUpdate: vi.fn().mockReturnValue(lean(null)),
+        findOne: vi.fn().mockReturnValue(lean(mockDoc)),
       } as unknown as Model<BillDocument>;
 
       const repo = new MongooseBillRepository(mockModel);
@@ -272,8 +320,8 @@ describe("ST-004 — API data layer & BillRepository", () => {
       await expect(
         repo.toggleSettle(VALID_ID, "user-1", { participant: "Charlie", settled: true }),
       ).rejects.toThrow(RepositoryValidationError);
-
-      expect(mockDoc.save).not.toHaveBeenCalled();
+      // Only the positional settle was attempted; it matched nothing, so nothing was written.
+      expect(mockModel.findOneAndUpdate).toHaveBeenCalledTimes(1);
     });
 
     it("updateOwned validates merged fields, recomputes splits, and calls doc.save()", async () => {
@@ -344,8 +392,8 @@ describe("ST-004 — API data layer & BillRepository", () => {
       expect(mockDoc.save).not.toHaveBeenCalled();
     });
 
-    it("setShareToken manages token enablement, rotation, and revocation", async () => {
-      const mockDoc: any = {
+    it("setShareToken writes only the token, minting only when none is stored unless rotating", async () => {
+      const baseDoc = {
         _id: VALID_ID,
         userId: "user-1",
         title: "Trip",
@@ -356,37 +404,38 @@ describe("ST-004 — API data layer & BillRepository", () => {
         paidBy: "Alice",
         splitMode: "equal",
         splits: [{ participant: "Alice", amount: 100, settled: false }],
-        shareToken: null,
         createdAt: new Date(),
-        save: vi.fn().mockResolvedValue(undefined),
       };
-
-      const mockModel = {
-        findOne: vi.fn().mockResolvedValue(mockDoc),
-      } as unknown as Model<BillDocument>;
-
+      let stored: string | null = null;
+      // Mimics the filters the repository sends: "no token yet" vs. any owned bill.
+      const findOneAndUpdate = vi.fn((filter, update) => {
+        const onlyWhenMissing = "shareToken" in filter;
+        if (onlyWhenMissing && stored !== null) return lean(null);
+        stored = update.$set.shareToken;
+        return lean({ ...baseDoc, shareToken: stored });
+      });
+      const findOne = vi.fn(() => lean({ ...baseDoc, shareToken: stored }));
+      const mockModel = { findOneAndUpdate, findOne } as unknown as Model<BillDocument>;
       const repo = new MongooseBillRepository(mockModel);
 
-      // Enable token
       const enabled = await repo.setShareToken(VALID_ID, "user-1", { enabled: true });
-      expect(enabled?.shareToken).toBeTruthy();
-      const firstToken = enabled?.shareToken;
-
-      // Idempotent enable without rotate
-      const idempotent = await repo.setShareToken(VALID_ID, "user-1", { enabled: true });
-      expect(idempotent?.shareToken).toBe(firstToken);
-
-      // Rotate token
-      const rotated = await repo.setShareToken(VALID_ID, "user-1", {
-        enabled: true,
-        rotate: true,
+      expect(enabled?.shareToken).toMatch(/^[A-Za-z0-9_-]{32}$/);
+      expect(findOneAndUpdate.mock.calls[0]?.[0]).toEqual({
+        _id: VALID_ID,
+        userId: "user-1",
+        shareToken: { $not: { $type: "string" } },
       });
-      expect(rotated?.shareToken).toBeTruthy();
-      expect(rotated?.shareToken).not.toBe(firstToken);
 
-      // Revoke token
+      const again = await repo.setShareToken(VALID_ID, "user-1", { enabled: true });
+      expect(again?.shareToken).toBe(enabled?.shareToken);
+
+      const rotated = await repo.setShareToken(VALID_ID, "user-1", { enabled: true, rotate: true });
+      expect(rotated?.shareToken).toBeTruthy();
+      expect(rotated?.shareToken).not.toBe(enabled?.shareToken);
+
       const revoked = await repo.setShareToken(VALID_ID, "user-1", { enabled: false });
       expect(revoked?.shareToken).toBeNull();
+      expect(findOneAndUpdate.mock.calls.at(-1)?.[1]).toEqual({ $set: { shareToken: null } });
     });
 
     it("findByShareToken validates token format and returns public summary", async () => {
@@ -521,6 +570,24 @@ describe("ST-004 — API data layer & BillRepository", () => {
   });
 
   describe("5. InMemoryBillRepository CRUD, filtering, isolation, and parity", () => {
+    it("never changes a bill object it already returned, like the Mongo repository", async () => {
+      const repo = new InMemoryBillRepository();
+      const created = await repo.create("user-1", {
+        title: "Snapshot",
+        totalAmount: 20,
+        currency: "USD",
+        participants: ["Alice", "Bob"],
+        paidBy: "Alice",
+        splitMode: "equal",
+        group: null,
+      });
+
+      const shared = await repo.setShareToken(created.id, "user-1", { enabled: true });
+
+      expect(shared?.shareToken).toBeTruthy();
+      expect(created.shareToken).toBeNull();
+    });
+
     it("rejects malformed IDs and cross-user operations", async () => {
       const repo = new InMemoryBillRepository();
       const created = await repo.create("user-1", {
@@ -1123,15 +1190,10 @@ describe("ST-005 — Node 24 ESM compatibility and additive category/items persi
         items: docItems,
         createdAt: new Date("2026-12-05T00:00:00.000Z"),
         updatedAt: new Date("2026-12-05T00:00:00.000Z"),
-        save: vi.fn().mockResolvedValue(undefined),
       };
-      const findOneMock = vi
-        .fn()
-        .mockReturnValueOnce({ lean: vi.fn().mockResolvedValue(billDoc) })
-        .mockResolvedValueOnce(billDoc)
-        .mockResolvedValueOnce(billDoc);
       const mockModel = {
-        findOne: findOneMock,
+        findOne: vi.fn().mockReturnValue(lean(billDoc)),
+        findOneAndUpdate: vi.fn().mockReturnValue(lean(billDoc)),
       } as unknown as Model<BillDocument>;
 
       const repo = new MongooseBillRepository(mockModel);
@@ -1150,7 +1212,6 @@ describe("ST-005 — Node 24 ESM compatibility and additive category/items persi
         participant: "Bob",
         settled: true,
       });
-      expect(billDoc.save).toHaveBeenCalledTimes(1);
       expect(settled?.category).toBe("dining");
       expect(settled?.items).toEqual([
         { id: "i1", name: "Ramen", amount: 40, participants: ["Alice", "Bob"] },
@@ -1161,7 +1222,6 @@ describe("ST-005 — Node 24 ESM compatibility and additive category/items persi
       expect(billDoc.items[0].participants).toEqual(["Alice", "Bob"]);
 
       const shared = await repo.setShareToken(VALID_ID, "user-1", { enabled: true });
-      expect(billDoc.save).toHaveBeenCalledTimes(2);
       expect(shared?.category).toBe("dining");
       expect(shared?.items).toEqual([
         { id: "i1", name: "Ramen", amount: 40, participants: ["Alice", "Bob"] },

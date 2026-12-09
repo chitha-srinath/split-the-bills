@@ -415,77 +415,65 @@ export class MongooseBillRepository implements BillRepository {
     if (!isValidObjectId(id)) {
       return null;
     }
-    const doc = await this.billModel.findOne({ _id: id, userId });
+    const participantName = input.participant.trim();
+    // One atomic write per share, so settling two people at once never loses either change.
+    const settled = await this.billModel
+      .findOneAndUpdate(
+        { _id: id, userId, "splits.participant": participantName },
+        { $set: { "splits.$.settled": input.settled } },
+        { returnDocument: "after" },
+      )
+      .lean();
+    if (settled) {
+      return toBill(settled as unknown as BillDocument & { _id: unknown });
+    }
+
+    const doc = await this.billModel.findOne({ _id: id, userId }).lean();
     if (!doc) {
       return null;
     }
-
     const current = toBill(doc as unknown as BillDocument & { _id: unknown });
-    const participantName = input.participant.trim();
-    const splits = current.splits ? current.splits.map((s) => ({ ...s })) : [];
+    const splits = (current.splits ?? []).map((s) => ({ ...s }));
     const targetSplit = splits.find((s) => s.participant === participantName);
-
     if (!targetSplit) {
       throw new RepositoryValidationError("Participant not found in bill", [
         { path: "participant", message: "Participant is not part of this bill" },
       ]);
     }
-
     targetSplit.settled = input.settled;
 
-    doc.currency = current.currency;
-    doc.paidBy = current.paidBy;
-    doc.splitMode = current.splitMode;
-    doc.splits = splits;
-    doc.splitAmount = current.splitAmount;
-    doc.group = current.group;
-    doc.shareToken = current.shareToken;
-    if (current.category !== undefined) {
-      doc.category = current.category;
+    // Legacy bill with no stored splits: store the computed ones, but only while still missing.
+    const migrated = await this.billModel
+      .findOneAndUpdate(
+        { _id: id, userId, $or: [{ splits: { $exists: false } }, { splits: { $size: 0 } }] },
+        { $set: { splits } },
+        { returnDocument: "after" },
+      )
+      .lean();
+    if (migrated) {
+      return toBill(migrated as unknown as BillDocument & { _id: unknown });
     }
-    if (current.items !== undefined) {
-      doc.items = cloneLineItems(current.items);
-    }
-
-    await doc.save();
-    return toBill(doc as unknown as BillDocument & { _id: unknown });
+    // Another request stored the splits first; settle against them atomically.
+    return this.toggleSettle(id, userId, input);
   }
 
   async setShareToken(id: string, userId: string, input: ShareBillInput): Promise<Bill | null> {
     if (!isValidObjectId(id)) {
       return null;
     }
-    const doc = await this.billModel.findOne({ _id: id, userId });
-    if (!doc) {
-      return null;
-    }
-
-    const current = toBill(doc as unknown as BillDocument & { _id: unknown });
-    doc.currency = current.currency;
-    doc.paidBy = current.paidBy;
-    doc.splitMode = current.splitMode;
-    doc.splits = current.splits;
-    doc.splitAmount = current.splitAmount;
-    doc.group = current.group;
-    if (current.category !== undefined) {
-      doc.category = current.category;
-    }
-    if (current.items !== undefined) {
-      doc.items = cloneLineItems(current.items);
-    }
-
-    if (input.enabled === false) {
-      doc.shareToken = null;
-    } else {
-      if (doc.shareToken && input.rotate !== true) {
-        // preserve existing
-      } else {
-        doc.shareToken = randomBytes(24).toString("base64url");
-      }
-    }
-
-    await doc.save();
-    return toBill(doc as unknown as BillDocument & { _id: unknown });
+    const owned = { _id: id, userId };
+    const keepExisting = input.enabled !== false && input.rotate !== true;
+    const shareToken = input.enabled === false ? null : randomBytes(24).toString("base64url");
+    // Write only the token, atomically; "keep existing" only mints when no token is stored yet.
+    const doc =
+      (await this.billModel
+        .findOneAndUpdate(
+          keepExisting ? { ...owned, shareToken: { $not: { $type: "string" } } } : owned,
+          { $set: { shareToken } },
+          { returnDocument: "after" },
+        )
+        .lean()) ?? (keepExisting ? await this.billModel.findOne(owned).lean() : null);
+    return doc ? toBill(doc as unknown as BillDocument & { _id: unknown }) : null;
   }
 
   async deleteOwned(id: string, userId: string): Promise<boolean> {
@@ -528,7 +516,6 @@ interface StoredBillRecord {
 
 export class InMemoryBillRepository implements BillRepository {
   private readonly storage = new Map<string, StoredBillRecord>();
-  private readonly views = new Map<string, Bill>();
 
   private isValidId(id: string): boolean {
     return /^[0-9a-fA-F]{24}$/.test(id);
@@ -643,9 +630,7 @@ export class InMemoryBillRepository implements BillRepository {
       updatedAt: now,
     };
     this.storage.set(id, record);
-    const view = this.cloneBill(toBill(record as unknown as BillDocument & { _id: unknown }));
-    this.views.set(id, view);
-    return view;
+    return this.cloneBill(toBill(record as unknown as BillDocument & { _id: unknown }));
   }
 
   async updateOwned(id: string, userId: string, input: UpdateBillInput): Promise<Bill | null> {
@@ -733,8 +718,6 @@ export class InMemoryBillRepository implements BillRepository {
         record.shareToken = token;
       }
     }
-    const view = this.views.get(id);
-    if (view) view.shareToken = record.shareToken;
     record.updatedAt = new Date();
 
     return this.cloneBill(toBill(record as unknown as BillDocument & { _id: unknown }));

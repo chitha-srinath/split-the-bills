@@ -3,6 +3,7 @@ import { auth, authClient } from "../src/auth.js";
 import { env } from "../src/config.js";
 import { connectToDatabase, disconnectFromDatabase } from "../src/database.js";
 import { BillModel } from "../src/models/bill.js";
+import { GroupModel } from "../src/repositories/group-repository.js";
 import { ProfileModel } from "../src/models/profile.js";
 import {
   assertSafeSeedTarget,
@@ -23,6 +24,7 @@ async function removeDemoData() {
       database.collection("account").deleteMany({ userId: { $in: authUserIds } }),
       BillModel.deleteMany({ userId: { $in: userIds } }),
       ProfileModel.deleteMany({ userId: { $in: userIds } }),
+      GroupModel.deleteMany({ userId: { $in: userIds } }),
     ]);
   }
   await database.collection("user").deleteMany({ email: DEMO_ACCOUNT.email });

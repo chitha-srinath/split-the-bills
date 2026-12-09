@@ -289,6 +289,8 @@ describe("ST-011 SplitPage and ScanPage RTL suite", () => {
 
     mockMutateAsync.mockClear();
     split.unmount();
+    mockCreatorState.userName = null;
+    mockCreatorState.handle = null;
     const scan = renderWithQuery(<ScanPage />, client);
     mockCreatorState.userName = "Maya Chen";
     mockCreatorState.handle = "@maya";
@@ -302,10 +304,14 @@ describe("ST-011 SplitPage and ScanPage RTL suite", () => {
     await user.type(screen.getByLabelText("Item 1 amount"), "12");
     await user.click(screen.getByRole("button", { name: /confirm itemized split/i }));
     await waitFor(() => expect(mockMutateAsync).toHaveBeenCalledTimes(1));
-    expect(mockMutateAsync.mock.calls[0]?.[0]).toMatchObject({
+    const saved = mockMutateAsync.mock.calls[0]?.[0];
+    expect(saved).toMatchObject({
       paidBy: "Maya Chen",
       participants: expect.arrayContaining(["Maya Chen"]),
     });
+    // The first item was assigned before the name loaded; the creator must still share it.
+    expect(saved?.items?.[0]?.participants).toEqual(["Maya Chen", "Friend"]);
+    expect(saved?.splits?.find((s) => s.participant === "Maya Chen")?.amount).toBe(6);
   });
 
   it("3. enforces pre-submit Exact/Percent validation without silent rounding drift and isolates mode inputs", async () => {

@@ -315,6 +315,18 @@ describe("ST-007 — Bills and Public Routes", () => {
         expectedMessagePart: "Sum of exact splits must equal total amount",
       },
       {
+        name: "too many participants",
+        payload: {
+          title: "Dinner",
+          totalAmount: 100,
+          currency: "USD",
+          participants: Array.from({ length: 101 }, (_, index) => `P${index}`),
+          paidBy: "P0",
+        },
+        expectedPath: "participants",
+        expectedMessagePart: "At most 100 participants",
+      },
+      {
         name: "percentage split mismatch",
         payload: {
           title: "Dinner",
@@ -669,6 +681,69 @@ describe("ST-007 — Bills and Public Routes", () => {
       workSettled.id,
     ]);
 
+    await app.close();
+  });
+
+  it("update: PATCH a percentage bill's total and percentages without resending splitMode", async () => {
+    const repo = new InMemoryBillRepository();
+    const getSessionStub: GetSession = async () => ({ user: { id: "user123" } });
+    const app = buildTestApp(repo, getSessionStub);
+    const bill = await repo.create("user123", {
+      title: "Cab",
+      totalAmount: 60,
+      currency: "USD",
+      participants: ["Alice", "Bob"],
+      paidBy: "Alice",
+      splitMode: "percentage",
+      splits: [
+        { participant: "Alice", percentage: 50 },
+        { participant: "Bob", percentage: 50 },
+      ],
+      group: null,
+    });
+
+    const response = await app.inject({
+      method: "PATCH",
+      url: `/bills/${bill.id}`,
+      payload: {
+        totalAmount: 90,
+        splits: [
+          { participant: "Alice", percentage: 40 },
+          { participant: "Bob", percentage: 60 },
+        ],
+      },
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json<Bill>().splits?.map((s) => s.amount)).toEqual([36, 54]);
+
+    // A stored exact bill still has its sums checked when splitMode is not resent.
+    const exactBill = await repo.create("user123", {
+      title: "Hotel",
+      totalAmount: 100,
+      currency: "USD",
+      participants: ["Alice", "Bob"],
+      paidBy: "Alice",
+      splitMode: "exact",
+      splits: [
+        { participant: "Alice", amount: 50 },
+        { participant: "Bob", amount: 50 },
+      ],
+      group: null,
+    });
+    const badSum = await app.inject({
+      method: "PATCH",
+      url: `/bills/${exactBill.id}`,
+      payload: {
+        totalAmount: 120,
+        splits: [
+          { participant: "Alice", amount: 50 },
+          { participant: "Bob", amount: 50 },
+        ],
+      },
+    });
+    expect(badSum.statusCode).toBe(400);
+    expect(badSum.json<ErrorBody>().error).toContain("Sum of exact splits must equal total amount");
     await app.close();
   });
 

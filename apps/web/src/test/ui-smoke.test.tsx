@@ -43,7 +43,6 @@ import {
   subscribeAuthSetup,
   useAuthSetupPending,
 } from "../lib/auth-client";
-import { createLocaleFormatter, formatters } from "../lib/formatters";
 
 const STORAGE_KEY = "splitly_currency";
 const WEB_SRC_DIR = path.resolve(import.meta.dirname, "..");
@@ -650,76 +649,6 @@ describe("ST-006: Web API Client, Currency Precedence & Intl Formatters", () => 
     expect(newlySelectedHook.result.current.hasExplicitSelection).toBe(true);
     expect(newlySelectedHook.result.current.currency).toBe("KRW");
     expect(localStorage.getItem(STORAGE_KEY)).toBe("KRW");
-  });
-
-  it("9. formats native Intl outputs and handles ES2022 DurationFormat present/absent fallback", () => {
-    const formatter = createLocaleFormatter("en-IN");
-
-    expect(formatter.formatCurrency(12480, "INR")).toBe(formatCurrency(12480, "INR", "en-IN"));
-    expect(formatter.formatCurrency(1500, "JPY")).toBe(formatCurrency(1500, "JPY", "en-IN"));
-    expect(formatter.formatCurrency(1500, "KRW")).toBe(formatCurrency(1500, "KRW", "en-IN"));
-    expect(formatter.formatCompact(12500)).toBe(
-      new Intl.NumberFormat("en-IN", { notation: "compact", maximumFractionDigits: 1 }).format(
-        12500,
-      ),
-    );
-    expect(formatter.formatDate("2026-12-05T12:00:00.000Z")).toBe(
-      new Intl.DateTimeFormat("en-IN", { dateStyle: "medium" }).format(
-        new Date("2026-12-05T12:00:00.000Z"),
-      ),
-    );
-    expect(formatter.formatDateRange("2026-12-01T00:00:00.000Z", "2026-12-05T00:00:00.000Z")).toBe(
-      new Intl.DateTimeFormat("en-IN", { dateStyle: "medium" }).formatRange(
-        new Date("2026-12-01T00:00:00.000Z"),
-        new Date("2026-12-05T00:00:00.000Z"),
-      ),
-    );
-    expect(formatter.formatList(["Asha", "Ravi", "Maya"])).toBe(
-      new Intl.ListFormat("en-IN", { style: "long", type: "conjunction" }).format([
-        "Asha",
-        "Ravi",
-        "Maya",
-      ]),
-    );
-    expect(formatter.formatRelativeTime(-1, "day")).toBe(
-      new Intl.RelativeTimeFormat("en-IN", { numeric: "auto" }).format(-1, "day"),
-    );
-    expect(formatters.formatCompact(2500)).toBe(formatter.formatCompact(2500));
-
-    const originalDescriptor = Object.getOwnPropertyDescriptor(Intl, "DurationFormat");
-    try {
-      const mockFormat = vi.fn().mockReturnValue("1 hr, 30 min");
-      const MockDurationFormat = vi.fn().mockImplementation(function MockDurationCtor() {
-        return { format: mockFormat };
-      });
-      Object.defineProperty(Intl, "DurationFormat", {
-        configurable: true,
-        writable: true,
-        value: MockDurationFormat,
-      });
-
-      expect(formatter.formatDuration({ hours: 1, minutes: 30 })).toBe("1 hr, 30 min");
-      expect(MockDurationFormat).toHaveBeenCalledWith("en-IN", { style: "short" });
-      expect(mockFormat).toHaveBeenCalledWith({ hours: 1, minutes: 30 });
-
-      Object.defineProperty(Intl, "DurationFormat", {
-        configurable: true,
-        writable: true,
-        value: undefined,
-      });
-
-      expect(formatter.formatDuration({ hours: 1, minutes: 30, seconds: 15 })).toBe("1h 30m 15s");
-      expect(formatter.formatDuration({ days: 1, hours: 2 })).toBe("26h");
-      expect(formatter.formatDuration({ hours: 0, minutes: 0, seconds: 0 })).toBe("0s");
-      expect(formatter.formatDuration({})).toBe("0s");
-      expect(formatter.formatDuration({ hours: -3, seconds: Number.NaN })).toBe("0s");
-    } finally {
-      if (originalDescriptor) {
-        Object.defineProperty(Intl, "DurationFormat", originalDescriptor);
-      } else {
-        Reflect.deleteProperty(Intl, "DurationFormat");
-      }
-    }
   });
 
   it("10. runs useCurrency directly without QueryClientProvider", () => {
