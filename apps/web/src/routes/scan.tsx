@@ -1,44 +1,62 @@
 import {
+  SUPPORTED_CURRENCIES,
   computeItemizedSplits,
   createBillSchema,
   type Bill,
   type BillLineItem,
+  type SupportedCurrencyCode,
 } from "@bill-splitter/core";
 import { createFileRoute } from "@tanstack/react-router";
+import { Plus, X } from "lucide-react";
 import { type FormEvent, useEffect, useMemo, useState } from "react";
-import receiptPreview from "../assets/receipt-preview.svg";
 import { AmountText } from "../components/amount-text";
+import { ShareBillSheet } from "../components/share-bill-sheet";
 import { useCurrency } from "../hooks/use-currency";
 import { useSelfAliases } from "../hooks/use-self-aliases";
 import { useCreateBill } from "../lib/api-client";
-import { ShareBillSheet } from "../components/share-bill-sheet";
-import { parseReceiptPreset, type ParsedReceipt } from "../lib/receipt-parser";
 
 export const Route = createFileRoute("/scan")({ component: ScanPage });
 
+interface DraftItem {
+  id: string;
+  name: string;
+  /** Kept as typed text so an empty field stays empty instead of showing 0. */
+  amount: string;
+}
+
+let lastItemId = 0;
+function blankItem(): DraftItem {
+  lastItemId += 1;
+  return { id: `item-${lastItemId}`, name: "", amount: "" };
+}
+
+const CURRENCY_CODES = Object.keys(SUPPORTED_CURRENCIES) as SupportedCurrencyCode[];
+const FIELD = "grid gap-1 text-sm font-semibold";
+const CONTROL = "min-h-11 w-full rounded-xl border bg-background px-3 text-base font-normal";
+
 export function ScanPage() {
   const { creatorName, isSelf } = useSelfAliases();
-  const { convertAndFormat, format } = useCurrency();
+  const { currency: preferredCurrency, convertAndFormat, format } = useCurrency();
   const createBill = useCreateBill();
-  const [receipt, setReceipt] = useState<ParsedReceipt>(() =>
-    parseReceiptPreset("ichiran-shibuya"),
-  );
+  const [merchant, setMerchant] = useState("");
+  // Follow the user's app currency (it can load after first render) until they pick one here.
+  const [pickedCurrency, setPickedCurrency] = useState<SupportedCurrencyCode | null>(null);
+  const currency = pickedCurrency ?? preferredCurrency;
+  const [draftItems, setDraftItems] = useState<DraftItem[]>(() => [blankItem()]);
+  const [focusItemId, setFocusItemId] = useState<string | null>(null);
   const [participants, setParticipants] = useState([creatorName, "Friend"]);
   const [paidBy, setPaidBy] = useState(creatorName);
   const [group, setGroup] = useState("");
   const [category, setCategory] = useState("dining");
   const [active, setActive] = useState(creatorName);
   const [assignments, setAssignments] = useState<Record<string, string[]>>(() =>
-    Object.fromEntries(
-      parseReceiptPreset("ichiran-shibuya").items.map((item) => [item.id, [creatorName, "Friend"]]),
-    ),
+    Object.fromEntries(draftItems.map((item) => [item.id, [creatorName, "Friend"]])),
   );
   const [error, setError] = useState("");
   const [savedBill, setSavedBill] = useState<Bill | null>(null);
   const [pending, setPending] = useState(false);
-  const [preset, setPreset] = useState("ichiran-shibuya");
-  const [tax, setTax] = useState(() => parseReceiptPreset("ichiran-shibuya").tax);
-  const [tip, setTip] = useState(() => parseReceiptPreset("ichiran-shibuya").tip);
+  const [tax, setTax] = useState(0);
+  const [tip, setTip] = useState(0);
   useEffect(() => {
     setParticipants((p) => p.map((x, i) => (i === 0 ? creatorName : x)));
   }, [creatorName]);
@@ -46,14 +64,16 @@ export function ScanPage() {
     setPaidBy((p) => (participants.includes(p) ? p : creatorName));
   }, [creatorName, participants]);
 
-  const items: BillLineItem[] = receipt.items.map((item) => ({
-    ...item,
+  const items: BillLineItem[] = draftItems.map((item) => ({
+    id: item.id,
+    name: item.name.trim(),
+    amount: Number(item.amount) || 0,
     participants: (assignments[item.id] ?? []).filter((name) => participants.includes(name)),
   }));
   const itemized = useMemo(() => {
     const calculated = computeItemizedSplits({
       totalAmount: items.reduce((sum, item) => sum + item.amount, 0) + tax + tip,
-      currency: receipt.currency,
+      currency,
       items,
     });
     const present = new Set(calculated.splits.map((split) => split.participant));
@@ -66,24 +86,52 @@ export function ScanPage() {
           .map((participant) => ({ participant, amount: 0, settled: false })),
       ],
     };
-  }, [items, participants, receipt.currency, receipt.subtotal, tax, tip]);
+  }, [items, participants, currency, tax, tip]);
   const yourShare = itemized.splits
     .filter((split) => isSelf(split.participant))
     .reduce((sum, split) => sum + split.amount, 0);
-  const scanError =
-    participants.length === 0
-      ? "Add at least one participant."
-      : items.some((item) => item.participants.length === 0)
-        ? "Assign every item before saving; check each participant."
-        : "";
+  const noItemsYet = draftItems.every((item) => !item.name.trim() && !item.amount);
 
-  const choosePreset = (key: string) => {
-    setPreset(key);
-    const next = parseReceiptPreset(key);
-    setReceipt(next);
-    setTax(next.tax);
-    setTip(next.tip);
-    setAssignments(Object.fromEntries(next.items.map((item) => [item.id, participants])));
+  const itemLabel = (item: DraftItem, index: number) => item.name.trim() || `item ${index + 1}`;
+  const updateItem = (id: string, change: Partial<DraftItem>) => {
+    setError("");
+    setDraftItems((current) =>
+      current.map((item) => (item.id === id ? { ...item, ...change } : item)),
+    );
+  };
+  const addItem = () => {
+    const item = blankItem();
+    setDraftItems((current) => [...current, item]);
+    setAssignments((current) => ({ ...current, [item.id]: participants }));
+    setFocusItemId(item.id);
+  };
+  const removeItem = (id: string) => {
+    setDraftItems((current) => current.filter((item) => item.id !== id));
+    setAssignments((current) => {
+      const next = { ...current };
+      delete next[id];
+      return next;
+    });
+  };
+  const addPerson = (input: HTMLInputElement | null) => {
+    const name = input?.value.trim();
+    if (name && !participants.includes(name)) {
+      setParticipants((p) => [...p, name]);
+      if (input) input.value = "";
+    }
+  };
+  const removePerson = (person: string) => {
+    setParticipants((x) => x.filter((y) => y !== person));
+    setAssignments((current) =>
+      Object.fromEntries(
+        Object.entries(current).map(([itemId, names]) => [
+          itemId,
+          names.filter((name) => name !== person),
+        ]),
+      ),
+    );
+    if (active === person) setActive(creatorName);
+    if (paidBy === person) setPaidBy(creatorName);
   };
   const toggle = (itemId: string) => {
     setError("");
@@ -104,14 +152,18 @@ export function ScanPage() {
       setError("Add at least one participant.");
       return;
     }
+    if (items.some((item) => !item.name || item.amount <= 0)) {
+      setError("Give every item a name and an amount.");
+      return;
+    }
     if (items.some((item) => item.participants.length === 0)) {
       setError("Assign every item before saving.");
       return;
     }
     const parsed = createBillSchema.safeParse({
-      title: receipt.merchant,
+      title: merchant,
       totalAmount: itemized.roundedTotal,
-      currency: receipt.currency,
+      currency,
       paidBy,
       participants,
       splitMode: "exact",
@@ -121,7 +173,11 @@ export function ScanPage() {
       group: group.trim() || null,
     });
     if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message ?? "Check the receipt.");
+      setError(
+        parsed.error.issues[0]?.path[0] === "title"
+          ? "Add the merchant name."
+          : (parsed.error.issues[0]?.message ?? "Check the receipt."),
+      );
       return;
     }
     setError("");
@@ -136,78 +192,134 @@ export function ScanPage() {
   };
 
   return (
-    <main className="mx-auto max-w-4xl space-y-6 p-4 pb-24 md:p-8">
+    <main className="mx-auto max-w-3xl space-y-6 p-4 pb-24 md:p-8">
       <header>
-        <p className="text-sm font-semibold text-primary">Receipt scan</p>
-        <h1 className="text-3xl font-bold">Receipt Scan &amp; Itemized Split</h1>
+        <h1 className="text-3xl font-bold">Itemized split</h1>
+        <p className="text-muted-foreground">
+          Add each item from your receipt, then tap a person and the items they had.
+        </p>
       </header>
-      <form className="grid gap-6 lg:grid-cols-[18rem_1fr]" onSubmit={submit}>
-        <aside className="space-y-4 rounded-3xl bg-card p-4">
-          <img alt="Illustrated receipt preview" className="w-full" src={receiptPreview} />
-          <label className="grid gap-2">
-            Receipt source
-            <select
-              aria-label="Sample receipt"
-              className="min-h-11 rounded-xl border px-3"
-              value={preset}
-              onChange={(e) => choosePreset(e.target.value)}
-            >
-              <option value="ichiran-shibuya">Ichiran Shibuya</option>
-              <option value="subway-usd">Subway</option>
-              <option value="cafe-krw">Seoul Cafe</option>
-            </select>
-          </label>
-        </aside>
-        <section className="space-y-5 rounded-3xl bg-card p-5">
-          <div>
-            <label>
+      <form onSubmit={submit}>
+        <section className="space-y-6 rounded-3xl bg-card p-5">
+          <div className="grid gap-3 sm:grid-cols-3">
+            <label className={`${FIELD} sm:col-span-3`}>
               Merchant
               <input
                 aria-label="Merchant"
-                value={receipt.merchant}
-                onChange={(e) => setReceipt((r) => ({ ...r, merchant: e.target.value }))}
+                className={CONTROL}
+                placeholder="Restaurant or shop"
+                value={merchant}
+                onChange={(e) => setMerchant(e.target.value)}
               />
             </label>
-            <AmountText>{format(itemized.roundedTotal, receipt.currency)}</AmountText>
-            <small>{convertAndFormat(itemized.roundedTotal, receipt.currency)}</small>
-            <label>
+            <label className={FIELD}>
+              Currency
+              <select
+                aria-label="Currency"
+                className={CONTROL}
+                value={currency}
+                onChange={(e) => setPickedCurrency(e.target.value as SupportedCurrencyCode)}
+              >
+                {CURRENCY_CODES.map((code) => (
+                  <option key={code}>{code}</option>
+                ))}
+              </select>
+            </label>
+            <label className={FIELD}>
               Tax
               <input
                 aria-label="Tax"
+                className={CONTROL}
                 type="number"
+                inputMode="decimal"
+                min="0"
+                step="any"
                 value={tax}
                 onChange={(e) => setTax(Number(e.target.value) || 0)}
               />
             </label>
-            <label>
+            <label className={FIELD}>
               Tip
               <input
                 aria-label="Tip"
+                className={CONTROL}
                 type="number"
+                inputMode="decimal"
+                min="0"
+                step="any"
                 value={tip}
                 onChange={(e) => setTip(Number(e.target.value) || 0)}
               />
             </label>
           </div>
-          <div role="group" className="flex flex-wrap gap-2" aria-label="Active participant">
-            {participants.map((person) => (
-              <button
-                className="min-h-11 rounded-full border px-4 data-[active=true]:bg-primary data-[active=true]:text-primary-foreground"
-                data-active={active === person}
-                aria-pressed={active === person}
-                key={person}
-                onClick={() => setActive(person)}
-                type="button"
-              >
-                {person}
-              </button>
-            ))}
+          <div className="flex flex-wrap items-baseline justify-between gap-2 border-y py-3">
+            <span className="font-semibold">Receipt total</span>
+            <span className="text-right">
+              <AmountText className="block text-2xl font-black">
+                {format(itemized.roundedTotal, currency)}
+              </AmountText>
+              {currency !== preferredCurrency && (
+                <small className="text-muted-foreground">
+                  {convertAndFormat(itemized.roundedTotal, currency)}
+                </small>
+              )}
+            </span>
           </div>
-          <div>
-            <label>
+          <div className="space-y-3">
+            <div className="flex gap-2">
+              <input
+                aria-label="Add participant"
+                className={CONTROL}
+                placeholder="Add a person"
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    addPerson(e.currentTarget);
+                  }
+                }}
+              />
+              <button
+                type="button"
+                className="min-h-11 rounded-full border px-4 font-bold"
+                onClick={() =>
+                  addPerson(
+                    document.querySelector<HTMLInputElement>('[aria-label="Add participant"]'),
+                  )
+                }
+              >
+                Add
+              </button>
+            </div>
+            <div role="group" className="flex flex-wrap gap-2" aria-label="Active participant">
+              {participants.map((person) => (
+                <span key={person} className="inline-flex items-center gap-1">
+                  <button
+                    className="min-h-11 rounded-full border px-4 data-[active=true]:bg-primary data-[active=true]:text-primary-foreground"
+                    data-active={active === person}
+                    aria-pressed={active === person}
+                    onClick={() => setActive(person)}
+                    type="button"
+                  >
+                    {person}
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={`Remove ${person}`}
+                    className="grid size-11 place-items-center rounded-full text-muted-foreground"
+                    onClick={() => removePerson(person)}
+                  >
+                    <X size={16} aria-hidden="true" />
+                  </button>
+                </span>
+              ))}
+            </div>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-3">
+            <label className={FIELD}>
               Payer
               <select
                 aria-label="Paid by"
+                className={CONTROL}
                 value={paidBy}
                 onChange={(e) => setPaidBy(e.target.value)}
               >
@@ -216,14 +328,20 @@ export function ScanPage() {
                 ))}
               </select>
             </label>
-            <label>
+            <label className={FIELD}>
               Group
-              <input aria-label="Group" value={group} onChange={(e) => setGroup(e.target.value)} />
+              <input
+                aria-label="Group"
+                className={CONTROL}
+                value={group}
+                onChange={(e) => setGroup(e.target.value)}
+              />
             </label>
-            <label>
+            <label className={FIELD}>
               Category
               <select
                 aria-label="Category"
+                className={CONTROL}
                 value={category}
                 onChange={(e) => setCategory(e.target.value)}
               >
@@ -232,124 +350,89 @@ export function ScanPage() {
               </select>
             </label>
           </div>
-          <div>
-            <input
-              aria-label="Add participant"
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  e.preventDefault();
-                  const n = e.currentTarget.value.trim();
-                  if (n && !participants.includes(n)) {
-                    setParticipants((p) => [...p, n]);
-                    e.currentTarget.value = "";
-                  }
-                }
-              }}
-            />
-            <button
-              type="button"
-              onClick={() => {
-                const el = document.querySelector<HTMLInputElement>(
-                  '[aria-label="Add participant"]',
-                );
-                const n = el?.value.trim();
-                if (n && !participants.includes(n)) {
-                  setParticipants((p) => [...p, n]);
-                  if (el) el.value = "";
-                }
-              }}
-            >
-              Add
-            </button>
-            {participants.map((p) => (
-              <button
-                type="button"
-                aria-label={`Remove ${p}`}
-                key={p}
-                onClick={() => {
-                  setParticipants((x) => x.filter((y) => y !== p));
-                  setAssignments((current) =>
-                    Object.fromEntries(
-                      Object.entries(current).map(([itemId, names]) => [
-                        itemId,
-                        names.filter((name) => name !== p),
-                      ]),
-                    ),
-                  );
-                  if (active === p) setActive(creatorName);
-                  if (paidBy === p) setPaidBy(creatorName);
-                }}
-              >
-                Remove {p}
-              </button>
-            ))}
-          </div>
-          <div className="space-y-2">
-            {receipt.items.map((item) => (
-              <div key={item.id} className="flex gap-2">
+          <div className="space-y-2" aria-label="Receipt items" role="group">
+            {noItemsYet && (
+              <p className="text-muted-foreground">Add the first item from your receipt.</p>
+            )}
+            {draftItems.map((item, index) => (
+              <div key={item.id} className="flex flex-wrap items-center gap-2">
                 <input
-                  aria-label={`${item.name} name`}
+                  aria-label={`Item ${index + 1} name`}
+                  placeholder="Item"
+                  autoFocus={item.id === focusItemId}
+                  className="min-h-11 min-w-0 basis-full rounded-xl border px-3 sm:flex-1 sm:basis-auto"
                   value={item.name}
-                  onChange={(e) =>
-                    setReceipt((r) => ({
-                      ...r,
-                      items: r.items.map((i) =>
-                        i.id === item.id ? { ...i, name: e.target.value } : i,
-                      ),
-                    }))
-                  }
+                  onChange={(e) => updateItem(item.id, { name: e.target.value })}
                 />
                 <input
-                  aria-label={`${item.name} amount`}
+                  aria-label={`Item ${index + 1} amount`}
+                  placeholder="0.00"
+                  type="number"
+                  inputMode="decimal"
+                  min="0"
+                  step="any"
+                  className="min-h-11 w-28 rounded-xl border px-3"
                   value={item.amount}
-                  onChange={(e) =>
-                    setReceipt((r) => ({
-                      ...r,
-                      items: r.items.map((i) =>
-                        i.id === item.id ? { ...i, amount: Number(e.target.value) || 0 } : i,
-                      ),
-                    }))
-                  }
+                  onChange={(e) => updateItem(item.id, { amount: e.target.value })}
                 />
+                {draftItems.length > 1 && (
+                  <button
+                    type="button"
+                    aria-label={`Remove ${itemLabel(item, index)}`}
+                    onClick={() => removeItem(item.id)}
+                    className="grid size-11 place-items-center rounded-full border"
+                  >
+                    <X size={18} aria-hidden="true" />
+                  </button>
+                )}
                 <button
                   className="flex min-h-14 w-full items-center justify-between rounded-2xl border p-3 text-left"
-                  key={item.id}
-                  aria-label={`Toggle ${item.name} assignment`}
+                  aria-label={`Toggle ${itemLabel(item, index)} assignment`}
                   aria-pressed={(assignments[item.id] ?? []).includes(active)}
                   onClick={() => toggle(item.id)}
                   type="button"
                 >
                   <span>
-                    <strong>{item.name}</strong>
+                    <strong>{item.name.trim() || `Item ${index + 1}`}</strong>
                     <small className="block">
                       {(assignments[item.id] ?? []).join(", ") || "Unassigned"}
                     </small>
                   </span>
                   <span className="text-right">
-                    <AmountText>{format(item.amount, receipt.currency)}</AmountText>
-                    <small className="block">
-                      {convertAndFormat(item.amount, receipt.currency)}
-                    </small>
+                    <AmountText>{format(Number(item.amount) || 0, currency)}</AmountText>
+                    {currency !== preferredCurrency && (
+                      <small className="block">
+                        {convertAndFormat(Number(item.amount) || 0, currency)}
+                      </small>
+                    )}
                   </span>
                 </button>
               </div>
             ))}
+            <button
+              type="button"
+              onClick={addItem}
+              className="inline-flex min-h-11 items-center gap-2 rounded-full border px-4 font-bold"
+            >
+              <Plus size={18} aria-hidden="true" />
+              Add item
+            </button>
           </div>
           <div aria-label="Your share" className="flex justify-between rounded-2xl bg-muted p-4">
             <strong>Your share</strong>
-            <AmountText>{format(yourShare, receipt.currency)}</AmountText>
+            <AmountText>{format(yourShare, currency)}</AmountText>
           </div>
           <div aria-label="Per-person shares" className="space-y-2">
             {itemized.splits.map((split) => (
               <div className="flex justify-between" key={split.participant}>
                 <span>{split.participant}</span>
-                <AmountText>{format(split.amount, receipt.currency)}</AmountText>
+                <AmountText>{format(split.amount, currency)}</AmountText>
               </div>
             ))}
           </div>
-          {(error || scanError) && (
+          {error && (
             <p role="alert" className="text-destructive">
-              {scanError || error}
+              {error}
             </p>
           )}
           {savedBill && (
@@ -361,7 +444,7 @@ export function ScanPage() {
           <button
             aria-label="Confirm itemized split"
             className="min-h-11 w-full rounded-full bg-primary text-primary-foreground disabled:opacity-50"
-            disabled={createBill.isPending || pending || Boolean(scanError)}
+            disabled={createBill.isPending || pending}
             type="submit"
           >
             {createBill.isPending || pending ? "Saving…" : "Split & send"}
