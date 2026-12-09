@@ -1,0 +1,28 @@
+# Local MongoDB + Redis for development. Run the apps on the host with `pnpm dev`.
+# Reuses the Monorepo project's volumes so data is shared: stop that stack first
+# (the ports clash, and two mongod processes must never share one data volume).
+#   docker compose -f docker-compose.local.yml up -d
+services:
+  mongodb:
+    image: mongo:8
+    ports:
+      - "127.0.0.1:27018:27017" # matches MONGODB_URI in .env
+    volumes:
+      - mongodb_data:/data/db
+    restart: unless-stopped
+
+  redis:
+    image: redis:7
+    ports:
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - redis_data:/data
+    restart: unless-stopped
+
+volumes:
+  mongodb_data:
+    external: true
+    name: monorepo_mongodb_data
+  redis_data:
+    external: true
+    name: monorepo_redis_data
