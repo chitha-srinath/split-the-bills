@@ -11,7 +11,7 @@ const destinations = [
   { label: "Groups", wideLabel: "Groups & Bills", to: "/", icon: "grid_view" },
   { label: "Stats", wideLabel: "Spend Stats", to: "/stats", icon: "bar_chart" },
   { label: "Split", wideLabel: "Add Bill & Split", to: "/split", icon: "add_circle" },
-  { label: "Scan", wideLabel: "Scan Receipt", to: "/scan", icon: "document_scanner" },
+  { label: "Itemize", wideLabel: "Itemized split", to: "/scan", icon: "list_alt" },
   { label: "Profile", wideLabel: "Profile & Settings", to: "/profile", icon: "person" },
 ] as const;
 

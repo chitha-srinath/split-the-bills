@@ -6,7 +6,7 @@ import {
   ArrowUpRight,
   House,
   Plus,
-  ScanLine,
+  ListChecks,
   ShoppingBag,
   Users,
   Utensils,
@@ -125,8 +125,8 @@ function DashboardPage() {
             to="/scan"
             className="flex min-h-12 items-center justify-center gap-2 rounded-full bg-secondary font-bold"
           >
-            <ScanLine size={18} />
-            Scan bill
+            <ListChecks size={18} />
+            Itemize bill
           </Link>
           <Link
             to="/split"
