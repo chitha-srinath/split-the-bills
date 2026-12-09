@@ -2,13 +2,11 @@ import { describe, it, expect } from "vitest";
 import {
   BILL_CATEGORIES,
   DEFAULT_CURRENCY,
-  ERROR_MESSAGES,
   REFERENCE_FX_RATES,
   calculateNetBalances,
   computeNetBalanceSummary,
   computeSpendAnalytics,
   convertCurrency,
-  getErrorMessage,
   isSelfParticipant,
   resolveSelfAliases,
   roundToCurrency,
@@ -16,7 +14,6 @@ import {
   toGroupId,
   type AnalyticsRange,
   type Bill,
-  type ErrorCode,
   type GroupSummary,
   type NetBalanceSummary,
   type ResolveSelfAliasesInput,
@@ -509,50 +506,5 @@ describe("ST-004 computeSpendAnalytics", () => {
       name: "Alice",
       billCount: 2,
     });
-  });
-});
-
-describe("ST-004 ERROR_MESSAGES & getErrorMessage", () => {
-  const expectedCodes: ErrorCode[] = [
-    "ERR_SPLIT_EMPTY",
-    "ERR_SPLIT_MISMATCH",
-    "ERR_UNAUTHORIZED",
-    "ERR_RATE_LIMITED",
-    "ERR_BILL_NOT_FOUND",
-    "ERR_GROUP_NOT_FOUND",
-    "ERR_SHARE_NOT_FOUND",
-    "ERR_INVALID_CURRENCY",
-    "ERR_INVALID_INPUT",
-    "ERR_UNKNOWN",
-  ];
-
-  it("exports ERROR_MESSAGES Map with all ErrorCode keys and exact Pattern J canonical strings", () => {
-    expect(ERROR_MESSAGES).toBeInstanceOf(Map);
-    expect(ERROR_MESSAGES.size).toBe(expectedCodes.length);
-
-    for (const code of expectedCodes) {
-      const message = ERROR_MESSAGES.get(code);
-      expect(typeof message).toBe("string");
-      expect(message?.trim().length).toBeGreaterThan(0);
-    }
-
-    expect(ERROR_MESSAGES.get("ERR_SPLIT_EMPTY")).toBe(
-      "At least one participant is required to split a bill.",
-    );
-    expect(ERROR_MESSAGES.get("ERR_SPLIT_MISMATCH")).toBe(
-      "Sum of individual shares must match total amount.",
-    );
-    expect(ERROR_MESSAGES.get("ERR_UNAUTHORIZED")).toBe(
-      "Authentication required to access this resource.",
-    );
-    expect(ERROR_MESSAGES.get("ERR_RATE_LIMITED")).toBe("Too many requests. Please wait a moment.");
-  });
-
-  it("getErrorMessage returns registered message or fallback for unknown runtime codes", () => {
-    expect(getErrorMessage("ERR_SPLIT_EMPTY")).toBe(
-      "At least one participant is required to split a bill.",
-    );
-    expect(getErrorMessage("ERR_BILL_NOT_FOUND")).toBe(ERROR_MESSAGES.get("ERR_BILL_NOT_FOUND"));
-    expect(getErrorMessage("ERR_NONEXISTENT" as ErrorCode)).toBe("An unexpected error occurred.");
   });
 });

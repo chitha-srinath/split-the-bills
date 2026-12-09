@@ -3,9 +3,6 @@ import type { CurrencyMetadata, SupportedCurrencyCode } from "./types.js";
 /** Default currency symbol */
 export const DEFAULT_CURRENCY = "USD";
 
-/** API base path */
-export const API_BASE = "/api";
-
 /** Application name */
 export const APP_NAME = "Splitly";
 
