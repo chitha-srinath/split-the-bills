@@ -2,6 +2,7 @@ import { BILL_CATEGORIES, DEFAULT_CURRENCY } from "./constants.js";
 import type {
   Bill,
   BillCategory,
+  BillSplit,
   GroupSummary,
   NetBalanceSummary,
   SpendAnalyticsSummary,
@@ -266,6 +267,39 @@ export function toGroupId(groupName: string): string {
 }
 
 /**
+ * Unsettled shares in one bill between the user and someone else. `owedToYou` is true when
+ * the user paid and the other person still owes; false when someone else paid and the user owes.
+ * Settled, zero, and self-to-self shares, and debts between two other people, are left out.
+ */
+export function selfOpenShares(
+  bill: Bill,
+  selfAliases: readonly string[],
+): Array<{ split: BillSplit; owedToYou: boolean }> {
+  const aliasSet = buildAliasSet(selfAliases);
+  const paidBy = resolvePayerName(bill);
+  const paidByKey = paidBy.trim().toLowerCase();
+  const payerIsSelf = matchesAliasSet(paidBy, aliasSet);
+  const shares: Array<{ split: BillSplit; owedToYou: boolean }> = [];
+  for (const split of bill.splits ?? []) {
+    if (!isOpenDebt(split, paidByKey)) continue;
+    if (matchesAliasSet(split.participant, aliasSet) === payerIsSelf) continue;
+    shares.push({ split, owedToYou: payerIsSelf });
+  }
+  return shares;
+}
+
+/** An unsettled, positive share owed by someone other than the payer. */
+function isOpenDebt(split: BillSplit, paidByKey: string): boolean {
+  return (
+    typeof split.participant === "string" &&
+    !split.settled &&
+    Number.isFinite(split.amount) &&
+    split.amount > 0 &&
+    split.participant.trim().toLowerCase() !== paidByKey
+  );
+}
+
+/**
  * Aggregate net unsettled balances for the current user across bills and currencies,
  * converted into `displayCurrency`.
  */
@@ -286,38 +320,26 @@ export function computeNetBalanceSummary(
     const billCurrency = normalizeCurrencyCode(bill.currency);
     currencies.add(billCurrency);
 
-    const paidBy = resolvePayerName(bill);
-    const paidByKey = paidBy.trim().toLowerCase();
-    const payerIsSelf = matchesAliasSet(paidBy, aliasSet);
-    let billHasOpenDebt = false;
-
-    for (const split of bill.splits ?? []) {
-      if (
-        typeof split.participant !== "string" ||
-        split.settled ||
-        !Number.isFinite(split.amount) ||
-        split.amount <= 0
-      ) {
-        continue;
-      }
-
-      const participantKey = split.participant.trim().toLowerCase();
-      const participantIsSelf = matchesAliasSet(split.participant, aliasSet);
-      // computeBillSplits initializes the payer's split with settled: false; skip self-owed share.
-      if (participantKey === paidByKey || (payerIsSelf && participantIsSelf)) {
-        continue;
-      }
-
-      billHasOpenDebt = true;
+    for (const { split, owedToYou } of selfOpenShares(bill, selfAliases)) {
       const converted = convertCurrency(split.amount, billCurrency, targetCurrency);
-      if (payerIsSelf && !participantIsSelf) {
+      if (owedToYou) {
         owedToYouRaw += converted;
-      } else if (!payerIsSelf && participantIsSelf) {
+      } else {
         youOweRaw += converted;
       }
     }
 
-    if (billHasOpenDebt) {
+    // A bill counts as open while anyone still owes the payer, even if the user is not involved,
+    // except the user's own share on a bill they paid.
+    const paidBy = resolvePayerName(bill);
+    const paidByKey = paidBy.trim().toLowerCase();
+    const payerIsSelf = matchesAliasSet(paidBy, aliasSet);
+    const hasOpenDebt = (bill.splits ?? []).some(
+      (split) =>
+        isOpenDebt(split, paidByKey) &&
+        !(payerIsSelf && matchesAliasSet(split.participant, aliasSet)),
+    );
+    if (hasOpenDebt) {
       openBillCount += 1;
     }
   }

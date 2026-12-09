@@ -1,4 +1,4 @@
-import { calculateNetBalances, isSelfParticipant, type Bill } from "@bill-splitter/core";
+import { calculateNetBalances, selfOpenShares, type Bill } from "@bill-splitter/core";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowLeft, Receipt, Plus } from "lucide-react";
@@ -143,11 +143,10 @@ function initials(name: string) {
     .toUpperCase();
 }
 function billBalance(bill: Bill, aliases: readonly string[]) {
-  const selfPaid = isSelfParticipant(bill.paidBy?.trim() || bill.participants?.[0] || "", aliases);
-  return (bill.splits ?? []).reduce((balance, split) => {
-    if (split.settled || isSelfParticipant(split.participant, aliases) === selfPaid) return balance;
-    return balance + (selfPaid ? split.amount : -split.amount);
-  }, 0);
+  return selfOpenShares(bill, aliases).reduce(
+    (balance, { split, owedToYou }) => balance + (owedToYou ? split.amount : -split.amount),
+    0,
+  );
 }
 
 function BillRow({

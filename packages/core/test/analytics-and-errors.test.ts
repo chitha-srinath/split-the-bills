@@ -9,6 +9,7 @@ import {
   convertCurrency,
   isSelfParticipant,
   resolveSelfAliases,
+  selfOpenShares,
   roundToCurrency,
   summarizeGroups,
   toGroupId,
@@ -264,6 +265,61 @@ describe("ST-004 computeNetBalanceSummary", () => {
     expect(summary.youOwe).toBe(60);
     expect(summary.netAmount).toBe(-60);
     expect(summary.currencyCount).toBe(1);
+  });
+});
+
+describe("selfOpenShares", () => {
+  const aliases = resolveSelfAliases({ userName: "Maya", handle: "@maya" });
+  const bill = (paidBy: string, splits: Bill["splits"], participants?: string[]): Bill => ({
+    id: "b",
+    title: "Dinner",
+    totalAmount: 90,
+    currency: "USD",
+    participants: participants ?? (splits ?? []).map((s) => s.participant),
+    splitAmount: 30,
+    paidBy,
+    splitMode: "equal",
+    splits,
+    group: null,
+    shareToken: null,
+    createdAt: "2026-12-01T00:00:00.000Z",
+  });
+
+  it("lists what others owe you when you paid, skipping settled, zero and your own share", () => {
+    const shares = selfOpenShares(
+      bill("maya", [
+        { participant: "Maya", amount: 30, settled: false },
+        { participant: "Ravi", amount: 30, settled: false },
+        { participant: "Zoe", amount: 30, settled: true },
+        { participant: "Kai", amount: 0, settled: false },
+      ]),
+      aliases,
+    );
+    expect(shares).toEqual([
+      { split: { participant: "Ravi", amount: 30, settled: false }, owedToYou: true },
+    ]);
+  });
+
+  it("lists what you owe when someone else paid, and ignores debts between others", () => {
+    const shares = selfOpenShares(
+      bill("Ravi", [
+        { participant: "Ravi", amount: 30, settled: false },
+        { participant: "@maya", amount: 30, settled: false },
+        { participant: "Zoe", amount: 30, settled: false },
+      ]),
+      aliases,
+    );
+    expect(shares).toEqual([
+      { split: { participant: "@maya", amount: 30, settled: false }, owedToYou: false },
+    ]);
+  });
+
+  it("treats the first participant as payer when paidBy is blank", () => {
+    const shares = selfOpenShares(
+      bill("  ", [{ participant: "Ravi", amount: 45, settled: false }], ["Maya", "Ravi"]),
+      aliases,
+    );
+    expect(shares.map((s) => s.owedToYou)).toEqual([true]);
   });
 });
 
