@@ -1,5 +1,6 @@
 import type { FastifyInstance, FastifyPluginOptions, FastifyReply, FastifyRequest } from "fastify";
 import {
+  GROUP_CATEGORIES,
   resolveSelfAliases,
   summarizeGroups,
   SUPPORTED_CURRENCIES,
@@ -25,7 +26,7 @@ export interface GroupsRouteOptions extends FastifyPluginOptions {
 const groupInput = z
   .object({
     name: z.string().trim().min(1).max(100),
-    category: z.enum(["Home", "Dining", "Groceries", "Friends"]),
+    category: z.enum(GROUP_CATEGORIES),
     members: z.array(z.string().trim().min(1).max(100)).min(1).max(100),
   })
   .strict();

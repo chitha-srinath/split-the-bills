@@ -33,6 +33,9 @@ export const REFERENCE_FX_RATES = {
   KRW: 1380,
 } as const satisfies Record<SupportedCurrencyCode, number>;
 
+/** Group types offered when creating a group. */
+export const GROUP_CATEGORIES = ["Home", "Dining", "Groceries", "Friends"] as const;
+
 /** Supported bill categories. */
 export const BILL_CATEGORIES = [
   "dining",

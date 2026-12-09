@@ -1,5 +1,16 @@
 import { z } from "zod";
-import { BILL_CATEGORIES, DEFAULT_CURRENCY, SPLIT_MODES } from "./constants.js";
+import {
+  BILL_CATEGORIES,
+  DEFAULT_CURRENCY,
+  SPLIT_MODES,
+  SUPPORTED_CURRENCIES,
+} from "./constants.js";
+import type { SupportedCurrencyCode } from "./types.js";
+
+const CURRENCY_CODES = Object.keys(SUPPORTED_CURRENCIES) as [
+  SupportedCurrencyCode,
+  ...SupportedCurrencyCode[],
+];
 
 export const billCategorySchema = z.enum(BILL_CATEGORIES);
 export type BillCategoryInput = z.infer<typeof billCategorySchema>;
@@ -19,7 +30,7 @@ export const updateProfileSchema = z.object({
     .regex(/^@?[A-Za-z0-9_]{2,30}$/)
     .nullable()
     .optional(),
-  defaultCurrency: z.enum(["USD", "EUR", "GBP", "INR", "JPY", "CAD", "AUD", "KRW"]).optional(),
+  defaultCurrency: z.enum(CURRENCY_CODES).optional(),
   autoSplitTaxTip: z.boolean().optional(),
 });
 export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;

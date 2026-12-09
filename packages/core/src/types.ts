@@ -1,4 +1,9 @@
-import type { BILL_CATEGORIES, SPLIT_MODES, SUPPORTED_CURRENCIES } from "./constants.js";
+import type {
+  BILL_CATEGORIES,
+  GROUP_CATEGORIES,
+  SPLIT_MODES,
+  SUPPORTED_CURRENCIES,
+} from "./constants.js";
 
 /** Supported split modes: equal, exact, or percentage */
 export type SplitMode = (typeof SPLIT_MODES)[number];
@@ -111,7 +116,7 @@ export type ProfileResponse = UserProfilePreferences & {
   email: string | null;
 };
 
-export type GroupCategory = "Home" | "Dining" | "Groceries" | "Friends";
+export type GroupCategory = (typeof GROUP_CATEGORIES)[number];
 export interface CreateGroupInput {
   name: string;
   category: GroupCategory;

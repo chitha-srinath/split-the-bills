@@ -24,6 +24,7 @@ import {
   type ProfileResponse,
   type SupportedCurrencyCode,
   type UserProfilePreferences,
+  GROUP_CATEGORIES,
 } from "../src/index.js";
 
 describe("ST-002 expanded currency, schema, and DTO contract", () => {
@@ -395,6 +396,18 @@ describe("ST-002 expanded currency, schema, and DTO contract", () => {
     expect(missingIdentity.userId).toBe("u1");
     expect(missingBills.group.id).toBe("trip~12345678");
     expect(billWithTopLevelSettled.id).toBe("b3");
+  });
+});
+
+describe("single source lists", () => {
+  it("offers exactly the supported currencies as profile defaults", () => {
+    expect(updateProfileSchema.shape.defaultCurrency.unwrap().options).toEqual(
+      Object.keys(SUPPORTED_CURRENCIES),
+    );
+  });
+
+  it("exports the group categories the API and web app share", () => {
+    expect(GROUP_CATEGORIES).toEqual(["Home", "Dining", "Groceries", "Friends"]);
   });
 });
 
