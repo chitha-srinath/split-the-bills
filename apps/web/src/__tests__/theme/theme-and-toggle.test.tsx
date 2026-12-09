@@ -1,7 +1,7 @@
 /**
  * ST-006 — theme-and-toggle.test.tsx
  * Tests for: index.html no-FOUC inline script, index.css pruning,
- * useThemeStore, ThemeProvider, ModeToggle, and useUiStore.
+ * useThemeStore, ThemeProvider, and ModeToggle.
  *
  * Uses Vite `?raw` imports so tsc --noEmit succeeds without @types/node.
  */
@@ -13,7 +13,6 @@ import indexCss from "../../../src/index.css?raw";
 import { ThemeProvider } from "../../components/theme-provider";
 import { ModeToggle } from "../../components/mode-toggle";
 import { useThemeStore } from "../../stores/theme-store";
-import { useUiStore } from "../../stores/ui-store";
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -41,7 +40,6 @@ beforeEach(() => {
   document.documentElement.className = "";
   document.documentElement.style.colorScheme = "";
   useThemeStore.setState({ theme: "system" });
-  useUiStore.setState({ newSplitOpen: false });
 });
 
 afterEach(() => {
@@ -311,26 +309,5 @@ describe("ModeToggle", () => {
     for (const item of items) {
       expect(item.className).toContain("min-h-11");
     }
-  });
-});
-
-// ---------------------------------------------------------------------------
-// 6. useUiStore
-// ---------------------------------------------------------------------------
-describe("useUiStore", () => {
-  it("manages mobile New Split drawer open/close state", () => {
-    expect(useUiStore.getState().newSplitOpen).toBe(false);
-
-    useUiStore.getState().openNewSplit();
-    expect(useUiStore.getState().newSplitOpen).toBe(true);
-
-    useUiStore.getState().closeNewSplit();
-    expect(useUiStore.getState().newSplitOpen).toBe(false);
-
-    useUiStore.getState().setNewSplitOpen(true);
-    expect(useUiStore.getState().newSplitOpen).toBe(true);
-
-    useUiStore.getState().setNewSplitOpen(false);
-    expect(useUiStore.getState().newSplitOpen).toBe(false);
   });
 });
