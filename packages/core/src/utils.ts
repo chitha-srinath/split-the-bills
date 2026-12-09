@@ -1,9 +1,4 @@
-import {
-  DEFAULT_CURRENCY,
-  LOCALE_CURRENCY_MAP,
-  REFERENCE_FX_RATES,
-  SUPPORTED_CURRENCIES,
-} from "./constants.js";
+import { DEFAULT_CURRENCY, REFERENCE_FX_RATES, SUPPORTED_CURRENCIES } from "./constants.js";
 import type {
   Bill,
   BillLineItem,
@@ -387,52 +382,6 @@ export function normalizeLegacyBill(raw: LegacyBillRecord): Bill {
   };
 }
 
-/**
- * Detect the user's default currency ISO code from locale.
- */
-export function detectDefaultCurrency(locales?: string | readonly string[]): string {
-  const tags: string[] = [];
-  const hasExplicitLocales = locales !== undefined;
-  if (hasExplicitLocales) {
-    if (Array.isArray(locales)) {
-      tags.push(...locales);
-    } else if (typeof locales === "string" && locales.trim().length > 0) {
-      tags.push(locales.trim());
-    }
-  } else if (typeof navigator !== "undefined") {
-    if (Array.isArray(navigator.languages) && navigator.languages.length > 0) {
-      tags.push(...navigator.languages);
-    } else if (navigator.language) {
-      tags.push(navigator.language);
-    }
-  }
-
-  if (tags.length === 0 && !hasExplicitLocales) {
-    try {
-      const resolved = Intl.NumberFormat().resolvedOptions().locale;
-      if (resolved) tags.push(resolved);
-    } catch {
-      // fallback
-    }
-  }
-
-  for (const rawTag of tags) {
-    if (!rawTag || typeof rawTag !== "string") continue;
-    try {
-      const normalized = rawTag.replace(/_/g, "-");
-      const loc = new Intl.Locale(normalized);
-      const region = loc.region?.toUpperCase();
-      if (region && region in LOCALE_CURRENCY_MAP) {
-        return LOCALE_CURRENCY_MAP[region];
-      }
-    } catch {
-      // invalid locale tag, proceed to next
-    }
-  }
-
-  return DEFAULT_CURRENCY;
-}
-
 /** Module-level formatters cache */
 const numberFormatCache = new Map<string, Intl.NumberFormat>();
 
@@ -553,35 +502,4 @@ export function calculateNetBalances(bills: readonly Bill[]): NetTransfer[] {
   }
 
   return transfers;
-}
-
-/**
- * Format split details for clipboard copy / chat sharing.
- */
-export function formatSplitForChat(
-  bill: Pick<Bill, "title" | "totalAmount"> & {
-    currency?: string;
-    paidBy?: string;
-    splits?: BillSplit[];
-    group?: string | null;
-  },
-  locale?: string,
-): string {
-  const currency = bill.currency || DEFAULT_CURRENCY;
-  const paidBy = bill.paidBy || "Unknown";
-  const formattedTotal = formatCurrency(bill.totalAmount, currency, locale);
-  const lines = [`${bill.title} (${formattedTotal})`, `Paid by: ${paidBy}`];
-
-  if (bill.group) {
-    lines.push(`Group: ${bill.group}`);
-  }
-
-  lines.push("");
-  for (const split of bill.splits ?? []) {
-    const status = split.settled ? "Settled" : "Unsettled";
-    const share = formatCurrency(split.amount, currency, locale);
-    lines.push(`- ${split.participant}: ${share} (${status})`);
-  }
-
-  return lines.join("\n");
 }

@@ -11,7 +11,7 @@ const schema = new mongoose.Schema<GroupDocument>({
   category: { type: String, required: true, enum: [...GROUP_CATEGORIES] },
 });
 schema.index({ userId: 1, name: 1 }, { unique: true });
-const GroupModel =
+export const GroupModel =
   (mongoose.models.Group as Model<GroupDocument> | undefined) ??
   mongoose.model<GroupDocument>("Group", schema);
 

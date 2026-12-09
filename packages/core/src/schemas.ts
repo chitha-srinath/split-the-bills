@@ -12,6 +12,11 @@ const CURRENCY_CODES = Object.keys(SUPPORTED_CURRENCIES) as [
   ...SupportedCurrencyCode[],
 ];
 
+// Caps keep one request's split work small; the engines look up each participant in the splits list.
+const MAX_PARTICIPANTS = 100;
+const MAX_ITEMS = 500;
+const MANY_PARTICIPANTS = `At most ${MAX_PARTICIPANTS} participants`;
+
 export const billCategorySchema = z.enum(BILL_CATEGORIES);
 export type BillCategoryInput = z.infer<typeof billCategorySchema>;
 
@@ -19,7 +24,7 @@ export const billLineItemSchema = z.object({
   id: z.string().trim().min(1, "Item id is required"),
   name: z.string().trim().min(1, "Item name is required"),
   amount: z.number().finite().nonnegative(),
-  participants: z.array(z.string().trim().min(1)).min(1),
+  participants: z.array(z.string().trim().min(1)).min(1).max(MAX_PARTICIPANTS, MANY_PARTICIPANTS),
 });
 export type BillLineItemInput = z.infer<typeof billLineItemSchema>;
 
@@ -74,7 +79,8 @@ export const createBillSchema = z
       .default(DEFAULT_CURRENCY),
     participants: z
       .array(z.string().trim().min(1, "Participant name is required"))
-      .min(1, "At least one participant is required"),
+      .min(1, "At least one participant is required")
+      .max(MAX_PARTICIPANTS, MANY_PARTICIPANTS),
     paidBy: z.string().trim().min(1, "Payer is required"),
     splitMode: splitModeSchema.default("equal"),
     group: z
@@ -84,9 +90,9 @@ export const createBillSchema = z
       .nullable()
       .optional()
       .transform((v) => (v && v.length > 0 ? v : null)),
-    splits: z.array(billSplitInputSchema).optional(),
+    splits: z.array(billSplitInputSchema).max(MAX_PARTICIPANTS, MANY_PARTICIPANTS).optional(),
     category: billCategorySchema.optional(),
-    items: z.array(billLineItemSchema).optional(),
+    items: z.array(billLineItemSchema).max(MAX_ITEMS, `At most ${MAX_ITEMS} items`).optional(),
   })
   .superRefine((data, ctx) => {
     // 1. Unique participants check
@@ -247,6 +253,7 @@ export const updateBillSchema = z
     participants: z
       .array(z.string().trim().min(1, "Participant name is required"))
       .min(1, "At least one participant is required")
+      .max(MAX_PARTICIPANTS, MANY_PARTICIPANTS)
       .optional(),
     paidBy: z.string().trim().min(1, "Payer is required").optional(),
     splitMode: splitModeSchema.optional(),
@@ -258,9 +265,9 @@ export const updateBillSchema = z
       .optional()
       // Keep undefined as "not sent" so a partial update leaves the group alone.
       .transform((v) => (v === undefined ? undefined : v && v.length > 0 ? v : null)),
-    splits: z.array(billSplitInputSchema).optional(),
+    splits: z.array(billSplitInputSchema).max(MAX_PARTICIPANTS, MANY_PARTICIPANTS).optional(),
     category: billCategorySchema.optional(),
-    items: z.array(billLineItemSchema).optional(),
+    items: z.array(billLineItemSchema).max(MAX_ITEMS, `At most ${MAX_ITEMS} items`).optional(),
   })
   .superRefine((data, ctx) => {
     if (data.participants) {
@@ -304,10 +311,9 @@ export const updateBillSchema = z
       }
     }
 
-    if (
-      data.splits &&
-      (data.splitMode === "exact" || (!data.splitMode && data.totalAmount !== undefined))
-    ) {
+    // Only check sums for an exact split sent in this request; without splitMode the stored mode
+    // decides, and planBillUpdate checks the merged bill against it.
+    if (data.splits && data.splitMode === "exact") {
       if (data.totalAmount !== undefined) {
         const sum = data.splits.reduce((acc, s) => acc + (s.amount ?? 0), 0);
         if (Math.abs(sum - data.totalAmount) > 0.01) {

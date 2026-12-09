@@ -402,14 +402,17 @@ describe("ST-004 computeSpendAnalytics", () => {
     handle: "@sai",
   });
   const now = new Date("2026-02-15T12:00:00.000Z");
+  // Local wall-clock time, so the month edges below hold in any machine time zone.
+  const local = (...parts: [number, number, number, number?, number?, number?]) =>
+    new Date(...parts).toISOString();
 
-  it("filters bills across month, quarter, and all ranges using UTC calendar months and ignores invalid dates in bounded ranges", () => {
+  it("filters bills across month, quarter, and all ranges using local calendar months and ignores invalid dates in bounded ranges", () => {
     const bills: Bill[] = [
-      makeBill({ id: "feb", totalAmount: 100, createdAt: "2026-02-01T00:00:00.000Z" }),
-      makeBill({ id: "jan", totalAmount: 200, createdAt: "2026-01-31T23:59:59.000Z" }),
-      makeBill({ id: "dec", totalAmount: 300, createdAt: "2025-12-10T08:00:00.000Z" }),
-      makeBill({ id: "nov", totalAmount: 400, createdAt: "2025-11-30T23:59:59.000Z" }),
-      makeBill({ id: "future", totalAmount: 500, createdAt: "2026-03-01T00:00:00.000Z" }),
+      makeBill({ id: "feb", totalAmount: 100, createdAt: local(2026, 1, 1, 0, 0, 0) }),
+      makeBill({ id: "jan", totalAmount: 200, createdAt: local(2026, 0, 31, 23, 59, 59) }),
+      makeBill({ id: "dec", totalAmount: 300, createdAt: local(2025, 11, 10, 8) }),
+      makeBill({ id: "nov", totalAmount: 400, createdAt: local(2025, 10, 30, 23, 59, 59) }),
+      makeBill({ id: "future", totalAmount: 500, createdAt: local(2026, 2, 1, 0, 0, 0) }),
       makeBill({ id: "invalid", totalAmount: 600, createdAt: "not-a-date" }),
     ];
 
@@ -428,6 +431,26 @@ describe("ST-004 computeSpendAnalytics", () => {
     const allStats = computeSpendAnalytics(bills, allRange, selfAliases, "USD", now);
     expect(allStats.billCount).toBe(6);
     expect(allStats.totalSplit).toBe(2100);
+  });
+
+  it("counts a bill in the user's local month, not the UTC month", () => {
+    const previousTz = process.env.TZ;
+    process.env.TZ = "Asia/Kolkata";
+    try {
+      // 01:30 on 1 March in India is still 28 February in UTC.
+      const lateNight = makeBill({
+        id: "ist",
+        totalAmount: 100,
+        createdAt: "2026-02-28T20:00:00.000Z",
+      });
+      const march = new Date("2026-03-10T06:00:00.000Z");
+      expect(computeSpendAnalytics([lateNight], "month", selfAliases, "USD", march).billCount).toBe(
+        1,
+      );
+    } finally {
+      if (previousTz === undefined) delete process.env.TZ;
+      else process.env.TZ = previousTz;
+    }
   });
 
   it("converts cross-currency totals and legacy shares, allocates category percentages summing to 100 or 0", () => {

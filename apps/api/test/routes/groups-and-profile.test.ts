@@ -78,7 +78,7 @@ describe("ST-009 groups/profile composition", () => {
         })
       ).statusCode,
     ).toBe(400);
-    for (const payload of [{ unknownKey: "x" }, { name: "Spoof" }, []]) {
+    for (const payload of [{ unknownKey: "x" }, { name: "Spoof" }, [], { handle: "bad handle!" }]) {
       expect((await app.inject({ method: "PATCH", url: "/api/profile", payload })).statusCode).toBe(
         400,
       );

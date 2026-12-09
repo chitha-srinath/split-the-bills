@@ -4,7 +4,6 @@ import {
   computeBillSplits,
   normalizeLegacyBill,
   calculateNetBalances,
-  formatSplitForChat,
   Bill,
   computeItemizedSplits,
   createBillSchema,
@@ -582,59 +581,6 @@ describe("ST-002 Split Engine & Utilities", () => {
         },
       ];
       expect(calculateNetBalances(bills)).toEqual([]);
-    });
-  });
-
-  describe("formatSplitForChat", () => {
-    it("formats split details for clipboard copy with group", () => {
-      const bill: Bill = {
-        id: "1",
-        title: "Weekend Trip",
-        totalAmount: 90,
-        currency: "USD",
-        paidBy: "Alex",
-        splitMode: "equal",
-        splitAmount: 30,
-        participants: ["Alex", "Sam", "Jordan"],
-        splits: [
-          { participant: "Alex", amount: 30, settled: true },
-          { participant: "Sam", amount: 30, settled: false },
-          { participant: "Jordan", amount: 30, settled: false },
-        ],
-        group: "Vacation",
-        createdAt: "2026-11-20T12:00:00Z",
-      };
-
-      const text = formatSplitForChat(bill);
-      expect(text).toContain("Weekend Trip");
-      expect(text).toContain("Paid by: Alex");
-      expect(text).toContain("Group: Vacation");
-      expect(text).toContain("- Alex: $30.00 (Settled)");
-      expect(text).toContain("- Sam: $30.00 (Unsettled)");
-      expect(text).toContain("- Jordan: $30.00 (Unsettled)");
-    });
-
-    it("formats split details without group", () => {
-      const bill: Bill = {
-        id: "2",
-        title: "Dinner",
-        totalAmount: 40,
-        currency: "USD",
-        paidBy: "Alex",
-        splitMode: "equal",
-        splitAmount: 20,
-        participants: ["Alex", "Sam"],
-        splits: [
-          { participant: "Alex", amount: 20, settled: false },
-          { participant: "Sam", amount: 20, settled: false },
-        ],
-        createdAt: "2026-11-20T12:00:00Z",
-      };
-
-      const text = formatSplitForChat(bill);
-      expect(text).toContain("Dinner ($40.00)");
-      expect(text).toContain("Paid by: Alex");
-      expect(text).not.toContain("Group:");
     });
   });
 });

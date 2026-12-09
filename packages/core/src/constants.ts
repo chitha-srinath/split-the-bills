@@ -45,36 +45,3 @@ export const BILL_CATEGORIES = [
   "utilities",
   "other",
 ] as const;
-
-/**
- * Mapping from ISO 3166-1 alpha-2 region codes to default ISO 4217 currency codes.
- */
-export const LOCALE_CURRENCY_MAP: Readonly<Record<string, string>> = {
-  US: "USD",
-  IN: "INR",
-  GB: "GBP",
-  JP: "JPY",
-  CA: "CAD",
-  AU: "AUD",
-  KR: "KRW",
-  AT: "EUR",
-  BE: "EUR",
-  CY: "EUR",
-  DE: "EUR",
-  EE: "EUR",
-  ES: "EUR",
-  FI: "EUR",
-  FR: "EUR",
-  GR: "EUR",
-  HR: "EUR",
-  IE: "EUR",
-  IT: "EUR",
-  LT: "EUR",
-  LU: "EUR",
-  LV: "EUR",
-  MT: "EUR",
-  NL: "EUR",
-  PT: "EUR",
-  SI: "EUR",
-  SK: "EUR",
-};

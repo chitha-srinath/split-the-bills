@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, renderHook, screen, waitFor, within } from "@testing-library/react";
+import jsQR from "jsqr";
 import { describe, expect, it, vi } from "vitest";
 import { AmountText } from "../components/amount-text";
 import { CategoryDonut } from "../components/category-donut";
@@ -49,11 +50,22 @@ describe("web shared utilities", () => {
     expect(within(chart).getAllByText(/Stays\/Other: 30\.0%/).length).toBeGreaterThan(0);
   });
 
-  it("generates deterministic inline QR SVG without network access", () => {
-    const first = generateQrMatrix("bill-123");
-    expect(first).toEqual(generateQrMatrix("bill-123"));
-    expect(first).toHaveLength(25);
-    expect(first.every((row) => row.length === 25)).toBe(true);
+  it("generates a QR code a scanner decodes back to the share link", () => {
+    const link = "https://splitly.example/shared/Abc123_-xyzXYZ0987654321abcdef";
+    const matrix = generateQrMatrix(link);
+    expect(matrix.every((row) => row.length === matrix.length)).toBe(true);
+
+    // Paint each module as a 4x4 block of RGBA pixels and decode it like a camera would.
+    const scale = 4;
+    const width = matrix.length * scale;
+    const pixels = new Uint8ClampedArray(width * width * 4);
+    for (let y = 0; y < width; y++) {
+      for (let x = 0; x < width; x++) {
+        const shade = matrix[Math.floor(y / scale)][Math.floor(x / scale)] ? 0 : 255;
+        pixels.set([shade, shade, shade, 255], (y * width + x) * 4);
+      }
+    }
+    expect(jsQR(pixels, width, width)?.data).toBe(link);
 
     const { container } = render(<QrCodeSvg value="bill-123" size={125} />);
     const svg = container.querySelector("svg");
