@@ -7,7 +7,10 @@ import {
   MongooseProfileRepository,
 } from "./repositories/profile-repository.js";
 
-import { MongooseGroupRepository } from "./repositories/group-repository.js";
+import {
+  InMemoryGroupRepository,
+  MongooseGroupRepository,
+} from "./repositories/group-repository.js";
 
 async function runSmoke(): Promise<void> {
   let authMounts = 0;
@@ -15,6 +18,7 @@ async function runSmoke(): Promise<void> {
     corsOrigin: false,
     billRepository: new InMemoryBillRepository(),
     profileRepository: new InMemoryProfileRepository(),
+    groupRepository: new InMemoryGroupRepository(),
     getSession: async () => null,
     authPlugin: async (instance) => {
       authMounts += 1;

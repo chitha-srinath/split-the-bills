@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { IncomingHttpHeaders } from "node:http";
 import { InMemoryBillRepository } from "../../src/repositories/bill-repository.js";
 import { buildApp } from "../../src/app.js";
+import { InMemoryGroupRepository } from "../../src/repositories/group-repository.js";
+import { InMemoryProfileRepository } from "../../src/repositories/profile-repository.js";
 
 describe("billsRoute authentication guard", () => {
   it("returns 401 Unauthorized for unauthenticated GET /api/bills", async () => {
@@ -10,9 +12,10 @@ describe("billsRoute authentication guard", () => {
     });
 
     const app = await buildApp({
-      billRepo: new InMemoryBillRepository(),
-      sessionResolver,
-      authHandler: vi.fn(),
+      profileRepository: new InMemoryProfileRepository(),
+      groupRepository: new InMemoryGroupRepository(),
+      billRepository: new InMemoryBillRepository(),
+      getSession: sessionResolver,
       logger: false,
     });
 
@@ -29,9 +32,10 @@ describe("billsRoute authentication guard", () => {
     const sessionResolver = vi.fn().mockResolvedValue(null);
 
     const app = await buildApp({
-      billRepo: new InMemoryBillRepository(),
-      sessionResolver,
-      authHandler: vi.fn(),
+      profileRepository: new InMemoryProfileRepository(),
+      groupRepository: new InMemoryGroupRepository(),
+      billRepository: new InMemoryBillRepository(),
+      getSession: sessionResolver,
       logger: false,
     });
 
@@ -54,9 +58,10 @@ describe("billsRoute authentication guard", () => {
     const sessionResolver = vi.fn().mockResolvedValue(null);
 
     const app = await buildApp({
-      billRepo: new InMemoryBillRepository(),
-      sessionResolver,
-      authHandler: vi.fn(),
+      profileRepository: new InMemoryProfileRepository(),
+      groupRepository: new InMemoryGroupRepository(),
+      billRepository: new InMemoryBillRepository(),
+      getSession: sessionResolver,
       logger: false,
     });
 
@@ -72,9 +77,10 @@ describe("billsRoute authentication guard", () => {
     const sessionResolver = vi.fn().mockResolvedValue(null);
 
     const app = await buildApp({
-      billRepo: new InMemoryBillRepository(),
-      sessionResolver,
-      authHandler: vi.fn(),
+      profileRepository: new InMemoryProfileRepository(),
+      groupRepository: new InMemoryGroupRepository(),
+      billRepository: new InMemoryBillRepository(),
+      getSession: sessionResolver,
       logger: false,
     });
 
@@ -91,9 +97,10 @@ describe("billsRoute authentication guard", () => {
     const sessionResolver = vi.fn().mockResolvedValue(null);
 
     const app = await buildApp({
-      billRepo: new InMemoryBillRepository(),
-      sessionResolver,
-      authHandler: vi.fn(),
+      profileRepository: new InMemoryProfileRepository(),
+      groupRepository: new InMemoryGroupRepository(),
+      billRepository: new InMemoryBillRepository(),
+      getSession: sessionResolver,
       logger: false,
     });
 
@@ -110,9 +117,10 @@ describe("billsRoute authentication guard", () => {
     const sessionResolver = vi.fn().mockResolvedValue(null);
 
     const app = await buildApp({
-      billRepo: new InMemoryBillRepository(),
-      sessionResolver,
-      authHandler: vi.fn(),
+      profileRepository: new InMemoryProfileRepository(),
+      groupRepository: new InMemoryGroupRepository(),
+      billRepository: new InMemoryBillRepository(),
+      getSession: sessionResolver,
       logger: false,
     });
 
@@ -129,9 +137,10 @@ describe("billsRoute authentication guard", () => {
     const sessionResolver = vi.fn().mockResolvedValue(null);
 
     const app = await buildApp({
-      billRepo: new InMemoryBillRepository(),
-      sessionResolver,
-      authHandler: vi.fn(),
+      profileRepository: new InMemoryProfileRepository(),
+      groupRepository: new InMemoryGroupRepository(),
+      billRepository: new InMemoryBillRepository(),
+      getSession: sessionResolver,
       logger: false,
     });
 
@@ -155,9 +164,10 @@ describe("POST /api/bills", () => {
     });
 
     app = await buildApp({
-      billRepo,
-      sessionResolver,
-      authHandler: vi.fn(),
+      profileRepository: new InMemoryProfileRepository(),
+      groupRepository: new InMemoryGroupRepository(),
+      billRepository: billRepo,
+      getSession: sessionResolver,
       logger: false,
     });
   });
@@ -386,9 +396,10 @@ describe("GET /api/bills", () => {
     });
 
     app = await buildApp({
-      billRepo,
-      sessionResolver,
-      authHandler: vi.fn(),
+      profileRepository: new InMemoryProfileRepository(),
+      groupRepository: new InMemoryGroupRepository(),
+      billRepository: billRepo,
+      getSession: sessionResolver,
       logger: false,
     });
   });
@@ -601,9 +612,10 @@ describe("GET /api/bills/:id", () => {
     });
 
     app = await buildApp({
-      billRepo,
-      sessionResolver,
-      authHandler: vi.fn(),
+      profileRepository: new InMemoryProfileRepository(),
+      groupRepository: new InMemoryGroupRepository(),
+      billRepository: billRepo,
+      getSession: sessionResolver,
       logger: false,
     });
   });
@@ -667,9 +679,10 @@ describe("PATCH /api/bills/:id", () => {
     });
 
     app = await buildApp({
-      billRepo,
-      sessionResolver,
-      authHandler: vi.fn(),
+      profileRepository: new InMemoryProfileRepository(),
+      groupRepository: new InMemoryGroupRepository(),
+      billRepository: billRepo,
+      getSession: sessionResolver,
       logger: false,
     });
   });
@@ -798,9 +811,10 @@ describe("PATCH /api/bills/:id/settle", () => {
     });
 
     app = await buildApp({
-      billRepo,
-      sessionResolver,
-      authHandler: vi.fn(),
+      profileRepository: new InMemoryProfileRepository(),
+      groupRepository: new InMemoryGroupRepository(),
+      billRepository: billRepo,
+      getSession: sessionResolver,
       logger: false,
     });
   });
@@ -957,9 +971,10 @@ describe("POST /api/bills/:id/share", () => {
     });
 
     app = await buildApp({
-      billRepo,
-      sessionResolver,
-      authHandler: vi.fn(),
+      profileRepository: new InMemoryProfileRepository(),
+      groupRepository: new InMemoryGroupRepository(),
+      billRepository: billRepo,
+      getSession: sessionResolver,
       logger: false,
     });
   });
@@ -1109,9 +1124,10 @@ describe("DELETE /api/bills/:id", () => {
     });
 
     app = await buildApp({
-      billRepo,
-      sessionResolver,
-      authHandler: vi.fn(),
+      profileRepository: new InMemoryProfileRepository(),
+      groupRepository: new InMemoryGroupRepository(),
+      billRepository: billRepo,
+      getSession: sessionResolver,
       logger: false,
     });
   });
@@ -1164,9 +1180,10 @@ describe("GET /api/shared/:token (public endpoint)", () => {
     });
 
     app = await buildApp({
-      billRepo,
-      sessionResolver,
-      authHandler: vi.fn(),
+      profileRepository: new InMemoryProfileRepository(),
+      groupRepository: new InMemoryGroupRepository(),
+      billRepository: billRepo,
+      getSession: sessionResolver,
       logger: false,
     });
   });
