@@ -6,7 +6,7 @@ services:
   mongodb:
     image: mongo:8
     ports:
-      - "27018:27017" # matches MONGODB_URI in .env
+      - "127.0.0.1:27018:27017" # matches MONGODB_URI in .env
     volumes:
       - mongodb_data:/data/db
     restart: unless-stopped
@@ -14,7 +14,7 @@ services:
   redis:
     image: redis:7
     ports:
-      - "6379:6379"
+      - "127.0.0.1:6379:6379"
     volumes:
       - redis_data:/data
     restart: unless-stopped
