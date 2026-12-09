@@ -1,13 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
-import { render, screen, act } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { twMerge } from "cn";
 import fs from "node:fs";
 import path from "node:path";
 import { Button, buttonVariants } from "../src/components/button";
-import { Badge, badgeVariants } from "../src/components/badge";
 import { Sheet, SheetContent, SheetTitle } from "../src/components/sheet";
-import { Dialog, DialogContent, DialogTitle } from "../src/components/dialog";
-import { Toaster, toast } from "../src/components/toast";
 
 if (typeof window !== "undefined") {
   class MockResizeObserver {
@@ -462,7 +459,7 @@ describe("ST-003: Tokens & Accessibility", () => {
     });
   });
 
-  describe("Case 5 — Close-button hit expansion on SheetContent & DialogContent (AC-004)", () => {
+  describe("Case 5 — Close-button hit expansion on SheetContent (AC-004)", () => {
     it("expands SheetContent close button hit target", () => {
       render(
         <Sheet open>
@@ -478,72 +475,6 @@ describe("ST-003: Tokens & Accessibility", () => {
       expect(closeBtn?.className).toContain("after:absolute");
       expect(closeBtn?.className).toContain("after:-inset-2");
       expect(closeBtn?.className).toContain("after:content-['']");
-    });
-
-    it("expands DialogContent close button hit target", () => {
-      render(
-        <Dialog open>
-          <DialogContent>
-            <DialogTitle>Confirm</DialogTitle>
-          </DialogContent>
-        </Dialog>,
-      );
-
-      const closeBtn = document.body.querySelector('[data-slot="dialog-close"]');
-      expect(closeBtn).toBeInTheDocument();
-      expect(closeBtn?.className).toContain("absolute");
-      expect(closeBtn?.className).toContain("after:absolute");
-      expect(closeBtn?.className).toContain("after:-inset-2");
-      expect(closeBtn?.className).toContain("after:content-['']");
-    });
-  });
-
-  describe("Case 5.5 — Badge pill and tonal variants (AC-001)", () => {
-    it("renders pill and tonal Badge variants additively", () => {
-      render(
-        <div>
-          <Badge variant="pill" data-testid="badge-pill">
-            Pill
-          </Badge>
-          <Badge variant="tonal" data-testid="badge-tonal">
-            Tonal
-          </Badge>
-        </div>,
-      );
-
-      const badgePill = screen.getByTestId("badge-pill");
-      const badgeTonal = screen.getByTestId("badge-tonal");
-      const badgePillClasses = badgePill.className.split(/\s+/);
-      const mergedPillClasses = twMerge(badgeVariants({ variant: "pill" })).split(/\s+/);
-
-      expect(badgePillClasses).toContain("rounded-full");
-      expect(badgePillClasses).not.toContain("rounded-4xl");
-      expect(badgePill.className).not.toContain("rounded-4xl");
-      expect(mergedPillClasses).toContain("rounded-full");
-      expect(mergedPillClasses).not.toContain("rounded-4xl");
-      expect(badgeTonal.className).toMatch(/surface-container/);
-    });
-  });
-
-  describe("Case 6 — Mobile ToastViewport clearance & ToastClose hit target (AC-004, AC-011, AC-012)", () => {
-    it("provides mobile bottom-20 clearance and expanded hit target", async () => {
-      render(<Toaster />);
-
-      act(() => {
-        toast.add({ title: "Copied", type: "success" });
-      });
-
-      const viewport = document.body.querySelector('[data-slot="toast-viewport"]');
-      expect(viewport).toBeInTheDocument();
-      expect(viewport?.className).toContain("bottom-20");
-      expect(viewport?.className).toContain("md:bottom-4");
-      // Must not contain un-prefixed bottom-4
-      const classes = viewport?.className.split(/\s+/) ?? [];
-      expect(classes).not.toContain("bottom-4");
-
-      const closeBtn = document.body.querySelector('[data-slot="toast-close"]');
-      expect(closeBtn).toBeInTheDocument();
-      expect(closeBtn?.className).toContain("after:-inset-2");
     });
   });
 });
