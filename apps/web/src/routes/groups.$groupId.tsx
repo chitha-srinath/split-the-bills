@@ -67,11 +67,11 @@ function GroupLedgerPage() {
   const transfers = calculateNetBalances(groupBills);
   const net = detail.group.netBalanceDisplay;
   return (
-    <main className="mx-auto grid max-w-5xl items-start gap-6 pb-24 lg:grid-cols-[2fr_3fr]">
-      <header className="flex flex-col gap-4 rounded-3xl border border-border/40 bg-card p-6 shadow-card-elevated lg:sticky lg:top-0">
+    <main className="mx-auto grid max-w-5xl items-start gap-6 pb-24 lg:grid-cols-[2fr_3fr] lg:gap-4">
+      <header className="flex flex-col gap-4 rounded-3xl border border-border/40 bg-card p-6 shadow-card-elevated lg:sticky lg:top-0 lg:gap-3 lg:p-4">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <h1 className="font-display text-2xl font-bold tracking-tight md:text-4xl lg:text-3xl">
+            <h1 className="font-display text-2xl font-bold tracking-tight md:text-4xl lg:text-2xl">
               {detail.group.name}
             </h1>
             <p className="mt-1 text-sm text-muted-foreground">
@@ -82,7 +82,7 @@ function GroupLedgerPage() {
           <div className="flex shrink-0 -space-x-2">
             {detail.group.members.map((member) => (
               <span key={member} title={member} aria-label={member} role="img">
-                <InitialsAvatar name={member} className="size-8 text-xs" />
+                <InitialsAvatar name={member} className="size-8 text-xs lg:size-7" />
               </span>
             ))}
           </div>
@@ -94,7 +94,9 @@ function GroupLedgerPage() {
               className={`font-display font-semibold ${net > 0 ? "text-success" : net < 0 ? "text-primary" : ""}`}
             >
               {balanceSentence(net, transfers, isSelf)}{" "}
-              <AmountText>{format(Math.abs(net))}</AmountText>
+              <AmountText className="lg:block lg:font-display lg:text-[32px] lg:leading-9 lg:font-extrabold lg:tracking-tight">
+                {format(Math.abs(net))}
+              </AmountText>
             </p>
           </div>
           <Link
@@ -107,7 +109,7 @@ function GroupLedgerPage() {
           </Link>
         </section>
       </header>
-      <div className="min-w-0 space-y-6">
+      <div className="min-w-0 space-y-6 lg:space-y-4">
         <section>
           <div className="mb-4 flex flex-wrap gap-2" role="group" aria-label="Ledger filters">
             {(["All", "Owed to you", "You owe"] as const).map((value) => (
@@ -186,10 +188,10 @@ function BillRow({
   const balance = billBalance(bill, aliases);
   const Icon = categoryIcons[bill.category ?? ""] ?? Receipt;
   return (
-    <article className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-border/40 bg-surface-container-low p-4 shadow-card-rest">
+    <article className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-border/40 bg-surface-container-low p-4 shadow-card-rest lg:p-3">
       <div className="flex min-w-0 flex-1 basis-56 items-center gap-3">
-        <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-primary/15 text-foreground">
-          <Icon size={20} aria-hidden="true" />
+        <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-primary/15 text-foreground lg:size-9">
+          <Icon size={20} aria-hidden="true" className="lg:size-[18px]" />
         </span>
         <div className="min-w-0">
           <h3 className="font-display font-semibold">{bill.title}</h3>

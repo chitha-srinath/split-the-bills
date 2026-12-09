@@ -21,7 +21,7 @@ export function DashboardPageExport() {
 }
 
 const actionClass =
-  "flex min-h-11 items-center justify-center gap-2 rounded-full px-6 text-sm font-semibold";
+  "flex min-h-11 items-center justify-center gap-2 rounded-full px-6 text-sm font-semibold lg:min-h-10 lg:px-4";
 
 function DashboardPage() {
   const { data: session, isPending: sessionPending } = authClient.useSession();
@@ -52,10 +52,10 @@ function DashboardPage() {
     selfOpenShares(bill, selfAliases).map(({ split, owedToYou }) => ({ bill, split, owedToYou })),
   );
   return (
-    <main className="mx-auto max-w-5xl space-y-6 pb-24">
+    <main className="mx-auto max-w-5xl space-y-6 pb-24 lg:space-y-4">
       <header className="flex flex-wrap items-center justify-between gap-4 max-md:sr-only">
         <div>
-          <h1 className="font-display text-4xl font-bold tracking-tight">
+          <h1 className="font-display text-4xl font-bold tracking-tight lg:text-2xl">
             Bills &amp; active groups
           </h1>
           <p className="text-sm text-muted-foreground">
@@ -73,9 +73,9 @@ function DashboardPage() {
           </Link>
         </div>
       </header>
-      <div className="grid gap-6 lg:grid-cols-12 lg:items-start">
-        <section className="flex flex-col gap-4 rounded-3xl bg-primary p-6 text-primary-foreground shadow-card-elevated md:flex-row md:items-center md:justify-between lg:col-span-5 lg:min-h-48 lg:flex-col lg:items-stretch">
-          <div className="flex min-w-0 flex-col justify-between gap-4 lg:min-h-36">
+      <div className="grid gap-6 lg:grid-cols-12 lg:items-start lg:gap-4">
+        <section className="flex flex-col gap-4 rounded-3xl bg-primary p-6 text-primary-foreground shadow-card-elevated md:flex-row md:items-center md:justify-between lg:col-span-5 lg:min-h-40 lg:flex-col lg:items-stretch lg:p-4">
+          <div className="flex min-w-0 flex-col justify-between gap-4 lg:min-h-32 lg:gap-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <label className="flex items-center gap-1 rounded-full bg-black/20 px-3 text-xs font-semibold">
                 Global Wallet ·
@@ -98,7 +98,7 @@ function DashboardPage() {
             </div>
             <div>
               <p className="sr-only">Net balance</p>
-              <p className="font-display text-[32px] leading-9 font-extrabold tracking-tight tabular-nums lg:text-[44px] lg:leading-[48px]">
+              <p className="font-display text-[32px] leading-9 font-extrabold tracking-tight tabular-nums">
                 {summary.netAmount > 0 ? "+" : ""}
                 {format(summary.netAmount)}
               </p>
@@ -150,7 +150,7 @@ function DashboardPage() {
                     key={group.id}
                     to="/groups/$groupId"
                     params={{ groupId: group.id || toGroupId(group.name) }}
-                    className="flex min-w-0 flex-col justify-between gap-4 rounded-3xl border border-border/40 bg-surface-container-low p-4 shadow-card-rest transition-colors hover:bg-surface-container-lowest md:p-6"
+                    className="flex min-w-0 flex-col justify-between gap-4 rounded-3xl border border-border/40 bg-surface-container-low p-4 shadow-card-rest transition-colors hover:bg-surface-container-lowest md:p-6 lg:gap-3 lg:p-4"
                   >
                     <div className="flex w-full items-center justify-between gap-1">
                       <span
@@ -161,7 +161,7 @@ function DashboardPage() {
                       <Icon size={20} className="text-muted-foreground" aria-hidden="true" />
                     </div>
                     <div>
-                      <h3 className="break-words font-display text-base font-semibold md:text-xl md:font-bold">
+                      <h3 className="break-words font-display text-base font-semibold md:text-xl md:font-bold lg:text-base lg:font-semibold">
                         {group.name}
                       </h3>
                       <AmountText
@@ -173,7 +173,11 @@ function DashboardPage() {
                     </div>
                     <div className="flex -space-x-2">
                       {(group.members ?? []).slice(0, 4).map((member) => (
-                        <InitialsAvatar key={member} name={member} className="size-8 text-xs" />
+                        <InitialsAvatar
+                          key={member}
+                          name={member}
+                          className="size-8 text-xs lg:size-7"
+                        />
                       ))}
                     </div>
                   </Link>
@@ -208,12 +212,12 @@ function DashboardPage() {
             {open.map(({ bill, split, owedToYou: owed }) => (
               <article
                 key={`${bill.id}-${split.participant}`}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-border/40 bg-surface-container-low p-4 shadow-card-rest"
+                className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-border/40 bg-surface-container-low p-4 shadow-card-rest lg:p-3"
               >
                 <div className="flex min-w-0 flex-1 basis-56 items-center gap-3">
                   <InitialsAvatar
                     name={owed ? split.participant : (bill.paidBy ?? "?")}
-                    className="size-11 text-sm"
+                    className="size-11 text-sm lg:size-10"
                   />
                   <div className="min-w-0">
                     <h3 className="font-display font-semibold">{bill.title}</h3>

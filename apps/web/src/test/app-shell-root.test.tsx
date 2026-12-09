@@ -12,7 +12,7 @@ describe("ST-013 responsive shell and root seam", () => {
       expect(source).toContain(path);
     expect(source).toContain("md:hidden");
     expect(source).toContain("hidden w-20");
-    expect(source).toContain("w-64");
+    expect(source).toContain("hidden w-56");
   });
   it("contains scrolling inside the viewport shell", () => {
     const source = fs.readFileSync(

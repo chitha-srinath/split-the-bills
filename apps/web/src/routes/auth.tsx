@@ -106,10 +106,10 @@ function AuthPage() {
   const labelClass = "block text-xs font-medium text-muted-foreground";
 
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-6xl flex-col p-4 sm:p-6">
-      <header className="mb-6 flex items-center justify-between">
+    <main className="mx-auto flex min-h-dvh w-full max-w-6xl flex-col p-4 sm:p-6 lg:max-w-5xl lg:px-6 lg:py-4">
+      <header className="mb-6 flex items-center justify-between lg:mb-3">
         <div className="flex items-center gap-2">
-          <span className="grid size-10 place-items-center rounded-full bg-primary text-primary-foreground">
+          <span className="grid size-10 place-items-center rounded-full bg-primary text-primary-foreground lg:size-9">
             <ReceiptText aria-hidden="true" size={20} />
           </span>
           <span className="font-display text-xl font-bold">Tabby</span>
@@ -131,35 +131,35 @@ function AuthPage() {
           )}
         </button>
       </header>
-      <div className="grid gap-6 md:my-auto lg:grid-cols-12">
+      <div className="grid gap-6 md:my-auto lg:grid-cols-12 lg:gap-4">
         <section className="flex min-w-0 flex-col overflow-hidden rounded-3xl border border-border/40 bg-surface-container-low shadow-card-rest lg:col-span-7">
           <div className="relative">
             <img
               src={authHero}
               alt="Travel tickets, a ramen bowl and currency coins"
-              className="h-40 w-full object-cover sm:h-52 md:h-64 lg:h-80"
+              className="h-40 w-full object-cover sm:h-52 md:h-64 lg:h-56"
             />
-            <div className="absolute inset-0 flex items-end bg-black/30 p-4 md:p-6">
-              <span className="rounded-full bg-primary-container px-4 py-2 text-xs font-semibold text-primary-foreground md:text-sm">
+            <div className="absolute inset-0 flex items-end bg-black/30 p-4 md:p-6 lg:p-4">
+              <span className="rounded-full bg-primary-container px-4 py-2 text-xs font-semibold text-primary-foreground md:text-sm lg:px-3 lg:py-1 lg:text-xs">
                 {supportedCurrencies.length} currencies · Zero math
               </span>
             </div>
           </div>
-          <div className="space-y-2 p-4 md:p-6">
-            <h1 className="font-display text-2xl font-extrabold tracking-tight text-balance lg:text-[44px] lg:leading-[48px]">
+          <div className="space-y-2 p-4 md:p-6 lg:p-4">
+            <h1 className="font-display text-2xl font-extrabold tracking-tight text-balance lg:text-[32px] lg:leading-9">
               Split bills, not friendships.
             </h1>
-            <p className="text-sm text-muted-foreground lg:text-base">
+            <p className="text-sm text-muted-foreground">
               <span className="lg:hidden">Add groups, log bill items, and settle in one tap.</span>
               <span className="max-lg:hidden">
-                Scan receipts in any language, track multi-currency trips, and settle up in one tap
+                Scan receipts in any language, track multi-currency groups, and settle up in one tap
                 across mobile, tablet, and web.
               </span>
             </p>
           </div>
         </section>
-        <section className="flex items-center rounded-3xl border border-border/45 bg-card p-5 shadow-card-elevated md:p-6 lg:col-span-5">
-          <div className="w-full space-y-4">
+        <section className="flex items-center rounded-3xl border border-border/45 bg-card p-5 shadow-card-elevated md:p-6 lg:col-span-5 lg:p-4">
+          <div className="w-full space-y-4 lg:space-y-3">
             <div
               className="grid grid-cols-2 gap-1 rounded-full border border-border/40 bg-surface-container p-1"
               role="tablist"
@@ -182,7 +182,7 @@ function AuthPage() {
                 </button>
               ))}
             </div>
-            <form className="space-y-4" noValidate onSubmit={submit}>
+            <form className="space-y-4 lg:space-y-3" noValidate onSubmit={submit}>
               {mode === "sign-up" && (
                 <div className="grid grid-cols-2 gap-2">
                   <label className={labelClass}>

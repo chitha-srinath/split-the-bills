@@ -20,10 +20,10 @@ function BrandMark({ showName }: { showName: boolean }) {
   return (
     <Link to="/" aria-label={APP_NAME} className="flex items-center gap-2">
       <span
-        className="grid size-10 place-items-center rounded-full bg-primary text-primary-foreground"
+        className="grid size-10 place-items-center rounded-full bg-primary text-primary-foreground lg:size-9"
         aria-hidden="true"
       >
-        <span className="material-symbols-outlined text-[20px]">receipt_long</span>
+        <span className="material-symbols-outlined text-[20px] lg:text-[18px]">receipt_long</span>
       </span>
       {showName && (
         <span className="font-display text-xl font-bold text-foreground">{APP_NAME}</span>
@@ -82,11 +82,11 @@ function Navigation({ region }: { region: "mobile" | "tablet" | "desktop" }) {
           ? "fixed inset-x-0 bottom-0 z-40 flex justify-around border-t border-surface-container-high bg-card p-2 pb-[max(.5rem,env(safe-area-inset-bottom))] shadow-dock md:hidden"
           : region === "tablet"
             ? "hidden w-20 shrink-0 flex-col items-center gap-2 border-r border-surface-container-high bg-surface-container-low p-2 pt-6 md:flex lg:hidden"
-            : "hidden w-64 shrink-0 flex-col gap-1 border-r border-surface-container-high bg-surface-container-low p-6 lg:flex"
+            : "hidden w-56 shrink-0 flex-col gap-1 border-r border-surface-container-high bg-surface-container-low p-4 lg:flex"
       }
     >
       {region !== "mobile" && (
-        <div className="mb-5">
+        <div className={region === "desktop" ? "mb-4" : "mb-5"}>
           <BrandMark showName={region === "desktop"} />
         </div>
       )}
@@ -95,7 +95,7 @@ function Navigation({ region }: { region: "mobile" | "tablet" | "desktop" }) {
           key={to}
           to={to}
           aria-current={isActive(to) ? "page" : undefined}
-          className={`flex min-h-11 items-center justify-center gap-1 rounded-full font-semibold focus-visible:outline-2 ${region === "desktop" ? "justify-start gap-3 px-4 py-3 text-sm" : "flex-col px-2 py-1 text-[11px]"} ${
+          className={`flex items-center justify-center gap-1 rounded-full font-semibold focus-visible:outline-2 ${region === "desktop" ? "min-h-10 justify-start gap-2 px-3 py-2 text-sm" : "min-h-11 flex-col px-2 py-1 text-[11px]"} ${
             !isActive(to)
               ? "text-muted-foreground hover:bg-surface-container"
               : region === "desktop"
@@ -103,7 +103,10 @@ function Navigation({ region }: { region: "mobile" | "tablet" | "desktop" }) {
                 : "text-primary [&_.material-symbols-outlined]:[font-variation-settings:'FILL'_1]"
           }`}
         >
-          <span className="material-symbols-outlined text-[20px]" aria-hidden="true">
+          <span
+            className={`material-symbols-outlined ${region === "desktop" ? "text-[18px]" : "text-[20px]"}`}
+            aria-hidden="true"
+          >
             {icon}
           </span>
           <span>{region === "desktop" ? wideLabel : label}</span>
@@ -111,7 +114,7 @@ function Navigation({ region }: { region: "mobile" | "tablet" | "desktop" }) {
       ))}
       {region !== "mobile" && (
         <div
-          className={`mt-auto flex items-center gap-2 ${region === "desktop" ? "flex-wrap justify-between border-t border-surface-container-high pt-4" : "flex-col"}`}
+          className={`mt-auto flex items-center gap-2 ${region === "desktop" ? "flex-wrap justify-between border-t border-surface-container-high pt-3" : "flex-col"}`}
         >
           <CurrencyPill
             compact={region === "tablet"}
@@ -119,7 +122,7 @@ function Navigation({ region }: { region: "mobile" | "tablet" | "desktop" }) {
           />
           {region === "desktop" && (
             <Link to="/profile" className="flex min-w-0 items-center gap-2">
-              <InitialsAvatar name={who.replace(/^@/, "")} />
+              <InitialsAvatar name={who.replace(/^@/, "")} className="size-8 text-xs" />
               <span className="truncate text-xs font-medium">{who}</span>
             </Link>
           )}
@@ -158,7 +161,7 @@ export function AppShell() {
           </Link>
         </header>
         <main className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-20 md:pb-0">
-          <div className="mx-auto w-full max-w-7xl p-4 md:p-6 lg:px-8">
+          <div className="mx-auto w-full max-w-7xl p-4 md:p-6 lg:px-6 lg:py-4">
             <Outlet />
           </div>
         </main>

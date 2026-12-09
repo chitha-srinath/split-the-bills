@@ -110,10 +110,10 @@ export function StatsPage() {
   const partner = summary.topPartner;
 
   return (
-    <main className="mx-auto max-w-5xl space-y-6">
+    <main className="mx-auto max-w-5xl space-y-6 lg:space-y-4">
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="font-display text-2xl font-bold tracking-tight md:text-4xl">
+          <h1 className="font-display text-2xl font-bold tracking-tight md:text-4xl lg:text-2xl">
             <span className="lg:hidden">Spend stats</span>
             <span className="hidden lg:inline">Spend Dashboard &amp; Analytics</span>
           </h1>
@@ -129,7 +129,7 @@ export function StatsPage() {
                 type="button"
                 aria-pressed={range === value}
                 onClick={() => setRange(value)}
-                className="min-h-11 rounded-full border border-border/45 bg-card px-4 text-xs font-semibold shadow-card-rest aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-foreground"
+                className="min-h-11 rounded-full border border-border/45 bg-card px-4 text-xs lg:min-h-9 lg:px-3 font-semibold shadow-card-rest aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-foreground"
               >
                 {analyticsRangeLabel(value)}
               </button>
@@ -153,14 +153,14 @@ export function StatsPage() {
         </div>
       </header>
 
-      <div className="grid items-start gap-4 lg:grid-cols-[5fr_7fr] lg:gap-x-6">
+      <div className="grid items-start gap-4 lg:grid-cols-[5fr_7fr]">
         <section
           className="grid grid-cols-2 gap-3 lg:col-start-1 lg:row-start-1 lg:grid-cols-1"
           aria-label="Spend summary"
         >
-          <article className="rounded-3xl border border-border/45 bg-card p-4 shadow-card-elevated md:p-6">
+          <article className="rounded-3xl border border-border/45 bg-card p-4 shadow-card-elevated md:p-6 lg:p-4">
             <p className="text-xs font-medium text-muted-foreground">Total split</p>
-            <p className="mt-1 font-display text-2xl font-extrabold tracking-tight tabular-nums break-words lg:text-[44px] lg:leading-[48px]">
+            <p className="mt-1 font-display text-2xl font-extrabold tracking-tight tabular-nums break-words lg:text-[32px] lg:leading-9">
               {format(summary.totalSplit)}
             </p>
             <p className="mt-1 text-xs font-semibold text-success">
@@ -169,9 +169,9 @@ export function StatsPage() {
             </p>
           </article>
 
-          <article className="rounded-3xl border border-border/45 bg-card p-4 shadow-card-elevated md:p-6">
+          <article className="rounded-3xl border border-border/45 bg-card p-4 shadow-card-elevated md:p-6 lg:p-4">
             <p className="text-xs font-medium text-muted-foreground">Your share</p>
-            <p className="mt-1 font-display text-2xl font-extrabold tracking-tight text-primary tabular-nums break-words lg:text-[44px] lg:leading-[48px]">
+            <p className="mt-1 font-display text-2xl font-extrabold tracking-tight text-primary tabular-nums break-words lg:text-[32px] lg:leading-9">
               {format(summary.yourShare)}
             </p>
             <p className="mt-1 text-xs font-medium text-muted-foreground">
@@ -180,7 +180,7 @@ export function StatsPage() {
           </article>
         </section>
 
-        <section className="space-y-4 rounded-3xl border border-border/40 bg-surface-container-low p-6 shadow-card-rest lg:col-start-2 lg:row-span-2 lg:row-start-1">
+        <section className="space-y-4 rounded-3xl border border-border/40 bg-surface-container-low p-6 shadow-card-rest lg:col-start-2 lg:space-y-3 lg:p-4 lg:row-span-2 lg:row-start-1">
           <div className="flex items-center justify-between gap-2">
             <h2 className="font-display text-xl font-bold">
               <span className="lg:hidden">By category</span>
@@ -192,7 +192,7 @@ export function StatsPage() {
           </div>
           <CategoryDonut
             {...categories}
-            className="flex flex-col items-stretch gap-6 py-2 md:flex-row md:items-center md:justify-around [&_svg]:mx-auto [&_svg]:size-36 lg:[&_svg]:size-44"
+            className="flex flex-col items-stretch gap-6 py-2 md:flex-row md:items-center md:justify-around [&_svg]:mx-auto [&_svg]:size-36 lg:gap-4 lg:[&_svg]:size-40"
           />
           <details className="text-sm">
             <summary className="cursor-pointer text-xs font-semibold text-muted-foreground">
@@ -238,7 +238,7 @@ function PartnerBody({ partner }: { partner: SpendAnalyticsSummary["topPartner"]
     );
   return (
     <>
-      <InitialsAvatar name={partner.name} className="size-12 text-sm" />
+      <InitialsAvatar name={partner.name} className="size-12 text-sm lg:size-10" />
       <div className="min-w-0">
         <h2 className="text-xs font-medium text-muted-foreground">Top split partner</h2>
         <p className="font-display text-lg font-semibold">

@@ -135,9 +135,9 @@ export function ProfilePage() {
     "min-h-11 rounded-2xl border border-border/45 bg-surface-container-low px-4 font-normal";
 
   return (
-    <main className="mx-auto max-w-5xl space-y-6">
+    <main className="mx-auto max-w-5xl space-y-6 lg:space-y-4">
       <header>
-        <h1 className="font-display text-2xl font-bold tracking-tight md:text-4xl">
+        <h1 className="font-display text-2xl font-bold tracking-tight md:text-4xl lg:text-2xl">
           <span className="md:hidden">Profile</span>
           <span className="max-md:hidden">Profile &amp; Settings</span>
         </h1>
@@ -145,11 +145,11 @@ export function ProfilePage() {
           Manage your @handle, payout rails, and appearance
         </p>
       </header>
-      <div className="grid items-start gap-6 lg:grid-cols-[5fr_7fr] lg:grid-rows-[auto_1fr]">
-        <section className="flex items-center gap-4 rounded-3xl border border-border/45 bg-card p-6 shadow-card-elevated">
+      <div className="grid items-start gap-6 lg:grid-cols-[5fr_7fr] lg:grid-rows-[auto_1fr] lg:gap-4">
+        <section className="flex items-center gap-4 rounded-3xl border border-border/45 bg-card p-6 shadow-card-elevated lg:gap-3 lg:p-4">
           <span
             aria-hidden="true"
-            className="grid size-16 shrink-0 place-items-center rounded-full bg-primary/15 font-display text-xl font-semibold text-primary"
+            className="grid size-16 shrink-0 place-items-center rounded-full bg-primary/15 font-display text-xl font-semibold text-primary lg:size-12"
           >
             {profileInitials(profile)}
           </span>
@@ -165,8 +165,8 @@ export function ProfilePage() {
             </p>
           </div>
         </section>
-        <div className="space-y-6 lg:col-start-2 lg:row-span-2">
-          <section className="grid grid-cols-2 gap-3" aria-label="Payout rails">
+        <div className="space-y-6 lg:col-start-2 lg:row-span-2 lg:space-y-4">
+          <section className="grid grid-cols-2 gap-3 lg:gap-2" aria-label="Payout rails">
             <h2 className="col-span-2 font-display text-base font-semibold">Payout rails</h2>
 
             {(
@@ -180,7 +180,7 @@ export function ProfilePage() {
                 type="button"
                 disabled
                 aria-disabled="true"
-                className="flex min-h-14 flex-wrap items-center justify-between gap-1 rounded-3xl border border-border/40 bg-surface-container-low px-4 py-3 text-left shadow-card-rest"
+                className="flex min-h-14 flex-wrap items-center justify-between gap-1 rounded-3xl border border-border/40 bg-surface-container-low px-4 py-3 text-left shadow-card-rest lg:min-h-12 lg:p-3"
               >
                 <span className="flex items-center gap-2 text-sm font-semibold">
                   <Icon className="size-4" aria-hidden="true" />
@@ -190,9 +190,9 @@ export function ProfilePage() {
               </button>
             ))}
           </section>
-          <section className="grid gap-3" aria-label="Preferences">
+          <section className="grid gap-3 lg:gap-2" aria-label="Preferences">
             <h2 className="font-display text-base font-semibold">Preferences</h2>
-            <div className="grid gap-4 rounded-3xl border border-border/40 bg-surface-container-low p-6 shadow-card-rest">
+            <div className="grid gap-4 rounded-3xl border border-border/40 bg-surface-container-low p-6 shadow-card-rest lg:gap-3 lg:p-4">
               <button
                 type="button"
                 aria-pressed={theme === "dark"}
@@ -240,7 +240,7 @@ export function ProfilePage() {
 
             <form
               onSubmit={save}
-              className="grid gap-4 rounded-3xl border border-border/40 bg-surface-container-low p-6 shadow-card-rest md:grid-cols-2"
+              className="grid gap-4 rounded-3xl border border-border/40 bg-surface-container-low p-6 shadow-card-rest md:grid-cols-2 lg:gap-3 lg:p-4"
             >
               <label className="grid gap-1 text-xs font-medium text-muted-foreground">
                 <span>@handle</span>

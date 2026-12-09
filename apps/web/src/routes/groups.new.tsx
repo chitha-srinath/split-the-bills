@@ -70,8 +70,8 @@ function CreateGroupPage() {
   const submitLabel = create.isPending ? "Creating…" : "Create group";
   const memberCount = `${selected.length} ${selected.length === 1 ? "member" : "members"}`;
   return (
-    <form onSubmit={submit} className="mx-auto max-w-5xl space-y-6 pb-24">
-      <header className="flex items-center gap-4">
+    <form onSubmit={submit} className="mx-auto max-w-5xl space-y-6 pb-24 lg:space-y-4">
+      <header className="flex items-center gap-4 lg:gap-3">
         <Link
           to="/"
           aria-label="Back to groups"
@@ -80,7 +80,7 @@ function CreateGroupPage() {
           <ArrowLeft size={20} />
         </Link>
         <div className="min-w-0 flex-1">
-          <h1 className="font-display text-xl font-bold tracking-tight md:text-4xl">
+          <h1 className="font-display text-xl font-bold tracking-tight md:text-4xl lg:text-2xl">
             Create group<span className="max-lg:hidden"> &amp; add users</span>
           </h1>
           <p className="text-xs font-medium text-muted-foreground md:text-sm md:font-normal">
@@ -89,13 +89,13 @@ function CreateGroupPage() {
         </div>
         <button
           disabled={disabled}
-          className="min-h-11 shrink-0 rounded-full bg-primary px-6 text-sm font-semibold text-primary-foreground shadow-card-rest disabled:opacity-50 max-md:hidden"
+          className="min-h-11 shrink-0 rounded-full bg-primary px-6 text-sm lg:min-h-10 lg:px-4 font-semibold text-primary-foreground shadow-card-rest disabled:opacity-50 max-md:hidden"
         >
           {submitLabel}
         </button>
       </header>
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
-        <section className="space-y-4 rounded-3xl border border-border/45 bg-card p-6 shadow-card-elevated">
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:gap-4">
+        <section className="space-y-4 rounded-3xl border border-border/45 bg-card p-6 shadow-card-elevated lg:space-y-3 lg:p-4">
           <label className="grid gap-1 text-xs font-medium text-muted-foreground">
             Group name
             <input
@@ -173,9 +173,9 @@ function CreateGroupPage() {
                         : [...members, member],
                     )
                   }
-                  className="flex min-w-0 items-center gap-3 rounded-3xl border border-border/40 bg-surface-container-low p-3 text-left shadow-card-rest"
+                  className="flex min-w-0 items-center gap-3 rounded-3xl border border-border/40 bg-surface-container-low p-3 text-left shadow-card-rest lg:gap-2"
                 >
-                  <InitialsAvatar name={member} className="size-10 text-xs" />
+                  <InitialsAvatar name={member} className="size-10 text-xs lg:size-9" />
                   <span className="flex-1 truncate font-display font-semibold">
                     {member === creatorName ? `You (${member})` : member}
                   </span>

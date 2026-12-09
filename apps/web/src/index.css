@@ -548,3 +548,30 @@
     display: none;
   }
 }
+
+/* Desktop density (Stitch web): headline-lg-mobile title, tighter cards and rows. */
+@media (min-width: 1024px) {
+  .split-page .split-header h1 {
+    font-size: 1.5rem;
+    line-height: 1.875rem;
+  }
+  .split-page .split-card {
+    padding: 16px;
+  }
+  .split-page .amount-card {
+    gap: 8px;
+  }
+  .split-page .participants-section,
+  .split-page .add-participant {
+    gap: 8px;
+  }
+  .split-page .participant-row {
+    gap: 8px;
+    padding: 10px 12px;
+  }
+  .split-page .avatar {
+    width: 36px;
+    height: 36px;
+    flex-basis: 36px;
+  }
+}
