@@ -1,5 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { buildApp } from "../../src/app.js";
+import { authRoute } from "../../src/routes/auth.js";
+import { InMemoryGroupRepository } from "../../src/repositories/group-repository.js";
+import { InMemoryProfileRepository } from "../../src/repositories/profile-repository.js";
 
 describe("authRoute request/header/body marshaling via buildApp", () => {
   it(
@@ -19,9 +22,11 @@ describe("authRoute request/header/body marshaling via buildApp", () => {
       });
 
       const app = await buildApp({
-        billRepo: {} as never,
-        sessionResolver: vi.fn(),
-        authHandler,
+        profileRepository: new InMemoryProfileRepository(),
+        groupRepository: new InMemoryGroupRepository(),
+        billRepository: {} as never,
+        getSession: vi.fn(),
+        authPlugin: (instance) => authRoute(instance, { authHandler }),
         logger: false,
       });
 
@@ -57,9 +62,11 @@ describe("authRoute request/header/body marshaling via buildApp", () => {
     });
 
     const app = await buildApp({
-      billRepo: {} as never,
-      sessionResolver: vi.fn(),
-      authHandler,
+      profileRepository: new InMemoryProfileRepository(),
+      groupRepository: new InMemoryGroupRepository(),
+      billRepository: {} as never,
+      getSession: vi.fn(),
+      authPlugin: (instance) => authRoute(instance, { authHandler }),
       logger: false,
     });
 
@@ -87,9 +94,11 @@ describe("authRoute request/header/body marshaling via buildApp", () => {
     });
 
     const app = await buildApp({
-      billRepo: {} as never,
-      sessionResolver: vi.fn(),
-      authHandler,
+      profileRepository: new InMemoryProfileRepository(),
+      groupRepository: new InMemoryGroupRepository(),
+      billRepository: {} as never,
+      getSession: vi.fn(),
+      authPlugin: (instance) => authRoute(instance, { authHandler }),
       logger: false,
     });
 
@@ -115,9 +124,10 @@ describe("authRoute request/header/body marshaling via buildApp", () => {
 describe("healthRoute & logging hygiene", () => {
   it("returns 200 with status ok and timestamp for GET /api/health without authentication", async () => {
     const app = await buildApp({
-      billRepo: {} as never,
-      sessionResolver: vi.fn().mockResolvedValue(null),
-      authHandler: vi.fn(),
+      profileRepository: new InMemoryProfileRepository(),
+      groupRepository: new InMemoryGroupRepository(),
+      billRepository: {} as never,
+      getSession: vi.fn().mockResolvedValue(null),
       logger: false,
     });
 

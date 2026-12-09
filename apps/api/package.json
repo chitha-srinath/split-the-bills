@@ -19,16 +19,16 @@
     "@better-auth/mongo-adapter": "^1.7.28",
     "@bill-splitter/core": "workspace:*",
     "@dotenvx/dotenvx": "^2.38.2",
-    "@fastify/cors": "latest",
+    "@fastify/cors": "^11.4.3",
     "better-auth": "^1.7.28",
-    "fastify": "latest",
+    "fastify": "^5.12.8",
     "mongodb": "^7.9.1",
     "mongoose": "^9.13.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "^26.6.0",
-    "tsx": "latest",
+    "tsx": "^4.23.15",
     "typescript": "^7.0.0"
   }
 }

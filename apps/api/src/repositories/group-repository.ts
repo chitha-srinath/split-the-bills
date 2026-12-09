@@ -1,5 +1,5 @@
 import mongoose, { type Model } from "mongoose";
-import type { CreateGroupInput } from "@bill-splitter/core";
+import { GROUP_CATEGORIES, type CreateGroupInput } from "@bill-splitter/core";
 
 interface GroupDocument extends CreateGroupInput {
   userId: string;
@@ -8,7 +8,7 @@ const schema = new mongoose.Schema<GroupDocument>({
   userId: { type: String, required: true },
   name: { type: String, required: true },
   members: { type: [String], required: true },
-  category: { type: String, required: true, enum: ["Home", "Dining", "Groceries", "Friends"] },
+  category: { type: String, required: true, enum: [...GROUP_CATEGORIES] },
 });
 schema.index({ userId: 1, name: 1 }, { unique: true });
 const GroupModel =

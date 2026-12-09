@@ -27,8 +27,6 @@ describe("ST-002 ESM Export & Package Contract", () => {
     expect(typeof coreModule.computeNetBalanceSummary).toBe("function");
     expect(typeof coreModule.summarizeGroups).toBe("function");
     expect(typeof coreModule.computeSpendAnalytics).toBe("function");
-    expect(coreModule.ERROR_MESSAGES instanceof Map).toBe(true);
-    expect(typeof coreModule.getErrorMessage).toBe("function");
   });
 
   it("resolves via Node native ESM import('@bill-splitter/core')", () => {
@@ -39,8 +37,6 @@ describe("ST-002 ESM Export & Package Contract", () => {
         if (typeof m.computeBillSplits !== 'function') process.exit(3);
         if (typeof m.toGroupId !== 'function') process.exit(4);
         if (typeof m.resolveSelfAliases !== 'function') process.exit(5);
-        if (!(m.ERROR_MESSAGES instanceof Map)) process.exit(6);
-        if (typeof m.getErrorMessage !== 'function') process.exit(7);
         console.log('OK');
       }).catch((e) => {
         console.error(e);

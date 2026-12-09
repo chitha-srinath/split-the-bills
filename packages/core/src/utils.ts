@@ -154,19 +154,6 @@ export function computeItemizedSplits(
   };
 }
 
-/**
- * Backward-compatible split calculation.
- * Preserves 2-argument and 3-argument call signatures.
- */
-export function calculateSplit(
-  total: number,
-  numParticipants: number,
-  currencyCode: string = DEFAULT_CURRENCY,
-): number {
-  if (numParticipants <= 0) return 0;
-  return roundToCurrency(total / numParticipants, currencyCode);
-}
-
 /** Parameters for computing bill splits */
 export interface ComputeBillSplitsParams {
   totalAmount: number;

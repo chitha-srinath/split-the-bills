@@ -3,9 +3,6 @@ import type { CurrencyMetadata, SupportedCurrencyCode } from "./types.js";
 /** Default currency symbol */
 export const DEFAULT_CURRENCY = "USD";
 
-/** API base path */
-export const API_BASE = "/api";
-
 /** Application name */
 export const APP_NAME = "Splitly";
 
@@ -35,6 +32,9 @@ export const REFERENCE_FX_RATES = {
   AUD: 1.52,
   KRW: 1380,
 } as const satisfies Record<SupportedCurrencyCode, number>;
+
+/** Group types offered when creating a group. */
+export const GROUP_CATEGORIES = ["Home", "Dining", "Groceries", "Friends"] as const;
 
 /** Supported bill categories. */
 export const BILL_CATEGORIES = [

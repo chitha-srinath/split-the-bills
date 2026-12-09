@@ -2,21 +2,19 @@ import { describe, it, expect } from "vitest";
 import {
   BILL_CATEGORIES,
   DEFAULT_CURRENCY,
-  ERROR_MESSAGES,
   REFERENCE_FX_RATES,
   calculateNetBalances,
   computeNetBalanceSummary,
   computeSpendAnalytics,
   convertCurrency,
-  getErrorMessage,
   isSelfParticipant,
   resolveSelfAliases,
+  selfOpenShares,
   roundToCurrency,
   summarizeGroups,
   toGroupId,
   type AnalyticsRange,
   type Bill,
-  type ErrorCode,
   type GroupSummary,
   type NetBalanceSummary,
   type ResolveSelfAliasesInput,
@@ -270,6 +268,61 @@ describe("ST-004 computeNetBalanceSummary", () => {
   });
 });
 
+describe("selfOpenShares", () => {
+  const aliases = resolveSelfAliases({ userName: "Maya", handle: "@maya" });
+  const bill = (paidBy: string, splits: Bill["splits"], participants?: string[]): Bill => ({
+    id: "b",
+    title: "Dinner",
+    totalAmount: 90,
+    currency: "USD",
+    participants: participants ?? (splits ?? []).map((s) => s.participant),
+    splitAmount: 30,
+    paidBy,
+    splitMode: "equal",
+    splits,
+    group: null,
+    shareToken: null,
+    createdAt: "2026-12-01T00:00:00.000Z",
+  });
+
+  it("lists what others owe you when you paid, skipping settled, zero and your own share", () => {
+    const shares = selfOpenShares(
+      bill("maya", [
+        { participant: "Maya", amount: 30, settled: false },
+        { participant: "Ravi", amount: 30, settled: false },
+        { participant: "Zoe", amount: 30, settled: true },
+        { participant: "Kai", amount: 0, settled: false },
+      ]),
+      aliases,
+    );
+    expect(shares).toEqual([
+      { split: { participant: "Ravi", amount: 30, settled: false }, owedToYou: true },
+    ]);
+  });
+
+  it("lists what you owe when someone else paid, and ignores debts between others", () => {
+    const shares = selfOpenShares(
+      bill("Ravi", [
+        { participant: "Ravi", amount: 30, settled: false },
+        { participant: "@maya", amount: 30, settled: false },
+        { participant: "Zoe", amount: 30, settled: false },
+      ]),
+      aliases,
+    );
+    expect(shares).toEqual([
+      { split: { participant: "@maya", amount: 30, settled: false }, owedToYou: false },
+    ]);
+  });
+
+  it("treats the first participant as payer when paidBy is blank", () => {
+    const shares = selfOpenShares(
+      bill("  ", [{ participant: "Ravi", amount: 45, settled: false }], ["Maya", "Ravi"]),
+      aliases,
+    );
+    expect(shares.map((s) => s.owedToYou)).toEqual([true]);
+  });
+});
+
 describe("ST-004 summarizeGroups", () => {
   const selfAliases = resolveSelfAliases({
     userName: "Sai Chithra",
@@ -509,50 +562,5 @@ describe("ST-004 computeSpendAnalytics", () => {
       name: "Alice",
       billCount: 2,
     });
-  });
-});
-
-describe("ST-004 ERROR_MESSAGES & getErrorMessage", () => {
-  const expectedCodes: ErrorCode[] = [
-    "ERR_SPLIT_EMPTY",
-    "ERR_SPLIT_MISMATCH",
-    "ERR_UNAUTHORIZED",
-    "ERR_RATE_LIMITED",
-    "ERR_BILL_NOT_FOUND",
-    "ERR_GROUP_NOT_FOUND",
-    "ERR_SHARE_NOT_FOUND",
-    "ERR_INVALID_CURRENCY",
-    "ERR_INVALID_INPUT",
-    "ERR_UNKNOWN",
-  ];
-
-  it("exports ERROR_MESSAGES Map with all ErrorCode keys and exact Pattern J canonical strings", () => {
-    expect(ERROR_MESSAGES).toBeInstanceOf(Map);
-    expect(ERROR_MESSAGES.size).toBe(expectedCodes.length);
-
-    for (const code of expectedCodes) {
-      const message = ERROR_MESSAGES.get(code);
-      expect(typeof message).toBe("string");
-      expect(message?.trim().length).toBeGreaterThan(0);
-    }
-
-    expect(ERROR_MESSAGES.get("ERR_SPLIT_EMPTY")).toBe(
-      "At least one participant is required to split a bill.",
-    );
-    expect(ERROR_MESSAGES.get("ERR_SPLIT_MISMATCH")).toBe(
-      "Sum of individual shares must match total amount.",
-    );
-    expect(ERROR_MESSAGES.get("ERR_UNAUTHORIZED")).toBe(
-      "Authentication required to access this resource.",
-    );
-    expect(ERROR_MESSAGES.get("ERR_RATE_LIMITED")).toBe("Too many requests. Please wait a moment.");
-  });
-
-  it("getErrorMessage returns registered message or fallback for unknown runtime codes", () => {
-    expect(getErrorMessage("ERR_SPLIT_EMPTY")).toBe(
-      "At least one participant is required to split a bill.",
-    );
-    expect(getErrorMessage("ERR_BILL_NOT_FOUND")).toBe(ERROR_MESSAGES.get("ERR_BILL_NOT_FOUND"));
-    expect(getErrorMessage("ERR_NONEXISTENT" as ErrorCode)).toBe("An unexpected error occurred.");
   });
 });

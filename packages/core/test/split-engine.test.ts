@@ -1,7 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
   roundToCurrency,
-  calculateSplit,
   computeBillSplits,
   normalizeLegacyBill,
   calculateNetBalances,
@@ -255,7 +254,7 @@ describe("ST-002 itemized split engine", () => {
 });
 
 describe("ST-002 Split Engine & Utilities", () => {
-  describe("roundToCurrency & calculateSplit", () => {
+  describe("roundToCurrency", () => {
     it("rounds 2-decimal USD/EUR amounts and 0-decimal JPY amounts", () => {
       expect(roundToCurrency(1.005, "USD")).toBe(1.01);
       expect(roundToCurrency(10 / 3, "USD")).toBe(3.33);
@@ -265,12 +264,6 @@ describe("ST-002 Split Engine & Utilities", () => {
       expect(roundToCurrency(333.4, "JPY")).toBe(333);
       expect(roundToCurrency(NaN, "USD")).toBe(0);
       expect(roundToCurrency(Infinity, "USD")).toBe(0);
-    });
-
-    it("preserves backward-compatible 2-arg and 3-arg calculateSplit", () => {
-      expect(calculateSplit(100, 3)).toBe(33.33);
-      expect(calculateSplit(50, 0)).toBe(0);
-      expect(calculateSplit(1000, 3, "JPY")).toBe(333);
     });
   });
 

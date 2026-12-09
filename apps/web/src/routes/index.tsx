@@ -1,4 +1,4 @@
-import { computeNetBalanceSummary, isSelfParticipant, toGroupId } from "@bill-splitter/core";
+import { computeNetBalanceSummary, selfOpenShares, toGroupId } from "@bill-splitter/core";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import {
@@ -55,15 +55,7 @@ function DashboardPage() {
   const billRows = bills.data ?? [];
   const summary = computeNetBalanceSummary(billRows, selfAliases, currency);
   const open = billRows.flatMap((bill) =>
-    (bill.splits ?? [])
-      .filter(
-        (split) =>
-          !split.settled &&
-          split.amount > 0 &&
-          isSelfParticipant(bill.paidBy?.trim() || bill.participants?.[0] || "", selfAliases) !==
-            isSelfParticipant(split.participant, selfAliases),
-      )
-      .map((split) => ({ bill, split })),
+    selfOpenShares(bill, selfAliases).map(({ split, owedToYou }) => ({ bill, split, owedToYou })),
   );
   return (
     <main className="mx-auto max-w-5xl space-y-6 pb-24">
@@ -194,8 +186,7 @@ function DashboardPage() {
           <p className="rounded-2xl bg-card p-6">Nothing open. Nice work.</p>
         ) : (
           <div className="grid gap-3 md:grid-cols-2">
-            {open.map(({ bill, split }) => {
-              const owed = isSelfParticipant(bill.paidBy ?? "", selfAliases);
+            {open.map(({ bill, split, owedToYou: owed }) => {
               return (
                 <article
                   key={`${bill.id}-${split.participant}`}

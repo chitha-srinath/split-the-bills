@@ -1,7 +1,16 @@
 import type { GroupCategory } from "@bill-splitter/core";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { ArrowLeft, Check, House, Plus, ShoppingBag, Users, Utensils } from "lucide-react";
+import {
+  ArrowLeft,
+  Check,
+  House,
+  Plus,
+  ShoppingBag,
+  Users,
+  Utensils,
+  type LucideIcon,
+} from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { authClient } from "../lib/auth-client";
 import { groupsQueryOptions, useCreateGroup } from "../lib/api-client";
@@ -9,7 +18,13 @@ import { useSelfAliases } from "../hooks/use-self-aliases";
 
 export const Route = createFileRoute("/groups/new")({ component: CreateGroupPage });
 
-const categories = { Home: House, Dining: Utensils, Groceries: ShoppingBag, Friends: Users };
+// One icon per GroupCategory; `satisfies` fails the build if a category is added without one.
+const categories = {
+  Home: House,
+  Dining: Utensils,
+  Groceries: ShoppingBag,
+  Friends: Users,
+} satisfies Record<GroupCategory, LucideIcon>;
 
 function CreateGroupPage() {
   const { data: session } = authClient.useSession();

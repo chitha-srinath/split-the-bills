@@ -3,6 +3,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { toGroupId } from "@bill-splitter/core";
 import { buildApp } from "../../src/app.js";
+import { InMemoryGroupRepository } from "../../src/repositories/group-repository.js";
 import { InMemoryBillRepository } from "../../src/repositories/bill-repository.js";
 import { InMemoryProfileRepository } from "../../src/repositories/profile-repository.js";
 
@@ -20,6 +21,7 @@ describe("ST-009 groups/profile composition", () => {
   it("composes health, public auth plugin, and authenticated boundaries", async () => {
     let authMounts = 0;
     const app = await buildApp({
+      groupRepository: new InMemoryGroupRepository(),
       corsOrigin: "http://localhost:5173",
       billRepository: new InMemoryBillRepository(),
       profileRepository: new InMemoryProfileRepository(),
@@ -41,6 +43,7 @@ describe("ST-009 groups/profile composition", () => {
   it("provisions and updates an exact identity-composed profile", async () => {
     const profiles = new InMemoryProfileRepository();
     const app = await buildApp({
+      groupRepository: new InMemoryGroupRepository(),
       corsOrigin: false,
       billRepository: new InMemoryBillRepository(),
       profileRepository: profiles,
@@ -86,6 +89,8 @@ describe("ST-009 groups/profile composition", () => {
   it("creates empty groups with selected members and isolates groups by owner", async () => {
     let userId = "user-1";
     const app = await buildApp({
+      profileRepository: new InMemoryProfileRepository(),
+      groupRepository: new InMemoryGroupRepository(),
       billRepository: new InMemoryBillRepository(),
       getSession: async () => ({ user: { id: userId, name: "Alex" } }),
     });
@@ -130,6 +135,7 @@ describe("ST-009 groups/profile composition", () => {
       category: "dining",
     });
     const app = await buildApp({
+      groupRepository: new InMemoryGroupRepository(),
       corsOrigin: false,
       billRepository: bills,
       profileRepository: profiles,

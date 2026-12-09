@@ -9,10 +9,13 @@ export async function publicBillsRoute(app: FastifyInstance, options: PublicBill
   const { billRepository } = options;
 
   app.get<{ Params: { token: string } }>("/shared/:token", async (request, reply) => {
+    // A stopped or rotated link must not keep working from a cache.
+    reply.header("Cache-Control", "no-store");
     const bill = await billRepository.findByShareToken(request.params.token);
     if (!bill) {
       return reply.status(404).send({ error: "Shared bill not found" });
     }
+    // Project again at the public boundary so a repository can never leak private fields.
     return toPublicBillSummary(bill);
   });
 }
