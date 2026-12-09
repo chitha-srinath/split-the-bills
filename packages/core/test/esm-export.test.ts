@@ -11,7 +11,7 @@ describe("ST-002 ESM Export & Package Contract", () => {
     expect(fs.existsSync(dtsPath)).toBe(true);
 
     const coreModule = await import(distPath);
-    expect(coreModule.APP_NAME).toBe("Splitly");
+    expect(coreModule.APP_NAME).toBe("Tabby");
     expect(coreModule.DEFAULT_CURRENCY).toBe("USD");
     expect(typeof coreModule.computeBillSplits).toBe("function");
     expect(typeof coreModule.calculateNetBalances).toBe("function");
@@ -32,7 +32,7 @@ describe("ST-002 ESM Export & Package Contract", () => {
   it("resolves via Node native ESM import('@bill-splitter/core')", () => {
     const script = `
       import('@bill-splitter/core').then((m) => {
-        if (m.APP_NAME !== 'Splitly') process.exit(1);
+        if (m.APP_NAME !== 'Tabby') process.exit(1);
         if (m.DEFAULT_CURRENCY !== 'USD') process.exit(2);
         if (typeof m.computeBillSplits !== 'function') process.exit(3);
         if (typeof m.toGroupId !== 'function') process.exit(4);

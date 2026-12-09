@@ -85,12 +85,12 @@ export function ShareBillSheet({ bill, variant = "button" }: ShareBillSheetProps
       {variant === "icon" ? (
         <AdaptiveSheetTrigger
           aria-label={`Share ${bill.title}`}
-          className="grid size-11 shrink-0 place-items-center rounded-full bg-secondary text-secondary-foreground"
+          className="grid size-11 shrink-0 place-items-center rounded-full bg-surface-container-high text-foreground"
         >
           <Share2 size={18} aria-hidden="true" />
         </AdaptiveSheetTrigger>
       ) : (
-        <AdaptiveSheetTrigger className="inline-flex min-h-11 items-center gap-2 rounded-full bg-secondary px-4 font-bold text-secondary-foreground">
+        <AdaptiveSheetTrigger className="inline-flex min-h-11 items-center gap-2 rounded-full bg-surface-container-high px-4 text-sm font-semibold text-foreground">
           <Share2 size={18} aria-hidden="true" />
           Share bill
         </AdaptiveSheetTrigger>

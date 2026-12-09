@@ -412,7 +412,7 @@ describe("ST-002 Currency & Schemas", () => {
   });
 
   it("exports correct branding and currency constants", () => {
-    expect(APP_NAME).toBe("Splitly");
+    expect(APP_NAME).toBe("Tabby");
     expect(DEFAULT_CURRENCY).toBe("USD");
     expect(SPLIT_MODES).toEqual(["equal", "exact", "percentage"]);
     expect(Object.keys(SUPPORTED_CURRENCIES)).toEqual(

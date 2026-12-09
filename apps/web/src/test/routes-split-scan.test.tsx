@@ -160,7 +160,7 @@ describe("ST-011 SplitPage and ScanPage RTL suite", () => {
     expect(within(liveSummary).getByText(formatCurrency(7200, "JPY"))).toBeInTheDocument();
     expect(within(liveSummary).getAllByText(formatCurrency(3600, "JPY"))).toHaveLength(2);
 
-    await user.click(screen.getByRole("button", { name: /save split/i }));
+    await user.click(screen.getByRole("button", { name: /save bill/i }));
     await waitFor(() => {
       expect(mockMutateAsync).toHaveBeenCalledTimes(1);
     });
@@ -178,7 +178,7 @@ describe("ST-011 SplitPage and ScanPage RTL suite", () => {
     await user.type(amountInput, "10000.49");
     expect(within(liveSummary).getByText(formatCurrency(10000, "KRW"))).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: /save split/i }));
+    await user.click(screen.getByRole("button", { name: /save bill/i }));
     await waitFor(() => {
       expect(mockMutateAsync).toHaveBeenCalledTimes(1);
     });
@@ -194,7 +194,7 @@ describe("ST-011 SplitPage and ScanPage RTL suite", () => {
     await user.type(amountInput, "12.345");
     expect(within(liveSummary).getByText(formatCurrency(12.35, "USD"))).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: /save split/i }));
+    await user.click(screen.getByRole("button", { name: /save bill/i }));
     await waitFor(() => {
       expect(mockMutateAsync).toHaveBeenCalledTimes(1);
     });
@@ -280,7 +280,7 @@ describe("ST-011 SplitPage and ScanPage RTL suite", () => {
     );
     await user.type(screen.getByLabelText(/description/i), "Hydrated bill");
     await user.type(screen.getByLabelText(/^amount$/i), "20");
-    await user.click(screen.getByRole("button", { name: /save split/i }));
+    await user.click(screen.getByRole("button", { name: /save bill/i }));
     await waitFor(() => expect(mockMutateAsync).toHaveBeenCalledTimes(1));
     expect(mockMutateAsync.mock.calls[0]?.[0]).toMatchObject({
       paidBy: "Maya Chen",
@@ -321,7 +321,7 @@ describe("ST-011 SplitPage and ScanPage RTL suite", () => {
     await user.type(screen.getByLabelText(/description/i), "Dinner");
     await user.type(screen.getByLabelText(/^amount$/i), "30");
 
-    const saveBtn = screen.getByRole("button", { name: /save split/i });
+    const saveBtn = screen.getByRole("button", { name: /save bill/i });
     expect(saveBtn).toBeEnabled();
 
     // Exact mode: 14.99 + 14.99 != 30.00 must NOT silently drift to 15.00 + 15.00
@@ -433,7 +433,7 @@ describe("ST-011 SplitPage and ScanPage RTL suite", () => {
     await user.type(screen.getByLabelText(/add participant/i), "Alex{enter}");
     await user.selectOptions(screen.getByLabelText(/paid by/i), "Alex");
 
-    const saveBtn = screen.getByRole("button", { name: /save split/i });
+    const saveBtn = screen.getByRole("button", { name: /save bill/i });
     await user.click(saveBtn);
 
     expect(mockMutateAsync).toHaveBeenCalledTimes(1);
@@ -465,11 +465,11 @@ describe("ST-011 SplitPage and ScanPage RTL suite", () => {
 
     // Mutation error visibility
     mockMutateAsync.mockRejectedValueOnce(new Error("API unavailable"));
-    await user.click(screen.getByRole("button", { name: /save split/i }));
+    await user.click(screen.getByRole("button", { name: /save bill/i }));
     await waitFor(() => {
       expect(screen.getByRole("alert")).toHaveTextContent("API unavailable");
     });
-    expect(screen.getByRole("button", { name: /save split/i })).toBeEnabled();
+    expect(screen.getByRole("button", { name: /save bill/i })).toBeEnabled();
   });
 
   async function fillItems(

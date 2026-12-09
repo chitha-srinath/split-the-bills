@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { BarChart3, PieChart, Users } from "lucide-react";
+import { Users } from "lucide-react";
 import {
   computeSpendAnalytics,
   type AnalyticsRange,
@@ -9,6 +9,7 @@ import {
 import { useState } from "react";
 import { AmountText } from "../components/amount-text";
 import { CategoryDonut } from "../components/category-donut";
+import { InitialsAvatar } from "../components/initials-avatar";
 import { useCurrency } from "../hooks/use-currency";
 import { useSelfAliases } from "../hooks/use-self-aliases";
 import { billsQueryOptions } from "../lib/api-client";
@@ -106,124 +107,144 @@ export function StatsPage() {
 
   const summary = computeSpendAnalytics(query.data, range, selfAliases, currency);
   const categories = buildCategoryTotals(summary.categories);
+  const partner = summary.topPartner;
 
   return (
-    <main className="mx-auto max-w-5xl space-y-5">
-      <header className="flex flex-wrap items-end justify-between gap-4">
+    <main className="mx-auto max-w-5xl space-y-6">
+      <header className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-black tracking-tight">
+          <h1 className="font-display text-2xl font-bold tracking-tight md:text-4xl">
             <span className="lg:hidden">Spend stats</span>
             <span className="hidden lg:inline">Spend Dashboard &amp; Analytics</span>
           </h1>
-          <p className="mt-1 hidden text-muted-foreground lg:block">
+          <p className="mt-1 hidden text-sm text-muted-foreground lg:block">
             Category breakdown and squad split insights
           </p>
         </div>
-        <label className="flex items-center gap-2 text-sm font-semibold">
-          <span>Display currency</span>
-          <select
-            aria-label="Display currency"
-            value={currency}
-            onChange={(event) => setCurrency(event.target.value)}
-            className="min-h-11 rounded-full border bg-background px-3 font-bold"
-          >
-            {supportedCurrencies.map((item) => (
-              <option key={item.code} value={item.code}>
-                {item.code} ({item.symbol})
-              </option>
+        <div className="flex flex-wrap items-center gap-2">
+          <div role="group" aria-label="Analytics timeframe" className="flex flex-wrap gap-2">
+            {(["month", "quarter", "all"] as const).map((value) => (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={range === value}
+                onClick={() => setRange(value)}
+                className="min-h-11 rounded-full border border-border/45 bg-card px-4 text-xs font-semibold shadow-card-rest aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-foreground"
+              >
+                {analyticsRangeLabel(value)}
+              </button>
             ))}
-          </select>
-        </label>
+          </div>
+          <label className="flex min-h-11 items-center gap-1 rounded-full bg-surface-container px-3 text-xs font-semibold max-md:hidden">
+            <span className="sr-only">Display currency</span>
+            <select
+              aria-label="Display currency"
+              value={currency}
+              onChange={(event) => setCurrency(event.target.value)}
+              className="min-h-11 bg-transparent font-semibold outline-none"
+            >
+              {supportedCurrencies.map((item) => (
+                <option key={item.code} value={item.code}>
+                  {item.code} ({item.symbol})
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
       </header>
 
-      <div role="group" aria-label="Analytics timeframe" className="flex flex-wrap gap-2">
-        {(["month", "quarter", "all"] as const).map((value) => (
-          <button
-            key={value}
-            type="button"
-            aria-pressed={range === value}
-            onClick={() => setRange(value)}
-            className="min-h-11 rounded-full border px-4 font-semibold aria-pressed:bg-primary aria-pressed:text-primary-foreground"
-          >
-            {analyticsRangeLabel(value)}
-          </button>
-        ))}
-      </div>
-
-      <div className="grid gap-4 lg:grid-cols-[5fr_7fr]">
-        <section className="grid grid-cols-2 gap-3 lg:grid-cols-1" aria-label="Spend summary">
-          <article className="bento-card rounded-3xl bg-primary-container p-5">
-            <div className="flex items-center justify-between text-sm text-muted-foreground">
-              <p>Total split</p>
-              <BarChart3 className="size-4 text-primary" aria-hidden="true" />
-            </div>
-            <AmountText className="mt-2 block text-2xl font-black">
+      <div className="grid items-start gap-4 lg:grid-cols-[5fr_7fr] lg:gap-x-6">
+        <section
+          className="grid grid-cols-2 gap-3 lg:col-start-1 lg:row-start-1 lg:grid-cols-1"
+          aria-label="Spend summary"
+        >
+          <article className="rounded-3xl border border-border/45 bg-card p-4 shadow-card-elevated md:p-6">
+            <p className="text-xs font-medium text-muted-foreground">Total split</p>
+            <p className="mt-1 font-display text-2xl font-extrabold tracking-tight tabular-nums break-words lg:text-[44px] lg:leading-[48px]">
               {format(summary.totalSplit)}
-            </AmountText>
-            <p className="mt-1 text-xs text-muted-foreground">
+            </p>
+            <p className="mt-1 text-xs font-semibold text-success">
               <span>{summary.billCount}</span> bills · <span>{summary.currencyCount}</span>{" "}
               currencies
             </p>
           </article>
 
-          <article className="bento-card rounded-3xl bg-secondary p-5">
-            <div className="flex items-center justify-between text-sm text-muted-foreground">
-              <p>Your share</p>
-              <PieChart className="size-4 text-primary" aria-hidden="true" />
-            </div>
-            <AmountText className="mt-2 block text-2xl font-black">
+          <article className="rounded-3xl border border-border/45 bg-card p-4 shadow-card-elevated md:p-6">
+            <p className="text-xs font-medium text-muted-foreground">Your share</p>
+            <p className="mt-1 font-display text-2xl font-extrabold tracking-tight text-primary tabular-nums break-words lg:text-[44px] lg:leading-[48px]">
               {format(summary.yourShare)}
-            </AmountText>
-            <p className="mt-1 text-xs text-muted-foreground">
+            </p>
+            <p className="mt-1 text-xs font-medium text-muted-foreground">
               {summary.sharePercentage}% of group spend
             </p>
           </article>
         </section>
 
-        <section className="bento-card rounded-3xl bg-surface-container p-6 lg:col-start-2 lg:row-span-2 lg:row-start-1">
-          <div className="space-y-4">
-            <h2 className="text-xl font-bold">Category breakdown</h2>
-            <CategoryDonut
-              {...categories}
-              className="flex flex-wrap items-center justify-evenly gap-6 py-4 [&_svg]:size-36 md:[&_svg]:size-48"
-            />
-            <details className="text-sm">
-              <summary className="cursor-pointer font-semibold">Category amounts</summary>
-              <dl className="mt-3 grid gap-2 text-sm">
-                <div className="flex items-center justify-between rounded-xl bg-muted/50 px-3 py-2">
-                  <dt className="font-semibold">Dining</dt>
-                  <dd>
-                    <AmountText>{format(categories.dining)}</AmountText>
-                  </dd>
-                </div>
-                <div className="flex items-center justify-between rounded-xl bg-muted/50 px-3 py-2">
-                  <dt className="font-semibold">Transit</dt>
-                  <dd>
-                    <AmountText>{format(categories.transit)}</AmountText>
-                  </dd>
-                </div>
-                <div className="flex items-center justify-between rounded-xl bg-muted/50 px-3 py-2">
-                  <dt className="font-semibold">Stays/Other</dt>
-                  <dd>
-                    <AmountText>{format(categories.staysOther)}</AmountText>
-                  </dd>
-                </div>
-              </dl>
-            </details>
+        <section className="space-y-4 rounded-3xl border border-border/40 bg-surface-container-low p-6 shadow-card-rest lg:col-start-2 lg:row-span-2 lg:row-start-1">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="font-display text-xl font-bold">
+              <span className="lg:hidden">By category</span>
+              <span className="hidden lg:inline">Spend by category</span>
+            </h2>
+            <span className="text-xs font-semibold text-muted-foreground">
+              {analyticsRangeLabel(range)}
+            </span>
           </div>
+          <CategoryDonut
+            {...categories}
+            className="flex flex-col items-stretch gap-6 py-2 md:flex-row md:items-center md:justify-around [&_svg]:mx-auto [&_svg]:size-36 lg:[&_svg]:size-44"
+          />
+          <details className="text-sm">
+            <summary className="cursor-pointer text-xs font-semibold text-muted-foreground">
+              Category amounts
+            </summary>
+            <dl className="mt-3 grid gap-2 text-sm">
+              <div className="flex items-center justify-between rounded-xl bg-card px-3 py-2">
+                <dt className="font-semibold">Dining</dt>
+                <dd>
+                  <AmountText>{format(categories.dining)}</AmountText>
+                </dd>
+              </div>
+              <div className="flex items-center justify-between rounded-xl bg-card px-3 py-2">
+                <dt className="font-semibold">Transit</dt>
+                <dd>
+                  <AmountText>{format(categories.transit)}</AmountText>
+                </dd>
+              </div>
+              <div className="flex items-center justify-between rounded-xl bg-card px-3 py-2">
+                <dt className="font-semibold">Stays/Other</dt>
+                <dd>
+                  <AmountText>{format(categories.staysOther)}</AmountText>
+                </dd>
+              </div>
+            </dl>
+          </details>
         </section>
-        <section className="rounded-3xl bg-surface-container p-5">
-          <div className="flex items-center gap-2">
-            <Users className="size-5 text-primary" aria-hidden="true" />
-            <h2 className="text-xl font-bold">Top split partner</h2>
-          </div>
-          <p className="mt-4 text-lg font-semibold">
-            {summary.topPartner
-              ? `${summary.topPartner.name} · ${summary.topPartner.billCount} ${summary.topPartner.billCount === 1 ? "bill" : "bills"}`
-              : "No partner data yet"}
-          </p>
+        <section className="flex items-center gap-3 rounded-3xl border border-border/40 bg-surface-container-low p-4 shadow-card-rest lg:col-start-1 lg:row-start-2">
+          <PartnerBody partner={partner} />
         </section>
       </div>
     </main>
+  );
+}
+
+function PartnerBody({ partner }: { partner: SpendAnalyticsSummary["topPartner"] }) {
+  if (!partner)
+    return (
+      <>
+        <Users className="size-5 text-primary" aria-hidden="true" />
+        <p className="font-display font-semibold">No partner data yet</p>
+      </>
+    );
+  return (
+    <>
+      <InitialsAvatar name={partner.name} className="size-12 text-sm" />
+      <div className="min-w-0">
+        <h2 className="text-xs font-medium text-muted-foreground">Top split partner</h2>
+        <p className="font-display text-lg font-semibold">
+          {`${partner.name} · ${partner.billCount} ${partner.billCount === 1 ? "bill" : "bills"}`}
+        </p>
+      </div>
+    </>
   );
 }

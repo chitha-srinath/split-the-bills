@@ -153,8 +153,16 @@ export function SplitPage({
             <ArrowLeft size={20} />
           </button>
           <div>
-            <h1>Add bill &amp; split</h1>
-            <p>Choose who paid and how to split the bill.</p>
+            <h1>
+              <span className="md:hidden">New expense</span>
+              <span className="max-md:hidden">Add bill &amp; split</span>
+            </h1>
+            <p>
+              <span className="md:hidden">Split a bill</span>
+              <span className="max-md:hidden">
+                Select who paid and split equally or unequally with % and $ beside each member
+              </span>
+            </p>
           </div>
         </header>
         <section className="split-card amount-card">
@@ -382,7 +390,14 @@ export function SplitPage({
         )}
         <footer className="split-dock">
           <div>
-            <p>Live split · {participants.length} people</p>
+            <p>
+              {mode === "equal"
+                ? "Equal split"
+                : mode === "exact"
+                  ? "Exact split"
+                  : "Percent split"}{" "}
+              · {participants.length} members
+            </p>
             <strong>
               {mode === "equal"
                 ? `${format(total / participants.length, currency)} each`
@@ -390,7 +405,7 @@ export function SplitPage({
             </strong>
           </div>
           <button disabled={createBill.isPending || pending || Boolean(formError)} type="submit">
-            {createBill.isPending || pending ? "Saving…" : "Save split"}
+            {createBill.isPending || pending ? "Saving…" : "Save bill"}
           </button>
         </footer>
       </form>

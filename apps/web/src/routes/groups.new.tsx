@@ -12,6 +12,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useState, type FormEvent } from "react";
+import { InitialsAvatar } from "../components/initials-avatar";
 import { authClient } from "../lib/auth-client";
 import { groupsQueryOptions, useCreateGroup } from "../lib/api-client";
 import { useSelfAliases } from "../hooks/use-self-aliases";
@@ -65,27 +66,37 @@ function CreateGroupPage() {
       },
     );
   }
+  const disabled = create.isPending || !name.trim() || Boolean(draft.trim());
+  const submitLabel = create.isPending ? "Creating…" : "Create group";
+  const memberCount = `${selected.length} ${selected.length === 1 ? "member" : "members"}`;
   return (
-    <main className="mx-auto max-w-5xl space-y-6 pb-24">
+    <form onSubmit={submit} className="mx-auto max-w-5xl space-y-6 pb-24">
       <header className="flex items-center gap-4">
         <Link
           to="/"
           aria-label="Back to groups"
-          className="grid size-11 place-items-center rounded-full bg-card"
+          className="grid size-11 shrink-0 place-items-center rounded-full bg-surface-container"
         >
-          <ArrowLeft />
+          <ArrowLeft size={20} />
         </Link>
-        <div>
-          <h1 className="text-3xl font-black">Create group</h1>
-          <p className="text-muted-foreground">Name your group and add members.</p>
+        <div className="min-w-0 flex-1">
+          <h1 className="font-display text-xl font-bold tracking-tight md:text-4xl">
+            Create group<span className="max-lg:hidden"> &amp; add users</span>
+          </h1>
+          <p className="text-xs font-medium text-muted-foreground md:text-sm md:font-normal">
+            Name your group and add members.
+          </p>
         </div>
+        <button
+          disabled={disabled}
+          className="min-h-11 shrink-0 rounded-full bg-primary px-6 text-sm font-semibold text-primary-foreground shadow-card-rest disabled:opacity-50 max-md:hidden"
+        >
+          {submitLabel}
+        </button>
       </header>
-      <form
-        onSubmit={submit}
-        className="grid items-start gap-5 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]"
-      >
-        <section className="space-y-5 rounded-3xl bg-card p-5 md:p-6">
-          <label className="grid gap-2 font-bold">
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+        <section className="space-y-4 rounded-3xl border border-border/45 bg-card p-6 shadow-card-elevated">
+          <label className="grid gap-1 text-xs font-medium text-muted-foreground">
             Group name
             <input
               required
@@ -93,12 +104,12 @@ function CreateGroupPage() {
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="e.g. Flat 4B Roomies"
-              className="min-h-12 w-full rounded-2xl bg-muted px-4 font-normal"
+              className="min-h-12 w-full rounded-2xl border border-border/45 bg-surface-container-low px-4 font-display text-base font-semibold text-foreground"
             />
           </label>
           <fieldset>
-            <legend className="mb-3 font-bold">Group type</legend>
-            <div className="grid grid-cols-2 gap-2">
+            <legend className="mb-1 text-xs font-medium text-muted-foreground">Group type</legend>
+            <div className="flex flex-wrap gap-1">
               {(Object.keys(categories) as GroupCategory[]).map((value) => {
                 const Icon = categories[value];
                 return (
@@ -107,9 +118,9 @@ function CreateGroupPage() {
                     type="button"
                     aria-pressed={category === value}
                     onClick={() => setCategory(value)}
-                    className={`flex min-h-12 items-center justify-center gap-2 rounded-2xl text-sm font-bold ${category === value ? "bg-primary text-primary-foreground" : "bg-muted"}`}
+                    className={`inline-flex min-h-9 items-center gap-1 rounded-full px-3 text-xs font-semibold ${category === value ? "bg-primary text-primary-foreground shadow-card-rest" : "bg-surface-container"}`}
                   >
-                    <Icon size={17} />
+                    <Icon size={15} aria-hidden="true" />
                     {value}
                   </button>
                 );
@@ -117,14 +128,12 @@ function CreateGroupPage() {
             </div>
           </fieldset>
         </section>
-        <section className="space-y-4 rounded-3xl bg-card p-5 md:p-6">
+        <section className="space-y-3">
           <div className="flex items-center justify-between gap-3">
-            <h2 className="text-xl font-bold">Add users</h2>
-            <span className="rounded-full bg-accent px-3 py-1 text-sm">
-              {selected.length} selected
-            </span>
+            <h2 className="font-display text-xl font-bold">Add users</h2>
+            <span className="text-xs font-semibold text-success">{selected.length} selected</span>
           </div>
-          <div className="flex gap-2">
+          <div className="flex gap-1">
             <input
               aria-label="Member name"
               maxLength={100}
@@ -136,62 +145,68 @@ function CreateGroupPage() {
                   addMember();
                 }
               }}
-              placeholder="Member name"
-              className="min-h-11 min-w-0 flex-1 rounded-2xl bg-muted px-4"
+              placeholder="Add user name"
+              className="min-h-11 min-w-0 flex-1 rounded-2xl border border-border/45 bg-card px-4 text-sm shadow-card-rest"
             />
             <button
               type="button"
               onClick={addMember}
-              className="flex items-center gap-1 rounded-full bg-secondary px-4 font-bold"
+              className="flex items-center gap-1 rounded-full border border-border/45 bg-surface-container-high px-4 text-xs font-semibold shadow-card-rest"
             >
-              <Plus size={16} /> Add
+              <Plus size={14} /> Add
             </button>
           </div>
           {entryError && <p role="alert">{entryError}</p>}
-          <div className="grid gap-2 lg:grid-cols-2">
-            {candidates.map((member) => (
-              <button
-                key={member}
-                type="button"
-                aria-pressed={selected.includes(member)}
-                disabled={member === creatorName}
-                onClick={() =>
-                  setMembers(
-                    selected.includes(member)
-                      ? members.filter((other) => other !== member)
-                      : [...members, member],
-                  )
-                }
-                className="flex min-w-0 items-center gap-3 rounded-2xl bg-muted p-3 text-left"
-              >
-                <span className="grid size-10 shrink-0 place-items-center rounded-full bg-primary-container font-bold">
-                  {member.slice(0, 2).toUpperCase()}
-                </span>
-                <b className="flex-1 truncate">
-                  {member === creatorName ? `You (${member})` : member}
-                </b>
-                {selected.includes(member) && <Check size={18} className="text-primary" />}
-              </button>
-            ))}
+          <div className="grid gap-2 md:grid-cols-2">
+            {candidates.map((member) => {
+              const isSelected = selected.includes(member);
+              return (
+                <button
+                  key={member}
+                  type="button"
+                  aria-pressed={isSelected}
+                  disabled={member === creatorName}
+                  onClick={() =>
+                    setMembers(
+                      isSelected
+                        ? members.filter((other) => other !== member)
+                        : [...members, member],
+                    )
+                  }
+                  className="flex min-w-0 items-center gap-3 rounded-3xl border border-border/40 bg-surface-container-low p-3 text-left shadow-card-rest"
+                >
+                  <InitialsAvatar name={member} className="size-10 text-xs" />
+                  <span className="flex-1 truncate font-display font-semibold">
+                    {member === creatorName ? `You (${member})` : member}
+                  </span>
+                  <span
+                    className={`grid size-7 shrink-0 place-items-center rounded-full ${isSelected ? "bg-primary text-primary-foreground shadow-card-rest" : "border border-border bg-card"}`}
+                  >
+                    {isSelected && <Check size={16} aria-hidden="true" />}
+                  </span>
+                </button>
+              );
+            })}
           </div>
         </section>
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl bg-card p-5 md:col-span-2">
-          <span className="font-bold">
-            Ready to split · {selected.length} {selected.length === 1 ? "member" : "members"}
-          </span>
-          <button
-            disabled={create.isPending || !name.trim() || Boolean(draft.trim())}
-            className="min-h-12 rounded-full bg-primary px-6 font-bold text-primary-foreground disabled:opacity-50"
-          >
-            {create.isPending ? "Creating…" : "Create group"}
-          </button>
-          {create.error && (
-            <p role="alert" className="w-full text-destructive">
-              {create.error.message}
-            </p>
-          )}
-        </div>
-      </form>
-    </main>
+      </div>
+      <div className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] -mx-4 flex flex-wrap items-center justify-between gap-3 border-t border-border/35 bg-card/95 px-4 py-4 shadow-dock backdrop-blur-md md:hidden">
+        <span>
+          <span className="block text-xs font-medium text-muted-foreground">Ready to split</span>
+          <span className="font-display font-semibold">{memberCount}</span>
+        </span>
+        <button
+          disabled={disabled}
+          className="min-h-12 rounded-full bg-primary px-6 font-semibold text-primary-foreground disabled:opacity-50"
+        >
+          {submitLabel}
+        </button>
+      </div>
+      {create.error && (
+        <p role="alert" className="w-full text-destructive">
+          {create.error.message}
+        </p>
+      )}
+    </form>
   );
 }
