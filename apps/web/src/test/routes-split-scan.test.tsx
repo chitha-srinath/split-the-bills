@@ -1,6 +1,4 @@
 // @vitest-environment jsdom
-import fs from "node:fs";
-import path from "node:path";
 import type { ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
@@ -16,7 +14,6 @@ import {
   resolveSelfAliases,
   type CreateBillInput,
 } from "@bill-splitter/core";
-import { parseReceiptPreset } from "../lib/receipt-parser";
 
 const {
   mockMutateAsync,
@@ -300,6 +297,9 @@ describe("ST-011 SplitPage and ScanPage RTL suite", () => {
         <ScanPage />
       </QueryClientProvider>,
     );
+    await user.type(screen.getByLabelText("Merchant"), "Hydrated receipt");
+    await user.type(screen.getByLabelText("Item 1 name"), "Gyoza");
+    await user.type(screen.getByLabelText("Item 1 amount"), "12");
     await user.click(screen.getByRole("button", { name: /confirm itemized split/i }));
     await waitFor(() => expect(mockMutateAsync).toHaveBeenCalledTimes(1));
     expect(mockMutateAsync.mock.calls[0]?.[0]).toMatchObject({
@@ -466,54 +466,59 @@ describe("ST-011 SplitPage and ScanPage RTL suite", () => {
     expect(screen.getByRole("button", { name: /save split/i })).toBeEnabled();
   });
 
-  it("5. renders Ichiran Shibuya preset with 4 items, ¥7,200, editable fields, display equivalents, and safe local SVG", async () => {
-    const user = userEvent.setup();
-    localStorage.setItem("splitly_currency", "USD");
+  async function fillItems(
+    user: ReturnType<typeof userEvent.setup>,
+    items: ReadonlyArray<readonly [string, string]>,
+  ) {
+    for (const [index, [name, amount]] of items.entries()) {
+      if (index > 0) await user.click(screen.getByRole("button", { name: "Add item" }));
+      // Paste instead of typing per character: four items typed key by key nears the 5s limit.
+      await user.click(screen.getByLabelText(`Item ${index + 1} name`));
+      await user.paste(name);
+      await user.click(screen.getByLabelText(`Item ${index + 1} amount`));
+      await user.paste(amount);
+    }
+  }
+
+  const ICHIRAN = [
+    ["Tonkotsu Ramen", "1200"],
+    ["Tonkotsu Ramen", "1200"],
+    ["Gyoza", "2000"],
+    ["Edamame", "2000"],
+  ] as const;
+
+  it("5. starts empty: one blank item, the user's currency, a hint, and no samples", () => {
+    localStorage.setItem("splitly_currency", "JPY");
     renderWithQuery(<ScanPage />);
 
-    const presetSelect = screen.getByLabelText(/sample receipt/i) as HTMLSelectElement;
-    expect(presetSelect.value).toBe("ichiran-shibuya");
-
-    const merchantInput = screen.getByLabelText(/merchant/i) as HTMLInputElement;
-    expect(merchantInput.value).toBe("Ichiran Shibuya");
-
-    const preset = parseReceiptPreset("ichiran-shibuya");
-    for (const item of preset.items) {
-      expect(screen.getAllByDisplayValue(item.name).length).toBeGreaterThan(0);
-    }
-    expect(screen.getAllByText(formatCurrency(7200, "JPY")).length).toBeGreaterThan(0);
-    // 7200 JPY -> 48.00 USD via deterministic FX rates
-    expect(screen.getAllByText(formatCurrency(48, "USD")).length).toBeGreaterThan(0);
-
-    const img = screen.getByRole("img", { name: /receipt preview/i }) as HTMLImageElement;
-    expect(img).toBeInTheDocument();
-
-    const svgSource = fs.readFileSync(
-      path.resolve(import.meta.dirname, "../assets/receipt-preview.svg"),
-      "utf8",
-    );
-    expect(svgSource).toContain("<svg");
-    expect(svgSource).not.toMatch(/<script|base64|https?:\/\/|<(?:image|use)[^>]+href=/i);
-
-    // Edit tax and tip -> total updates cleanly
-    const taxInput = screen.getByLabelText(/^tax$/i);
-    const tipInput = screen.getByLabelText(/^tip$/i);
-    await user.clear(taxInput);
-    await user.type(taxInput, "800");
-    await user.clear(tipInput);
-    await user.type(tipInput, "300");
-
-    // 6400 subtotal + 800 + 300 = 7500 JPY (50.00 USD)
-    expect(screen.getAllByText(formatCurrency(7500, "JPY")).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(formatCurrency(50, "USD")).length).toBeGreaterThan(0);
+    expect(screen.getByRole("heading", { name: "Itemized split" })).toBeInTheDocument();
+    expect(screen.getByText("Add the first item from your receipt.")).toBeInTheDocument();
+    expect((screen.getByLabelText("Currency") as HTMLSelectElement).value).toBe("JPY");
+    expect((screen.getByLabelText("Merchant") as HTMLInputElement).value).toBe("");
+    expect((screen.getByLabelText("Item 1 name") as HTMLInputElement).value).toBe("");
+    expect((screen.getByLabelText("Item 1 amount") as HTMLInputElement).value).toBe("");
+    expect(screen.queryByLabelText("Item 2 name")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^remove item/i })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/sample receipt/i)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/upload receipt/i)).not.toBeInTheDocument();
   });
 
-  it("6. offers only sample receipts, with no upload that would invent amounts", () => {
+  it("6. adds items with focus on the new name, removes them, and keeps at least one row", async () => {
+    const user = userEvent.setup();
     renderWithQuery(<ScanPage />);
 
-    expect(screen.queryByLabelText(/upload receipt/i)).not.toBeInTheDocument();
-    expect(screen.getByLabelText(/sample receipt/i)).toBeInTheDocument();
-    expect(screen.getByRole("img", { name: /illustrated receipt preview/i })).toBeInTheDocument();
+    await user.type(screen.getByLabelText("Item 1 name"), "Gyoza");
+    expect(screen.queryByText("Add the first item from your receipt.")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Add item" }));
+    expect(screen.getByLabelText("Item 2 name")).toHaveFocus();
+
+    expect(screen.getByRole("button", { name: "Remove Gyoza" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Remove item 2" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Remove Gyoza" }));
+
+    expect(screen.queryByDisplayValue("Gyoza")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Item 1 name")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^remove item/i })).not.toBeInTheDocument();
   });
 
   it("6b. offers Share bill right after a receipt is saved", async () => {
@@ -524,6 +529,8 @@ describe("ST-011 SplitPage and ScanPage RTL suite", () => {
       shareToken: null,
     });
     renderWithQuery(<ScanPage />);
+    await user.type(screen.getByLabelText("Merchant"), "Ichiran Shibuya");
+    await fillItems(user, [["Gyoza", "2000"]]);
 
     expect(screen.queryByRole("button", { name: "Share bill" })).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: /confirm itemized split/i }));
@@ -534,7 +541,14 @@ describe("ST-011 SplitPage and ScanPage RTL suite", () => {
 
   it("7. manages participants, active pill, item assignment toggles, and proportional tax/tip calculation", async () => {
     const user = userEvent.setup();
+    localStorage.setItem("splitly_currency", "JPY");
     renderWithQuery(<ScanPage />);
+    await fillItems(user, ICHIRAN);
+    await user.clear(screen.getByLabelText(/^tax$/i));
+    await user.type(screen.getByLabelText(/^tax$/i), "640");
+    await user.clear(screen.getByLabelText(/^tip$/i));
+    await user.type(screen.getByLabelText(/^tip$/i), "160");
+    expect(screen.getAllByText(formatCurrency(7200, "JPY")).length).toBeGreaterThan(0);
 
     // Add Kenji with Enter key (should not submit)
     const addInput = screen.getByLabelText(/add participant/i);
@@ -551,37 +565,29 @@ describe("ST-011 SplitPage and ScanPage RTL suite", () => {
     await user.click(screen.getByRole("button", { name: "Remove Friend" }));
     expect(within(activeGroup).queryByRole("button", { name: "Friend" })).not.toBeInTheDocument();
 
-    // Assign item-1 & item-2 to Maya only, item-3 & item-4 to Kenji only
-    // Select Kenji as active pill and assign item-3 (Gyoza, 2000) & item-4 (Edamame, 2000) to Kenji
+    // Kenji takes Gyoza and Edamame; Maya keeps only the ramen
     await user.click(kenjiPill);
-    expect(kenjiPill).toHaveAttribute("aria-pressed", "true");
-
     const toggleButtons = screen.getAllByRole("button", { name: /toggle .* assignment/i });
     expect(toggleButtons).toHaveLength(4);
-    // Toggle Kenji ON for item-3 (index 2) and item-4 (index 3)
     await user.click(toggleButtons[2]!);
     await user.click(toggleButtons[3]!);
-
-    // Switch to Maya Chen and toggle Maya OFF for item-3 and item-4
     await user.click(mayaPill);
     await user.click(toggleButtons[2]!);
     await user.click(toggleButtons[3]!);
 
-    // Now Maya has item-1 (1200) + item-2 (1200) = 2400/6400 of subtotal -> 2700 of 7200 JPY (includes proportional tax/tip!)
+    // Maya: 2400/6400 of subtotal -> 2700 of 7200 JPY including proportional tax/tip
     const expected = computeItemizedSplits({
       totalAmount: 7200,
       currency: "JPY",
       items: [
-        { id: "item-1", name: "Tonkotsu Ramen", amount: 1200, participants: ["Maya Chen"] },
-        { id: "item-2", name: "Tonkotsu Ramen", amount: 1200, participants: ["Maya Chen"] },
-        { id: "item-3", name: "Gyoza", amount: 2000, participants: ["Kenji"] },
-        { id: "item-4", name: "Edamame", amount: 2000, participants: ["Kenji"] },
+        { id: "a", name: "Tonkotsu Ramen", amount: 1200, participants: ["Maya Chen"] },
+        { id: "b", name: "Tonkotsu Ramen", amount: 1200, participants: ["Maya Chen"] },
+        { id: "c", name: "Gyoza", amount: 2000, participants: ["Kenji"] },
+        { id: "d", name: "Edamame", amount: 2000, participants: ["Kenji"] },
       ],
     });
-    const mayaExpected = expected.splits.find((s) => s.participant === "Maya Chen")?.amount ?? 0;
-    const kenjiExpected = expected.splits.find((s) => s.participant === "Kenji")?.amount ?? 0;
-    expect(mayaExpected).toBe(2700);
-    expect(kenjiExpected).toBe(4500);
+    expect(expected.splits.find((s) => s.participant === "Maya Chen")?.amount).toBe(2700);
+    expect(expected.splits.find((s) => s.participant === "Kenji")?.amount).toBe(4500);
 
     const yourShareSection = screen.getByLabelText(/your share/i);
     expect(within(yourShareSection).getByText(formatCurrency(2700, "JPY"))).toBeInTheDocument();
@@ -590,100 +596,87 @@ describe("ST-011 SplitPage and ScanPage RTL suite", () => {
     expect(within(sharesList).getByText(formatCurrency(4500, "JPY"))).toBeInTheDocument();
   });
 
-  it("8. blocks unassigned items/missing participants and submits createBillSchema-valid itemized payloads for USD, JPY, and KRW", async () => {
+  it("8. explains each blocked save and submits schema-valid itemized payloads in USD and KRW", async () => {
     const user = userEvent.setup();
+    localStorage.setItem("splitly_currency", "USD");
     renderWithQuery(<ScanPage />);
-
     const saveBtn = screen.getByRole("button", { name: /confirm itemized split/i });
 
-    // Unassign item-1 for both Maya Chen and Friend -> blocks submit
+    // Blank item -> no alert until the user tries to save
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    await user.click(saveBtn);
+    expect(screen.getByRole("alert")).toHaveTextContent("Give every item a name and an amount.");
+
+    // A name without an amount is still blocked
+    await user.type(screen.getByLabelText("Item 1 name"), "Turkey sub");
+    await user.click(saveBtn);
+    expect(screen.getByRole("alert")).toHaveTextContent("Give every item a name and an amount.");
+    await user.type(screen.getByLabelText("Item 1 amount"), "8");
+
+    // Unassigned item
     const activeGroup = screen.getByRole("group", { name: /active participant/i });
-    const toggleButtons = screen.getAllByRole("button", { name: /toggle .* assignment/i });
-    await user.click(toggleButtons[0]!); // remove Maya Chen
+    const toggle = screen.getByRole("button", { name: /toggle turkey sub assignment/i });
+    await user.click(toggle); // remove Maya Chen
     await user.click(within(activeGroup).getByRole("button", { name: "Friend" }));
-    await user.click(toggleButtons[0]!); // remove Friend
+    await user.click(toggle); // remove Friend
+    await user.click(saveBtn);
+    expect(screen.getByRole("alert")).toHaveTextContent("Assign every item before saving.");
 
-    expect(screen.getByRole("alert")).toHaveTextContent(/assign every item/i);
-    expect(saveBtn).toBeDisabled();
-    fireEvent.submit(saveBtn.closest("form")!);
-    expect(mockMutateAsync).not.toHaveBeenCalled();
-
-    // Remove all participants -> missing participants blocks submit
+    // No participants
     await user.click(screen.getByRole("button", { name: "Remove Maya Chen" }));
     await user.click(screen.getByRole("button", { name: "Remove Friend" }));
-    expect(screen.getByRole("alert")).toHaveTextContent(/participant/i);
-    expect(saveBtn).toBeDisabled();
+    await user.click(saveBtn);
+    expect(screen.getByRole("alert")).toHaveTextContent("Add at least one participant.");
 
-    // Re-add Maya Chen and Observer; assign all items ONLY to Maya Chen (Observer has $0 share!)
+    // Missing merchant
     const addInput = screen.getByLabelText(/add participant/i);
     await user.type(addInput, "Maya Chen{enter}");
     await user.type(addInput, "Observer{enter}");
+    await user.click(within(activeGroup).getByRole("button", { name: "Maya Chen" }));
+    await user.click(screen.getByRole("button", { name: /toggle turkey sub assignment/i }));
+    await user.click(saveBtn);
+    expect(screen.getByRole("alert")).toHaveTextContent("Add the merchant name.");
+    expect(mockMutateAsync).not.toHaveBeenCalled();
 
-    // Assign all 4 items to Maya Chen
-    const updatedToggles = screen.getAllByRole("button", { name: /toggle .* assignment/i });
-    for (const btn of updatedToggles) {
-      await user.click(btn);
-    }
-
+    // Valid USD bill
+    await user.type(screen.getByLabelText("Merchant"), "Subway");
+    await user.click(screen.getByRole("button", { name: "Add item" }));
+    await user.type(screen.getByLabelText("Item 2 name"), "Soda");
+    await user.type(screen.getByLabelText("Item 2 amount"), "3");
+    // New items start assigned to everyone; give the soda to Maya only.
+    await user.click(within(activeGroup).getByRole("button", { name: "Observer" }));
+    await user.click(screen.getByRole("button", { name: /toggle soda assignment/i }));
     await user.selectOptions(screen.getByLabelText(/paid by/i), "Maya Chen");
     await user.selectOptions(screen.getByLabelText(/category/i), "meal");
-    await user.type(screen.getByLabelText(/group/i), "  Tokyo  ");
-
-    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-    expect(saveBtn).toBeEnabled();
+    await user.type(screen.getByLabelText(/group/i), "  Lunch  ");
     await user.click(saveBtn);
 
-    await waitFor(() => {
-      expect(mockMutateAsync).toHaveBeenCalledTimes(1);
-    });
-    const jpyPayload = mockMutateAsync.mock.calls[0]?.[0];
-    expect(jpyPayload).toMatchObject({
-      title: "Ichiran Shibuya",
-      totalAmount: 7200,
-      currency: "JPY",
+    await waitFor(() => expect(mockMutateAsync).toHaveBeenCalledTimes(1));
+    const usdPayload = mockMutateAsync.mock.calls[0]?.[0];
+    expect(usdPayload).toMatchObject({
+      title: "Subway",
+      totalAmount: 11,
+      currency: "USD",
       paidBy: "Maya Chen",
       participants: ["Maya Chen", "Observer"],
       splitMode: "exact",
       category: "meal",
-      group: "Tokyo",
+      group: "Lunch",
       splits: [
-        { participant: "Maya Chen", amount: 7200, settled: false },
+        { participant: "Maya Chen", amount: 11, settled: false },
         { participant: "Observer", amount: 0, settled: false },
       ],
     });
-    expect(jpyPayload?.items).toHaveLength(4);
-    expect(createBillSchema.safeParse(jpyPayload).success).toBe(true);
-
-    // USD preset submit
-    mockMutateAsync.mockClear();
-    await user.selectOptions(screen.getByLabelText(/sample receipt/i), "subway-usd");
-    await user.click(screen.getByRole("button", { name: /confirm itemized split/i }));
-    await waitFor(() => {
-      expect(mockMutateAsync).toHaveBeenCalledTimes(1);
-    });
-    const usdPayload = mockMutateAsync.mock.calls[0]?.[0];
-    expect(usdPayload).toMatchObject({
-      title: "Subway",
-      totalAmount: 30,
-      currency: "USD",
-      splitMode: "exact",
-    });
+    expect(usdPayload?.items).toHaveLength(2);
     expect(createBillSchema.safeParse(usdPayload).success).toBe(true);
 
-    // KRW preset submit
+    // Same items in KRW
     mockMutateAsync.mockClear();
-    await user.selectOptions(screen.getByLabelText(/sample receipt/i), "cafe-krw");
-    await user.click(screen.getByRole("button", { name: /confirm itemized split/i }));
-    await waitFor(() => {
-      expect(mockMutateAsync).toHaveBeenCalledTimes(1);
-    });
+    await user.selectOptions(screen.getByLabelText("Currency"), "KRW");
+    await user.click(saveBtn);
+    await waitFor(() => expect(mockMutateAsync).toHaveBeenCalledTimes(1));
     const krwPayload = mockMutateAsync.mock.calls[0]?.[0];
-    expect(krwPayload).toMatchObject({
-      title: "Seoul Cafe",
-      totalAmount: 50000,
-      currency: "KRW",
-      splitMode: "exact",
-    });
+    expect(krwPayload).toMatchObject({ title: "Subway", totalAmount: 11, currency: "KRW" });
     expect(createBillSchema.safeParse(krwPayload).success).toBe(true);
   });
 });

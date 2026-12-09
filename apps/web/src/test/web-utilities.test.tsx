@@ -5,7 +5,6 @@ import { AmountText } from "../components/amount-text";
 import { CategoryDonut } from "../components/category-donut";
 import { useSelfAliases } from "../hooks/use-self-aliases";
 import { generateQrMatrix, QrCodeSvg } from "../lib/qr";
-import { parseReceiptPreset } from "../lib/receipt-parser";
 
 const { useSessionMock } = vi.hoisted(() => ({ useSessionMock: vi.fn() }));
 
@@ -48,13 +47,6 @@ describe("web shared utilities", () => {
     expect(within(chart).getAllByText(/Dining: 40\.0%/).length).toBeGreaterThan(0);
     expect(within(chart).getAllByText(/Transit: 30\.0%/).length).toBeGreaterThan(0);
     expect(within(chart).getAllByText(/Stays\/Other: 30\.0%/).length).toBeGreaterThan(0);
-  });
-
-  it("parses deterministic receipt presets", () => {
-    const preset = parseReceiptPreset("ichiran-shibuya");
-    expect(preset).toMatchObject({ merchant: "Ichiran Shibuya", currency: "JPY", total: 7200 });
-    expect(preset.items).toHaveLength(4);
-    expect(parseReceiptPreset("ichiran-shibuya")).not.toBe(preset);
   });
 
   it("generates deterministic inline QR SVG without network access", () => {
