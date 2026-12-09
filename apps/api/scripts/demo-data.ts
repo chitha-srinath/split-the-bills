@@ -4,7 +4,7 @@ export const DEMO_ACCOUNT = {
   email: "demo@splitly.local",
   password: "SplitlyDemo123!",
   name: "Aarav Sharma",
-  handle: "@aarav_demo",
+  handle: "@aarav",
 } as const;
 
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
