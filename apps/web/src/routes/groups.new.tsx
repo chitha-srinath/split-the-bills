@@ -28,7 +28,7 @@ const categories = {
 
 function CreateGroupPage() {
   const { data: session } = authClient.useSession();
-  const { creatorName } = useSelfAliases();
+  const { creatorName, isSelf } = useSelfAliases();
   const groups = useQuery(groupsQueryOptions(session?.user.id));
   const create = useCreateGroup();
   const navigate = useNavigate();
@@ -41,7 +41,7 @@ function CreateGroupPage() {
   const selected = [...new Set([creatorName, ...members])];
   const candidates = [
     ...new Set([...selected, ...custom, ...(groups.data ?? []).flatMap((group) => group.members)]),
-  ];
+  ].filter((member) => member === creatorName || !isSelf(member)); // other self aliases (e.g. "Aarav" for @aarav) are already "You"
   function addMember() {
     const member = draft.trim();
     if (!member || selected.includes(member)) {

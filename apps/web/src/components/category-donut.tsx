@@ -53,7 +53,7 @@ export function CategoryDonut({ dining, transit, staysOther, className }: Catego
           cy="50"
           r={radius}
           fill="none"
-          stroke="hsl(var(--primary))"
+          stroke="var(--primary)"
           strokeWidth="20"
           strokeDasharray={`${diningLength} ${circumference - diningLength}`}
           strokeDashoffset={circumference / 4}
@@ -65,7 +65,7 @@ export function CategoryDonut({ dining, transit, staysOther, className }: Catego
           cy="50"
           r={radius}
           fill="none"
-          stroke="hsl(var(--accent))"
+          stroke="var(--accent)"
           strokeWidth="20"
           strokeDasharray={`${transitLength} ${circumference - transitLength}`}
           strokeDashoffset={circumference / 4 - diningLength}
@@ -77,7 +77,7 @@ export function CategoryDonut({ dining, transit, staysOther, className }: Catego
           cy="50"
           r={radius}
           fill="none"
-          stroke="hsl(var(--muted))"
+          stroke="var(--muted)"
           strokeWidth="20"
           strokeDasharray={`${staysLength} ${circumference - staysLength}`}
           strokeDashoffset={circumference / 4 - diningLength - transitLength}

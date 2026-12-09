@@ -48,6 +48,9 @@ describe("web shared utilities", () => {
     expect(within(chart).getAllByText(/Dining: 40\.0%/).length).toBeGreaterThan(0);
     expect(within(chart).getAllByText(/Transit: 30\.0%/).length).toBeGreaterThan(0);
     expect(within(chart).getAllByText(/Stays\/Other: 30\.0%/).length).toBeGreaterThan(0);
+    // Theme tokens are full oklch() colors; wrapping them in hsl() is invalid CSS and hides the ring.
+    const strokes = [...chart.querySelectorAll("circle")].map((c) => c.getAttribute("stroke"));
+    expect(strokes).toEqual(["var(--primary)", "var(--accent)", "var(--muted)"]);
   });
 
   it("generates a QR code a scanner decodes back to the share link", () => {
