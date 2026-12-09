@@ -1153,7 +1153,7 @@ describe("DELETE /api/bills/:id", () => {
   });
 });
 
-describe("GET /api/share/:token (public endpoint)", () => {
+describe("GET /api/shared/:token (public endpoint)", () => {
   let app: Awaited<ReturnType<typeof buildApp>>;
   let billRepo: InMemoryBillRepository;
 
@@ -1192,7 +1192,7 @@ describe("GET /api/share/:token (public endpoint)", () => {
 
     const response = await app.inject({
       method: "GET",
-      url: `/api/share/${shareToken}`,
+      url: `/api/shared/${shareToken}`,
     });
 
     expect(response.statusCode).toBe(200);
@@ -1237,7 +1237,7 @@ describe("GET /api/share/:token (public endpoint)", () => {
 
     const response = await app.inject({
       method: "GET",
-      url: `/api/share/${oldToken}`,
+      url: `/api/shared/${oldToken}`,
     });
 
     expect(response.statusCode).toBe(404);
@@ -1270,7 +1270,7 @@ describe("GET /api/share/:token (public endpoint)", () => {
 
     const response = await app.inject({
       method: "GET",
-      url: `/api/share/${oldToken}`,
+      url: `/api/shared/${oldToken}`,
     });
 
     expect(response.statusCode).toBe(404);
@@ -1280,7 +1280,7 @@ describe("GET /api/share/:token (public endpoint)", () => {
   it("returns 404 with Cache-Control:no-store for malformed token", async () => {
     const response = await app.inject({
       method: "GET",
-      url: "/api/share/invalid@token",
+      url: "/api/shared/invalid@token",
     });
 
     expect(response.statusCode).toBe(404);
@@ -1291,7 +1291,7 @@ describe("GET /api/share/:token (public endpoint)", () => {
   it("returns 404 with Cache-Control:no-store for unknown token", async () => {
     const response = await app.inject({
       method: "GET",
-      url: "/api/share/UnknownValidToken12345678",
+      url: "/api/shared/UnknownValidToken12345678",
     });
 
     expect(response.statusCode).toBe(404);

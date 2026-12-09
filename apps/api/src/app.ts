@@ -7,7 +7,6 @@ import { publicBillsRoute } from "./routes/public-bills.js";
 import { groupsRoute } from "./routes/groups.js";
 import { profileRoute } from "./routes/profile.js";
 import { healthRoute } from "./routes/health.js";
-import { shareRoute } from "./routes/share.js";
 import {
   InMemoryProfileRepository,
   type ProfileRepository,
@@ -71,7 +70,6 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
   // Register public routes under /api (no auth)
   app.register(healthRoute, { prefix: "/api" });
   app.register(publicBillsRoute, { prefix: "/api", billRepository });
-  app.register(shareRoute, { prefix: "/api", billRepo: billRepository });
 
   // Register authenticated routes under /api
   app.register(billsRoute, {
