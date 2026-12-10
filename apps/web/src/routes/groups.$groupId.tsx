@@ -135,7 +135,13 @@ function GroupLedgerPage() {
           ) : (
             <div className="space-y-2">
               {visible.map((bill) => (
-                <BillRow key={bill.id} bill={bill} aliases={selfAliases} formatAmount={format} />
+                <BillRow
+                  key={bill.id}
+                  bill={bill}
+                  aliases={selfAliases}
+                  isSelf={isSelf}
+                  formatAmount={format}
+                />
               ))}
             </div>
           )}
@@ -176,13 +182,22 @@ function billBalance(bill: Bill, aliases: readonly string[]) {
   );
 }
 
+/** "Split 4 ways", "By percent", "Exact amounts" — how the bill was divided. */
+export function splitLabel(bill: Pick<Bill, "splitMode" | "participants">): string {
+  if (bill.splitMode === "percentage") return "By percent";
+  if (bill.splitMode === "exact") return "Exact amounts";
+  return `Split ${bill.participants.length} ways`;
+}
+
 function BillRow({
   bill,
   aliases,
+  isSelf,
   formatAmount,
 }: {
   bill: Bill;
   aliases: readonly string[];
+  isSelf: (name: string) => boolean;
   formatAmount: (amount: number, currency: string) => string;
 }) {
   const balance = billBalance(bill, aliases);
@@ -196,9 +211,8 @@ function BillRow({
         <div className="min-w-0">
           <h3 className="font-display font-semibold">{bill.title}</h3>
           <p className="text-sm text-muted-foreground">
-            <span className="capitalize">{bill.category ?? "other"}</span> ·{" "}
-            {bill.paidBy ?? "Unknown"} paid {formatAmount(bill.totalAmount, bill.currency ?? "USD")}{" "}
-            · {balance < 0 ? "You owe" : balance > 0 ? "Owed to you" : "Settled"}
+            {bill.paidBy && isSelf(bill.paidBy) ? "You" : (bill.paidBy ?? "Someone")} paid{" "}
+            {formatAmount(bill.totalAmount, bill.currency ?? "USD")} · {splitLabel(bill)}
           </p>
         </div>
       </div>

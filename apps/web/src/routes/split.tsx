@@ -159,7 +159,10 @@ export function SplitPage({
             </h1>
             <p>
               <span className="md:hidden">Split a bill</span>
-              <span className="max-md:hidden">
+              <span className="max-md:hidden lg:hidden">
+                Choose who paid and split equally or unequally (% / $)
+              </span>
+              <span className="max-lg:hidden">
                 Select who paid and split equally or unequally with % and $ beside each member
               </span>
             </p>

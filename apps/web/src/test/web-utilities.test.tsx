@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { AmountText } from "../components/amount-text";
 import { CategoryDonut } from "../components/category-donut";
 import { initials } from "../components/initials-avatar";
-import { balanceSentence } from "../routes/groups.$groupId";
+import { balanceSentence, splitLabel } from "../routes/groups.$groupId";
 import { useSelfAliases } from "../hooks/use-self-aliases";
 import { generateQrMatrix, QrCodeSvg } from "../lib/qr";
 
@@ -91,6 +91,12 @@ describe("web shared utilities", () => {
     expect(balanceSentence(10, owedBy, isSelf)).toBe("Zoya & Kenji owe you");
     expect(balanceSentence(-5, [{ from: "Aarav", to: "Rohan" }], isSelf)).toBe("You owe Rohan");
     expect(balanceSentence(0, [], isSelf)).toBe("Everyone is settled");
+    expect(splitLabel({ splitMode: "equal", participants: ["A", "B", "C", "D"] })).toBe(
+      "Split 4 ways",
+    );
+    expect(splitLabel({ participants: ["A", "B"] })).toBe("Split 2 ways");
+    expect(splitLabel({ splitMode: "percentage", participants: [] })).toBe("By percent");
+    expect(splitLabel({ splitMode: "exact", participants: [] })).toBe("Exact amounts");
     expect(initials("  maya  lin ")).toBe("ML");
   });
 });

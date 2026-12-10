@@ -84,7 +84,10 @@ function CreateGroupPage() {
             Create group<span className="max-lg:hidden"> &amp; add users</span>
           </h1>
           <p className="text-xs font-medium text-muted-foreground md:text-sm md:font-normal">
-            Name your group and add members.
+            <span className="lg:hidden">Name your group and add all members</span>
+            <span className="max-lg:hidden">
+              Set the group name and pick everyone who splits bills here
+            </span>
           </p>
         </div>
         <button
@@ -108,7 +111,7 @@ function CreateGroupPage() {
             />
           </label>
           <fieldset>
-            <legend className="mb-1 text-xs font-medium text-muted-foreground">Group type</legend>
+            <legend className="mb-1 text-xs font-medium text-muted-foreground">Category</legend>
             <div className="flex flex-wrap gap-1">
               {(Object.keys(categories) as GroupCategory[]).map((value) => {
                 const Icon = categories[value];
@@ -153,7 +156,7 @@ function CreateGroupPage() {
               onClick={addMember}
               className="flex items-center gap-1 rounded-full border border-border/45 bg-surface-container-high px-4 text-xs font-semibold shadow-card-rest"
             >
-              <Plus size={14} /> Add
+              <Plus size={14} /> Add user
             </button>
           </div>
           {entryError && <p role="alert">{entryError}</p>}

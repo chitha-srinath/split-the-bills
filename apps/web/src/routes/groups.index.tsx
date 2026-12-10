@@ -138,7 +138,7 @@ function AllGroupsPage() {
           No groups match your search or filter.
         </p>
       ) : (
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
           {visible.map((group) => (
             <GroupCard key={group.id} group={group} format={format} />
           ))}

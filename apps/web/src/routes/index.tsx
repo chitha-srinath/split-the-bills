@@ -74,9 +74,9 @@ function DashboardPage() {
           </Link>
         </div>
       </header>
-      <div className="grid gap-6 lg:grid-cols-12 lg:items-start lg:gap-4">
-        <section className="flex flex-col gap-4 rounded-3xl bg-primary p-6 text-primary-foreground shadow-card-elevated md:flex-row md:items-center md:justify-between lg:col-span-5 lg:min-h-40 lg:flex-col lg:items-stretch lg:p-4">
-          <div className="flex min-w-0 flex-col justify-between gap-4 lg:min-h-32 lg:gap-3">
+      <div className="grid gap-6 lg:gap-4">
+        <section className="flex flex-col gap-4 rounded-3xl bg-primary p-6 text-primary-foreground shadow-card-elevated md:flex-row md:items-center md:justify-between lg:p-4">
+          <div className="flex min-w-0 flex-col justify-between gap-4 lg:gap-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <label className="flex items-center gap-1 rounded-full bg-black/20 px-3 text-xs font-semibold">
                 Global Wallet ·
@@ -108,6 +108,16 @@ function DashboardPage() {
               </p>
             </div>
           </div>
+          <dl className="hidden shrink-0 gap-2 lg:flex">
+            <div className="rounded-2xl bg-black/20 px-4 py-2">
+              <dt className="text-xs font-medium opacity-90">Owed to you</dt>
+              <dd className="font-semibold tabular-nums">+{format(summary.owedToYou)}</dd>
+            </div>
+            <div className="rounded-2xl bg-black/20 px-4 py-2">
+              <dt className="text-xs font-medium opacity-90">You owe</dt>
+              <dd className="font-semibold tabular-nums">-{format(summary.youOwe)}</dd>
+            </div>
+          </dl>
           <div className="grid grid-cols-2 gap-3 md:w-64 md:grid-cols-1 lg:hidden">
             <Link to="/groups/new" className={`${actionClass} bg-card text-foreground`}>
               <UserPlus size={18} />
@@ -119,7 +129,7 @@ function DashboardPage() {
             </Link>
           </div>
         </section>
-        <section className="min-w-0 lg:col-span-7">
+        <section className="min-w-0">
           <div className="mb-3 flex items-center justify-between gap-2">
             <h2 className="font-display text-xl font-bold">Recent groups</h2>
             <div className="flex items-center gap-2">
@@ -144,7 +154,7 @@ function DashboardPage() {
               No active groups yet.
             </p>
           ) : (
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
               {groups.data?.slice(0, 4).map((group) => (
                 <GroupCard key={group.id} group={group} format={format} />
               ))}

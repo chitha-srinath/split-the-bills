@@ -150,10 +150,13 @@ function AuthPage() {
               Split bills, not friendships.
             </h1>
             <p className="text-sm text-muted-foreground">
-              <span className="lg:hidden">Add groups, log bill items, and settle in one tap.</span>
+              <span className="md:hidden">Add groups, log bill items, and settle in one tap.</span>
+              <span className="max-md:hidden lg:hidden">
+                Scan receipts, track group trips, and settle in one tap.
+              </span>
               <span className="max-lg:hidden">
-                Scan receipts in any language, track multi-currency groups, and settle up in one tap
-                across mobile, tablet, and web.
+                Built for Gen Z squads—add groups, split bills equally or by % and amount, and
+                settle up in one tap across mobile, tablet, and web.
               </span>
             </p>
           </div>
