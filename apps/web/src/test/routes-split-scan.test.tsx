@@ -145,11 +145,12 @@ describe("ST-011 SplitPage and ScanPage RTL suite", () => {
     expect(optionValues).toEqual(Object.keys(SUPPORTED_CURRENCIES));
 
     expect(screen.getByRole("button", { name: "Equal" })).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getByRole("button", { name: "Exact" })).toHaveAttribute("aria-pressed", "false");
-    expect(screen.getByRole("button", { name: "Percent" })).toHaveAttribute(
+    expect(screen.getByRole("button", { name: "Unequal" })).toHaveAttribute(
       "aria-pressed",
       "false",
     );
+    // Amount / Percent only appear once Unequal is chosen
+    expect(screen.queryByRole("button", { name: "Percent" })).not.toBeInTheDocument();
 
     // JPY zero-decimal rounding
     await user.type(titleInput, "Ramen Night");
@@ -325,8 +326,8 @@ describe("ST-011 SplitPage and ScanPage RTL suite", () => {
     expect(saveBtn).toBeEnabled();
 
     // Exact mode: 14.99 + 14.99 != 30.00 must NOT silently drift to 15.00 + 15.00
-    await user.click(screen.getByRole("button", { name: "Exact" }));
-    expect(screen.getByRole("button", { name: "Exact" })).toHaveAttribute("aria-pressed", "true");
+    await user.click(screen.getByRole("button", { name: "Unequal" }));
+    expect(screen.getByRole("button", { name: "Amount" })).toHaveAttribute("aria-pressed", "true");
 
     const mayaExact = screen.getByLabelText("Maya Chen amount");
     const friendExact = screen.getByLabelText("Friend amount");
@@ -334,6 +335,7 @@ describe("ST-011 SplitPage and ScanPage RTL suite", () => {
     await user.type(friendExact, "14.99");
 
     expect(screen.getByRole("alert")).toHaveTextContent(/30\.00/);
+    expect(screen.getByText("$0.02 left")).toBeInTheDocument();
     expect(saveBtn).toBeDisabled();
 
     const liveSummary = screen.getByLabelText(/live split/i);
@@ -367,6 +369,7 @@ describe("ST-011 SplitPage and ScanPage RTL suite", () => {
     await user.type(mayaPct, "40");
     await user.type(friendPct, "40");
     expect(screen.getByRole("alert")).toHaveTextContent(/80/);
+    expect(screen.getByText("20% left")).toBeInTheDocument();
     expect(saveBtn).toBeDisabled();
 
     // Malformed non-numeric input

@@ -275,23 +275,47 @@ export function SplitPage({
             <span>{format(total, currency)}</span>
           </div>
           <div className="mode-tabs">
-            {(["equal", "exact", "percentage"] as const).map((v) => (
-              <button
-                type="button"
-                aria-pressed={mode === v}
-                className={mode === v ? "active" : ""}
-                key={v}
-                onClick={() => setMode(v)}
-              >
-                {v === "percentage" ? "Percent" : v[0].toUpperCase() + v.slice(1)}
-              </button>
-            ))}
+            {(["Equal", "Unequal"] as const).map((v) => {
+              const on = (v === "Equal") === (mode === "equal");
+              return (
+                <button
+                  type="button"
+                  aria-pressed={on}
+                  className={on ? "active" : ""}
+                  key={v}
+                  onClick={() => !on && setMode(v === "Equal" ? "equal" : "exact")}
+                >
+                  {v}
+                </button>
+              );
+            })}
           </div>
+          {mode !== "equal" && (
+            <div className="mode-tabs">
+              {(["exact", "percentage"] as const).map((v) => (
+                <button
+                  type="button"
+                  aria-pressed={mode === v}
+                  className={mode === v ? "active" : ""}
+                  key={v}
+                  onClick={() => setMode(v)}
+                >
+                  {v === "exact" ? "Amount" : "Percent"}
+                </button>
+              ))}
+            </div>
+          )}
         </section>
         <section className="participants-section">
           <div className="participants-heading">
             <h2>Members ({participants.length})</h2>
-            <span>% share · Amount</span>
+            <span>
+              {mode === "equal"
+                ? "% share · Amount"
+                : mode === "exact"
+                  ? `${format(total - exactSum, currency)} left`
+                  : `${Math.round((100 - percentSum) * 100) / 100}% left`}
+            </span>
           </div>
           <div className="add-participant">
             <input
@@ -397,8 +421,8 @@ export function SplitPage({
               {mode === "equal"
                 ? "Equal split"
                 : mode === "exact"
-                  ? "Exact split"
-                  : "Percent split"}{" "}
+                  ? "Unequal split by amount"
+                  : "Unequal split by %"}{" "}
               · {participants.length} {participants.length === 1 ? "member" : "members"}
             </p>
             <strong>
