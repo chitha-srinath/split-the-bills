@@ -1,111 +1,126 @@
 {
   "projectId": "902564303508199472",
-  "projectUpdateTime": "2026-12-09T21:23:46.050319Z",
+  "projectUpdateTime": "2026-12-10T19:44:08.908514Z",
   "screens": {
     "node_12683662845206042614": {
       "title": "7. Profile & Settings",
       "deviceType": "MOBILE",
       "fingerprint": "bd40fed0ffac298ba48f18522abb6fc652b286f18c0a3b85204337aeb7736257"
     },
-    "node_12188621178625595752": {
-      "title": "User Profile & Settings (Tablet)",
-      "deviceType": "TABLET",
-      "fingerprint": "d73e29739a03672b0619ca56acf6b5fffde4822e896ed188cbebac47c66ccb7b"
-    },
-    "node_18410835572753124876": {
-      "title": "5. Add Bill & Split (Tablet)",
-      "deviceType": "TABLET",
-      "fingerprint": "217bb1b4f9573ef81b1a507fbb9934be45d616c21bf440cf36fae0c0b85ab693"
-    },
     "node_3581768152905200019": {
       "title": "User Profile & Settings (Web)",
       "deviceType": "DESKTOP",
-      "fingerprint": "23c1d30ae7865ec720b8e8ebd6687eb97fd3dc8a675dfba32a98a748a572610f"
+      "fingerprint": "24c148c1db40ea971bd055c86b782f47428a8f91534d22bb58db4907bc2b3e7f"
     },
-    "node_12408778327263045963": {
-      "title": "Login & Sign Up (Web)",
-      "deviceType": "DESKTOP",
-      "fingerprint": "fb202b2742f144aac36c1023525c0cca5c47050a1a50261297c9b90dd1202be9"
-    },
-    "node_10528665043582677939": {
-      "title": "Login & Sign Up (Tablet)",
+    "node_12188621178625595752": {
+      "title": "User Profile & Settings (Tablet)",
       "deviceType": "TABLET",
-      "fingerprint": "952c88331a0e37437a799852e131482fe5248611c4866543bdec5b77bd7680f9"
+      "fingerprint": "7ee58eeb5d238cc3bfdc22c62336a5dbcbc9f1c60c715b6a281d4dc1a78f825d"
     },
     "node_1589343237458236580": {
       "title": "6. Spend Analytics",
       "deviceType": "MOBILE",
-      "fingerprint": "c54801424e46c753bb36b164aebdaaa05343dbe0cf80189f4f5f8cddba0c48c7"
+      "fingerprint": "d21140b47f07fff4cfac7ffdc59a9328975d6b405e4eb3083163a302bb582d08"
     },
     "node_17105459107352469188": {
       "title": "1. Login & Sign Up",
       "deviceType": "MOBILE",
-      "fingerprint": "5f698f07b130a0b1dad1c2f1f0da44db505fedf48c614928280fccf2cc66f6e1"
+      "fingerprint": "6d1183fb7e350fa6f9cf960fdc0cea7138f5ed675be70f09e24127c368c17b6d"
     },
     "node_7523954600587085918": {
       "title": "Spend Dashboard & Analytics (Web)",
       "deviceType": "DESKTOP",
-      "fingerprint": "1d7f3688fec209aa94e8e35cdcecfbdf6c86a573544d0be44a5969d4ecdf3f43"
+      "fingerprint": "d023abf9f0a65b8a06524df9aec67ba35fcbe998260b8fddf584cd2a252d052c"
+    },
+    "node_12408778327263045963": {
+      "title": "Login & Sign Up (Web)",
+      "deviceType": "DESKTOP",
+      "fingerprint": "d0a568ece9d979ee9fd342869d5b50307f7904687b32f3c2710a68df8e2d2056"
+    },
+    "node_18410835572753124876": {
+      "title": "5. Add Bill & Split (Tablet)",
+      "deviceType": "TABLET",
+      "fingerprint": "d00e4ff11e6e8c0fe77bb6adab8a4ceb898f7f8796aeb7cc279b540870bf49bb"
+    },
+    "node_10528665043582677939": {
+      "title": "Login & Sign Up (Tablet)",
+      "deviceType": "TABLET",
+      "fingerprint": "f87c942fdf48c3fd83faa2970c26fad69e36f3a14797b2fc185736d3047f2ae3"
     },
     "node_6684022755433666595": {
       "title": "Spend Dashboard & Analytics (Tablet)",
       "deviceType": "TABLET",
-      "fingerprint": "72640a624b873055f802fb27c61b92b73e6c692e0251f59730e9072c32cacdfd"
+      "fingerprint": "d6068a0824352651ef8e5e9a74fef1faba031c9b18ed7decb40716b208c37485"
     },
-    "node_13474497710052118875": {
-      "title": "4. Group Ledger & Bills (Web)",
+    "node_6450965865902819433": {
+      "title": "3. Create Group & Add Users (Web)",
       "deviceType": "DESKTOP",
-      "fingerprint": "16878e77eba0a1ec57f0eaaaa1562a354929d08b83b5986ae0e24867faba44e4"
+      "fingerprint": "cfd7561fc4cb6a71ec84b23125b1e09f70be478232b5ced6f340d04b68899e18"
     },
     "node_5769105607487344649": {
       "title": "4. Group Ledger & Bills",
       "deviceType": "MOBILE",
-      "fingerprint": "b07b9b603ca33faf90e524873facf835cc6452816b32b5ef6fe05c3ba99f04ec"
+      "fingerprint": "3bbcee26928fbcd81125105641f6f224a7a0d178bf844c2847b335c4b87462a3"
+    },
+    "node_6494773470106256731": {
+      "title": "4. Group Ledger & Bills (Tablet)",
+      "deviceType": "TABLET",
+      "fingerprint": "e4d0d6faa205049c46b8986d237fea34b769ba46ef09ea6536ae38fa51e40f73"
+    },
+    "node_10832341499663078849": {
+      "title": "3. Create Group & Add Users (Tablet)",
+      "deviceType": "TABLET",
+      "fingerprint": "b23dac299f5056aa2d236cc7101ce8c4590bc45a02d1786269c000ff97771617"
     },
     "node_206777739227330877": {
       "title": "3. Create Group & Add Users",
       "deviceType": "MOBILE",
       "fingerprint": "4ced73e7644566c53a138691c2b2f1aafa30cec119e5766556a33f7ae0a8afee"
     },
-    "node_10832341499663078849": {
-      "title": "3. Create Group & Add Users (Tablet)",
-      "deviceType": "TABLET",
-      "fingerprint": "c4efdf85e240fb518b3c572803ce0b95c5bf9d4fcf440c357fd16ced55e5468f"
+    "node_9846553152356078316": {
+      "title": "5. Add Bill & Split (Web)",
+      "deviceType": "DESKTOP",
+      "fingerprint": "760f91e11cafda7e139b74811a2bfe81b7c44eff7f7d22f9327fee6eccc01d9b"
+    },
+    "node_13474497710052118875": {
+      "title": "4. Group Ledger & Bills (Web)",
+      "deviceType": "DESKTOP",
+      "fingerprint": "0be9786d248a9603a9bb96fa3bcf8b7e2e558326ebeb0819d70b16e39962bb47"
     },
     "node_9763129152089610897": {
       "title": "5. Add Bill & Split (% / $)",
       "deviceType": "MOBILE",
-      "fingerprint": "1dbfb82984ac57766bd8765c674d43ae20ff23774272ed5f6d246e88a70206fb"
-    },
-    "node_9846553152356078316": {
-      "title": "5. Add Bill & Split (Web)",
-      "deviceType": "DESKTOP",
-      "fingerprint": "6095c4e89f4515cb3af85f0dccf1f24aed62c9338d571bc08d65d6d8051e0104"
-    },
-    "node_6494773470106256731": {
-      "title": "4. Group Ledger & Bills (Tablet)",
-      "deviceType": "TABLET",
-      "fingerprint": "db62fac103ca261d9c48e0e45983647c4f123e2f6760b66f31f1237355d5acf5"
-    },
-    "node_6450965865902819433": {
-      "title": "3. Create Group & Add Users (Web)",
-      "deviceType": "DESKTOP",
-      "fingerprint": "f7fcac9ec27ed4f5db8e178fd83dfcd7cf893a6288793d759d10ca6f87c65b41"
+      "fingerprint": "c534ae4e4df697d2414f25d93dfbf256637e9dc208fe90b80090283e811d3e8a"
     },
     "node_2932856375777796670": {
       "title": "Bills & Active Groups (Web)",
       "deviceType": "DESKTOP",
-      "fingerprint": "d883439603d94e18a186b6d8e156f22679f9b9240a98c7e5b77614903224a33c"
+      "fingerprint": "18bdc146d1f249e5f66a33718a00a44ce736908decc4a2a4f12965dc391a1619"
+    },
+    "node_12161212738897319487": {
+      "title": "All Groups (Tablet)",
+      "deviceType": "TABLET",
+      "fingerprint": "0b4adc1ae06f900a20d6804f6946bef58e44dea4cd27019d6343888b3be21e76"
     },
     "node_14090656334695801647": {
       "title": "2. Groups Hub",
       "deviceType": "MOBILE",
-      "fingerprint": "f72f6c221d8a6f8de3b4ce6d4a3df60b035aa1584da10ed41275250ac670632e"
+      "fingerprint": "4b0247905a9aec573f3ad388ad91caed690498084ce0bb790e87f3a60f0bb3ad"
     },
     "node_5468552207579492397": {
       "title": "Bills & Active Groups (Tablet)",
       "deviceType": "TABLET",
-      "fingerprint": "54c7b82df0550b284914ee698018a18c21223339ea588ff4856c5aafddddf810"
+      "fingerprint": "4b0f973b548cfd1ab38ebc78fc2a6255def13955271bbf9ed690f091e024fcf5"
+    },
+    "node_6072361413579230595": {
+      "title": "All Groups",
+      "deviceType": "MOBILE",
+      "fingerprint": "e8beb99229d3ad0860f63462cf5d30c14b1e87cdc031d162763a5107f6f06d53"
+    },
+    "node_12553733587043782165": {
+      "title": "All Groups (Web)",
+      "deviceType": "DESKTOP",
+      "fingerprint": "b49ebdac06a0ba6fba34142853a01b8b84cf3088b2acbf12279ff80dcabd9265"
     }
   }
 }
