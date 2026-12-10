@@ -1,0 +1,147 @@
+import { useQuery } from "@tanstack/react-query";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { ArrowLeft, Search, UserPlus } from "lucide-react";
+import { useState } from "react";
+import { GroupCard } from "../components/group-card";
+import { useCurrency } from "../hooks/use-currency";
+import { groupsQueryOptions } from "../lib/api-client";
+import { authClient } from "../lib/auth-client";
+
+export const Route = createFileRoute("/groups/")({ component: AllGroupsPage });
+
+const filters = ["All", "Owed to you", "You owe", "Settled"] as const;
+const sorts = {
+  // The API lists groups in activity order, so "recent" keeps it as-is.
+  recent: "Recent activity",
+  balance: "Highest balance",
+  name: "Alphabetical (A–Z)",
+  items: "Most bill items",
+} as const;
+
+function AllGroupsPage() {
+  const { data: session } = authClient.useSession();
+  const { currency, format } = useCurrency();
+  const groups = useQuery({ ...groupsQueryOptions(session?.user?.id, currency) });
+  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState<(typeof filters)[number]>("All");
+  const [sort, setSort] = useState<keyof typeof sorts>("recent");
+  if (groups.isPending) return <p role="status">Loading your groups…</p>;
+  if (groups.isError)
+    return (
+      <div role="alert" className="rounded-2xl bg-destructive/10 p-6 text-destructive">
+        Could not load your groups.
+      </div>
+    );
+  const all = groups.data ?? [];
+  const needle = query.trim().toLowerCase();
+  const visible = all
+    .filter((group) => !needle || group.name.toLowerCase().includes(needle))
+    .filter(({ netBalanceDisplay: net }) =>
+      filter === "All"
+        ? true
+        : filter === "Owed to you"
+          ? net > 0
+          : filter === "You owe"
+            ? net < 0
+            : net === 0,
+    );
+  if (sort === "balance") visible.sort((a, b) => b.netBalanceDisplay - a.netBalanceDisplay);
+  if (sort === "name") visible.sort((a, b) => a.name.localeCompare(b.name));
+  if (sort === "items") visible.sort((a, b) => b.billCount - a.billCount);
+  const field = "border border-border/40 bg-card shadow-card-rest";
+  return (
+    <main className="mx-auto max-w-5xl space-y-6 pb-24 lg:space-y-4">
+      <header className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex min-w-0 items-center gap-3">
+          <Link
+            to="/"
+            aria-label="Back to groups & bills"
+            className="grid size-11 shrink-0 place-items-center rounded-full bg-surface-container lg:size-9"
+          >
+            <ArrowLeft size={18} />
+          </Link>
+          <div className="min-w-0">
+            <h1 className="font-display text-2xl font-bold tracking-tight md:text-4xl lg:text-2xl">
+              All groups
+            </h1>
+            <p className="text-sm text-muted-foreground">
+              {all.length} active {all.length === 1 ? "group" : "groups"} · Filter, sort, or create
+              a new group
+            </p>
+          </div>
+        </div>
+        <Link
+          to="/groups/new"
+          className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full bg-primary px-6 text-sm font-semibold text-primary-foreground shadow-card-rest lg:min-h-10 lg:px-4"
+        >
+          <UserPlus size={18} />
+          Create group
+        </Link>
+      </header>
+      <section
+        aria-label="Search, filter and sort groups"
+        className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-border/40 bg-surface-container-low p-4 shadow-card-rest"
+      >
+        <div className="flex min-w-56 flex-1 flex-wrap items-center gap-2">
+          <label className="relative max-w-sm min-w-48 flex-1">
+            <span className="sr-only">Search groups</span>
+            <Search
+              size={18}
+              aria-hidden="true"
+              className="absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground"
+            />
+            <input
+              type="search"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="Search groups…"
+              className={`min-h-11 w-full rounded-full pr-4 pl-9 text-sm lg:min-h-10 ${field}`}
+            />
+          </label>
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Filter groups by balance">
+            {filters.map((value) => (
+              <button
+                key={value}
+                type="button"
+                onClick={() => setFilter(value)}
+                aria-pressed={filter === value}
+                className={`min-h-11 rounded-full px-4 text-xs font-semibold lg:min-h-9 ${filter === value ? "bg-primary text-primary-foreground shadow-card-rest" : field}`}
+              >
+                {value === "All" ? `All (${all.length})` : value}
+              </button>
+            ))}
+          </div>
+        </div>
+        <label className="flex shrink-0 items-center gap-2 text-xs font-medium text-muted-foreground">
+          Sort
+          <select
+            value={sort}
+            onChange={(event) => setSort(event.target.value as keyof typeof sorts)}
+            className={`min-h-11 rounded-full px-4 text-xs font-semibold text-foreground lg:min-h-9 ${field}`}
+          >
+            {Object.entries(sorts).map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </label>
+      </section>
+      {all.length === 0 ? (
+        <p className="rounded-3xl border border-border/40 bg-surface-container-low p-6">
+          No groups yet. Create one to start splitting bills.
+        </p>
+      ) : visible.length === 0 ? (
+        <p className="rounded-3xl border border-border/40 bg-surface-container-low p-6">
+          No groups match your search or filter.
+        </p>
+      ) : (
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
+          {visible.map((group) => (
+            <GroupCard key={group.id} group={group} format={format} />
+          ))}
+        </div>
+      )}
+    </main>
+  );
+}

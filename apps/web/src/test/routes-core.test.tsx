@@ -25,6 +25,17 @@ describe("ST-010 Stitch core routes", () => {
     expect(dashboard).toContain("computeNetBalanceSummary");
     expect(dashboard).toContain('to="/scan"');
     expect(dashboard).toContain('to="/split"');
+    expect(dashboard).toContain('to="/groups"');
+    expect(dashboard).toContain("Recent groups");
+  });
+
+  it("lists every group with search, balance filters and sort", () => {
+    const groups = read("routes/groups.index.tsx");
+    expect(groups).toContain('createFileRoute("/groups/")');
+    expect(groups).toContain("groupsQueryOptions(session?.user?.id, currency)");
+    expect(groups).toContain('to="/groups/new"');
+    for (const label of ["Owed to you", "You owe", "Settled", "Highest balance", "Most bill items"])
+      expect(groups).toContain(label);
   });
 
   it("consumes the canonical GroupDetail contract", () => {

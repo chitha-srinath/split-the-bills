@@ -1,8 +1,9 @@
-import { computeNetBalanceSummary, selfOpenShares, toGroupId } from "@bill-splitter/core";
+import { computeNetBalanceSummary, selfOpenShares } from "@bill-splitter/core";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { House, ScanLine, ShoppingBag, UserPlus, Users, Utensils, Zap } from "lucide-react";
+import { ArrowRight, ScanLine, UserPlus, Zap } from "lucide-react";
 import { AmountText } from "../components/amount-text";
+import { GroupCard } from "../components/group-card";
 import { InitialsAvatar } from "../components/initials-avatar";
 import { ShareBillSheet } from "../components/share-bill-sheet";
 import { useCurrency } from "../hooks/use-currency";
@@ -119,15 +120,24 @@ function DashboardPage() {
           </div>
         </section>
         <section className="min-w-0 lg:col-span-7">
-          <div className="mb-3 flex items-center justify-between gap-2 lg:mb-0">
-            <h2 className="font-display text-xl font-bold lg:sr-only">Active groups</h2>
-            <Link
-              to="/groups/new"
-              className="lg:hidden inline-flex min-h-9 items-center gap-1 rounded-full border border-border/40 bg-card px-3 text-xs font-semibold text-primary"
-            >
-              <UserPlus size={16} />
-              Add group
-            </Link>
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <h2 className="font-display text-xl font-bold">Recent groups</h2>
+            <div className="flex items-center gap-2">
+              <Link
+                to="/groups"
+                className="inline-flex min-h-9 items-center gap-1 rounded-full px-2 text-xs font-semibold text-primary"
+              >
+                Show all groups
+                <ArrowRight size={16} aria-hidden="true" />
+              </Link>
+              <Link
+                to="/groups/new"
+                className="lg:hidden inline-flex min-h-9 items-center gap-1 rounded-full border border-border/40 bg-card px-3 text-xs font-semibold text-primary"
+              >
+                <UserPlus size={16} />
+                Add group
+              </Link>
+            </div>
           </div>
           {(groups.data ?? []).length === 0 ? (
             <p className="rounded-3xl border border-border/40 bg-surface-container-low p-6">
@@ -135,54 +145,9 @@ function DashboardPage() {
             </p>
           ) : (
             <div className="grid grid-cols-2 gap-3">
-              {groups.data?.map((group) => {
-                const Icon =
-                  group.category === "Home"
-                    ? House
-                    : group.category === "Dining"
-                      ? Utensils
-                      : group.category === "Groceries"
-                        ? ShoppingBag
-                        : Users;
-                const net = group.netBalanceDisplay;
-                return (
-                  <Link
-                    key={group.id}
-                    to="/groups/$groupId"
-                    params={{ groupId: group.id || toGroupId(group.name) }}
-                    className="flex min-w-0 flex-col justify-between gap-4 rounded-3xl border border-border/40 bg-surface-container-low p-4 shadow-card-rest transition-colors hover:bg-surface-container-lowest md:p-6 lg:gap-3 lg:p-4"
-                  >
-                    <div className="flex w-full items-center justify-between gap-1">
-                      <span
-                        className={`rounded-full px-2 py-1 text-xs font-medium ${net < 0 ? "bg-primary/15 text-primary" : "bg-success/15 text-success"}`}
-                      >
-                        {group.billCount} {group.billCount === 1 ? "item" : "items"}
-                      </span>
-                      <Icon size={20} className="text-muted-foreground" aria-hidden="true" />
-                    </div>
-                    <div>
-                      <h3 className="break-words font-display text-base font-semibold md:text-xl md:font-bold lg:text-base lg:font-semibold">
-                        {group.name}
-                      </h3>
-                      <AmountText
-                        className={`mt-1 block text-sm font-semibold md:text-xl ${net > 0 ? "text-success" : net < 0 ? "text-primary" : "text-muted-foreground"}`}
-                      >
-                        {net > 0 ? "+" : ""}
-                        {format(net)}
-                      </AmountText>
-                    </div>
-                    <div className="flex -space-x-2">
-                      {(group.members ?? []).slice(0, 4).map((member) => (
-                        <InitialsAvatar
-                          key={member}
-                          name={member}
-                          className="size-8 text-xs lg:size-7"
-                        />
-                      ))}
-                    </div>
-                  </Link>
-                );
-              })}
+              {groups.data?.slice(0, 4).map((group) => (
+                <GroupCard key={group.id} group={group} format={format} />
+              ))}
             </div>
           )}
         </section>
