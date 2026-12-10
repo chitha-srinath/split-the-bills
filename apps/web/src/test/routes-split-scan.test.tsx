@@ -149,8 +149,8 @@ describe("ST-011 SplitPage and ScanPage RTL suite", () => {
       "aria-pressed",
       "false",
     );
-    // Amount / Percent only appear once Unequal is chosen
-    expect(screen.queryByRole("button", { name: "Percent" })).not.toBeInTheDocument();
+    // Amount ($) / Percentage (%) only appear once Unequal is chosen
+    expect(screen.queryByRole("button", { name: "Percentage (%)" })).not.toBeInTheDocument();
 
     // JPY zero-decimal rounding
     await user.type(titleInput, "Ramen Night");
@@ -327,7 +327,10 @@ describe("ST-011 SplitPage and ScanPage RTL suite", () => {
 
     // Exact mode: 14.99 + 14.99 != 30.00 must NOT silently drift to 15.00 + 15.00
     await user.click(screen.getByRole("button", { name: "Unequal" }));
-    expect(screen.getByRole("button", { name: "Amount" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Amount ($)" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
 
     const mayaExact = screen.getByLabelText("Maya Chen amount");
     const friendExact = screen.getByLabelText("Friend amount");
@@ -353,10 +356,14 @@ describe("ST-011 SplitPage and ScanPage RTL suite", () => {
     await user.type(friendExact, "15.01");
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(saveBtn).toBeEnabled();
+    expect(screen.getByText("Matches $30.00 · 100%")).toBeInTheDocument();
 
     // Switch to Percent mode -> inputs must start empty (isolated from exact values) and NOT default to 50%
-    await user.click(screen.getByRole("button", { name: "Percent" }));
-    expect(screen.getByRole("button", { name: "Percent" })).toHaveAttribute("aria-pressed", "true");
+    await user.click(screen.getByRole("button", { name: "Percentage (%)" }));
+    expect(screen.getByRole("button", { name: "Percentage (%)" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
 
     const mayaPct = screen.getByLabelText("Maya Chen percentage") as HTMLInputElement;
     const friendPct = screen.getByLabelText("Friend percentage") as HTMLInputElement;

@@ -160,7 +160,7 @@ export function SplitPage({
             <p>
               <span className="md:hidden">Split a bill</span>
               <span className="max-md:hidden lg:hidden">
-                Choose who paid and split equally or unequally (% / $)
+                Split equally or unequally by percentage (%) or amount ($)
               </span>
               <span className="max-lg:hidden">
                 Select who paid and split equally or unequally with % and $ beside each member
@@ -272,7 +272,9 @@ export function SplitPage({
           </div>
           <div className="split-label-row">
             <h2>Split type</h2>
-            <span>{format(total, currency)}</span>
+            <span>
+              {formError ? format(total, currency) : `Matches ${format(total, currency)} · 100%`}
+            </span>
           </div>
           <div className="mode-tabs">
             {(["Equal", "Unequal"] as const).map((v) => {
@@ -291,8 +293,8 @@ export function SplitPage({
             })}
           </div>
           {mode !== "equal" && (
-            <div className="mode-tabs">
-              {(["exact", "percentage"] as const).map((v) => (
+            <div className="mode-tabs" role="group" aria-label="Split by">
+              {(["percentage", "exact"] as const).map((v) => (
                 <button
                   type="button"
                   aria-pressed={mode === v}
@@ -300,7 +302,9 @@ export function SplitPage({
                   key={v}
                   onClick={() => setMode(v)}
                 >
-                  {v === "exact" ? "Amount" : "Percent"}
+                  {v === "exact"
+                    ? `Amount (${SUPPORTED_CURRENCIES[currency].symbol})`
+                    : "Percentage (%)"}
                 </button>
               ))}
             </div>
@@ -311,7 +315,7 @@ export function SplitPage({
             <h2>Members ({participants.length})</h2>
             <span>
               {mode === "equal"
-                ? "% share · Amount"
+                ? "Auto-calculated equally"
                 : mode === "exact"
                   ? `${format(total - exactSum, currency)} left`
                   : `${Math.round((100 - percentSum) * 100) / 100}% left`}
@@ -421,13 +425,13 @@ export function SplitPage({
               {mode === "equal"
                 ? "Equal split"
                 : mode === "exact"
-                  ? "Unequal split by amount"
-                  : "Unequal split by %"}{" "}
+                  ? `Unequal · Amount (${SUPPORTED_CURRENCIES[currency].symbol})`
+                  : "Unequal · Percentage (%)"}{" "}
               · {participants.length} {participants.length === 1 ? "member" : "members"}
             </p>
             <strong>
               {mode === "equal"
-                ? `${format(total / participants.length, currency)} each`
+                ? `${format(total / participants.length, currency)} each (${Math.round(1000 / participants.length) / 10}%)`
                 : `${format(total, currency)} total`}
             </strong>
           </div>
