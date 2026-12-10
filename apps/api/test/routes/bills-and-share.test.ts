@@ -3,6 +3,7 @@ import type { IncomingHttpHeaders } from "node:http";
 import {
   InMemoryBillRepository,
   InMemoryGroupRepository,
+  socialDeps,
   InMemoryProfileRepository,
 } from "../support/in-memory.js";
 import { buildApp } from "../../src/app.js";
@@ -16,6 +17,7 @@ describe("billsRoute authentication guard", () => {
     const app = await buildApp({
       profileRepository: new InMemoryProfileRepository(),
       groupRepository: new InMemoryGroupRepository(),
+      ...socialDeps(),
       billRepository: new InMemoryBillRepository(),
       getSession: sessionResolver,
       logger: false,
@@ -36,6 +38,7 @@ describe("billsRoute authentication guard", () => {
     const app = await buildApp({
       profileRepository: new InMemoryProfileRepository(),
       groupRepository: new InMemoryGroupRepository(),
+      ...socialDeps(),
       billRepository: new InMemoryBillRepository(),
       getSession: sessionResolver,
       logger: false,
@@ -62,6 +65,7 @@ describe("billsRoute authentication guard", () => {
     const app = await buildApp({
       profileRepository: new InMemoryProfileRepository(),
       groupRepository: new InMemoryGroupRepository(),
+      ...socialDeps(),
       billRepository: new InMemoryBillRepository(),
       getSession: sessionResolver,
       logger: false,
@@ -81,6 +85,7 @@ describe("billsRoute authentication guard", () => {
     const app = await buildApp({
       profileRepository: new InMemoryProfileRepository(),
       groupRepository: new InMemoryGroupRepository(),
+      ...socialDeps(),
       billRepository: new InMemoryBillRepository(),
       getSession: sessionResolver,
       logger: false,
@@ -101,6 +106,7 @@ describe("billsRoute authentication guard", () => {
     const app = await buildApp({
       profileRepository: new InMemoryProfileRepository(),
       groupRepository: new InMemoryGroupRepository(),
+      ...socialDeps(),
       billRepository: new InMemoryBillRepository(),
       getSession: sessionResolver,
       logger: false,
@@ -121,6 +127,7 @@ describe("billsRoute authentication guard", () => {
     const app = await buildApp({
       profileRepository: new InMemoryProfileRepository(),
       groupRepository: new InMemoryGroupRepository(),
+      ...socialDeps(),
       billRepository: new InMemoryBillRepository(),
       getSession: sessionResolver,
       logger: false,
@@ -148,6 +155,7 @@ describe("POST /api/bills", () => {
     app = await buildApp({
       profileRepository: new InMemoryProfileRepository(),
       groupRepository: new InMemoryGroupRepository(),
+      ...socialDeps(),
       billRepository: billRepo,
       getSession: sessionResolver,
       logger: false,
@@ -380,6 +388,7 @@ describe("GET /api/bills", () => {
     app = await buildApp({
       profileRepository: new InMemoryProfileRepository(),
       groupRepository: new InMemoryGroupRepository(),
+      ...socialDeps(),
       billRepository: billRepo,
       getSession: sessionResolver,
       logger: false,
@@ -454,6 +463,7 @@ describe("GET /api/bills/:id", () => {
     app = await buildApp({
       profileRepository: new InMemoryProfileRepository(),
       groupRepository: new InMemoryGroupRepository(),
+      ...socialDeps(),
       billRepository: billRepo,
       getSession: sessionResolver,
       logger: false,
@@ -521,6 +531,7 @@ describe("PATCH /api/bills/:id/settle", () => {
     app = await buildApp({
       profileRepository: new InMemoryProfileRepository(),
       groupRepository: new InMemoryGroupRepository(),
+      ...socialDeps(),
       billRepository: billRepo,
       getSession: sessionResolver,
       logger: false,
@@ -681,6 +692,7 @@ describe("POST /api/bills/:id/share", () => {
     app = await buildApp({
       profileRepository: new InMemoryProfileRepository(),
       groupRepository: new InMemoryGroupRepository(),
+      ...socialDeps(),
       billRepository: billRepo,
       getSession: sessionResolver,
       logger: false,
@@ -834,6 +846,7 @@ describe("DELETE /api/bills/:id", () => {
     app = await buildApp({
       profileRepository: new InMemoryProfileRepository(),
       groupRepository: new InMemoryGroupRepository(),
+      ...socialDeps(),
       billRepository: billRepo,
       getSession: sessionResolver,
       logger: false,
@@ -890,6 +903,7 @@ describe("GET /api/shared/:token (public endpoint)", () => {
     app = await buildApp({
       profileRepository: new InMemoryProfileRepository(),
       groupRepository: new InMemoryGroupRepository(),
+      ...socialDeps(),
       billRepository: billRepo,
       getSession: sessionResolver,
       logger: false,

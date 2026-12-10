@@ -1,0 +1,113 @@
+// Real-Mongo checks for the friends, shared-group and directory queries ($ne-guarded upserts,
+// partial unique indexes, dotted array queries, better-auth's ObjectId user ids).
+// Skipped unless MONGODB_URI_TEST is set (CI sets it).
+import { randomBytes } from "node:crypto";
+import mongoose from "mongoose";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import {
+  FriendshipModel,
+  MongooseFriendRepository,
+} from "../../src/repositories/friend-repository.js";
+import { GroupModel, MongooseGroupRepository } from "../../src/repositories/group-repository.js";
+import { MongooseNotificationRepository } from "../../src/repositories/notification-repository.js";
+import { MongoUserDirectory } from "../../src/repositories/user-directory.js";
+import { ProfileModel } from "../../src/models/profile.js";
+
+const uri = process.env.MONGODB_URI_TEST;
+
+describe.skipIf(!uri)("social repositories against a real MongoDB", () => {
+  const friends = new MongooseFriendRepository();
+  const groups = new MongooseGroupRepository();
+  const notifications = new MongooseNotificationRepository();
+
+  beforeAll(async () => {
+    await mongoose.connect(uri!, {
+      dbName: `bill-splitter-test-${randomBytes(4).toString("hex")}`,
+    });
+    await Promise.all([FriendshipModel.init(), GroupModel.init()]);
+  });
+
+  afterAll(async () => {
+    await mongoose.connection.dropDatabase();
+    await mongoose.disconnect();
+  });
+
+  it("requests, accepts, lists and removes a friendship", async () => {
+    const row = await friends.request("a", "b");
+    await expect(friends.request("a", "b")).rejects.toMatchObject({ code: 11000 });
+    expect(await friends.accept(row.id, "a")).toBeNull(); // only the addressee accepts
+    expect(await friends.accept(row.id, "b")).toMatchObject({ status: "accepted" });
+    expect(await friends.between("b", "a")).toMatchObject({ id: row.id });
+    expect(await friends.friendIds("b")).toEqual(["a"]);
+    expect(await friends.accept("not-an-id", "b")).toBeNull();
+    expect(await friends.remove(row.id, "z")).toBe(false);
+    expect(await friends.remove(row.id, "b")).toBe(true);
+  });
+
+  it("stores only a token hash and refreshes a repeated invite", async () => {
+    const first = await friends.invite("inviter", "Pal@Example.com");
+    const second = await friends.invite("inviter", "pal@example.com");
+    const rows = await FriendshipModel.find({ requesterId: "inviter" }).lean();
+    expect(rows).toHaveLength(1);
+    expect(JSON.stringify(rows)).not.toContain(second);
+    expect(await friends.claimInvite(first, "pal")).toBeNull(); // replaced by the second
+    expect(await friends.claimInvite(second, "pal")).toMatchObject({
+      addresseeId: "pal",
+      status: "accepted",
+    });
+    expect(await friends.claimInvite(second, "other")).toBeNull();
+  });
+
+  it("links friends once, shares by membership, and unlinks", async () => {
+    // A group that so far exists only as a bill's group name gets created by the link.
+    const created = await groups.linkMember("owner", "Trip", { name: "Bob", userId: "u-bob" });
+    expect(created).toMatchObject({ ownerId: "owner", category: "Friends", members: ["Bob"] });
+    expect(await groups.linkMember("owner", "Trip", { name: "Bobby", userId: "u-bob" })).toBeNull();
+    expect(await groups.linkMember("owner", "Trip", { name: "Bob", userId: "u-cy" })).toBeNull();
+    const both = await groups.linkMember("owner", "Trip", { name: "Cy", userId: "u-cy" });
+    expect(both!.memberLinks).toEqual([
+      { name: "Bob", userId: "u-bob" },
+      { name: "Cy", userId: "u-cy" },
+    ]);
+
+    expect((await groups.listShared("u-bob")).map((g) => g.name)).toEqual(["Trip"]);
+    expect(await groups.findShared(created!.id, "u-bob")).not.toBeNull();
+    expect(await groups.findShared(created!.id, "stranger")).toBeNull();
+    expect(await groups.findShared("bad", "u-bob")).toBeNull();
+
+    expect(await groups.unlinkMember(created!.id, "u-bob")).toBe(true);
+    expect(await groups.unlinkMember(created!.id, "u-bob")).toBe(false);
+    expect(await groups.listShared("u-bob")).toEqual([]);
+  });
+
+  it("lists newest notifications first and marks them read", async () => {
+    await notifications.create("n", "friend_request", { fromName: "A" });
+    await notifications.create("n", "bill_added", { fromName: "B", billTitle: "Tea" });
+    const { notifications: list, unreadCount } = await notifications.list("n");
+    expect(unreadCount).toBe(2);
+    await notifications.markRead("n", [list[0]!.id, "junk"]);
+    expect((await notifications.list("n")).unreadCount).toBe(1);
+    await notifications.markRead("n");
+    expect((await notifications.list("n")).unreadCount).toBe(0);
+  });
+
+  it("finds better-auth users by email and handle", async () => {
+    const db = mongoose.connection.db!;
+    const { insertedId } = await db
+      .collection("user")
+      .insertOne({ name: "Dana", email: "dana@example.com" });
+    await ProfileModel.create({ userId: String(insertedId), handle: "Dana_K" });
+    const directory = new MongoUserDirectory(db);
+
+    const expected = {
+      userId: String(insertedId),
+      name: "Dana",
+      handle: "@Dana_K",
+      email: "dana@example.com",
+    };
+    expect(await directory.findByEmail(" DANA@example.com")).toEqual(expected);
+    expect(await directory.findByHandle("dana_k")).toEqual(expected);
+    expect(await directory.findByHandle("@dana.k")).toBeNull(); // regex characters are literal
+    expect((await directory.describe([String(insertedId), "missing"])).size).toBe(1);
+  });
+});

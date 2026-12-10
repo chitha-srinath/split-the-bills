@@ -7,7 +7,11 @@ import {
   roundToCurrency,
   type Bill,
   type CreateBillInput,
+  type AppNotification,
   type CreateGroupInput,
+  type MemberLink,
+  type NotificationData,
+  type NotificationType,
   type PublicBillSummary,
   type SettleBillInput,
   type ShareBillInput,
@@ -22,7 +26,18 @@ import {
   toPublicBillSummary,
   type BillRepository,
 } from "../../src/repositories/bill-repository.js";
-import type { GroupRepository } from "../../src/repositories/group-repository.js";
+import type { GroupRepository, SavedGroup } from "../../src/repositories/group-repository.js";
+import {
+  hashToken,
+  type FriendRepository,
+  type Friendship,
+} from "../../src/repositories/friend-repository.js";
+import {
+  NOTIFICATION_PAGE,
+  type NotificationRepository,
+} from "../../src/repositories/notification-repository.js";
+import type { DirectoryUser, UserDirectory } from "../../src/repositories/user-directory.js";
+import { createNotifier, type EmailMessage } from "../../src/notifier.js";
 import {
   toUserProfilePreferences,
   type ProfileRepository,
@@ -63,6 +78,10 @@ export class InMemoryBillRepository implements BillRepository {
       .filter((record) => record.userId === userId)
       .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
       .map(read);
+  }
+
+  async listGroup(userId: string, group: string): Promise<Bill[]> {
+    return (await this.listByUser(userId)).filter((bill) => bill.group === group.trim());
   }
 
   async hasGroup(userId: string, group: string): Promise<boolean> {
@@ -151,6 +170,8 @@ export class InMemoryProfileRepository implements ProfileRepository {
     if (input.handle !== undefined) record.handle = normalizeHandle(input.handle);
     if (input.defaultCurrency !== undefined) record.defaultCurrency = input.defaultCurrency;
     if (input.autoSplitTaxTip !== undefined) record.autoSplitTaxTip = input.autoSplitTaxTip;
+    if (input.emailNotifications !== undefined)
+      record.emailNotifications = input.emailNotifications;
     record.updatedAt = new Date();
     return toUserProfilePreferences(record);
   }
@@ -164,6 +185,7 @@ export class InMemoryProfileRepository implements ProfileRepository {
         handle: null,
         defaultCurrency: DEFAULT_CURRENCY,
         autoSplitTaxTip: true,
+        emailNotifications: true,
         createdAt: now,
         updatedAt: now,
       };
@@ -174,17 +196,213 @@ export class InMemoryProfileRepository implements ProfileRepository {
 }
 
 export class InMemoryGroupRepository implements GroupRepository {
-  private readonly records = new Map<string, Map<string, CreateGroupInput>>();
+  readonly groups: SavedGroup[] = [];
 
   async list(userId: string) {
-    return [...(this.records.get(userId)?.values() ?? [])];
+    return this.groups.filter((group) => group.ownerId === userId);
   }
 
   async create(userId: string, group: CreateGroupInput) {
-    const groups = this.records.get(userId) ?? new Map<string, CreateGroupInput>();
-    if (groups.has(group.name)) return false;
-    groups.set(group.name, group);
-    this.records.set(userId, groups);
+    if (this.groups.some((g) => g.ownerId === userId && g.name === group.name)) return false;
+    this.groups.push({
+      memberLinks: [],
+      ...group,
+      id: randomBytes(12).toString("hex"),
+      ownerId: userId,
+    });
     return true;
   }
+
+  async findOwned(ownerId: string, name: string) {
+    return this.groups.find((g) => g.ownerId === ownerId && g.name === name) ?? null;
+  }
+
+  async listShared(userId: string) {
+    return this.groups.filter((g) => g.memberLinks.some((link) => link.userId === userId));
+  }
+
+  async findShared(id: string, userId: string) {
+    return (await this.listShared(userId)).find((g) => g.id === id) ?? null;
+  }
+
+  async linkMember(ownerId: string, groupName: string, link: MemberLink) {
+    let group = await this.findOwned(ownerId, groupName);
+    if (group?.memberLinks.some((l) => l.userId === link.userId || l.name === link.name))
+      return null;
+    if (!group) {
+      await this.create(ownerId, { name: groupName, category: "Friends", members: [] });
+      group = (await this.findOwned(ownerId, groupName))!;
+    }
+    if (!group.members.includes(link.name)) group.members.push(link.name);
+    group.memberLinks.push(link);
+    return group;
+  }
+
+  async unlinkMember(id: string, userId: string) {
+    const group = this.groups.find((g) => g.id === id);
+    const before = group?.memberLinks.length;
+    if (group) group.memberLinks = group.memberLinks.filter((link) => link.userId !== userId);
+    return group !== undefined && group.memberLinks.length !== before;
+  }
+}
+
+export class InMemoryFriendRepository implements FriendRepository {
+  readonly rows: (Friendship & { tokenHash: string | null })[] = [];
+
+  private mine(userId: string) {
+    return this.rows.filter((row) => row.requesterId === userId || row.addresseeId === userId);
+  }
+
+  async list(userId: string) {
+    return this.mine(userId);
+  }
+
+  async between(a: string, b: string) {
+    return (
+      this.rows.find(
+        (r) =>
+          (r.requesterId === a && r.addresseeId === b) ||
+          (r.requesterId === b && r.addresseeId === a),
+      ) ?? null
+    );
+  }
+
+  async request(from: string, to: string) {
+    const row = {
+      id: randomBytes(12).toString("hex"),
+      requesterId: from,
+      addresseeId: to,
+      inviteEmail: null,
+      status: "pending" as const,
+      tokenHash: null,
+    };
+    this.rows.push(row);
+    return row;
+  }
+
+  async invite(from: string, email: string) {
+    const token = randomBytes(24).toString("base64url");
+    const existing = this.rows.find(
+      (r) => r.requesterId === from && r.addresseeId === null && r.inviteEmail === email,
+    );
+    if (existing) existing.tokenHash = hashToken(token);
+    else
+      this.rows.push({
+        id: randomBytes(12).toString("hex"),
+        requesterId: from,
+        addresseeId: null,
+        inviteEmail: email,
+        status: "pending",
+        tokenHash: hashToken(token),
+      });
+    return token;
+  }
+
+  async accept(id: string, userId: string) {
+    const row = this.rows.find(
+      (r) => r.id === id && r.addresseeId === userId && r.status === "pending",
+    );
+    if (!row) return null;
+    row.status = "accepted";
+    return row;
+  }
+
+  async remove(id: string, userId: string) {
+    const index = this.rows.findIndex(
+      (r) => r.id === id && (r.requesterId === userId || r.addresseeId === userId),
+    );
+    if (index >= 0) this.rows.splice(index, 1);
+    return index >= 0;
+  }
+
+  async claimInvite(token: string, userId: string) {
+    const row = this.rows.find((r) => r.tokenHash === hashToken(token) && r.requesterId !== userId);
+    if (!row) return null;
+    if (await this.between(row.requesterId, userId)) {
+      this.rows.splice(this.rows.indexOf(row), 1);
+      return null;
+    }
+    Object.assign(row, { addresseeId: userId, status: "accepted", tokenHash: null });
+    return row;
+  }
+
+  async friendIds(userId: string) {
+    return this.mine(userId)
+      .filter((r) => r.status === "accepted")
+      .map((r) => (r.requesterId === userId ? r.addresseeId! : r.requesterId));
+  }
+}
+
+export class InMemoryNotificationRepository implements NotificationRepository {
+  readonly items: (AppNotification & { userId: string })[] = [];
+
+  async create(userId: string, type: NotificationType, data: NotificationData) {
+    this.items.unshift({
+      id: randomBytes(12).toString("hex"),
+      userId,
+      type,
+      data,
+      read: false,
+      createdAt: new Date().toISOString(),
+    });
+  }
+
+  async list(userId: string) {
+    const mine = this.items.filter((n) => n.userId === userId);
+    return {
+      notifications: mine.slice(0, NOTIFICATION_PAGE).map(({ userId: _, ...n }) => n),
+      unreadCount: mine.filter((n) => !n.read).length,
+    };
+  }
+
+  async markRead(userId: string, ids?: string[]) {
+    for (const n of this.items)
+      if (n.userId === userId && (!ids || ids.includes(n.id))) n.read = true;
+  }
+}
+
+export class InMemoryUserDirectory implements UserDirectory {
+  readonly users = new Map<string, DirectoryUser>();
+
+  add(user: DirectoryUser) {
+    this.users.set(user.userId, user);
+    return this;
+  }
+
+  async findByEmail(email: string) {
+    return [...this.users.values()].find((u) => u.email === email.toLowerCase()) ?? null;
+  }
+
+  async findByHandle(handle: string) {
+    const wanted = normalizeHandle(handle)?.toLowerCase();
+    return [...this.users.values()].find((u) => u.handle?.toLowerCase() === wanted) ?? null;
+  }
+
+  async describe(userIds: string[]) {
+    return new Map(
+      userIds.flatMap((id) => (this.users.has(id) ? [[id, this.users.get(id)!] as const] : [])),
+    );
+  }
+}
+
+/** The friends/notifications dependencies of buildApp, in memory, with every sent email recorded. */
+export function socialDeps(profileRepository: ProfileRepository = new InMemoryProfileRepository()) {
+  const userDirectory = new InMemoryUserDirectory();
+  const notificationRepository = new InMemoryNotificationRepository();
+  const emails: EmailMessage[] = [];
+  const notifier = createNotifier({
+    notificationRepository,
+    profileRepository,
+    userDirectory,
+    sendEmail: async (message) => void emails.push(message),
+    appUrl: "http://app.test",
+    log: { info: () => {}, error: () => {} },
+  });
+  return {
+    friendRepository: new InMemoryFriendRepository(),
+    notificationRepository,
+    userDirectory,
+    notifier,
+    emails,
+  };
 }

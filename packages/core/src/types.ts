@@ -108,6 +108,7 @@ export interface UserProfilePreferences {
   handle: string | null;
   defaultCurrency: SupportedCurrencyCode;
   autoSplitTaxTip: boolean;
+  emailNotifications: boolean;
   updatedAt: string;
 }
 
@@ -117,10 +118,17 @@ export type ProfileResponse = UserProfilePreferences & {
 };
 
 export type GroupCategory = (typeof GROUP_CATEGORIES)[number];
+/** A group member name tied to a friend's account, which gives that friend read access. */
+export interface MemberLink {
+  name: string;
+  userId: string;
+}
+
 export interface CreateGroupInput {
   name: string;
   category: GroupCategory;
   members: string[];
+  memberLinks?: MemberLink[];
 }
 
 export interface GroupSummary {
@@ -133,6 +141,12 @@ export interface GroupSummary {
   totalSpendDisplay: number;
   netBalanceDisplay: number;
   transfers: NetTransfer[];
+  memberLinks?: MemberLink[];
+  /** "member" for a group another user owns and shared with you (read-only). */
+  role?: "owner" | "member";
+  ownerName?: string | null;
+  /** For a member: the member name that is you, so balances read from your side. */
+  selfName?: string;
 }
 
 export interface GroupDetail {
@@ -162,4 +176,51 @@ export interface SpendAnalyticsSummary {
 export interface ApiResponse<T> {
   data?: T;
   error?: string;
+}
+
+export interface FriendPerson {
+  userId: string;
+  name: string;
+  handle: string | null;
+}
+
+/** `id` is the friendship id used to accept or remove it. */
+export interface FriendEntry extends FriendPerson {
+  id: string;
+}
+
+export interface FriendsResponse {
+  friends: FriendEntry[];
+  incoming: FriendEntry[];
+  outgoing: FriendEntry[];
+  invited: { id: string; email: string }[];
+}
+
+export const NOTIFICATION_TYPES = [
+  "friend_request",
+  "friend_accepted",
+  "added_to_group",
+  "bill_added",
+] as const;
+export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
+
+export interface NotificationData {
+  fromName: string;
+  groupName?: string;
+  groupId?: string;
+  billTitle?: string;
+  friendshipId?: string;
+}
+
+export interface AppNotification {
+  id: string;
+  type: NotificationType;
+  data: NotificationData;
+  read: boolean;
+  createdAt: string;
+}
+
+export interface NotificationsResponse {
+  notifications: AppNotification[];
+  unreadCount: number;
 }

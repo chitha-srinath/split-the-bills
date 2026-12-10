@@ -4,6 +4,10 @@ import { buildApp } from "./app.js";
 import { MongooseBillRepository } from "./repositories/bill-repository.js";
 import { MongooseProfileRepository } from "./repositories/profile-repository.js";
 import { MongooseGroupRepository } from "./repositories/group-repository.js";
+import { MongooseFriendRepository } from "./repositories/friend-repository.js";
+import { MongooseNotificationRepository } from "./repositories/notification-repository.js";
+import { MongoUserDirectory } from "./repositories/user-directory.js";
+import { createNotifier, createResendMailer } from "./notifier.js";
 
 async function runProduction(): Promise<void> {
   const [{ clientOrigins, env }, { auth, authClient }, database, { authRoute }] = await Promise.all(
@@ -15,11 +19,30 @@ async function runProduction(): Promise<void> {
     ],
   );
 
+  const profileRepository = new MongooseProfileRepository();
+  const notificationRepository = new MongooseNotificationRepository();
+  const userDirectory = new MongoUserDirectory(authClient.db());
+  // Fastify's logger exists only after buildApp, so the notifier logs through this forwarder.
+  const log = {
+    info: (message: string) => app.log.info(message),
+    error: (error: unknown, message: string) => app.log.error({ err: error }, message),
+  };
   const app = await buildApp({
     corsOrigin: clientOrigins,
     billRepository: new MongooseBillRepository(),
-    profileRepository: new MongooseProfileRepository(),
+    profileRepository,
     groupRepository: new MongooseGroupRepository(),
+    friendRepository: new MongooseFriendRepository(),
+    notificationRepository,
+    userDirectory,
+    notifier: createNotifier({
+      notificationRepository,
+      profileRepository,
+      userDirectory,
+      sendEmail: createResendMailer(env.RESEND_API_KEY, env.EMAIL_FROM, log),
+      appUrl: clientOrigins[0] ?? env.CLIENT_ORIGIN,
+      log,
+    }),
     getSession: (headers: Record<string, unknown>) =>
       auth.api.getSession({ headers: fromNodeHeaders(headers as IncomingHttpHeaders) }),
     authPlugin: async (instance) => {

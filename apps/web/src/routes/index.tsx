@@ -103,7 +103,7 @@ function DashboardPage() {
                 {summary.netAmount > 0 ? "+" : ""}
                 {format(summary.netAmount)}
               </p>
-              <p className="mt-1 text-sm">
+              <p className="mt-1 text-sm lg:hidden">
                 Friends owe you {format(summary.owedToYou)} · You owe {format(summary.youOwe)}
               </p>
             </div>

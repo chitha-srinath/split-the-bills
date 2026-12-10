@@ -37,6 +37,7 @@ export const updateProfileSchema = z.object({
     .optional(),
   defaultCurrency: z.enum(CURRENCY_CODES).optional(),
   autoSplitTaxTip: z.boolean().optional(),
+  emailNotifications: z.boolean().optional(),
 });
 export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;
 

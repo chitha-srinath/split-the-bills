@@ -49,6 +49,7 @@ export function toUserProfilePreferences(
     handle: normalizeHandle(document.handle ?? null),
     defaultCurrency,
     autoSplitTaxTip: document.autoSplitTaxTip ?? true,
+    emailNotifications: document.emailNotifications ?? true,
     updatedAt,
   };
 }
@@ -104,7 +105,7 @@ export class MongooseProfileRepository implements ProfileRepository {
     const normalizedUserId = requireValidUserId(userId);
 
     const setFields: Partial<
-      Pick<ProfileDocument, "handle" | "defaultCurrency" | "autoSplitTaxTip">
+      Pick<ProfileDocument, "handle" | "defaultCurrency" | "autoSplitTaxTip" | "emailNotifications">
     > = {};
     if (input.handle !== undefined) {
       setFields.handle = normalizeHandle(input.handle);
@@ -114,6 +115,9 @@ export class MongooseProfileRepository implements ProfileRepository {
     }
     if (input.autoSplitTaxTip !== undefined) {
       setFields.autoSplitTaxTip = input.autoSplitTaxTip;
+    }
+    if (input.emailNotifications !== undefined) {
+      setFields.emailNotifications = input.emailNotifications;
     }
 
     const setOnInsertFields: Partial<ProfileDocument> = {

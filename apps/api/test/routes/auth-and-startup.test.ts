@@ -1,7 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 import { buildApp } from "../../src/app.js";
 import { authRoute } from "../../src/routes/auth.js";
-import { InMemoryGroupRepository, InMemoryProfileRepository } from "../support/in-memory.js";
+import {
+  InMemoryGroupRepository,
+  InMemoryProfileRepository,
+  socialDeps,
+} from "../support/in-memory.js";
 
 describe("authRoute request/header/body marshaling via buildApp", () => {
   it(
@@ -23,6 +27,7 @@ describe("authRoute request/header/body marshaling via buildApp", () => {
       const app = await buildApp({
         profileRepository: new InMemoryProfileRepository(),
         groupRepository: new InMemoryGroupRepository(),
+        ...socialDeps(),
         billRepository: {} as never,
         getSession: vi.fn(),
         authPlugin: (instance) => authRoute(instance, { authHandler }),
@@ -63,6 +68,7 @@ describe("authRoute request/header/body marshaling via buildApp", () => {
     const app = await buildApp({
       profileRepository: new InMemoryProfileRepository(),
       groupRepository: new InMemoryGroupRepository(),
+      ...socialDeps(),
       billRepository: {} as never,
       getSession: vi.fn(),
       authPlugin: (instance) => authRoute(instance, { authHandler }),
@@ -95,6 +101,7 @@ describe("authRoute request/header/body marshaling via buildApp", () => {
     const app = await buildApp({
       profileRepository: new InMemoryProfileRepository(),
       groupRepository: new InMemoryGroupRepository(),
+      ...socialDeps(),
       billRepository: {} as never,
       getSession: vi.fn(),
       authPlugin: (instance) => authRoute(instance, { authHandler }),
@@ -125,6 +132,7 @@ describe("healthRoute & logging hygiene", () => {
     const app = await buildApp({
       profileRepository: new InMemoryProfileRepository(),
       groupRepository: new InMemoryGroupRepository(),
+      ...socialDeps(),
       billRepository: {} as never,
       getSession: vi.fn().mockResolvedValue(null),
       logger: false,

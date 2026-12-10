@@ -5,14 +5,19 @@ import {
   summarizeGroups,
   SUPPORTED_CURRENCIES,
   toGroupId,
+  type Bill,
   type SupportedCurrencyCode,
   type CreateGroupInput,
   type GroupSummary,
+  type MemberLink,
 } from "@bill-splitter/core";
 import { z } from "zod";
-import type { GroupRepository } from "../repositories/group-repository.js";
+import type { Notifier } from "../notifier.js";
+import type { GroupRepository, SavedGroup } from "../repositories/group-repository.js";
 import type { BillRepository } from "../repositories/bill-repository.js";
+import type { FriendRepository } from "../repositories/friend-repository.js";
 import type { ProfileRepository } from "../repositories/profile-repository.js";
+import type { UserDirectory } from "../repositories/user-directory.js";
 
 type RequireAuth = (request: FastifyRequest, reply: FastifyReply) => Promise<unknown>;
 
@@ -20,21 +25,40 @@ export interface GroupsRouteOptions extends FastifyPluginOptions {
   billRepository: BillRepository;
   groupRepository: GroupRepository;
   profileRepository: ProfileRepository;
+  friendRepository: FriendRepository;
+  userDirectory: UserDirectory;
+  notifier: Notifier;
   requireAuth: RequireAuth;
 }
 
+const memberName = z.string().trim().min(1).max(100);
+const userId = z.string().min(1).max(100);
 const groupInput = z
   .object({
     name: z.string().trim().min(1).max(100),
     category: z.enum(GROUP_CATEGORIES),
-    members: z.array(z.string().trim().min(1).max(100)).min(1).max(100),
+    members: z.array(memberName).min(1).max(100),
+    memberLinks: z
+      .array(z.object({ name: memberName, userId }).strict())
+      .max(100)
+      .optional(),
   })
   .strict();
+const linkInput = z.object({ userId, name: memberName.optional() }).strict();
 
-function mergeGroups(summaries: GroupSummary[], saved: CreateGroupInput[]): GroupSummary[] {
+/** Groups shared with you get their own id space, so they never collide with your group names. */
+const SHARED_ID = /^s-([0-9a-f]{24})$/;
+export const sharedGroupId = (id: string) => `s-${id}`;
+
+type Request = FastifyRequest<{ Querystring: { currency?: string } }>;
+
+function mergeGroups(
+  summaries: GroupSummary[],
+  saved: (CreateGroupInput & { memberLinks?: MemberLink[] })[],
+): GroupSummary[] {
   const groups = new Map(summaries.map((group) => [group.id, group]));
-  for (const group of saved) {
-    const id = toGroupId(group.name);
+  for (const { name, category, members, memberLinks = [] } of saved) {
+    const id = toGroupId(name);
     const summary = groups.get(id);
     groups.set(id, {
       billCount: 0,
@@ -43,57 +67,160 @@ function mergeGroups(summaries: GroupSummary[], saved: CreateGroupInput[]): Grou
       currencies: [],
       transfers: [],
       ...summary,
-      ...group,
+      name,
+      category,
+      memberLinks,
       id,
-      members: [...new Set([...group.members, ...(summary?.members ?? [])])],
+      members: [...new Set([...members, ...(summary?.members ?? [])])],
     });
   }
   return [...groups.values()];
 }
 
+/** Links must name group members, once each, and point at the caller's accepted friends. */
+async function invalidLinks(
+  friendRepository: FriendRepository,
+  me: string,
+  members: string[],
+  links: MemberLink[],
+): Promise<string | null> {
+  if (links.length === 0) return null;
+  if (links.some((link) => !members.includes(link.name)))
+    return "Every linked friend must be a member of the group.";
+  if (
+    new Set(links.map((l) => l.userId)).size !== links.length ||
+    new Set(links.map((l) => l.name)).size !== links.length
+  )
+    return "Link each friend to one member name.";
+  const friends = new Set(await friendRepository.friendIds(me));
+  return links.every((link) => friends.has(link.userId)) ? null : "You can only add your friends.";
+}
+
 export async function groupsRoute(app: FastifyInstance, options: GroupsRouteOptions) {
-  const { billRepository, groupRepository, profileRepository, requireAuth } = options;
+  const {
+    billRepository,
+    groupRepository,
+    profileRepository,
+    friendRepository,
+    userDirectory,
+    notifier,
+    requireAuth,
+  } = options;
 
   app.addHook("preHandler", requireAuth);
+
+  async function announce(group: SavedGroup, links: MemberLink[], fromName: string | null) {
+    await Promise.all(
+      links.map((link) =>
+        notifier.notify(link.userId, "added_to_group", {
+          fromName: fromName ?? "A friend",
+          groupName: group.name,
+          groupId: sharedGroupId(group.id),
+        }),
+      ),
+    );
+  }
 
   app.post<{ Body: unknown }>("/groups", async (request, reply) => {
     const parsed = groupInput.safeParse(request.body);
     if (!parsed.success)
       return reply.status(400).send({ error: "Enter a group name, category, and members." });
-    const group = { ...parsed.data, members: [...new Set(parsed.data.members)] };
+    const memberLinks = parsed.data.memberLinks ?? [];
+    const group = { ...parsed.data, members: [...new Set(parsed.data.members)], memberLinks };
+    const linkError = await invalidLinks(
+      friendRepository,
+      request.userId,
+      group.members,
+      memberLinks,
+    );
+    if (linkError) return reply.status(400).send({ error: linkError });
     if (
       (await billRepository.hasGroup(request.userId, group.name)) ||
       !(await groupRepository.create(request.userId, group))
     ) {
       return reply.status(409).send({ error: "A group with that name already exists." });
     }
-    return reply.status(201).send(mergeGroups([], [group])[0]);
+    const saved = await groupRepository.findOwned(request.userId, group.name);
+    if (saved) await announce(saved, memberLinks, request.userName);
+    return reply.status(201).send({ ...mergeGroups([], [group])[0], role: "owner" });
   });
 
-  /** Every group of the user, with totals in the requested (or default) currency. */
-  async function loadGroups(request: FastifyRequest<{ Querystring: { currency?: string } }>) {
+  async function currencyFor(request: Request) {
     const profile = await profileRepository.getOrCreateDefault(request.userId);
-    const currency = resolveCurrency(request.query.currency, profile.defaultCurrency);
+    return { profile, currency: resolveCurrency(request.query.currency, profile.defaultCurrency) };
+  }
+
+  /** Every group the user owns, with totals in the requested (or default) currency. */
+  async function loadOwnGroups(request: Request) {
+    const { profile, currency } = await currencyFor(request);
     if (!currency) return null;
     const bills = await billRepository.listByUser(request.userId);
     const selfAliases = resolveSelfAliases({ userName: request.userName, handle: profile.handle });
     const groups = mergeGroups(
       summarizeGroups(bills, selfAliases, currency),
       await groupRepository.list(request.userId),
-    );
-    return { groups, bills };
+    ).map((group): GroupSummary => ({ ...group, role: "owner" }));
+    return { groups, bills, currency };
+  }
+
+  /** A group someone else owns, summarized from the viewer's linked member name. */
+  async function sharedView(
+    group: SavedGroup,
+    me: string,
+    currency: SupportedCurrencyCode,
+    ownerName: string | null,
+  ): Promise<{ group: GroupSummary; bills: Bill[] }> {
+    const selfName = group.memberLinks.find((link) => link.userId === me)!.name;
+    // Share links belong to the owner; members only read.
+    const bills = (await billRepository.listGroup(group.ownerId, group.name)).map((bill) => ({
+      ...bill,
+      shareToken: null,
+    }));
+    const summary = mergeGroups(summarizeGroups(bills, [selfName], currency), [group])[0]!;
+    return {
+      group: {
+        ...summary,
+        id: sharedGroupId(group.id),
+        memberLinks: undefined,
+        role: "member",
+        ownerName,
+        selfName,
+      },
+      bills,
+    };
+  }
+
+  async function ownerNames(groups: SavedGroup[]) {
+    const people = await userDirectory.describe(groups.map((group) => group.ownerId));
+    return (group: SavedGroup) => people.get(group.ownerId)?.name ?? null;
   }
 
   app.get<{ Querystring: { currency?: string } }>("/groups", async (request, reply) => {
-    const loaded = await loadGroups(request);
-    if (!loaded) return reply.status(400).send({ error: "Unsupported currency" });
-    return loaded.groups;
+    const own = await loadOwnGroups(request);
+    if (!own) return reply.status(400).send({ error: "Unsupported currency" });
+    const shared = await groupRepository.listShared(request.userId);
+    const ownerOf = await ownerNames(shared);
+    // shortcut: one bills query per shared group; batch or cache when users join many large groups.
+    const views = await Promise.all(
+      shared.map((group) => sharedView(group, request.userId, own.currency, ownerOf(group))),
+    );
+    return [...own.groups, ...views.map((view) => view.group)];
   });
 
   app.get<{ Params: { groupId: string }; Querystring: { currency?: string } }>(
     "/groups/:groupId",
     async (request, reply) => {
-      const loaded = await loadGroups(request);
+      const sharedMatch = SHARED_ID.exec(request.params.groupId);
+      if (sharedMatch) {
+        const { currency } = await currencyFor(request);
+        if (!currency) return reply.status(400).send({ error: "Unsupported currency" });
+        // The membership check lives in the query: non-members get the same 404 as a bad id.
+        const group = await groupRepository.findShared(sharedMatch[1]!, request.userId);
+        if (!group) return reply.status(404).send({ error: "Group not found" });
+        return sharedView(group, request.userId, currency, (await ownerNames([group]))(group));
+      }
+
+      const loaded = await loadOwnGroups(request);
       if (!loaded) return reply.status(400).send({ error: "Unsupported currency" });
       const { groups, bills } = loaded;
 
@@ -111,6 +238,49 @@ export async function groupsRoute(app: FastifyInstance, options: GroupsRouteOpti
         });
 
       return { group, bills: groupBills };
+    },
+  );
+
+  /** Owner gives a friend read access, linked to a member name (the friend's name by default). */
+  app.post<{ Params: { groupId: string }; Body: unknown }>(
+    "/groups/:groupId/members",
+    async (request, reply) => {
+      const parsed = linkInput.safeParse(request.body);
+      if (!parsed.success) return reply.status(400).send({ error: "Choose a friend to add." });
+      const own = await loadOwnGroups(request as Request);
+      const target = own?.groups.find((g) => g.id === request.params.groupId);
+      if (!target) return reply.status(404).send({ error: "Group not found" });
+      const friend = (await userDirectory.describe([parsed.data.userId])).get(parsed.data.userId);
+      const link = { userId: parsed.data.userId, name: parsed.data.name ?? friend?.name ?? "" };
+      const linkError = friend
+        ? await invalidLinks(friendRepository, request.userId, [link.name], [link])
+        : "You can only add your friends.";
+      if (linkError) return reply.status(400).send({ error: linkError });
+      const saved = await groupRepository.linkMember(request.userId, target.name, link);
+      if (!saved)
+        return reply.status(409).send({ error: "That friend or member name is already linked." });
+      await announce(saved, [link], request.userName);
+      return reply.status(201).send({ memberLinks: saved.memberLinks });
+    },
+  );
+
+  /** Owner removes a friend's access, or a member leaves a shared group (userId = themself). */
+  app.delete<{ Params: { groupId: string; userId: string } }>(
+    "/groups/:groupId/members/:userId",
+    async (request, reply) => {
+      const { groupId, userId: target } = request.params;
+      const sharedMatch = SHARED_ID.exec(groupId);
+      let docId: string | undefined;
+      if (sharedMatch) {
+        if (target === request.userId) docId = sharedMatch[1];
+      } else {
+        const own = await loadOwnGroups(request as Request);
+        const name = own?.groups.find((g) => g.id === groupId)?.name;
+        docId = name ? (await groupRepository.findOwned(request.userId, name))?.id : undefined;
+      }
+      if (!docId || !(await groupRepository.unlinkMember(docId, target)))
+        return reply.status(404).send({ error: "Member not found" });
+      return reply.status(204).send();
     },
   );
 }

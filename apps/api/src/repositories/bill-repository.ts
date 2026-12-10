@@ -123,6 +123,8 @@ export function toPublicBillSummary(bill: Bill): PublicBillSummary {
 
 export interface BillRepository {
   listByUser(userId: string): Promise<Bill[]>;
+  /** One owner's bills in one group, newest first. */
+  listGroup(userId: string, group: string): Promise<Bill[]>;
   /** True when any of the user's bills is filed under this group name. */
   hasGroup(userId: string, group: string): Promise<boolean>;
   findOwnedById(id: string, userId: string): Promise<Bill | null>;
@@ -138,6 +140,14 @@ export class MongooseBillRepository implements BillRepository {
 
   async listByUser(userId: string): Promise<Bill[]> {
     const documents = await this.billModel.find({ userId }).sort({ createdAt: -1 }).lean();
+    return documents.map((doc) => toBill(doc as unknown as BillDocument & { _id: unknown }));
+  }
+
+  async listGroup(userId: string, group: string): Promise<Bill[]> {
+    const documents = await this.billModel
+      .find({ userId, group: group.trim() })
+      .sort({ createdAt: -1 })
+      .lean();
     return documents.map((doc) => toBill(doc as unknown as BillDocument & { _id: unknown }));
   }
 

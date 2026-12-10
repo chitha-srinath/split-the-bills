@@ -1,0 +1,133 @@
+import { APP_NAME, type NotificationData, type NotificationType } from "@bill-splitter/core";
+import type { NotificationRepository } from "./repositories/notification-repository.js";
+import type { ProfileRepository } from "./repositories/profile-repository.js";
+import type { UserDirectory } from "./repositories/user-directory.js";
+
+export interface EmailMessage {
+  to: string;
+  subject: string;
+  html: string;
+}
+export type SendEmail = (message: EmailMessage) => Promise<void>;
+
+interface Log {
+  info(message: string): void;
+  error(error: unknown, message: string): void;
+}
+
+/** Sends through Resend's HTTP API; without an API key it only logs, so dev and tests need none. */
+export function createResendMailer(apiKey: string | undefined, from: string, log: Log): SendEmail {
+  return async ({ to, subject, html }) => {
+    if (!apiKey) {
+      log.info(`email (not sent, RESEND_API_KEY unset) to=${to} subject=${subject}`);
+      return;
+    }
+    const response = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ from, to, subject, html }),
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (!response.ok) throw new Error(`Resend ${response.status}: ${await response.text()}`);
+  };
+}
+
+const escape = (text: string) => text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+function emailHtml(line: string, action: string, url: string, footer: string) {
+  return `<div style="font-family:system-ui,sans-serif;max-width:560px;margin:auto;padding:24px;color:#1c1b19">
+<p style="font-size:20px;font-weight:700;color:#C2410C">${APP_NAME}</p>
+<p style="font-size:16px;line-height:1.5">${line}</p>
+<p><a href="${url}" style="display:inline-block;background:#C2410C;color:#fff;padding:12px 24px;border-radius:999px;text-decoration:none;font-weight:600">${action}</a></p>
+<p style="font-size:12px;color:#6b6b6b">${footer}</p></div>`;
+}
+
+/** The email for a notification type; bill_added stays in-app only so busy groups don't flood inboxes. */
+function emailFor(type: NotificationType, data: NotificationData, appUrl: string) {
+  const from = escape(data.fromName);
+  const group = escape(data.groupName ?? "");
+  switch (type) {
+    case "friend_request":
+      return {
+        subject: `${data.fromName} sent you a friend request`,
+        line: `<b>${from}</b> wants to be friends on ${APP_NAME}.`,
+        action: "View request",
+        url: `${appUrl}/friends`,
+      };
+    case "friend_accepted":
+      return {
+        subject: `${data.fromName} accepted your friend request`,
+        line: `<b>${from}</b> is now your friend on ${APP_NAME}. You can add them to groups.`,
+        action: "View friends",
+        url: `${appUrl}/friends`,
+      };
+    case "added_to_group":
+      return {
+        subject: `${data.fromName} added you to ${data.groupName}`,
+        line: `<b>${from}</b> added you to the group <b>${group}</b>. You can now see its bills and balances.`,
+        action: "View group",
+        url: `${appUrl}/groups/${encodeURIComponent(data.groupId ?? "")}`,
+      };
+    case "bill_added":
+      return null;
+  }
+}
+
+export interface Notifier {
+  /** Stores the notification and emails it when the recipient allows. Never throws. */
+  notify(userId: string, type: NotificationType, data: NotificationData): Promise<void>;
+  /** Emails an invite link to someone without an account. Never throws. */
+  invite(email: string, fromName: string, token: string): Promise<void>;
+}
+
+export function createNotifier(deps: {
+  notificationRepository: NotificationRepository;
+  profileRepository: ProfileRepository;
+  userDirectory: UserDirectory;
+  sendEmail: SendEmail;
+  appUrl: string;
+  log: Log;
+}): Notifier {
+  const { notificationRepository, profileRepository, userDirectory, sendEmail, appUrl, log } = deps;
+  // shortcut: emails are sent inline with no retry; move to an outbox + worker when volume or reliability matters.
+  return {
+    async notify(userId, type, data) {
+      try {
+        await notificationRepository.create(userId, type, data);
+        const email = emailFor(type, data, appUrl);
+        if (!email || !(await profileRepository.getOrCreateDefault(userId)).emailNotifications)
+          return;
+        const to = (await userDirectory.describe([userId])).get(userId)?.email;
+        if (!to) return;
+        await sendEmail({
+          to,
+          subject: email.subject,
+          html: emailHtml(
+            email.line,
+            email.action,
+            email.url,
+            `You get this because email notifications are on. Turn them off in ${APP_NAME} → Profile.`,
+          ),
+        });
+      } catch (error) {
+        log.error(error, `notify ${type} to ${userId} failed`);
+      }
+    },
+    async invite(email, fromName, token) {
+      try {
+        await sendEmail({
+          to: email,
+          subject: `${fromName} invited you to ${APP_NAME}`,
+          html: emailHtml(
+            `<b>${escape(fromName)}</b> invited you to split bills together on ${APP_NAME}.`,
+            "Join and connect",
+            `${appUrl}/friends?invite=${encodeURIComponent(token)}`,
+            "If you weren't expecting this, you can ignore it.",
+          ),
+        });
+      } catch (error) {
+        log.error(error, "invite email failed");
+      }
+    },
+  };
+}

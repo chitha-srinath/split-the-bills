@@ -105,6 +105,33 @@ export function SplitPage({
       }),
     [total, currency, participants, paidBy, mode, exact, percent],
   );
+  // Carry typed shares across Amount <-> Percent so the user doesn't retype them.
+  const switchTo = (next: "exact" | "percentage") => {
+    if (next === mode) return;
+    setError("");
+    setMode(next);
+    const toPct = next === "percentage";
+    const source = toPct ? exact : percent;
+    const filled = participants.filter(
+      (p) => source[p]?.trim() && Number.isFinite(Number(source[p])),
+    );
+    if (total <= 0 || !filled.length) return;
+    const round = (n: number) => (toPct ? Math.round(n * 100) / 100 : roundToCurrency(n, currency));
+    const target = toPct ? 100 : total;
+    const converted = Object.fromEntries(
+      filled.map((p) => [
+        p,
+        round(toPct ? (Number(source[p]) / total) * 100 : (total * Number(source[p])) / 100),
+      ]),
+    );
+    // Rounding can leave a remainder; if the source split was complete, give it to the last member.
+    if (!formError) {
+      const last = filled[filled.length - 1];
+      converted[last] = round(target - filled.slice(0, -1).reduce((s, p) => s + converted[p], 0));
+    }
+    const strings = Object.fromEntries(Object.entries(converted).map(([k, v]) => [k, String(v)]));
+    (toPct ? setPercent : setExact)(strings);
+  };
   const add = () => {
     const n = draft.trim();
     if (!n) return;
@@ -300,7 +327,7 @@ export function SplitPage({
                   aria-pressed={mode === v}
                   className={mode === v ? "active" : ""}
                   key={v}
-                  onClick={() => setMode(v)}
+                  onClick={() => switchTo(v)}
                 >
                   {v === "exact"
                     ? `Amount (${SUPPORTED_CURRENCIES[currency].symbol})`

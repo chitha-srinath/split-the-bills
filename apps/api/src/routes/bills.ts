@@ -2,11 +2,16 @@ import { createBillSchema, settleBillSchema, shareBillSchema } from "@bill-split
 import type { FastifyInstance, FastifyPluginOptions, FastifyReply, FastifyRequest } from "fastify";
 import type {} from "../types/fastify.js";
 import { type BillRepository, RepositoryValidationError } from "../repositories/bill-repository.js";
+import type { GroupRepository } from "../repositories/group-repository.js";
+import type { Notifier } from "../notifier.js";
+import { sharedGroupId } from "./groups.js";
 
 type RequireAuth = (request: FastifyRequest, reply: FastifyReply) => Promise<unknown>;
 
 export interface BillsRouteOptions extends FastifyPluginOptions {
   billRepository: BillRepository;
+  groupRepository: GroupRepository;
+  notifier: Notifier;
   requireAuth: RequireAuth;
 }
 
@@ -34,7 +39,7 @@ function handleRepositoryError(reply: FastifyReply, error: unknown) {
 }
 
 export async function billsRoute(app: FastifyInstance, options: BillsRouteOptions) {
-  const { billRepository, requireAuth } = options;
+  const { billRepository, groupRepository, notifier, requireAuth } = options;
 
   app.addHook("preHandler", requireAuth);
 
@@ -66,6 +71,17 @@ export async function billsRoute(app: FastifyInstance, options: BillsRouteOption
 
     try {
       const bill = await billRepository.create(request.userId, result.data);
+      const group = bill.group ? await groupRepository.findOwned(request.userId, bill.group) : null;
+      await Promise.all(
+        (group?.memberLinks ?? []).map((link) =>
+          notifier.notify(link.userId, "bill_added", {
+            fromName: request.userName ?? "A friend",
+            groupName: group!.name,
+            groupId: sharedGroupId(group!.id),
+            billTitle: bill.title,
+          }),
+        ),
+      );
       return reply.status(201).send(bill);
     } catch (error) {
       return handleRepositoryError(reply, error);

@@ -12,7 +12,11 @@ import {
   RepositoryValidationError,
   type BillRepository,
 } from "../../src/repositories/bill-repository.js";
-import { InMemoryBillRepository } from "../support/in-memory.js";
+import {
+  InMemoryBillRepository,
+  InMemoryGroupRepository,
+  socialDeps,
+} from "../support/in-memory.js";
 import { billsRoute } from "../../src/routes/bills.js";
 import { publicBillsRoute } from "../../src/routes/public-bills.js";
 import { createRequireAuth } from "../../src/plugins/require-auth.js";
@@ -45,7 +49,13 @@ function buildTestApp(
   const app = fastify({ logger: false });
   const requireAuth = createRequireAuth(getSessionStub);
 
-  app.register(billsRoute, { ...(prefix ? { prefix } : {}), billRepository, requireAuth });
+  app.register(billsRoute, {
+    ...(prefix ? { prefix } : {}),
+    billRepository,
+    groupRepository: new InMemoryGroupRepository(),
+    notifier: socialDeps().notifier,
+    requireAuth,
+  });
   app.register(publicBillsRoute, { ...(prefix ? { prefix } : {}), billRepository });
 
   return app;

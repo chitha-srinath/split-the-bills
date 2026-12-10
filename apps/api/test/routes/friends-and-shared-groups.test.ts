@@ -1,0 +1,266 @@
+import { describe, expect, it } from "vitest";
+import type {
+  FriendsResponse,
+  GroupDetail,
+  GroupSummary,
+  NotificationsResponse,
+} from "@bill-splitter/core";
+import { buildApp } from "../../src/app.js";
+import {
+  InMemoryBillRepository,
+  InMemoryGroupRepository,
+  InMemoryProfileRepository,
+  socialDeps,
+} from "../support/in-memory.js";
+
+const people = {
+  alice: { userId: "u-alice", name: "Alice", handle: "@alice", email: "alice@example.com" },
+  bob: { userId: "u-bob", name: "Bob", handle: "@bob", email: "bob@example.com" },
+  cy: { userId: "u-cy", name: "Cy", handle: "@cy", email: "cy@example.com" },
+};
+type Who = keyof typeof people;
+
+async function setup() {
+  const profileRepository = new InMemoryProfileRepository();
+  const social = socialDeps(profileRepository);
+  for (const person of Object.values(people)) social.userDirectory.add(person);
+  const app = await buildApp({
+    billRepository: new InMemoryBillRepository(),
+    profileRepository,
+    groupRepository: new InMemoryGroupRepository(),
+    ...social,
+    getSession: async (headers) => {
+      const who = people[headers["x-user"] as Who];
+      return who ? { user: { id: who.userId, name: who.name, email: who.email } } : null;
+    },
+  });
+  const as = (who: Who) => ({
+    get: (url: string) => app.inject({ method: "GET", url, headers: { "x-user": who } }),
+    post: (url: string, payload?: object) =>
+      app.inject({
+        method: "POST",
+        url,
+        headers: { "x-user": who },
+        ...(payload ? { payload } : {}),
+      }),
+    delete: (url: string) => app.inject({ method: "DELETE", url, headers: { "x-user": who } }),
+    patch: (url: string, payload: object) =>
+      app.inject({ method: "PATCH", url, headers: { "x-user": who }, payload }),
+  });
+  async function befriend(a: Who, b: Who) {
+    const sent = await as(a).post("/api/friends", { query: people[b].handle });
+    expect(sent.statusCode).toBe(201);
+    const { incoming } = (await as(b).get("/api/friends")).json<FriendsResponse>();
+    const request = incoming.find((entry) => entry.userId === people[a].userId)!;
+    expect((await as(b).post(`/api/friends/${request.id}/accept`)).statusCode).toBe(200);
+  }
+  return { app, social, as, befriend };
+}
+
+const notificationsOf = async (client: {
+  get: (url: string) => Promise<{ json: () => unknown }>;
+}) => (await client.get("/api/notifications")).json() as NotificationsResponse;
+
+describe("friends", () => {
+  it("requests by handle, notifies and emails, and accepts", async () => {
+    const { as, social } = await setup();
+    const sent = await as("alice").post("/api/friends", { query: "@BOB" });
+    expect(sent.statusCode).toBe(201);
+    expect(sent.json()).toMatchObject({ status: "requested", friend: { name: "Bob" } });
+
+    const bobView = (await as("bob").get("/api/friends")).json<FriendsResponse>();
+    expect(bobView.incoming).toHaveLength(1);
+    // A request can come from a stranger, so emails are never part of the listing.
+    expect(JSON.stringify(bobView)).not.toContain("@example.com");
+    expect((await notificationsOf(as("bob"))).notifications[0]).toMatchObject({
+      type: "friend_request",
+      data: { fromName: "Alice" },
+    });
+    expect(social.emails.map((e) => [e.to, e.subject])).toEqual([
+      ["bob@example.com", "Alice sent you a friend request"],
+    ]);
+
+    expect(
+      (await as("alice").post(`/api/friends/${bobView.incoming[0]!.id}/accept`)).statusCode,
+    ).toBe(404);
+    expect(
+      (await as("bob").post(`/api/friends/${bobView.incoming[0]!.id}/accept`)).statusCode,
+    ).toBe(200);
+    expect((await as("alice").get("/api/friends")).json<FriendsResponse>().friends).toMatchObject([
+      { userId: "u-bob", name: "Bob", handle: "@bob" },
+    ]);
+    expect((await notificationsOf(as("alice"))).notifications[0]!.type).toBe("friend_accepted");
+    expect((await as("alice").post("/api/friends", { query: "@bob" })).statusCode).toBe(409);
+  });
+
+  it("adding someone who already asked you accepts their request", async () => {
+    const { as } = await setup();
+    await as("alice").post("/api/friends", { query: "@bob" });
+    expect(
+      (await as("bob").post("/api/friends", { query: "alice@example.com" })).json(),
+    ).toMatchObject({
+      status: "accepted",
+    });
+    expect((await as("alice").get("/api/friends")).json<FriendsResponse>().friends).toHaveLength(1);
+  });
+
+  it("rejects yourself and unknown handles", async () => {
+    const { as } = await setup();
+    expect((await as("alice").post("/api/friends", { query: "@alice" })).statusCode).toBe(400);
+    expect((await as("alice").post("/api/friends", { query: "@nobody" })).statusCode).toBe(404);
+    expect((await as("alice").post("/api/friends", { query: "" })).statusCode).toBe(400);
+  });
+
+  it("invites an unknown email and connects whoever claims the link", async () => {
+    const { as, social } = await setup();
+    const invited = await as("alice").post("/api/friends", { query: "New@Example.com" });
+    expect(invited.json()).toEqual({ status: "invited" });
+    expect((await as("alice").get("/api/friends")).json<FriendsResponse>().invited).toMatchObject([
+      { email: "new@example.com" },
+    ]);
+    const token = decodeURIComponent(/invite=([^"&]+)/.exec(social.emails[0]!.html)![1]!);
+    expect(social.emails[0]!.to).toBe("new@example.com");
+
+    expect((await as("alice").post(`/api/friends/invites/${token}/claim`)).statusCode).toBe(404);
+    expect((await as("cy").post(`/api/friends/invites/${token}/claim`)).statusCode).toBe(200);
+    expect((await as("cy").post(`/api/friends/invites/${token}/claim`)).statusCode).toBe(404);
+    expect((await as("alice").get("/api/friends")).json<FriendsResponse>()).toMatchObject({
+      friends: [{ userId: "u-cy" }],
+      invited: [],
+    });
+  });
+
+  it("either side can remove a friendship", async () => {
+    const { as, befriend } = await setup();
+    await befriend("alice", "bob");
+    const [friend] = (await as("bob").get("/api/friends")).json<FriendsResponse>().friends;
+    expect((await as("cy").delete(`/api/friends/${friend!.id}`)).statusCode).toBe(404);
+    expect((await as("bob").delete(`/api/friends/${friend!.id}`)).statusCode).toBe(204);
+    expect((await as("alice").get("/api/friends")).json<FriendsResponse>().friends).toEqual([]);
+  });
+});
+
+describe("shared groups", () => {
+  const trip = {
+    name: "Goa Trip",
+    category: "Friends",
+    members: ["Alice", "Bob", "Cy"],
+    memberLinks: [{ name: "Bob", userId: "u-bob" }],
+  };
+  const dinner = {
+    title: "Dinner",
+    totalAmount: 90,
+    currency: "USD",
+    participants: ["Alice", "Bob", "Cy"],
+    paidBy: "Alice",
+    splitMode: "equal",
+    group: "Goa Trip",
+  };
+
+  it("only links accepted friends who are members", async () => {
+    const { as, befriend } = await setup();
+    expect((await as("alice").post("/api/groups", trip)).json()).toEqual({
+      error: "You can only add your friends.",
+    });
+    await befriend("alice", "bob");
+    const badName = { ...trip, memberLinks: [{ name: "Robert", userId: "u-bob" }] };
+    expect((await as("alice").post("/api/groups", badName)).statusCode).toBe(400);
+    expect((await as("alice").post("/api/groups", trip)).statusCode).toBe(201);
+  });
+
+  it("lets a linked friend read the group from their side, and nobody else", async () => {
+    const { as, befriend, social } = await setup();
+    await befriend("alice", "bob");
+    await as("alice").post("/api/groups", trip);
+    const bill = (await as("alice").post("/api/bills", dinner)).json<{ id: string }>();
+    await as("alice").post(`/api/bills/${bill.id}/share`, { enabled: true });
+
+    const bobGroups = (await as("bob").get("/api/groups?currency=USD")).json<GroupSummary[]>();
+    const shared = bobGroups.find((g) => g.role === "member")!;
+    expect(shared).toMatchObject({
+      name: "Goa Trip",
+      ownerName: "Alice",
+      selfName: "Bob",
+      billCount: 1,
+      netBalanceDisplay: -30,
+    });
+    expect(shared.id).toMatch(/^s-/);
+    expect(shared.memberLinks).toBeUndefined();
+
+    const detail = (
+      await as("bob").get(`/api/groups/${shared.id}?currency=USD`)
+    ).json<GroupDetail>();
+    expect(detail.bills.map((b) => [b.title, b.shareToken])).toEqual([["Dinner", null]]);
+
+    // Same id, not a member: indistinguishable from a missing group.
+    expect((await as("cy").get(`/api/groups/${shared.id}`)).statusCode).toBe(404);
+    expect((await as("cy").get("/api/groups")).json<GroupSummary[]>()).toEqual([]);
+    // Members read only: the owner's bills stay unreachable for writes.
+    expect(
+      (await as("bob").patch(`/api/bills/${bill.id}/settle`, { participant: "Bob", settled: true }))
+        .statusCode,
+    ).toBe(404);
+
+    const bobNotes = (await notificationsOf(as("bob"))).notifications.map((n) => n.type);
+    expect(bobNotes.slice(0, 2)).toEqual(["bill_added", "added_to_group"]);
+    // bill_added stays in-app; added_to_group is emailed.
+    expect(social.emails.map((e) => e.subject)).toContain("Alice added you to Goa Trip");
+    expect(social.emails.some((e) => e.subject.includes("Dinner"))).toBe(false);
+  });
+
+  it("owner links a friend to an existing bill-only group, and can unlink them", async () => {
+    const { as, befriend } = await setup();
+    await befriend("alice", "cy");
+    await as("alice").post("/api/bills", dinner);
+    const own = (await as("alice").get("/api/groups")).json<GroupSummary[]>()[0]!;
+
+    const linked = await as("alice").post(`/api/groups/${own.id}/members`, { userId: "u-cy" });
+    expect(linked.statusCode).toBe(201);
+    expect(linked.json()).toEqual({ memberLinks: [{ name: "Cy", userId: "u-cy" }] });
+    expect(
+      (await as("alice").post(`/api/groups/${own.id}/members`, { userId: "u-cy" })).statusCode,
+    ).toBe(409);
+    expect(
+      (await as("alice").post(`/api/groups/${own.id}/members`, { userId: "u-bob" })).statusCode,
+    ).toBe(400);
+    expect((await as("cy").get("/api/groups?currency=USD")).json<GroupSummary[]>()).toMatchObject([
+      { name: "Goa Trip", netBalanceDisplay: -30, role: "member" },
+    ]);
+
+    expect((await as("alice").delete(`/api/groups/${own.id}/members/u-cy`)).statusCode).toBe(204);
+    expect((await as("cy").get("/api/groups")).json<GroupSummary[]>()).toEqual([]);
+  });
+
+  it("a member can leave, but cannot remove others", async () => {
+    const { as, befriend } = await setup();
+    await befriend("alice", "bob");
+    await befriend("alice", "cy");
+    await as("alice").post("/api/groups", {
+      ...trip,
+      memberLinks: [...trip.memberLinks, { name: "Cy", userId: "u-cy" }],
+    });
+    const id = (await as("bob").get("/api/groups")).json<GroupSummary[]>()[0]!.id;
+    expect((await as("bob").delete(`/api/groups/${id}/members/u-cy`)).statusCode).toBe(404);
+    expect((await as("bob").delete(`/api/groups/${id}/members/u-bob`)).statusCode).toBe(204);
+    expect((await as("bob").get(`/api/groups/${id}`)).statusCode).toBe(404);
+    expect((await as("cy").get(`/api/groups/${id}`)).statusCode).toBe(200);
+  });
+});
+
+describe("notifications", () => {
+  it("respects the email preference and marks notifications read", async () => {
+    const { as, befriend, social } = await setup();
+    await as("bob").patch("/api/profile", { emailNotifications: false });
+    await befriend("alice", "bob");
+    expect(social.emails.filter((e) => e.to === "bob@example.com")).toEqual([]);
+
+    const { notifications, unreadCount } = await notificationsOf(as("bob"));
+    expect(unreadCount).toBe(1);
+    await as("bob").post("/api/notifications/read", { ids: [notifications[0]!.id] });
+    expect((await notificationsOf(as("bob"))).unreadCount).toBe(0);
+
+    await as("alice").post("/api/notifications/read");
+    expect((await notificationsOf(as("alice"))).unreadCount).toBe(0);
+    expect((await as("alice").post("/api/notifications/read", { ids: "x" })).statusCode).toBe(400);
+  });
+});

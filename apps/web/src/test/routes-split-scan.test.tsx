@@ -358,7 +358,7 @@ describe("ST-011 SplitPage and ScanPage RTL suite", () => {
     expect(saveBtn).toBeEnabled();
     expect(screen.getByText("Matches $30.00 · 100%")).toBeInTheDocument();
 
-    // Switch to Percent mode -> inputs must start empty (isolated from exact values) and NOT default to 50%
+    // Switch to Percent mode -> typed amounts carry over as percentages, rounding remainder on the last member
     await user.click(screen.getByRole("button", { name: "Percentage (%)" }));
     expect(screen.getByRole("button", { name: "Percentage (%)" })).toHaveAttribute(
       "aria-pressed",
@@ -366,11 +366,12 @@ describe("ST-011 SplitPage and ScanPage RTL suite", () => {
     );
 
     const mayaPct = screen.getByLabelText("Maya Chen percentage") as HTMLInputElement;
+    await user.clear(mayaPct);
+    await user.clear(friendPct);
     const friendPct = screen.getByLabelText("Friend percentage") as HTMLInputElement;
-    expect(mayaPct.value).toBe("");
-    expect(friendPct.value).toBe("");
-    expect(saveBtn).toBeDisabled();
-    expect(screen.getByRole("alert")).toHaveTextContent(/100%/);
+    expect(mayaPct.value).toBe("49.97");
+    expect(friendPct.value).toBe("50.03");
+    expect(saveBtn).toBeEnabled();
 
     // Invalid sum 40 + 40 = 80
     await user.type(mayaPct, "40");
@@ -391,6 +392,14 @@ describe("ST-011 SplitPage and ScanPage RTL suite", () => {
     await user.clear(mayaPct);
     await user.type(mayaPct, "70");
     await user.clear(friendPct);
+    // Percent -> Amount -> Percent round-trips the typed shares
+    await user.click(screen.getByRole("button", { name: "Amount ($)" }));
+    expect((screen.getByLabelText("Maya Chen amount") as HTMLInputElement).value).toBe("21");
+    expect((screen.getByLabelText("Friend amount") as HTMLInputElement).value).toBe("9");
+    await user.click(screen.getByRole("button", { name: "Percentage (%)" }));
+    expect((screen.getByLabelText("Maya Chen percentage") as HTMLInputElement).value).toBe("70");
+    expect((screen.getByLabelText("Friend percentage") as HTMLInputElement).value).toBe("30");
+
     await user.type(friendPct, "30");
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(saveBtn).toBeEnabled();

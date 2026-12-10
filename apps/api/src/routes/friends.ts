@@ -1,0 +1,126 @@
+import type { FriendEntry, FriendsResponse } from "@bill-splitter/core";
+import type { FastifyInstance, FastifyPluginOptions, FastifyReply, FastifyRequest } from "fastify";
+import { z } from "zod";
+import type { Notifier } from "../notifier.js";
+import type { FriendRepository } from "../repositories/friend-repository.js";
+import type { UserDirectory } from "../repositories/user-directory.js";
+
+type RequireAuth = (request: FastifyRequest, reply: FastifyReply) => Promise<unknown>;
+
+export interface FriendsRouteOptions extends FastifyPluginOptions {
+  friendRepository: FriendRepository;
+  userDirectory: UserDirectory;
+  notifier: Notifier;
+  requireAuth: RequireAuth;
+}
+
+const addFriendInput = z.object({ query: z.string().trim().min(2).max(254) }).strict();
+const isEmail = (value: string) => z.email().safeParse(value).success;
+
+export async function friendsRoute(app: FastifyInstance, options: FriendsRouteOptions) {
+  const { friendRepository, userDirectory, notifier, requireAuth } = options;
+  app.addHook("preHandler", requireAuth);
+
+  async function myName(request: FastifyRequest) {
+    return (
+      request.userName ??
+      (await userDirectory.describe([request.userId])).get(request.userId)?.name ??
+      "A friend"
+    );
+  }
+
+  app.get("/friends", async (request): Promise<FriendsResponse> => {
+    const me = request.userId;
+    const rows = await friendRepository.list(me);
+    const people = await userDirectory.describe(
+      rows.flatMap((row) => (row.addresseeId ? [row.requesterId, row.addresseeId] : [])),
+    );
+    const result: FriendsResponse = { friends: [], incoming: [], outgoing: [], invited: [] };
+    for (const row of rows) {
+      if (!row.addresseeId) {
+        if (row.inviteEmail) result.invited.push({ id: row.id, email: row.inviteEmail });
+        continue;
+      }
+      const other = people.get(row.requesterId === me ? row.addresseeId : row.requesterId);
+      if (!other) continue; // account deleted
+      // Never expose another user's email: a pending request may come from a stranger.
+      const entry: FriendEntry = {
+        id: row.id,
+        userId: other.userId,
+        name: other.name,
+        handle: other.handle,
+      };
+      if (row.status === "accepted") result.friends.push(entry);
+      else (row.requesterId === me ? result.outgoing : result.incoming).push(entry);
+    }
+    result.friends.sort((a, b) => a.name.localeCompare(b.name));
+    return result;
+  });
+
+  app.post<{ Body: unknown }>("/friends", async (request, reply) => {
+    const parsed = addFriendInput.safeParse(request.body);
+    if (!parsed.success) return reply.status(400).send({ error: "Enter an @handle or an email." });
+    const { query } = parsed.data;
+    const email = isEmail(query) ? query.toLowerCase() : null;
+    const target = email
+      ? await userDirectory.findByEmail(email)
+      : await userDirectory.findByHandle(query);
+    const me = request.userId;
+
+    if (!target) {
+      if (!email)
+        return reply.status(404).send({ error: `No one on the app has the handle ${query}.` });
+      if (email === request.userEmail?.toLowerCase())
+        return reply.status(400).send({ error: "That's your own email." });
+      const token = await friendRepository.invite(me, email);
+      await notifier.invite(email, await myName(request), token);
+      return reply.status(201).send({ status: "invited" });
+    }
+    if (target.userId === me) return reply.status(400).send({ error: "You can't add yourself." });
+
+    const person = { userId: target.userId, name: target.name, handle: target.handle };
+    const existing = await friendRepository.between(me, target.userId);
+    if (existing?.status === "accepted")
+      return reply.status(409).send({ error: `You're already friends with ${target.name}.` });
+    if (existing?.requesterId === me)
+      return reply.status(409).send({ error: `You already sent ${target.name} a request.` });
+    if (existing) {
+      // They already asked us: adding them back is accepting.
+      await friendRepository.accept(existing.id, me);
+      await notifier.notify(target.userId, "friend_accepted", { fromName: await myName(request) });
+      return reply.status(201).send({ status: "accepted", friend: person });
+    }
+    const row = await friendRepository.request(me, target.userId);
+    await notifier.notify(target.userId, "friend_request", {
+      fromName: await myName(request),
+      friendshipId: row.id,
+    });
+    return reply.status(201).send({ status: "requested", friend: person });
+  });
+
+  app.post<{ Params: { id: string } }>("/friends/:id/accept", async (request, reply) => {
+    const row = await friendRepository.accept(request.params.id, request.userId);
+    if (!row) return reply.status(404).send({ error: "Friend request not found." });
+    await notifier.notify(row.requesterId, "friend_accepted", { fromName: await myName(request) });
+    return { status: "accepted" };
+  });
+
+  app.delete<{ Params: { id: string } }>("/friends/:id", async (request, reply) => {
+    if (!(await friendRepository.remove(request.params.id, request.userId)))
+      return reply.status(404).send({ error: "Friend not found." });
+    return reply.status(204).send();
+  });
+
+  app.post<{ Params: { token: string } }>(
+    "/friends/invites/:token/claim",
+    async (request, reply) => {
+      const row = await friendRepository.claimInvite(request.params.token, request.userId);
+      if (!row)
+        return reply.status(404).send({ error: "This invite has expired or was already used." });
+      await notifier.notify(row.requesterId, "friend_accepted", {
+        fromName: await myName(request),
+      });
+      return { status: "accepted" };
+    },
+  );
+}
