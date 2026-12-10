@@ -17,6 +17,13 @@ const MAX_PARTICIPANTS = 100;
 const MAX_ITEMS = 500;
 const MANY_PARTICIPANTS = `At most ${MAX_PARTICIPANTS} participants`;
 
+// Only currencies the converter knows; any other code would be counted as the display currency.
+const billCurrencySchema = z
+  .string()
+  .trim()
+  .toUpperCase()
+  .pipe(z.enum(CURRENCY_CODES, "Currency is not supported"));
+
 export const billCategorySchema = z.enum(BILL_CATEGORIES);
 export type BillCategoryInput = z.infer<typeof billCategorySchema>;
 
@@ -71,12 +78,7 @@ export const createBillSchema = z
       .number()
       .finite("Total amount must be a valid number")
       .positive("Total amount must be greater than zero"),
-    currency: z
-      .string()
-      .trim()
-      .toUpperCase()
-      .regex(/^[A-Z]{3}$/, "Currency must be a 3-letter ISO 4217 code")
-      .default(DEFAULT_CURRENCY),
+    currency: billCurrencySchema.default(DEFAULT_CURRENCY),
     participants: z
       .array(z.string().trim().min(1, "Participant name is required"))
       .min(1, "At least one participant is required")
@@ -244,12 +246,7 @@ export const updateBillSchema = z
       .finite("Total amount must be a valid number")
       .positive("Total amount must be greater than zero")
       .optional(),
-    currency: z
-      .string()
-      .trim()
-      .toUpperCase()
-      .regex(/^[A-Z]{3}$/, "Currency must be a 3-letter ISO 4217 code")
-      .optional(),
+    currency: billCurrencySchema.optional(),
     participants: z
       .array(z.string().trim().min(1, "Participant name is required"))
       .min(1, "At least one participant is required")

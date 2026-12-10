@@ -1354,3 +1354,32 @@ describe("ST-005 — Node 24 ESM compatibility and additive category/items persi
     });
   });
 });
+
+describe("updateOwned keeps settled marks", () => {
+  it("keeps who has paid when the split mode changes", async () => {
+    const repo = new InMemoryBillRepository();
+    const bill = await repo.create("u1", {
+      title: "Dinner",
+      totalAmount: 90,
+      currency: "USD",
+      participants: ["You", "Bob", "Cy"],
+      paidBy: "You",
+      splitMode: "exact",
+      group: null,
+      splits: [
+        { participant: "You", amount: 30 },
+        { participant: "Bob", amount: 30 },
+        { participant: "Cy", amount: 30 },
+      ],
+    });
+    await repo.toggleSettle(bill.id, "u1", { participant: "Bob", settled: true });
+
+    const updated = await repo.updateOwned(bill.id, "u1", { splitMode: "equal" });
+
+    expect(updated?.splits?.map((s) => [s.participant, s.settled])).toEqual([
+      ["You", false],
+      ["Bob", true],
+      ["Cy", false],
+    ]);
+  });
+});

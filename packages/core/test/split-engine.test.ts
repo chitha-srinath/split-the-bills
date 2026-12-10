@@ -582,5 +582,29 @@ describe("ST-002 Split Engine & Utilities", () => {
       ];
       expect(calculateNetBalances(bills)).toEqual([]);
     });
+
+    it("treats names that differ only in case as one person", () => {
+      const bill = (id: string, paidBy: string, other: string): Bill => ({
+        id,
+        title: id,
+        totalAmount: 20,
+        currency: "USD",
+        paidBy,
+        splitMode: "equal",
+        splitAmount: 10,
+        participants: [paidBy, other],
+        splits: [
+          { participant: paidBy, amount: 10, settled: false },
+          { participant: other, amount: 10, settled: false },
+        ],
+        createdAt: "2026-11-20T12:00:00Z",
+      });
+      // Sam paid for Bob, then "bob" paid the same for Sam: nobody owes anything.
+      expect(calculateNetBalances([bill("1", "Sam", "Bob"), bill("2", "bob", "Sam")])).toEqual([]);
+      // One open debt keeps the first spelling seen.
+      expect(calculateNetBalances([bill("1", "Sam", "Bob"), bill("2", "SAM", "bob")])).toEqual([
+        { currency: "USD", from: "Bob", to: "Sam", amount: 20 },
+      ]);
+    });
   });
 });

@@ -263,9 +263,8 @@ function planBillUpdate(current: Bill, input: UpdateBillInput) {
     settledMap.set(s.participant, s.settled);
   }
 
-  const splitsInput = (
-    input.splits ?? (mergedSplitMode === current.splitMode ? current.splits : undefined)
-  )?.map((s) => ({
+  // Old splits carry the settled marks; a new exact/percentage mode always brings its own splits.
+  const splitsInput = (input.splits ?? current.splits)?.map((s) => ({
     participant: s.participant,
     amount: s.amount,
     percentage: s.percentage,
@@ -280,12 +279,6 @@ function planBillUpdate(current: Bill, input: UpdateBillInput) {
     splitMode: mergedSplitMode,
     splits: splitsInput,
   });
-
-  for (const split of recomputedSplits) {
-    if (split.settled === undefined) {
-      split.settled = settledMap.get(split.participant) ?? false;
-    }
-  }
 
   const splitAmount = roundToCurrency(
     mergedTotal / Math.max(mergedParticipants.length, 1),

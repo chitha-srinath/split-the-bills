@@ -734,3 +734,17 @@ describe("ST-002 Currency & Schemas", () => {
     });
   });
 });
+
+describe("bill currency", () => {
+  const base = { title: "Taxi", totalAmount: 10, participants: ["You"], paidBy: "You" };
+
+  it("rejects currencies the converter cannot convert, so totals stay right", () => {
+    expect(createBillSchema.safeParse({ ...base, currency: "MXN" }).success).toBe(false);
+    expect(updateBillSchema.safeParse({ currency: "MXN" }).success).toBe(false);
+  });
+
+  it("still accepts supported codes in any case", () => {
+    expect(createBillSchema.parse({ ...base, currency: " eur " }).currency).toBe("EUR");
+    expect(updateBillSchema.parse({ currency: "jpy" }).currency).toBe("JPY");
+  });
+});

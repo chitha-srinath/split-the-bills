@@ -428,6 +428,13 @@ export function formatCurrency(
  */
 export function calculateNetBalances(bills: readonly Bill[]): NetTransfer[] {
   const currencyBalances = new Map<string, Map<string, number>>();
+  // Names match ignoring case, like the rest of the analytics; the first spelling seen is shown.
+  const displayNames = new Map<string, string>();
+  const keyOf = (name: string) => {
+    const key = name.trim().toLowerCase();
+    if (!displayNames.has(key)) displayNames.set(key, name.trim());
+    return key;
+  };
 
   for (const bill of bills) {
     const currency = bill.currency || DEFAULT_CURRENCY;
@@ -440,17 +447,18 @@ export function calculateNetBalances(bills: readonly Bill[]): NetTransfer[] {
       currencyBalances.set(currency, balanceMap);
     }
 
-    const paidBy = bill.paidBy ?? bill.participants?.[0] ?? "Unknown";
+    const paidBy = keyOf(bill.paidBy ?? bill.participants?.[0] ?? "Unknown");
     const splits = bill.splits ?? [];
 
     for (const split of splits) {
       if (split.settled) continue;
-      if (split.participant === paidBy) continue;
+      const participant = keyOf(split.participant);
+      if (participant === paidBy) continue;
       if (split.amount <= 0) continue;
 
       const minor = Math.round(split.amount * factor);
       balanceMap.set(paidBy, (balanceMap.get(paidBy) ?? 0) + minor);
-      balanceMap.set(split.participant, (balanceMap.get(split.participant) ?? 0) - minor);
+      balanceMap.set(participant, (balanceMap.get(participant) ?? 0) - minor);
     }
   }
 
@@ -465,7 +473,8 @@ export function calculateNetBalances(bills: readonly Bill[]): NetTransfer[] {
     const creditors: { name: string; amount: number }[] = [];
     const debtors: { name: string; amount: number }[] = [];
 
-    for (const [name, balance] of balanceMap.entries()) {
+    for (const [key, balance] of balanceMap.entries()) {
+      const name = displayNames.get(key) ?? key;
       if (balance > 0) {
         creditors.push({ name, amount: balance });
       } else if (balance < 0) {
