@@ -128,4 +128,13 @@ describe.skipIf(!uri)("MongooseBillRepository against a real MongoDB", () => {
 
     expect((await repo.listByUser("u3")).map((b) => b.id)).toEqual([newer.id, older.id]);
   });
+
+  it("finds a group name only among the user's own bills", async () => {
+    await repo.create("u5", { ...dinner, group: "Trip" });
+
+    expect(await repo.hasGroup("u5", "Trip")).toBe(true);
+    expect(await repo.hasGroup("u5", " Trip ")).toBe(true);
+    expect(await repo.hasGroup("u5", "trip")).toBe(false); // group names are case-sensitive
+    expect(await repo.hasGroup("u6", "Trip")).toBe(false);
+  });
 });

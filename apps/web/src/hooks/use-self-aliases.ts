@@ -1,5 +1,4 @@
 import { resolveSelfAliases, isSelfParticipant } from "@bill-splitter/core";
-import { useSyncExternalStore } from "react";
 import { authClient } from "../lib/auth-client";
 import { profileQueryOptions } from "../lib/api-client";
 import { useQuery } from "@tanstack/react-query";

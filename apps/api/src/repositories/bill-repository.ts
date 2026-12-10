@@ -123,6 +123,8 @@ export function toPublicBillSummary(bill: Bill): PublicBillSummary {
 
 export interface BillRepository {
   listByUser(userId: string): Promise<Bill[]>;
+  /** True when any of the user's bills is filed under this group name. */
+  hasGroup(userId: string, group: string): Promise<boolean>;
   findOwnedById(id: string, userId: string): Promise<Bill | null>;
   create(userId: string, input: CreateBillInput): Promise<Bill>;
   toggleSettle(id: string, userId: string, input: SettleBillInput): Promise<Bill | null>;
@@ -137,6 +139,11 @@ export class MongooseBillRepository implements BillRepository {
   async listByUser(userId: string): Promise<Bill[]> {
     const documents = await this.billModel.find({ userId }).sort({ createdAt: -1 }).lean();
     return documents.map((doc) => toBill(doc as unknown as BillDocument & { _id: unknown }));
+  }
+
+  async hasGroup(userId: string, group: string): Promise<boolean> {
+    // Stored group names are trimmed on write, so an exact match is enough.
+    return (await this.billModel.exists({ userId, group: group.trim() })) !== null;
   }
 
   async findOwnedById(id: string, userId: string): Promise<Bill | null> {

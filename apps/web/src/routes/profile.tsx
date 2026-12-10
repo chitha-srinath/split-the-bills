@@ -8,6 +8,7 @@ import {
   type ProfileResponse,
   type SupportedCurrencyCode,
 } from "@bill-splitter/core";
+import { initials } from "../components/initials-avatar";
 import { isSupportedCurrency, useCurrency } from "../hooks/use-currency";
 import { profileQueryOptions, useUpdateProfile } from "../lib/api-client";
 import { authClient } from "../lib/auth-client";
@@ -18,26 +19,9 @@ export const Route = createFileRoute("/profile")({ component: ProfilePage });
 export function profileInitials(
   identity: Pick<ProfileResponse, "name" | "email" | "handle">,
 ): string {
-  const nameParts = identity.name?.trim().split(/\s+/).filter(Boolean) ?? [];
-  if (nameParts.length > 0) {
-    return nameParts
-      .slice(0, 2)
-      .map((part) => part[0]?.toUpperCase() ?? "")
-      .join("");
-  }
+  if (identity.name?.trim()) return initials(identity.name);
   const cleanHandle = identity.handle?.trim().replace(/^@+/, "");
   return (identity.email?.trim()[0] ?? cleanHandle?.[0] ?? "S").toUpperCase();
-}
-
-export function normalizeProfileHandle(raw: string | null | undefined): string | null {
-  if (typeof raw !== "string") {
-    return null;
-  }
-  const trimmed = raw.trim();
-  if (trimmed.length === 0) {
-    return null;
-  }
-  return trimmed.startsWith("@") ? trimmed : `@${trimmed}`;
 }
 
 export function ProfilePage() {
@@ -105,7 +89,8 @@ export function ProfilePage() {
     setErrorMessage(null);
 
     const payload = {
-      handle: normalizeProfileHandle(handle),
+      // The API adds the "@"; an empty field clears the handle.
+      handle: handle.trim() || null,
       defaultCurrency,
       autoSplitTaxTip,
     };

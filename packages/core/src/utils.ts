@@ -161,129 +161,121 @@ export interface ComputeBillSplitsParams {
   customPercentages?: Record<string, number>;
 }
 
-/**
- * Strategy interface for split calculation.
- * Adheres to open-closed design and guard-clause pattern.
- */
-interface SplitStrategy {
-  calculate(params: ComputeBillSplitsParams, totalMinor: number, factor: number): BillSplit[];
-}
+type SplitCalculator = (
+  params: ComputeBillSplitsParams,
+  totalMinor: number,
+  factor: number,
+) => BillSplit[];
 
-class EqualSplitStrategy implements SplitStrategy {
-  calculate(params: ComputeBillSplitsParams, totalMinor: number, factor: number): BillSplit[] {
-    const count = params.participants.length;
-    const baseMinor = Math.floor(totalMinor / count);
-    const remainder = totalMinor - baseMinor * count;
+const equalSplits: SplitCalculator = (params, totalMinor, factor) => {
+  const count = params.participants.length;
+  const baseMinor = Math.floor(totalMinor / count);
+  const remainder = totalMinor - baseMinor * count;
 
-    return params.participants.map((participant, index) => {
-      const minor = baseMinor + (index < remainder ? 1 : 0);
-      const inputSplit = params.splits?.find((s) => s.participant === participant);
-      return {
-        participant,
-        amount: minor / factor,
-        settled: Boolean(inputSplit?.settled),
-      };
-    });
-  }
-}
+  return params.participants.map((participant, index) => {
+    const minor = baseMinor + (index < remainder ? 1 : 0);
+    const inputSplit = params.splits?.find((s) => s.participant === participant);
+    return {
+      participant,
+      amount: minor / factor,
+      settled: Boolean(inputSplit?.settled),
+    };
+  });
+};
 
-class ExactSplitStrategy implements SplitStrategy {
-  calculate(params: ComputeBillSplitsParams, totalMinor: number, factor: number): BillSplit[] {
-    const splits = params.participants.map((participant) => {
-      const inputSplit = params.splits?.find((s) => s.participant === participant);
-      const rawAmount = params.customAmounts?.[participant] ?? inputSplit?.amount ?? 0;
-      const minor = Math.round(rawAmount * factor);
-      return {
-        participant,
-        minor,
-        settled: Boolean(inputSplit?.settled),
-      };
-    });
+const exactSplits: SplitCalculator = (params, totalMinor, factor) => {
+  const splits = params.participants.map((participant) => {
+    const inputSplit = params.splits?.find((s) => s.participant === participant);
+    const rawAmount = params.customAmounts?.[participant] ?? inputSplit?.amount ?? 0;
+    const minor = Math.round(rawAmount * factor);
+    return {
+      participant,
+      minor,
+      settled: Boolean(inputSplit?.settled),
+    };
+  });
 
-    const sumMinor = splits.reduce((acc, s) => acc + s.minor, 0);
-    let diff = totalMinor - sumMinor;
+  const sumMinor = splits.reduce((acc, s) => acc + s.minor, 0);
+  let diff = totalMinor - sumMinor;
 
-    if (diff !== 0) {
-      for (let i = 0; i < splits.length && diff !== 0; i++) {
-        const step = Math.sign(diff);
-        if (splits[i].minor + step >= 0) {
-          splits[i].minor += step;
-          diff -= step;
-        }
+  if (diff !== 0) {
+    for (let i = 0; i < splits.length && diff !== 0; i++) {
+      const step = Math.sign(diff);
+      if (splits[i].minor + step >= 0) {
+        splits[i].minor += step;
+        diff -= step;
       }
     }
-
-    return splits.map((s) => ({
-      participant: s.participant,
-      amount: s.minor / factor,
-      settled: s.settled,
-    }));
   }
-}
 
-class PercentageSplitStrategy implements SplitStrategy {
-  calculate(params: ComputeBillSplitsParams, totalMinor: number, factor: number): BillSplit[] {
-    const count = params.participants.length;
-    const allocations = params.participants.map((participant, idx) => {
-      const inputSplit = params.splits?.find((s) => s.participant === participant);
-      const pct = params.customPercentages?.[participant] ?? inputSplit?.percentage ?? 100 / count;
-      const exactMinor = (totalMinor * pct) / 100;
-      const floorMinor = Math.floor(exactMinor);
-      const fraction = exactMinor - floorMinor;
-      return {
-        participant,
-        idx,
-        pct,
-        floorMinor,
-        fraction,
-        settled: Boolean(inputSplit?.settled),
-      };
-    });
+  return splits.map((s) => ({
+    participant: s.participant,
+    amount: s.minor / factor,
+    settled: s.settled,
+  }));
+};
 
-    const sumFloor = allocations.reduce((acc, a) => acc + a.floorMinor, 0);
-    const remainder = totalMinor - sumFloor;
+const percentageSplits: SplitCalculator = (params, totalMinor, factor) => {
+  const count = params.participants.length;
+  const allocations = params.participants.map((participant, idx) => {
+    const inputSplit = params.splits?.find((s) => s.participant === participant);
+    const pct = params.customPercentages?.[participant] ?? inputSplit?.percentage ?? 100 / count;
+    const exactMinor = (totalMinor * pct) / 100;
+    const floorMinor = Math.floor(exactMinor);
+    const fraction = exactMinor - floorMinor;
+    return {
+      participant,
+      idx,
+      pct,
+      floorMinor,
+      fraction,
+      settled: Boolean(inputSplit?.settled),
+    };
+  });
 
-    const sortedByFraction = [...allocations].sort((a, b) => {
-      const diff = b.fraction - a.fraction;
-      if (Math.abs(diff) > 1e-9) return diff;
-      return a.idx - b.idx;
-    });
+  const sumFloor = allocations.reduce((acc, a) => acc + a.floorMinor, 0);
+  const remainder = totalMinor - sumFloor;
 
-    const minorMap = new Map<string, number>();
-    for (const a of allocations) {
-      minorMap.set(a.participant, a.floorMinor);
+  const sortedByFraction = [...allocations].sort((a, b) => {
+    const diff = b.fraction - a.fraction;
+    if (Math.abs(diff) > 1e-9) return diff;
+    return a.idx - b.idx;
+  });
+
+  const minorMap = new Map<string, number>();
+  for (const a of allocations) {
+    minorMap.set(a.participant, a.floorMinor);
+  }
+
+  if (remainder > 0) {
+    for (let i = 0; i < remainder && i < sortedByFraction.length; i++) {
+      const p = sortedByFraction[i].participant;
+      minorMap.set(p, (minorMap.get(p) ?? 0) + 1);
     }
-
-    if (remainder > 0) {
-      for (let i = 0; i < remainder && i < sortedByFraction.length; i++) {
-        const p = sortedByFraction[i].participant;
-        minorMap.set(p, (minorMap.get(p) ?? 0) + 1);
-      }
-    } else if (remainder < 0) {
-      let deficit = Math.abs(remainder);
-      for (let i = sortedByFraction.length - 1; i >= 0 && deficit > 0; i--) {
-        const p = sortedByFraction[i].participant;
-        const cur = minorMap.get(p) ?? 0;
-        if (cur > 0) {
-          minorMap.set(p, cur - 1);
-          deficit--;
-        }
+  } else if (remainder < 0) {
+    let deficit = Math.abs(remainder);
+    for (let i = sortedByFraction.length - 1; i >= 0 && deficit > 0; i--) {
+      const p = sortedByFraction[i].participant;
+      const cur = minorMap.get(p) ?? 0;
+      if (cur > 0) {
+        minorMap.set(p, cur - 1);
+        deficit--;
       }
     }
-
-    return allocations.map((a) => ({
-      participant: a.participant,
-      amount: (minorMap.get(a.participant) ?? 0) / factor,
-      percentage: a.pct,
-      settled: a.settled,
-    }));
   }
-}
 
-const splitStrategies: Record<SplitMode, SplitStrategy> = {
-  equal: new EqualSplitStrategy(),
-  exact: new ExactSplitStrategy(),
-  percentage: new PercentageSplitStrategy(),
+  return allocations.map((a) => ({
+    participant: a.participant,
+    amount: (minorMap.get(a.participant) ?? 0) / factor,
+    percentage: a.pct,
+    settled: a.settled,
+  }));
+};
+
+const splitCalculators: Record<SplitMode, SplitCalculator> = {
+  equal: equalSplits,
+  exact: exactSplits,
+  percentage: percentageSplits,
 };
 
 /**
@@ -301,8 +293,7 @@ export function computeBillSplits(params: ComputeBillSplitsParams): BillSplit[] 
   const totalRounded = roundToCurrency(params.totalAmount, currency);
   const totalMinor = Math.round(totalRounded * factor);
 
-  const strategy = splitStrategies[splitMode] ?? splitStrategies.equal;
-  return strategy.calculate(params, totalMinor, factor);
+  return (splitCalculators[splitMode] ?? equalSplits)(params, totalMinor, factor);
 }
 
 /**

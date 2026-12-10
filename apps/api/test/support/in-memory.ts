@@ -65,6 +65,12 @@ export class InMemoryBillRepository implements BillRepository {
       .map(read);
   }
 
+  async hasGroup(userId: string, group: string): Promise<boolean> {
+    return [...this.storage.values()].some(
+      (r) => r.userId === userId && r.group?.trim() === group.trim(),
+    );
+  }
+
   async findOwnedById(id: string, userId: string): Promise<Bill | null> {
     const record = this.owned(id, userId);
     return record ? read(record) : null;

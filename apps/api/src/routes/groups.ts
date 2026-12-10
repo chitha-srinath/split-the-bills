@@ -61,9 +61,8 @@ export async function groupsRoute(app: FastifyInstance, options: GroupsRouteOpti
     if (!parsed.success)
       return reply.status(400).send({ error: "Enter a group name, category, and members." });
     const group = { ...parsed.data, members: [...new Set(parsed.data.members)] };
-    const bills = await billRepository.listByUser(request.userId);
     if (
-      bills.some((bill) => bill.group?.trim() === group.name) ||
+      (await billRepository.hasGroup(request.userId, group.name)) ||
       !(await groupRepository.create(request.userId, group))
     ) {
       return reply.status(409).send({ error: "A group with that name already exists." });
@@ -71,41 +70,32 @@ export async function groupsRoute(app: FastifyInstance, options: GroupsRouteOpti
     return reply.status(201).send(mergeGroups([], [group])[0]);
   });
 
-  app.get<{ Querystring: { currency?: string } }>("/groups", async (request, reply) => {
+  /** Every group of the user, with totals in the requested (or default) currency. */
+  async function loadGroups(request: FastifyRequest<{ Querystring: { currency?: string } }>) {
     const profile = await profileRepository.getOrCreateDefault(request.userId);
-    const bills = await billRepository.listByUser(request.userId);
-
-    const selfAliases = resolveSelfAliases({
-      userName: request.userName,
-      handle: profile.handle,
-    });
-
     const currency = resolveCurrency(request.query.currency, profile.defaultCurrency);
-    if (!currency) return reply.status(400).send({ error: "Unsupported currency" });
-
-    return mergeGroups(
+    if (!currency) return null;
+    const bills = await billRepository.listByUser(request.userId);
+    const selfAliases = resolveSelfAliases({ userName: request.userName, handle: profile.handle });
+    const groups = mergeGroups(
       summarizeGroups(bills, selfAliases, currency),
       await groupRepository.list(request.userId),
     );
+    return { groups, bills };
+  }
+
+  app.get<{ Querystring: { currency?: string } }>("/groups", async (request, reply) => {
+    const loaded = await loadGroups(request);
+    if (!loaded) return reply.status(400).send({ error: "Unsupported currency" });
+    return loaded.groups;
   });
 
   app.get<{ Params: { groupId: string }; Querystring: { currency?: string } }>(
     "/groups/:groupId",
     async (request, reply) => {
-      const profile = await profileRepository.getOrCreateDefault(request.userId);
-      const bills = await billRepository.listByUser(request.userId);
-
-      const selfAliases = resolveSelfAliases({
-        userName: request.userName,
-        handle: profile.handle,
-      });
-
-      const currency = resolveCurrency(request.query.currency, profile.defaultCurrency);
-      if (!currency) return reply.status(400).send({ error: "Unsupported currency" });
-      const groups = mergeGroups(
-        summarizeGroups(bills, selfAliases, currency),
-        await groupRepository.list(request.userId),
-      );
+      const loaded = await loadGroups(request);
+      if (!loaded) return reply.status(400).send({ error: "Unsupported currency" });
+      const { groups, bills } = loaded;
 
       const group = groups.find((g) => g.id === request.params.groupId);
       if (!group) {

@@ -569,7 +569,7 @@ describe("ST-012 Stitch analytics, profile, and public-share routes", () => {
       expect(patchPayloads).toHaveLength(1);
     });
     expect(patchPayloads[0]).toEqual({
-      handle: "@new_handle",
+      handle: "new_handle", // the API adds the "@"
       defaultCurrency: "JPY",
       autoSplitTaxTip: false,
     });
