@@ -15,11 +15,13 @@
     },
     "test": {
       "dependsOn": ["build", "^build"],
+      "env": ["MONGODB_URI_TEST"],
       "inputs": ["src/**", "test/**", "tests/**", "tsconfig*.json", "vitest.config.ts"],
       "outputs": ["coverage/**"]
     },
     "test:coverage": {
       "dependsOn": ["build", "^build"],
+      "env": ["MONGODB_URI_TEST"],
       "inputs": ["src/**", "test/**", "tests/**", "tsconfig*.json", "vitest.config.ts"],
       "outputs": ["coverage/**"]
     },

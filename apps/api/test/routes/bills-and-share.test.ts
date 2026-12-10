@@ -1,9 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { IncomingHttpHeaders } from "node:http";
-import { InMemoryBillRepository } from "../../src/repositories/bill-repository.js";
+import {
+  InMemoryBillRepository,
+  InMemoryGroupRepository,
+  InMemoryProfileRepository,
+} from "../support/in-memory.js";
 import { buildApp } from "../../src/app.js";
-import { InMemoryGroupRepository } from "../../src/repositories/group-repository.js";
-import { InMemoryProfileRepository } from "../../src/repositories/profile-repository.js";
 
 describe("billsRoute authentication guard", () => {
   it("returns 401 Unauthorized for unauthenticated GET /api/bills", async () => {
@@ -68,26 +70,6 @@ describe("billsRoute authentication guard", () => {
     const response = await app.inject({
       method: "GET",
       url: "/api/bills/507f1f77bcf86cd799439011",
-    });
-
-    expect(response.statusCode).toBe(401);
-  });
-
-  it("returns 401 Unauthorized for unauthenticated PATCH /api/bills/:id", async () => {
-    const sessionResolver = vi.fn().mockResolvedValue(null);
-
-    const app = await buildApp({
-      profileRepository: new InMemoryProfileRepository(),
-      groupRepository: new InMemoryGroupRepository(),
-      billRepository: new InMemoryBillRepository(),
-      getSession: sessionResolver,
-      logger: false,
-    });
-
-    const response = await app.inject({
-      method: "PATCH",
-      url: "/api/bills/507f1f77bcf86cd799439011",
-      payload: { title: "Updated" },
     });
 
     expect(response.statusCode).toBe(401);
@@ -457,148 +439,6 @@ describe("GET /api/bills", () => {
     expect(bill.splits).toHaveLength(3);
     expect(bill.splits.every((s: { settled: boolean }) => s.settled === false)).toBe(true);
   });
-
-  it("filters by query string q (case-insensitive)", async () => {
-    await billRepo.create("user-1", {
-      title: "Dinner with friends",
-      totalAmount: 100,
-      participants: ["Alice", "Bob"],
-      paidBy: "Alice",
-    });
-    await billRepo.create("user-1", {
-      title: "Movie night",
-      totalAmount: 50,
-      participants: ["Charlie"],
-      paidBy: "Charlie",
-    });
-
-    const response = await app.inject({
-      method: "GET",
-      url: "/api/bills?q=dinner",
-      headers: { "x-test-user": "user-1" },
-    });
-
-    expect(response.statusCode).toBe(200);
-    const body = JSON.parse(response.body);
-    expect(body.bills).toHaveLength(1);
-    expect(body.bills[0].title).toBe("Dinner with friends");
-  });
-
-  it("filters by group", async () => {
-    await billRepo.create("user-1", {
-      title: "Team lunch",
-      totalAmount: 100,
-      participants: ["Alice"],
-      paidBy: "Alice",
-      group: "Work",
-    });
-    await billRepo.create("user-1", {
-      title: "Weekend trip",
-      totalAmount: 200,
-      participants: ["Bob"],
-      paidBy: "Bob",
-      group: "Personal",
-    });
-
-    const response = await app.inject({
-      method: "GET",
-      url: "/api/bills?group=Work",
-      headers: { "x-test-user": "user-1" },
-    });
-
-    expect(response.statusCode).toBe(200);
-    const body = JSON.parse(response.body);
-    expect(body.bills).toHaveLength(1);
-    expect(body.bills[0].title).toBe("Team lunch");
-  });
-
-  it("filters by status=settled", async () => {
-    await billRepo.create("user-1", {
-      title: "Settled bill",
-      totalAmount: 100,
-      participants: ["Alice", "Bob"],
-      paidBy: "Alice",
-      splits: [
-        { participant: "Alice", amount: 50, settled: true },
-        { participant: "Bob", amount: 50, settled: true },
-      ],
-    });
-    await billRepo.create("user-1", {
-      title: "Unsettled bill",
-      totalAmount: 100,
-      participants: ["Charlie"],
-      paidBy: "Charlie",
-    });
-
-    const response = await app.inject({
-      method: "GET",
-      url: "/api/bills?status=settled",
-      headers: { "x-test-user": "user-1" },
-    });
-
-    expect(response.statusCode).toBe(200);
-    const body = JSON.parse(response.body);
-    expect(body.bills).toHaveLength(1);
-    expect(body.bills[0].title).toBe("Settled bill");
-  });
-
-  it("filters by status=unsettled", async () => {
-    await billRepo.create("user-1", {
-      title: "Settled bill",
-      totalAmount: 100,
-      participants: ["Alice", "Bob"],
-      paidBy: "Alice",
-      splits: [
-        { participant: "Alice", amount: 50, settled: true },
-        { participant: "Bob", amount: 50, settled: true },
-      ],
-    });
-    await billRepo.create("user-1", {
-      title: "Unsettled bill",
-      totalAmount: 100,
-      participants: ["Charlie"],
-      paidBy: "Charlie",
-    });
-
-    const response = await app.inject({
-      method: "GET",
-      url: "/api/bills?status=unsettled",
-      headers: { "x-test-user": "user-1" },
-    });
-
-    expect(response.statusCode).toBe(200);
-    const body = JSON.parse(response.body);
-    expect(body.bills).toHaveLength(1);
-    expect(body.bills[0].title).toBe("Unsettled bill");
-  });
-
-  it("filters by currency", async () => {
-    await billRepo.create("user-1", {
-      title: "USD Bill",
-      totalAmount: 100,
-      currency: "USD",
-      participants: ["Alice"],
-      paidBy: "Alice",
-    });
-    await billRepo.create("user-1", {
-      title: "EUR Bill",
-      totalAmount: 100,
-      currency: "EUR",
-      participants: ["Bob"],
-      paidBy: "Bob",
-    });
-
-    const response = await app.inject({
-      method: "GET",
-      url: "/api/bills?currency=EUR",
-      headers: { "x-test-user": "user-1" },
-    });
-
-    expect(response.statusCode).toBe(200);
-    const body = JSON.parse(response.body);
-    expect(body.bills).toHaveLength(1);
-    expect(body.bills[0].title).toBe("EUR Bill");
-  });
 });
 
 describe("GET /api/bills/:id", () => {
@@ -662,138 +502,6 @@ describe("GET /api/bills/:id", () => {
       method: "GET",
       url: `/api/bills/${bill.id}`,
       headers: { "x-test-user": "user-1" },
-    });
-
-    expect(response.statusCode).toBe(404);
-  });
-});
-
-describe("PATCH /api/bills/:id", () => {
-  let app: Awaited<ReturnType<typeof buildApp>>;
-  let billRepo: InMemoryBillRepository;
-
-  beforeEach(async () => {
-    billRepo = new InMemoryBillRepository();
-    const sessionResolver = vi.fn().mockImplementation(async (headers: IncomingHttpHeaders) => {
-      return headers["x-test-user"] ? { user: { id: String(headers["x-test-user"]) } } : null;
-    });
-
-    app = await buildApp({
-      profileRepository: new InMemoryProfileRepository(),
-      groupRepository: new InMemoryGroupRepository(),
-      billRepository: billRepo,
-      getSession: sessionResolver,
-      logger: false,
-    });
-  });
-
-  it("updates title and totalAmount returning 200", async () => {
-    const bill = await billRepo.create("user-1", {
-      title: "Original",
-      totalAmount: 100,
-      participants: ["Alice", "Bob"],
-      paidBy: "Alice",
-    });
-
-    const response = await app.inject({
-      method: "PATCH",
-      url: `/api/bills/${bill.id}`,
-      headers: { "x-test-user": "user-1" },
-      payload: {
-        title: "Updated",
-        totalAmount: 150,
-      },
-    });
-
-    expect(response.statusCode).toBe(200);
-    const body = JSON.parse(response.body);
-    expect(body.title).toBe("Updated");
-    expect(body.totalAmount).toBe(150);
-    expect(body.splitAmount).toBe(75);
-  });
-
-  it("updates participants and splitMode returning 200", async () => {
-    const bill = await billRepo.create("user-1", {
-      title: "Dinner",
-      totalAmount: 120,
-      participants: ["Alice", "Bob"],
-      paidBy: "Alice",
-    });
-
-    const response = await app.inject({
-      method: "PATCH",
-      url: `/api/bills/${bill.id}`,
-      headers: { "x-test-user": "user-1" },
-      payload: {
-        participants: ["Alice", "Bob", "Charlie"],
-        splitMode: "equal",
-      },
-    });
-
-    expect(response.statusCode).toBe(200);
-    const body = JSON.parse(response.body);
-    expect(body.participants).toHaveLength(3);
-    expect(body.splits).toHaveLength(3);
-    expect(body.splitAmount).toBe(40);
-  });
-
-  it("updates legacy bill seamlessly returning 200", async () => {
-    billRepo.seedLegacy([
-      {
-        userId: "user-1",
-        title: "Legacy",
-        totalAmount: 90,
-        participants: ["Alice", "Bob", "Charlie"],
-      },
-    ]);
-
-    const bills = await billRepo.listByUser("user-1");
-    const legacyId = bills[0].id;
-
-    const response = await app.inject({
-      method: "PATCH",
-      url: `/api/bills/${legacyId}`,
-      headers: { "x-test-user": "user-1" },
-      payload: {
-        title: "Updated Legacy",
-      },
-    });
-
-    expect(response.statusCode).toBe(200);
-    const body = JSON.parse(response.body);
-    expect(body.title).toBe("Updated Legacy");
-    expect(body.currency).toBe("USD");
-  });
-
-  it("returns 400 for invalid merged split state", async () => {
-    const bill = await billRepo.create("user-1", {
-      title: "Dinner",
-      totalAmount: 100,
-      participants: ["Alice", "Bob"],
-      paidBy: "Alice",
-    });
-
-    const response = await app.inject({
-      method: "PATCH",
-      url: `/api/bills/${bill.id}`,
-      headers: { "x-test-user": "user-1" },
-      payload: {
-        totalAmount: 0,
-      },
-    });
-
-    expect(response.statusCode).toBe(400);
-    const body = JSON.parse(response.body);
-    expect(body.error).toBeDefined();
-    expect(body.issues).toBeDefined();
-  });
-
-  it("returns 404 for malformed or non-owned ObjectId", async () => {
-    const response = await app.inject({
-      method: "PATCH",
-      url: "/api/bills/invalid-id",
-      headers: { "x-test-user": "user-1" },
-      payload: { title: "Updated" },
     });
 
     expect(response.statusCode).toBe(404);

@@ -13,6 +13,14 @@ jobs:
   lint:
     name: Lint
     runs-on: ubuntu-latest
+    services:
+      # Real database for apps/api/test/repository/mongo.integration.test.ts.
+      mongodb:
+        image: mongo:8
+        ports:
+          - 27017:27017
+    env:
+      MONGODB_URI_TEST: mongodb://127.0.0.1:27017
     steps:
       - name: Check out repository
         uses: actions/checkout@v4

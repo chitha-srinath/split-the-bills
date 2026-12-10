@@ -61,7 +61,7 @@ export async function groupsRoute(app: FastifyInstance, options: GroupsRouteOpti
     if (!parsed.success)
       return reply.status(400).send({ error: "Enter a group name, category, and members." });
     const group = { ...parsed.data, members: [...new Set(parsed.data.members)] };
-    const bills = await billRepository.listByUser(request.userId, {});
+    const bills = await billRepository.listByUser(request.userId);
     if (
       bills.some((bill) => bill.group?.trim() === group.name) ||
       !(await groupRepository.create(request.userId, group))
@@ -73,7 +73,7 @@ export async function groupsRoute(app: FastifyInstance, options: GroupsRouteOpti
 
   app.get<{ Querystring: { currency?: string } }>("/groups", async (request, reply) => {
     const profile = await profileRepository.getOrCreateDefault(request.userId);
-    const bills = await billRepository.listByUser(request.userId, {});
+    const bills = await billRepository.listByUser(request.userId);
 
     const selfAliases = resolveSelfAliases({
       userName: request.userName,
@@ -93,7 +93,7 @@ export async function groupsRoute(app: FastifyInstance, options: GroupsRouteOpti
     "/groups/:groupId",
     async (request, reply) => {
       const profile = await profileRepository.getOrCreateDefault(request.userId);
-      const bills = await billRepository.listByUser(request.userId, {});
+      const bills = await billRepository.listByUser(request.userId);
 
       const selfAliases = resolveSelfAliases({
         userName: request.userName,

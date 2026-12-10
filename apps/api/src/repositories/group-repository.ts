@@ -34,17 +34,3 @@ export class MongooseGroupRepository implements GroupRepository {
     }
   }
 }
-
-export class InMemoryGroupRepository implements GroupRepository {
-  private readonly records = new Map<string, Map<string, CreateGroupInput>>();
-  async list(userId: string) {
-    return [...(this.records.get(userId)?.values() ?? [])];
-  }
-  async create(userId: string, group: CreateGroupInput) {
-    const groups = this.records.get(userId) ?? new Map<string, CreateGroupInput>();
-    if (groups.has(group.name)) return false;
-    groups.set(group.name, group);
-    this.records.set(userId, groups);
-    return true;
-  }
-}

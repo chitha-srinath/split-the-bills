@@ -1,0 +1,131 @@
+// Runs the real Mongoose repository against MongoDB, so query shapes ($ positional updates,
+// $not/$type filters, the partial unique index) are proven, not mocked. Each run uses its own
+// throwaway database and drops it afterwards. Skipped unless MONGODB_URI_TEST is set (CI sets it).
+import { randomBytes } from "node:crypto";
+import mongoose from "mongoose";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import type { CreateBillInput } from "@bill-splitter/core";
+import { BillModel } from "../../src/models/bill.js";
+import { MongooseBillRepository } from "../../src/repositories/bill-repository.js";
+
+const uri = process.env.MONGODB_URI_TEST;
+
+const dinner: CreateBillInput = {
+  title: "Dinner",
+  totalAmount: 90,
+  currency: "USD",
+  participants: ["You", "Bob", "Cy"],
+  paidBy: "You",
+  splitMode: "equal",
+  group: null,
+};
+
+describe.skipIf(!uri)("MongooseBillRepository against a real MongoDB", () => {
+  const repo = new MongooseBillRepository();
+
+  beforeAll(async () => {
+    await mongoose.connect(uri!, {
+      dbName: `bill-splitter-test-${randomBytes(4).toString("hex")}`,
+    });
+    await BillModel.init(); // builds the indexes, including the unique share-token index
+  });
+
+  afterAll(async () => {
+    await mongoose.connection.dropDatabase();
+    await mongoose.disconnect();
+  });
+
+  it("settles two people at once without losing either change", async () => {
+    const bill = await repo.create("u1", dinner);
+
+    await Promise.all([
+      repo.toggleSettle(bill.id, "u1", { participant: "Bob", settled: true }),
+      repo.toggleSettle(bill.id, "u1", { participant: "Cy", settled: true }),
+    ]);
+
+    const stored = await repo.findOwnedById(bill.id, "u1");
+    expect(stored?.splits?.map((s) => [s.participant, s.settled])).toEqual([
+      ["You", false],
+      ["Bob", true],
+      ["Cy", true],
+    ]);
+    expect(
+      await repo.toggleSettle(bill.id, "someone-else", { participant: "Bob", settled: false }),
+    ).toBeNull();
+  });
+
+  it("stores computed splits once when settling a legacy bill that has none", async () => {
+    const { insertedId } = await BillModel.collection.insertOne({
+      userId: "u1",
+      title: "Old bill",
+      totalAmount: 30,
+      participants: ["You", "Bob"],
+      splitAmount: 15,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+    const id = insertedId.toString();
+
+    await Promise.all([
+      repo.toggleSettle(id, "u1", { participant: "Bob", settled: true }),
+      repo.toggleSettle(id, "u1", { participant: "You", settled: true }),
+    ]);
+
+    const raw = await BillModel.collection.findOne({ _id: insertedId });
+    expect(raw?.splits).toEqual([
+      { participant: "You", amount: 15, settled: true },
+      { participant: "Bob", amount: 15, settled: true },
+    ]);
+  });
+
+  it("keeps, rotates, and stops a share link", async () => {
+    const bill = await repo.create("u1", dinner);
+
+    const first = await repo.setShareToken(bill.id, "u1", { enabled: true });
+    const again = await repo.setShareToken(bill.id, "u1", { enabled: true });
+    expect(first?.shareToken).toMatch(/^[A-Za-z0-9_-]{32}$/);
+    expect(again?.shareToken).toBe(first?.shareToken);
+
+    const rotated = await repo.setShareToken(bill.id, "u1", { enabled: true, rotate: true });
+    expect(rotated?.shareToken).not.toBe(first?.shareToken);
+    expect(await repo.findByShareToken(first!.shareToken!)).toBeNull();
+    expect((await repo.findByShareToken(rotated!.shareToken!))?.title).toBe("Dinner");
+
+    const stopped = await repo.setShareToken(bill.id, "u1", { enabled: false });
+    expect(stopped?.shareToken).toBeNull();
+    expect(await repo.findByShareToken(rotated!.shareToken!)).toBeNull();
+  });
+
+  it("refuses a duplicate share token but allows many bills without one", async () => {
+    await BillModel.create({ ...dinner, userId: "u2", splitAmount: 30, shareToken: null });
+    await BillModel.create({ ...dinner, userId: "u2", splitAmount: 30, shareToken: null });
+    await BillModel.create({
+      ...dinner,
+      userId: "u2",
+      splitAmount: 30,
+      shareToken: "same-token-1234567",
+    });
+
+    await expect(
+      BillModel.create({
+        ...dinner,
+        userId: "u2",
+        splitAmount: 30,
+        shareToken: "same-token-1234567",
+      }),
+    ).rejects.toMatchObject({ code: 11000 });
+  });
+
+  it("lists only the user's own bills, newest first", async () => {
+    const older = await repo.create("u3", { ...dinner, title: "Older" });
+    const newer = await repo.create("u3", { ...dinner, title: "Newer" });
+    // Two quick inserts can share a millisecond; make the order certain.
+    await BillModel.collection.updateOne(
+      { _id: new mongoose.Types.ObjectId(older.id) },
+      { $set: { createdAt: new Date(Date.now() - 60_000) } },
+    );
+    await repo.create("u4", { ...dinner, title: "Not mine" });
+
+    expect((await repo.listByUser("u3")).map((b) => b.id)).toEqual([newer.id, older.id]);
+  });
+});

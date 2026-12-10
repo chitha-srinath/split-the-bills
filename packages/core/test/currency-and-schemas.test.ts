@@ -6,7 +6,6 @@ import {
   SPLIT_MODES,
   formatCurrency,
   createBillSchema,
-  updateBillSchema,
   settleBillSchema,
   shareBillSchema,
   REFERENCE_FX_RATES,
@@ -204,9 +203,8 @@ describe("ST-002 expanded currency, schema, and DTO contract", () => {
       items,
     };
     expect(createBillSchema.safeParse(body).success).toBe(true);
-    expect(updateBillSchema.safeParse({ category: "dining", items }).success).toBe(true);
 
-    // Negative createBillSchema & updateBillSchema checks for invalid category and items
+    // Negative createBillSchema checks for invalid category and items
     expect(createBillSchema.safeParse({ ...body, category: "groceries" }).success).toBe(false);
     expect(
       createBillSchema.safeParse({
@@ -218,17 +216,6 @@ describe("ST-002 expanded currency, schema, and DTO contract", () => {
       createBillSchema.safeParse({
         ...body,
         items: [{ id: "i1", name: "Ramen", amount: -5, participants: ["Maya"] }],
-      }).success,
-    ).toBe(false);
-    expect(updateBillSchema.safeParse({ category: "groceries" }).success).toBe(false);
-    expect(
-      updateBillSchema.safeParse({
-        items: [{ id: "i1", name: "   ", amount: 12, participants: ["Maya"] }],
-      }).success,
-    ).toBe(false);
-    expect(
-      updateBillSchema.safeParse({
-        items: [{ id: "i1", name: "Ramen", amount: Number.NaN, participants: ["Maya"] }],
       }).success,
     ).toBe(false);
 
@@ -656,72 +643,6 @@ describe("ST-002 Currency & Schemas", () => {
     });
   });
 
-  describe("updateBillSchema", () => {
-    it("validates valid partial updates", () => {
-      expect(updateBillSchema.safeParse({ title: "Updated Title" }).success).toBe(true);
-      expect(updateBillSchema.safeParse({ totalAmount: 50 }).success).toBe(true);
-    });
-
-    it("rejects invalid exact splits on update", () => {
-      const invalid = updateBillSchema.safeParse({
-        splitMode: "exact",
-        totalAmount: 100,
-        participants: ["Alex", "Sam"],
-        splits: [
-          { participant: "Alex", amount: 40 },
-          { participant: "Sam", amount: 40 },
-        ],
-      });
-      expect(invalid.success).toBe(false);
-    });
-
-    it("validates and rejects percentage splits on update", () => {
-      const valid = updateBillSchema.safeParse({
-        splitMode: "percentage",
-        participants: ["Alex", "Sam"],
-        splits: [
-          { participant: "Alex", percentage: 50 },
-          { participant: "Sam", percentage: 50 },
-        ],
-      });
-      expect(valid.success).toBe(true);
-
-      const invalid = updateBillSchema.safeParse({
-        splitMode: "percentage",
-        participants: ["Alex", "Sam"],
-        splits: [
-          { participant: "Alex", percentage: 60 },
-          { participant: "Sam", percentage: 50 },
-        ],
-      });
-      expect(invalid.success).toBe(false);
-    });
-
-    it("rejects mismatched participants or missing splits on update", () => {
-      const missingSplits = updateBillSchema.safeParse({
-        splitMode: "exact",
-      });
-      expect(missingSplits.success).toBe(false);
-
-      const mismatched = updateBillSchema.safeParse({
-        participants: ["Alex", "Sam"],
-        splits: [{ participant: "Charlie", amount: 50 }],
-      });
-      expect(mismatched.success).toBe(false);
-
-      const dupParticipants = updateBillSchema.safeParse({
-        participants: ["Alex", "Alex"],
-      });
-      expect(dupParticipants.success).toBe(false);
-
-      const badPayer = updateBillSchema.safeParse({
-        participants: ["Alex"],
-        paidBy: "Sam",
-      });
-      expect(badPayer.success).toBe(false);
-    });
-  });
-
   describe("settleBillSchema & shareBillSchema", () => {
     it("validates settleBillSchema", () => {
       expect(settleBillSchema.safeParse({ participant: "Sam", settled: true }).success).toBe(true);
@@ -740,11 +661,9 @@ describe("bill currency", () => {
 
   it("rejects currencies the converter cannot convert, so totals stay right", () => {
     expect(createBillSchema.safeParse({ ...base, currency: "MXN" }).success).toBe(false);
-    expect(updateBillSchema.safeParse({ currency: "MXN" }).success).toBe(false);
   });
 
   it("still accepts supported codes in any case", () => {
     expect(createBillSchema.parse({ ...base, currency: " eur " }).currency).toBe("EUR");
-    expect(updateBillSchema.parse({ currency: "jpy" }).currency).toBe("JPY");
   });
 });

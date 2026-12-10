@@ -9,10 +9,10 @@ import {
   type PublicBillSummary,
 } from "@bill-splitter/core";
 import {
-  InMemoryBillRepository,
   RepositoryValidationError,
   type BillRepository,
 } from "../../src/repositories/bill-repository.js";
+import { InMemoryBillRepository } from "../support/in-memory.js";
 import { billsRoute } from "../../src/routes/bills.js";
 import { publicBillsRoute } from "../../src/routes/public-bills.js";
 import { createRequireAuth } from "../../src/plugins/require-auth.js";
@@ -52,35 +52,7 @@ function buildTestApp(
 }
 
 function createRepoWithOverrides(overrides: Partial<BillRepository>): BillRepository {
-  const base = new InMemoryBillRepository();
-  return {
-    listByUser: (userId, filters) =>
-      overrides.listByUser
-        ? overrides.listByUser(userId, filters)
-        : base.listByUser(userId, filters),
-    findOwnedById: (id, userId) =>
-      overrides.findOwnedById
-        ? overrides.findOwnedById(id, userId)
-        : base.findOwnedById(id, userId),
-    create: (userId, input) =>
-      overrides.create ? overrides.create(userId, input) : base.create(userId, input),
-    updateOwned: (id, userId, input) =>
-      overrides.updateOwned
-        ? overrides.updateOwned(id, userId, input)
-        : base.updateOwned(id, userId, input),
-    toggleSettle: (id, userId, input) =>
-      overrides.toggleSettle
-        ? overrides.toggleSettle(id, userId, input)
-        : base.toggleSettle(id, userId, input),
-    setShareToken: (id, userId, input) =>
-      overrides.setShareToken
-        ? overrides.setShareToken(id, userId, input)
-        : base.setShareToken(id, userId, input),
-    deleteOwned: (id, userId) =>
-      overrides.deleteOwned ? overrides.deleteOwned(id, userId) : base.deleteOwned(id, userId),
-    findByShareToken: (token) =>
-      overrides.findByShareToken ? overrides.findByShareToken(token) : base.findByShareToken(token),
-  };
+  return Object.assign(new InMemoryBillRepository(), overrides);
 }
 
 describe("ST-007 — Bills and Public Routes", () => {
@@ -184,7 +156,6 @@ describe("ST-007 — Bills and Public Routes", () => {
       { method: "GET", url: "/api/bills" },
       { method: "GET", url: `/api/bills/${MISSING_OBJECT_ID}` },
       { method: "POST", url: "/api/bills", payload: {} },
-      { method: "PATCH", url: `/api/bills/${MISSING_OBJECT_ID}`, payload: {} },
       { method: "PATCH", url: `/api/bills/${MISSING_OBJECT_ID}/settle`, payload: {} },
       { method: "POST", url: `/api/bills/${MISSING_OBJECT_ID}/share`, payload: {} },
       { method: "DELETE", url: `/api/bills/${MISSING_OBJECT_ID}` },
@@ -430,7 +401,7 @@ describe("ST-007 — Bills and Public Routes", () => {
     await app.close();
   });
 
-  it("zero-decimal rounding: non-divisible JPY and KRW totals produce exact integer splits across POST, PATCH, and GET", async () => {
+  it("zero-decimal rounding: non-divisible JPY and KRW totals produce exact integer splits across POST and GET", async () => {
     const repo = new InMemoryBillRepository();
     const getSessionStub: GetSession = async () => ({ user: { id: "user123" } });
     const app = buildTestApp(repo, getSessionStub);
@@ -474,32 +445,6 @@ describe("ST-007 — Bills and Public Routes", () => {
     expect(krwBill.splitAmount).toBe(3333);
     expect(krwBill.splits?.map((s) => s.amount)).toEqual([3334, 3333, 3333]);
     expect(krwBill.splits?.every((s) => Number.isInteger(s.amount))).toBe(true);
-
-    const patchJpyToKrw = await app.inject({
-      method: "PATCH",
-      url: `/bills/${jpyBill.id}`,
-      payload: {
-        totalAmount: 10000,
-        currency: "KRW",
-      },
-    });
-    expect(patchJpyToKrw.statusCode).toBe(200);
-    const patchedKrw = JSON.parse(patchJpyToKrw.body) as Bill;
-    expect(patchedKrw.splitAmount).toBe(3333);
-    expect(patchedKrw.splits?.map((s) => s.amount)).toEqual([3334, 3333, 3333]);
-
-    const patchBackToJpy = await app.inject({
-      method: "PATCH",
-      url: `/bills/${jpyBill.id}`,
-      payload: {
-        totalAmount: 1000,
-        currency: "JPY",
-      },
-    });
-    expect(patchBackToJpy.statusCode).toBe(200);
-    const patchedJpy = JSON.parse(patchBackToJpy.body) as Bill;
-    expect(patchedJpy.splitAmount).toBe(333);
-    expect(patchedJpy.splits?.map((s) => s.amount)).toEqual([334, 333, 333]);
 
     const getJpy = await app.inject({ method: "GET", url: `/bills/${jpyBill.id}` });
     expect(getJpy.statusCode).toBe(200);
@@ -604,277 +549,6 @@ describe("ST-007 — Bills and Public Routes", () => {
       category: "meal",
       items: krwItems,
     });
-
-    await app.close();
-  });
-
-  it("list filters: q, group, status=settled/unsettled, and currency filter expected results", async () => {
-    const repo = new InMemoryBillRepository();
-    const userId = "user123";
-    const getSessionStub: GetSession = async () => ({ user: { id: userId } });
-    const app = buildTestApp(repo, getSessionStub);
-
-    const workSettled = await repo.create(userId, {
-      title: "Team Espresso",
-      totalAmount: 50,
-      currency: "USD",
-      participants: ["Alice", "Bob"],
-      paidBy: "Alice",
-      splitMode: "equal",
-      group: "Work",
-      splits: [
-        { participant: "Alice", amount: 25, settled: true },
-        { participant: "Bob", amount: 25, settled: true },
-      ],
-    });
-    await repo.create(userId, {
-      title: "Work Ramen",
-      totalAmount: 1000,
-      currency: "JPY",
-      participants: ["Alice", "Kenji"],
-      paidBy: "Alice",
-      splitMode: "equal",
-      group: "Work",
-    });
-    await repo.create(userId, {
-      title: "Friends Dinner",
-      totalAmount: 100,
-      currency: "EUR",
-      participants: ["Bob", "Cara"],
-      paidBy: "Bob",
-      splitMode: "equal",
-      group: "Friends",
-    });
-
-    const byQ = await app.inject({ method: "GET", url: "/bills?q=ramen" });
-    expect(byQ.statusCode).toBe(200);
-    expect((JSON.parse(byQ.body) as { bills: Bill[] }).bills.map((b) => b.title)).toEqual([
-      "Work Ramen",
-    ]);
-
-    const byGroup = await app.inject({ method: "GET", url: "/bills?group=Work" });
-    expect(byGroup.statusCode).toBe(200);
-    expect((JSON.parse(byGroup.body) as { bills: Bill[] }).bills).toHaveLength(2);
-
-    const bySettled = await app.inject({ method: "GET", url: "/bills?status=settled" });
-    expect(bySettled.statusCode).toBe(200);
-    expect((JSON.parse(bySettled.body) as { bills: Bill[] }).bills.map((b) => b.id)).toEqual([
-      workSettled.id,
-    ]);
-
-    const byUnsettled = await app.inject({ method: "GET", url: "/bills?status=unsettled" });
-    expect(byUnsettled.statusCode).toBe(200);
-    expect((JSON.parse(byUnsettled.body) as { bills: Bill[] }).bills).toHaveLength(2);
-
-    const byCurrency = await app.inject({ method: "GET", url: "/bills?currency=JPY" });
-    expect(byCurrency.statusCode).toBe(200);
-    expect((JSON.parse(byCurrency.body) as { bills: Bill[] }).bills.map((b) => b.title)).toEqual([
-      "Work Ramen",
-    ]);
-
-    const combined = await app.inject({
-      method: "GET",
-      url: "/bills?q=espresso&group=Work&status=settled&currency=USD",
-    });
-    expect(combined.statusCode).toBe(200);
-    expect((JSON.parse(combined.body) as { bills: Bill[] }).bills.map((b) => b.id)).toEqual([
-      workSettled.id,
-    ]);
-
-    await app.close();
-  });
-
-  it("update: PATCH a percentage bill's total and percentages without resending splitMode", async () => {
-    const repo = new InMemoryBillRepository();
-    const getSessionStub: GetSession = async () => ({ user: { id: "user123" } });
-    const app = buildTestApp(repo, getSessionStub);
-    const bill = await repo.create("user123", {
-      title: "Cab",
-      totalAmount: 60,
-      currency: "USD",
-      participants: ["Alice", "Bob"],
-      paidBy: "Alice",
-      splitMode: "percentage",
-      splits: [
-        { participant: "Alice", percentage: 50 },
-        { participant: "Bob", percentage: 50 },
-      ],
-      group: null,
-    });
-
-    const response = await app.inject({
-      method: "PATCH",
-      url: `/bills/${bill.id}`,
-      payload: {
-        totalAmount: 90,
-        splits: [
-          { participant: "Alice", percentage: 40 },
-          { participant: "Bob", percentage: 60 },
-        ],
-      },
-    });
-
-    expect(response.statusCode).toBe(200);
-    expect(response.json<Bill>().splits?.map((s) => s.amount)).toEqual([36, 54]);
-
-    // A stored exact bill still has its sums checked when splitMode is not resent.
-    const exactBill = await repo.create("user123", {
-      title: "Hotel",
-      totalAmount: 100,
-      currency: "USD",
-      participants: ["Alice", "Bob"],
-      paidBy: "Alice",
-      splitMode: "exact",
-      splits: [
-        { participant: "Alice", amount: 50 },
-        { participant: "Bob", amount: 50 },
-      ],
-      group: null,
-    });
-    const badSum = await app.inject({
-      method: "PATCH",
-      url: `/bills/${exactBill.id}`,
-      payload: {
-        totalAmount: 120,
-        splits: [
-          { participant: "Alice", amount: 50 },
-          { participant: "Bob", amount: 50 },
-        ],
-      },
-    });
-    expect(badSum.statusCode).toBe(400);
-    expect(badSum.json<ErrorBody>().error).toContain("Sum of exact splits must equal total amount");
-    await app.close();
-  });
-
-  it("update: PATCH domain fields, category, and items persists on follow-up GET /bills/:id", async () => {
-    const repo = new InMemoryBillRepository();
-    const userId = "user123";
-    const getSessionStub: GetSession = async () => ({ user: { id: userId } });
-    const app = buildTestApp(repo, getSessionStub);
-
-    const bill = await repo.create(userId, {
-      title: "Original",
-      totalAmount: 50,
-      currency: "USD",
-      participants: ["Alice", "Bob"],
-      paidBy: "Alice",
-      splitMode: "equal",
-      group: null,
-      category: "other",
-      items: [{ id: "old", name: "Snack", amount: 50, participants: ["Alice", "Bob"] }],
-    });
-
-    const updatedItems = [
-      { id: "new-1", name: "Train Ticket", amount: 60, participants: ["Alice", "Bob"] },
-      { id: "new-2", name: "Shuttle", amount: 40, participants: ["Bob", "Charlie"] },
-    ];
-    const updateResponse = await app.inject({
-      method: "PATCH",
-      url: `/bills/${bill.id}`,
-      payload: {
-        title: "Updated Transit",
-        totalAmount: 100,
-        currency: "EUR",
-        participants: ["Alice", "Bob", "Charlie"],
-        paidBy: "Bob",
-        splitMode: "exact",
-        splits: [
-          { participant: "Alice", amount: 30 },
-          { participant: "Bob", amount: 50 },
-          { participant: "Charlie", amount: 20 },
-        ],
-        group: "Euro Trip",
-        category: "transit",
-        items: updatedItems,
-      },
-    });
-    expect(updateResponse.statusCode).toBe(200);
-    const updated = JSON.parse(updateResponse.body) as Bill;
-    expect(updated).toMatchObject({
-      id: bill.id,
-      title: "Updated Transit",
-      totalAmount: 100,
-      currency: "EUR",
-      participants: ["Alice", "Bob", "Charlie"],
-      paidBy: "Bob",
-      splitMode: "exact",
-      splitAmount: 33.33,
-      group: "Euro Trip",
-      category: "transit",
-      items: updatedItems,
-      splits: [
-        { participant: "Alice", amount: 30, settled: false },
-        { participant: "Bob", amount: 50, settled: false },
-        { participant: "Charlie", amount: 20, settled: false },
-      ],
-    });
-
-    const getResponse = await app.inject({ method: "GET", url: `/bills/${bill.id}` });
-    expect(getResponse.statusCode).toBe(200);
-    expect(JSON.parse(getResponse.body)).toMatchObject({
-      id: bill.id,
-      title: "Updated Transit",
-      totalAmount: 100,
-      currency: "EUR",
-      participants: ["Alice", "Bob", "Charlie"],
-      paidBy: "Bob",
-      splitMode: "exact",
-      group: "Euro Trip",
-      category: "transit",
-      items: updatedItems,
-      splits: updated.splits,
-    });
-
-    await app.close();
-  });
-
-  it("update: malformed totalAmount, invalid category, and malformed items return 400 with deterministic { path, message } issues", async () => {
-    const repo = new InMemoryBillRepository();
-    const userId = "user123";
-    const getSessionStub: GetSession = async () => ({ user: { id: userId } });
-    const app = buildTestApp(repo, getSessionStub);
-
-    const bill = await repo.create(userId, {
-      title: "Test",
-      totalAmount: 50,
-      currency: "USD",
-      participants: ["A"],
-      paidBy: "A",
-      splitMode: "equal",
-      group: null,
-    });
-
-    const invalidPatches: Array<{
-      payload: Record<string, unknown>;
-      expectedPath: string;
-    }> = [
-      { payload: { totalAmount: "invalid" }, expectedPath: "totalAmount" },
-      { payload: { category: "invalid-cat" }, expectedPath: "category" },
-      {
-        payload: { items: [{ id: "1", name: "Bad", amount: -10, participants: ["A"] }] },
-        expectedPath: "items.0.amount",
-      },
-    ];
-
-    for (const testCase of invalidPatches) {
-      const updateResponse = await app.inject({
-        method: "PATCH",
-        url: `/bills/${bill.id}`,
-        payload: testCase.payload,
-      });
-      expect(updateResponse.statusCode).toBe(400);
-      const body = JSON.parse(updateResponse.body) as ErrorBody;
-      expect(body.error).toBe("Invalid bill data");
-      expect(body.issues).toEqual(
-        expect.arrayContaining([
-          expect.objectContaining({
-            path: testCase.expectedPath,
-            message: expect.any(String),
-          }),
-        ]),
-      );
-    }
 
     await app.close();
   });
@@ -1038,7 +712,7 @@ describe("ST-007 — Bills and Public Routes", () => {
     await app.close();
   });
 
-  it("tenant ownership: user2 receives 404 on get, patch, settle, share, and delete for user1's bill", async () => {
+  it("tenant ownership: user2 receives 404 on get, settle, share, and delete for user1's bill", async () => {
     const repo = new InMemoryBillRepository();
     const bill = await repo.create("user1", {
       title: "User1 Bill",
@@ -1057,7 +731,6 @@ describe("ST-007 — Bills and Public Routes", () => {
       payload?: Record<string, unknown>;
     }> = [
       { method: "GET", url: `/bills/${bill.id}` },
-      { method: "PATCH", url: `/bills/${bill.id}`, payload: { title: "Hijacked" } },
       {
         method: "PATCH",
         url: `/bills/${bill.id}/settle`,
@@ -1080,7 +753,7 @@ describe("ST-007 — Bills and Public Routes", () => {
     await appUser2.close();
   });
 
-  it("invalid/missing ids: malformed and absent 24-hex ObjectIds return 404 across GET, PATCH, settle, share, and DELETE", async () => {
+  it("invalid/missing ids: malformed and absent 24-hex ObjectIds return 404 across GET, settle, share, and DELETE", async () => {
     const repo = new InMemoryBillRepository();
     const app = buildTestApp(repo, async () => ({ user: { id: "user123" } }));
 
@@ -1091,7 +764,6 @@ describe("ST-007 — Bills and Public Routes", () => {
         payload?: Record<string, unknown>;
       }> = [
         { method: "GET", url: `/bills/${id}` },
-        { method: "PATCH", url: `/bills/${id}`, payload: { title: "Updated" } },
         {
           method: "PATCH",
           url: `/bills/${id}/settle`,
@@ -1111,16 +783,11 @@ describe("ST-007 — Bills and Public Routes", () => {
     await app.close();
   });
 
-  it("repository validation translation: RepositoryValidationError maps to HTTP 400 { error, issues } without stack trace across create, update, settle, and share", async () => {
+  it("repository validation translation: RepositoryValidationError maps to HTTP 400 { error, issues } without stack trace across create, settle, and share", async () => {
     const stubRepo = createRepoWithOverrides({
       create: async () => {
         throw new RepositoryValidationError("Create validation failed", [
           { path: "totalAmount", message: "Invalid repository amount" },
-        ]);
-      },
-      updateOwned: async () => {
-        throw new RepositoryValidationError("Update validation failed", [
-          { path: "category", message: "Invalid repository category" },
         ]);
       },
       toggleSettle: async () => {
@@ -1151,13 +818,6 @@ describe("ST-007 — Bills and Public Routes", () => {
         },
         expectedError: "Create validation failed",
         expectedIssues: [{ path: "totalAmount", message: "Invalid repository amount" }],
-      },
-      {
-        method: "PATCH" as const,
-        url: `/bills/${MISSING_OBJECT_ID}`,
-        payload: { title: "Updated" },
-        expectedError: "Update validation failed",
-        expectedIssues: [{ path: "category", message: "Invalid repository category" }],
       },
       {
         method: "PATCH" as const,
@@ -1324,75 +984,6 @@ describe("ST-007 — Bills and Public Routes", () => {
     expect(authBills.statusCode).toBe(200);
     expect((JSON.parse(authBills.body) as { bills: Bill[] }).bills).toHaveLength(1);
     expect(authCallCount).toBe(2);
-
-    await app.close();
-  });
-
-  it("update: PATCH without group keeps the bill in its group", async () => {
-    const repo = new InMemoryBillRepository();
-    const userId = "user123";
-    const app = buildTestApp(repo, async () => ({ user: { id: userId } }));
-    const bill = await repo.create(userId, {
-      title: "Dinner",
-      totalAmount: 40,
-      currency: "USD",
-      participants: ["Alice", "Bob"],
-      paidBy: "Alice",
-      splitMode: "equal",
-      group: "Flatmates",
-    });
-
-    const response = await app.inject({
-      method: "PATCH",
-      url: `/bills/${bill.id}`,
-      payload: { title: "Team dinner" },
-    });
-    expect(response.statusCode).toBe(200);
-    expect(JSON.parse(response.body) as Bill).toMatchObject({
-      title: "Team dinner",
-      group: "Flatmates",
-    });
-
-    const cleared = await app.inject({
-      method: "PATCH",
-      url: `/bills/${bill.id}`,
-      payload: { group: null },
-    });
-    expect((JSON.parse(cleared.body) as Bill).group).toBeNull();
-
-    await app.close();
-  });
-
-  it("update: exact splits naming someone outside the bill are rejected", async () => {
-    const repo = new InMemoryBillRepository();
-    const userId = "user123";
-    const app = buildTestApp(repo, async () => ({ user: { id: userId } }));
-    const bill = await repo.create(userId, {
-      title: "Groceries",
-      totalAmount: 100,
-      currency: "USD",
-      participants: ["Alice", "Bob"],
-      paidBy: "Alice",
-      splitMode: "equal",
-      group: null,
-    });
-
-    const response = await app.inject({
-      method: "PATCH",
-      url: `/bills/${bill.id}`,
-      payload: {
-        splitMode: "exact",
-        splits: [
-          { participant: "Alice", amount: 30 },
-          { participant: "Bob", amount: 30 },
-          { participant: "Charlie", amount: 40 },
-        ],
-      },
-    });
-    expect(response.statusCode).toBe(400);
-    expect((JSON.parse(response.body) as ErrorBody).issues?.[0]?.path).toBe("splits");
-    const unchanged = await repo.findOwnedById(bill.id, userId);
-    expect(unchanged?.splitMode).toBe("equal");
 
     await app.close();
   });

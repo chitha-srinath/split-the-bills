@@ -1,9 +1,4 @@
-import {
-  createBillSchema,
-  settleBillSchema,
-  shareBillSchema,
-  updateBillSchema,
-} from "@bill-splitter/core";
+import { createBillSchema, settleBillSchema, shareBillSchema } from "@bill-splitter/core";
 import type { FastifyInstance, FastifyPluginOptions, FastifyReply, FastifyRequest } from "fastify";
 import type {} from "../types/fastify.js";
 import { type BillRepository, RepositoryValidationError } from "../repositories/bill-repository.js";
@@ -43,25 +38,13 @@ export async function billsRoute(app: FastifyInstance, options: BillsRouteOption
 
   app.addHook("preHandler", requireAuth);
 
-  app.get<{ Querystring: { q?: string; group?: string; status?: string; currency?: string } }>(
-    "/bills",
-    async (request, reply) => {
-      try {
-        const bills = await billRepository.listByUser(request.userId, {
-          q: request.query.q,
-          group: request.query.group,
-          status:
-            request.query.status === "settled" || request.query.status === "unsettled"
-              ? request.query.status
-              : undefined,
-          currency: request.query.currency,
-        });
-        return { bills };
-      } catch (error) {
-        return handleRepositoryError(reply, error);
-      }
-    },
-  );
+  app.get("/bills", async (request, reply) => {
+    try {
+      return { bills: await billRepository.listByUser(request.userId) };
+    } catch (error) {
+      return handleRepositoryError(reply, error);
+    }
+  });
 
   app.get<{ Params: { id: string } }>("/bills/:id", async (request, reply) => {
     try {
@@ -84,23 +67,6 @@ export async function billsRoute(app: FastifyInstance, options: BillsRouteOption
     try {
       const bill = await billRepository.create(request.userId, result.data);
       return reply.status(201).send(bill);
-    } catch (error) {
-      return handleRepositoryError(reply, error);
-    }
-  });
-
-  app.patch<{ Params: { id: string }; Body: unknown }>("/bills/:id", async (request, reply) => {
-    const result = updateBillSchema.safeParse(request.body);
-    if (!result.success) {
-      return sendInvalidBillData(reply, result.error.issues);
-    }
-
-    try {
-      const bill = await billRepository.updateOwned(request.params.id, request.userId, result.data);
-      if (!bill) {
-        return reply.status(404).send({ error: "Bill not found" });
-      }
-      return bill;
     } catch (error) {
       return handleRepositoryError(reply, error);
     }

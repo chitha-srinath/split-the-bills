@@ -3,9 +3,11 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { toGroupId } from "@bill-splitter/core";
 import { buildApp } from "../../src/app.js";
-import { InMemoryGroupRepository } from "../../src/repositories/group-repository.js";
-import { InMemoryBillRepository } from "../../src/repositories/bill-repository.js";
-import { InMemoryProfileRepository } from "../../src/repositories/profile-repository.js";
+import {
+  InMemoryBillRepository,
+  InMemoryGroupRepository,
+  InMemoryProfileRepository,
+} from "../support/in-memory.js";
 
 const authenticatedSession = async () => ({
   user: { id: "user-1", name: "Alex Rivera", email: "alex@example.com" },

@@ -47,7 +47,8 @@ bill-splitter/
 pnpm install
 ```
 
-Copy `.env.example` to `.env` and set `MONGODB_URI` for your MongoDB instance.
+Copy `.env.example` to `.env` and set `MONGODB_URI` for your MongoDB instance. The example
+value matches the local database from `docker compose -f docker-compose.local.yml up -d`.
 Set `BETTER_AUTH_SECRET` to a securely generated value of at least 32 characters.
 For Google sign-in, create a Web OAuth client and set `GOOGLE_CLIENT_ID` and
 `GOOGLE_CLIENT_SECRET`. Register `http://localhost:4000/api/auth/callback/google`
