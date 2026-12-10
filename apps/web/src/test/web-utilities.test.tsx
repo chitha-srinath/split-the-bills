@@ -4,6 +4,8 @@ import jsQR from "jsqr";
 import { describe, expect, it, vi } from "vitest";
 import { AmountText } from "../components/amount-text";
 import { CategoryDonut } from "../components/category-donut";
+import { initials } from "../components/initials-avatar";
+import { balanceSentence } from "../routes/groups.$groupId";
 import { useSelfAliases } from "../hooks/use-self-aliases";
 import { generateQrMatrix, QrCodeSvg } from "../lib/qr";
 
@@ -49,8 +51,10 @@ describe("web shared utilities", () => {
     expect(within(chart).getAllByText(/Transit: 30\.0%/).length).toBeGreaterThan(0);
     expect(within(chart).getAllByText(/Stays\/Other: 30\.0%/).length).toBeGreaterThan(0);
     // Theme tokens are full oklch() colors; wrapping them in hsl() is invalid CSS and hides the ring.
-    const strokes = [...chart.querySelectorAll("circle")].map((c) => c.getAttribute("stroke"));
-    expect(strokes).toEqual(["var(--primary)", "var(--accent)", "var(--muted)"]);
+    const strokes = [...chart.querySelectorAll("circle[stroke-dasharray]")].map((c) =>
+      c.getAttribute("stroke"),
+    );
+    expect(strokes).toEqual(["var(--primary)", "var(--success)", "var(--secondary)"]);
   });
 
   it("generates a QR code a scanner decodes back to the share link", () => {
@@ -75,5 +79,18 @@ describe("web shared utilities", () => {
     expect(svg).toHaveAttribute("viewBox", "0 0 125 125");
     expect(svg).toHaveAttribute("aria-label", "QR code for bill-123");
     expect(svg?.querySelectorAll("rect").length).toBeGreaterThan(1);
+  });
+
+  it("words the group balance from the simplified transfers", () => {
+    const isSelf = (name: string) => name === "Aarav";
+    const owedBy = [
+      { from: "Zoya", to: "Aarav" },
+      { from: "Kenji", to: "Aarav" },
+    ];
+    expect(balanceSentence(10, owedBy.slice(0, 1), isSelf)).toBe("Zoya owes you");
+    expect(balanceSentence(10, owedBy, isSelf)).toBe("Zoya & Kenji owe you");
+    expect(balanceSentence(-5, [{ from: "Aarav", to: "Rohan" }], isSelf)).toBe("You owe Rohan");
+    expect(balanceSentence(0, [], isSelf)).toBe("Everyone is settled");
+    expect(initials("  maya  lin ")).toBe("ML");
   });
 });

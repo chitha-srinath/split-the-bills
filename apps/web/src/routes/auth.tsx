@@ -4,7 +4,16 @@ import { useUpdateProfile } from "../lib/api-client";
 import { authClient, beginAuthSetup, endAuthSetup } from "../lib/auth-client";
 import { isSupportedCurrency, useCurrency } from "../hooks/use-currency";
 import authHero from "../assets/auth-stickers.jpg";
-import { Eye, EyeOff, Moon, ReceiptText, Sun } from "lucide-react";
+import {
+  Apple,
+  ArrowRight,
+  CircleUserRound,
+  Eye,
+  EyeOff,
+  Moon,
+  ReceiptText,
+  Sun,
+} from "lucide-react";
 import { useThemeStore } from "../stores/theme-store";
 
 export const Route = createFileRoute("/auth")({ component: AuthPage });
@@ -92,45 +101,69 @@ function AuthPage() {
     }
   }
 
+  const fieldClass =
+    "mt-1 min-h-11 w-full rounded-2xl border-0 bg-surface-container-low px-4 text-sm font-normal text-foreground focus:ring-2 focus:ring-primary";
+  const labelClass = "block text-xs font-medium text-muted-foreground";
+
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-6xl flex-col p-4 sm:p-6">
-      <header className="mb-6 flex items-center justify-between">
-        <div className="flex items-center gap-2 text-2xl font-black">
-          <ReceiptText aria-hidden="true" className="text-primary" />
-          Splitly
+    <main className="mx-auto flex min-h-dvh w-full max-w-6xl flex-col p-4 sm:p-6 lg:max-w-5xl lg:px-6 lg:py-4">
+      <header className="mb-6 flex items-center justify-between lg:mb-3">
+        <div className="flex items-center gap-2">
+          <span className="grid size-10 place-items-center rounded-full bg-primary text-primary-foreground lg:size-9">
+            <ReceiptText aria-hidden="true" size={20} />
+          </span>
+          <span className="font-display text-xl font-bold">Tabby</span>
+          <span className="rounded-full bg-surface-container px-3 py-1 text-xs font-medium text-muted-foreground max-md:hidden">
+            PWA Web App
+          </span>
         </div>
         <button
           type="button"
           aria-label="Toggle appearance"
           aria-pressed={theme === "dark"}
           onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
-          className="grid size-11 place-items-center rounded-full bg-surface-container"
+          className="grid size-11 place-items-center rounded-full border border-border/40 bg-surface-container shadow-card-rest"
         >
-          {theme === "dark" ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}
+          {theme === "dark" ? (
+            <Sun aria-hidden="true" size={18} />
+          ) : (
+            <Moon aria-hidden="true" size={18} />
+          )}
         </button>
       </header>
-      <div className="grid gap-5 md:my-auto md:grid-cols-2 lg:grid-cols-[7fr_5fr] lg:gap-6">
-        <section className="flex min-w-0 flex-col overflow-hidden rounded-3xl bg-surface-container">
-          <img
-            src={authHero}
-            alt="Travel tickets, a ramen bowl and currency coins"
-            className="h-32 w-full object-cover sm:h-52 md:h-64 md:grow lg:h-80"
-          />
-          <div className="space-y-2 p-4 md:p-6">
-            <span className="rounded-full bg-secondary px-3 py-1 text-xs font-bold">
-              {supportedCurrencies.length} currencies · Zero math
-            </span>
-            <h1 className="text-2xl font-black tracking-tight lg:text-5xl">
-              Split life, not friendships.
+      <div className="grid gap-6 md:my-auto lg:grid-cols-12 lg:gap-4">
+        <section className="flex min-w-0 flex-col overflow-hidden rounded-3xl border border-border/40 bg-surface-container-low shadow-card-rest lg:col-span-7">
+          <div className="relative">
+            <img
+              src={authHero}
+              alt="Travel tickets, a ramen bowl and currency coins"
+              className="h-40 w-full object-cover sm:h-52 md:h-64 lg:h-56"
+            />
+            <div className="absolute inset-0 flex items-end bg-black/30 p-4 md:p-6 lg:p-4">
+              <span className="rounded-full bg-primary-container px-4 py-2 text-xs font-semibold text-primary-foreground md:text-sm lg:px-3 lg:py-1 lg:text-xs">
+                {supportedCurrencies.length} currencies · Zero math
+              </span>
+            </div>
+          </div>
+          <div className="space-y-2 p-4 md:p-6 lg:p-4">
+            <h1 className="font-display text-2xl font-extrabold tracking-tight text-balance lg:text-[32px] lg:leading-9">
+              Split bills, not friendships.
             </h1>
-            <p className="text-muted-foreground">
-              Scan receipts, track group trips, and settle in one tap.
+            <p className="text-sm text-muted-foreground">
+              <span className="lg:hidden">Add groups, log bill items, and settle in one tap.</span>
+              <span className="max-lg:hidden">
+                Scan receipts in any language, track multi-currency groups, and settle up in one tap
+                across mobile, tablet, and web.
+              </span>
             </p>
           </div>
         </section>
-        <section className="flex items-center rounded-3xl bg-card p-5 shadow-sm md:p-6 lg:p-9">
-          <div className="w-full space-y-3">
-            <div className="grid grid-cols-2 rounded-full bg-surface-container p-1" role="tablist">
+        <section className="flex items-center rounded-3xl border border-border/45 bg-card p-5 shadow-card-elevated md:p-6 lg:col-span-5 lg:p-4">
+          <div className="w-full space-y-4 lg:space-y-3">
+            <div
+              className="grid grid-cols-2 gap-1 rounded-full border border-border/40 bg-surface-container p-1"
+              role="tablist"
+            >
               {(["sign-up", "sign-in"] as const).map((value) => (
                 <button
                   key={value}
@@ -143,51 +176,41 @@ function AuthPage() {
                     setMode(value);
                     setError("");
                   }}
-                  className={`min-h-11 rounded-full font-bold ${mode === value ? "bg-surface-container-lowest shadow-sm" : ""}`}
+                  className={`min-h-10 rounded-full text-xs font-semibold ${mode === value ? "bg-primary text-primary-foreground shadow-card-rest" : ""}`}
                 >
                   {value === "sign-up" ? "Create account" : "Log in"}
                 </button>
               ))}
             </div>
-            <form className="space-y-3" noValidate onSubmit={submit}>
+            <form className="space-y-4 lg:space-y-3" noValidate onSubmit={submit}>
               {mode === "sign-up" && (
                 <div className="grid grid-cols-2 gap-2">
-                  <label className="block text-sm font-bold">
+                  <label className={labelClass}>
                     Name
-                    <input
-                      name="name"
-                      className="mt-1 min-h-11 w-full rounded-xl border-0 bg-surface-container px-3"
-                    />
+                    <input name="name" className={fieldClass} />
                   </label>
-                  <label className="block text-sm font-bold">
-                    @handle (optional)
-                    <input
-                      name="handle"
-                      className="mt-1 min-h-11 w-full rounded-xl border-0 bg-surface-container px-3"
-                    />
+                  <label className={labelClass}>
+                    Claim your @handle
+                    <input name="handle" placeholder="Optional" className={fieldClass} />
                   </label>
                 </div>
               )}
-              <label className="block text-sm font-bold">
+              <label className={labelClass}>
                 Email
-                <input
-                  name="email"
-                  type="email"
-                  className="mt-1 min-h-11 w-full rounded-xl border-0 bg-surface-container px-3"
-                />
+                <input name="email" type="email" className={fieldClass} />
               </label>
-              <label className="block text-sm font-bold">
+              <label className={labelClass}>
                 Password
                 <span className="relative mt-1 block">
                   <input
                     name="password"
                     type={showPassword ? "text" : "password"}
                     minLength={8}
-                    className="min-h-11 w-full rounded-xl border-0 bg-surface-container px-3 pr-12"
+                    className={`${fieldClass} mt-0 pr-12`}
                   />
                   <button
                     type="button"
-                    className="absolute inset-y-0 right-0 grid w-11 place-items-center rounded-xl"
+                    className="absolute inset-y-0 right-0 grid w-11 place-items-center rounded-2xl text-foreground"
                     aria-label={showPassword ? "Hide password" : "Show password"}
                     onClick={() => setShowPassword((value) => !value)}
                   >
@@ -200,20 +223,26 @@ function AuthPage() {
                 </span>
               </label>
               {mode === "sign-up" && (
-                <label className="block text-sm font-bold">
-                  Home currency
-                  <select
-                    name="currency"
-                    defaultValue={currency}
-                    className="mt-1 min-h-11 w-full rounded-xl border bg-background px-3"
-                  >
+                <fieldset>
+                  <legend className={labelClass}>Home currency</legend>
+                  <div className="mt-1 grid grid-cols-4 gap-1">
                     {supportedCurrencies.map((item) => (
-                      <option key={item.code} value={item.code}>
-                        {item.code} · {item.name}
-                      </option>
+                      <label key={item.code} className="relative">
+                        <input
+                          type="radio"
+                          name="currency"
+                          value={item.code}
+                          defaultChecked={item.code === currency}
+                          aria-label={`${item.code} · ${item.name}`}
+                          className="peer sr-only"
+                        />
+                        <span className="grid min-h-9 cursor-pointer place-items-center rounded-full bg-surface-container text-xs font-semibold peer-checked:bg-primary peer-checked:text-primary-foreground peer-focus-visible:outline-2 peer-focus-visible:outline-ring">
+                          {item.code}
+                        </span>
+                      </label>
                     ))}
-                  </select>
-                </label>
+                  </div>
+                </fieldset>
               )}
               {error && (
                 <p role="alert" className="text-sm font-semibold text-destructive">
@@ -223,7 +252,7 @@ function AuthPage() {
               <button
                 type="submit"
                 disabled={pending}
-                className="min-h-12 w-full rounded-full bg-primary font-bold text-primary-foreground"
+                className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-primary font-semibold text-primary-foreground shadow-card-rest"
               >
                 {pending
                   ? "Please wait…"
@@ -232,22 +261,29 @@ function AuthPage() {
                       ? "Retry profile setup"
                       : "Create account"
                     : "Log in"}
+                {!pending && <ArrowRight aria-hidden="true" size={18} />}
               </button>
             </form>
-            <button
-              type="button"
-              disabled={pending}
-              onClick={() => void google()}
-              className="min-h-11 w-full rounded-full border font-bold"
-            >
-              Continue with Google
-            </button>
             <div className="grid grid-cols-2 gap-2">
-              <button type="button" disabled className="min-h-11 rounded-full border opacity-60">
-                Apple · Coming soon
+              <button
+                type="button"
+                disabled
+                aria-label="Apple sign-in · Coming soon"
+                title="Coming soon"
+                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-surface-container text-xs font-semibold opacity-60"
+              >
+                <Apple aria-hidden="true" size={16} />
+                Apple
               </button>
-              <button type="button" disabled className="min-h-11 rounded-full border opacity-60">
-                Face ID / Passkey · Coming soon
+              <button
+                type="button"
+                disabled={pending}
+                aria-label="Continue with Google"
+                onClick={() => void google()}
+                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-surface-container text-xs font-semibold"
+              >
+                <CircleUserRound aria-hidden="true" size={16} />
+                Google
               </button>
             </div>
           </div>

@@ -5,6 +5,10 @@ interface CategoryDonutProps {
   className?: string;
 }
 
+const RADIUS = 40;
+const STROKE = 12;
+const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
+
 export function CategoryDonut({ dining, transit, staysOther, className }: CategoryDonutProps) {
   const total = dining + transit + staysOther;
 
@@ -16,10 +20,10 @@ export function CategoryDonut({ dining, transit, staysOther, className }: Catego
           <circle
             cx="50"
             cy="50"
-            r="40"
+            r={RADIUS}
             fill="none"
             stroke="currentColor"
-            strokeWidth="20"
+            strokeWidth={STROKE}
             opacity="0.1"
           />
         </svg>
@@ -28,76 +32,56 @@ export function CategoryDonut({ dining, transit, staysOther, className }: Catego
     );
   }
 
-  const diningPercent = (dining / total) * 100;
-  const transitPercent = (transit / total) * 100;
-  const staysPercent = (staysOther / total) * 100;
+  const segments = [
+    { label: "Dining", value: dining, color: "var(--primary)", swatch: "bg-primary" },
+    { label: "Transit", value: transit, color: "var(--success)", swatch: "bg-success" },
+    { label: "Stays/Other", value: staysOther, color: "var(--secondary)", swatch: "bg-secondary" },
+  ].map((segment) => ({ ...segment, percent: (segment.value / total) * 100 }));
 
-  const radius = 40;
-  const circumference = 2 * Math.PI * radius;
-
-  const diningLength = (diningPercent / 100) * circumference;
-  const transitLength = (transitPercent / 100) * circumference;
-  const staysLength = (staysPercent / 100) * circumference;
-
+  let start = 0;
   return (
     <div className={className} role="img" aria-label="Category spending breakdown">
       <svg viewBox="0 0 100 100" className="w-32 h-32">
         <title>Category breakdown</title>
-        <desc>
-          Dining: {diningPercent.toFixed(1)}%, Transit: {transitPercent.toFixed(1)}%, Stays/Other:{" "}
-          {staysPercent.toFixed(1)}%
-        </desc>
-        {/* Dining segment */}
+        <desc>{segments.map((s) => `${s.label}: ${s.percent.toFixed(1)}%`).join(", ")}</desc>
         <circle
           cx="50"
           cy="50"
-          r={radius}
+          r={RADIUS}
           fill="none"
-          stroke="var(--primary)"
-          strokeWidth="20"
-          strokeDasharray={`${diningLength} ${circumference - diningLength}`}
-          strokeDashoffset={circumference / 4}
-          transform="rotate(-90 50 50)"
+          stroke="var(--surface-container-high)"
+          strokeWidth={STROKE}
         />
-        {/* Transit segment */}
-        <circle
-          cx="50"
-          cy="50"
-          r={radius}
-          fill="none"
-          stroke="var(--accent)"
-          strokeWidth="20"
-          strokeDasharray={`${transitLength} ${circumference - transitLength}`}
-          strokeDashoffset={circumference / 4 - diningLength}
-          transform="rotate(-90 50 50)"
-        />
-        {/* Stays/Other segment */}
-        <circle
-          cx="50"
-          cy="50"
-          r={radius}
-          fill="none"
-          stroke="var(--muted)"
-          strokeWidth="20"
-          strokeDasharray={`${staysLength} ${circumference - staysLength}`}
-          strokeDashoffset={circumference / 4 - diningLength - transitLength}
-          transform="rotate(-90 50 50)"
-        />
+        {segments.map((s) => {
+          const length = (s.percent / 100) * CIRCUMFERENCE;
+          // Each arc starts where the previous ended; rotate(-90) puts the first one at 12 o'clock.
+          const offset = -start;
+          start += length;
+          return (
+            <circle
+              key={s.label}
+              cx="50"
+              cy="50"
+              r={RADIUS}
+              fill="none"
+              stroke={s.color}
+              strokeWidth={STROKE}
+              strokeDasharray={`${length} ${CIRCUMFERENCE - length}`}
+              strokeDashoffset={offset}
+              transform="rotate(-90 50 50)"
+            />
+          );
+        })}
       </svg>
-      <div className="flex flex-col gap-1 mt-2 text-sm">
-        <div className="flex items-center gap-2">
-          <div className="w-3 h-3 rounded-sm bg-primary" />
-          <span>Dining: {diningPercent.toFixed(1)}%</span>
-        </div>
-        <div className="flex items-center gap-2">
-          <div className="w-3 h-3 rounded-sm bg-accent" />
-          <span>Transit: {transitPercent.toFixed(1)}%</span>
-        </div>
-        <div className="flex items-center gap-2">
-          <div className="w-3 h-3 rounded-sm bg-muted" />
-          <span>Stays/Other: {staysPercent.toFixed(1)}%</span>
-        </div>
-      </div>
+      <ul className="grid min-w-48 gap-2 text-sm">
+        {segments.map((s) => (
+          <li key={s.label} className="flex items-center gap-2">
+            <span className={`size-3 shrink-0 rounded-full ${s.swatch}`} aria-hidden="true" />
+            <span className="flex-1">{s.label}</span>
+            <span className="tabular-nums text-muted-foreground">{Math.round(s.percent)}%</span>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

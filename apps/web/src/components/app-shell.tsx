@@ -1,7 +1,8 @@
 import { APP_NAME } from "@bill-splitter/core";
+import { InitialsAvatar } from "./initials-avatar";
 import { ModeToggle } from "./mode-toggle";
 import { useEffect } from "react";
-import { Link, Outlet } from "@tanstack/react-router";
+import { Link, Outlet, useLocation } from "@tanstack/react-router";
 import { useCurrency } from "../hooks/use-currency";
 import { authClient, useAuthSetupPending } from "../lib/auth-client";
 import { profileQueryOptions } from "../lib/api-client";
@@ -11,51 +12,123 @@ const destinations = [
   { label: "Groups", wideLabel: "Groups & Bills", to: "/", icon: "grid_view" },
   { label: "Stats", wideLabel: "Spend Stats", to: "/stats", icon: "bar_chart" },
   { label: "Split", wideLabel: "Add Bill & Split", to: "/split", icon: "add_circle" },
-  { label: "Itemize", wideLabel: "Itemized split", to: "/scan", icon: "list_alt" },
+  { label: "Scan", wideLabel: "Itemized split", to: "/scan", icon: "document_scanner" },
   { label: "Profile", wideLabel: "Profile & Settings", to: "/profile", icon: "person" },
 ] as const;
 
+function BrandMark({ showName }: { showName: boolean }) {
+  return (
+    <Link to="/" aria-label={APP_NAME} className="flex items-center gap-2">
+      <span
+        className="grid size-10 place-items-center rounded-full bg-primary text-primary-foreground lg:size-9"
+        aria-hidden="true"
+      >
+        <span className="material-symbols-outlined text-[20px] lg:text-[18px]">receipt_long</span>
+      </span>
+      {showName && (
+        <span className="font-display text-xl font-bold text-foreground">{APP_NAME}</span>
+      )}
+    </Link>
+  );
+}
+
+function CurrencyPill({
+  className = "",
+  compact = false,
+}: {
+  className?: string;
+  compact?: boolean;
+}) {
+  const { currency, setCurrency, supportedCurrencies } = useCurrency();
+  return (
+    <label
+      className={`flex min-h-11 items-center gap-1 rounded-full bg-surface-container px-3 text-xs font-semibold ${className}`}
+    >
+      {!compact && (
+        <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+          currency_exchange
+        </span>
+      )}
+      <span className="sr-only">Display currency</span>
+      <select
+        aria-label="Display currency"
+        value={currency}
+        onChange={(event) => setCurrency(event.target.value)}
+        className="min-h-11 min-w-0 bg-transparent font-semibold outline-none"
+      >
+        {supportedCurrencies.map((item) => (
+          <option key={item.code} value={item.code}>
+            {item.code}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
 function Navigation({ region }: { region: "mobile" | "tablet" | "desktop" }) {
+  const { data: session } = authClient.useSession();
+  const profile = useQuery(profileQueryOptions(session?.user?.id));
+  const who = profile.data?.handle ?? session?.user?.name ?? APP_NAME;
+  const { pathname } = useLocation();
+  // Group ledgers and the create-group flow live under the Groups destination.
+  const isActive = (to: string) =>
+    to === "/" ? pathname === "/" || pathname.startsWith("/groups") : pathname.startsWith(to);
   return (
     <nav
       aria-label={`${region} navigation`}
       className={
         region === "mobile"
-          ? "fixed inset-x-0 bottom-0 z-40 flex justify-around rounded-t-3xl bg-card p-2 pb-[max(.5rem,env(safe-area-inset-bottom))] shadow-lg md:hidden"
+          ? "fixed inset-x-0 bottom-0 z-40 flex justify-around border-t border-surface-container-high bg-card p-2 pb-[max(.5rem,env(safe-area-inset-bottom))] shadow-dock md:hidden"
           : region === "tablet"
-            ? "hidden w-20 shrink-0 flex-col items-center gap-4 bg-surface-container-low p-2 pt-6 md:flex lg:hidden"
-            : "hidden w-64 shrink-0 flex-col gap-2 bg-surface-container-low p-5 lg:flex"
+            ? "hidden w-20 shrink-0 flex-col items-center gap-2 border-r border-surface-container-high bg-surface-container-low p-2 pt-6 md:flex lg:hidden"
+            : "hidden w-56 shrink-0 flex-col gap-1 border-r border-surface-container-high bg-surface-container-low p-4 lg:flex"
       }
     >
       {region !== "mobile" && (
-        <Link
-          to="/"
-          aria-label={APP_NAME}
-          className="mb-6 flex items-center gap-3 text-2xl font-extrabold text-primary"
-        >
-          <span
-            className="material-symbols-outlined rounded-2xl bg-primary p-2 text-primary-foreground"
-            aria-hidden="true"
-          >
-            receipt_long
-          </span>
-          {region === "desktop" && APP_NAME}
-        </Link>
+        <div className={region === "desktop" ? "mb-4" : "mb-5"}>
+          <BrandMark showName={region === "desktop"} />
+        </div>
       )}
       {destinations.map(({ label, wideLabel, to, icon }) => (
         <Link
           key={to}
           to={to}
-          activeOptions={{ exact: to === "/" }}
-          activeProps={{ "aria-current": "page", className: "bg-primary/12 text-primary" }}
-          className={`flex min-h-11 items-center justify-center gap-1 rounded-2xl px-3 py-2 font-semibold text-muted-foreground hover:bg-muted focus-visible:outline-2 ${region === "desktop" ? "justify-start gap-3 text-sm" : "flex-col text-[11px]"}`}
+          aria-current={isActive(to) ? "page" : undefined}
+          className={`flex items-center justify-center gap-1 rounded-full font-semibold focus-visible:outline-2 ${region === "desktop" ? "min-h-10 justify-start gap-2 px-3 py-2 text-sm" : "min-h-11 flex-col px-2 py-1 text-[11px]"} ${
+            !isActive(to)
+              ? "text-muted-foreground hover:bg-surface-container"
+              : region === "desktop"
+                ? "bg-primary text-primary-foreground"
+                : "text-primary [&_.material-symbols-outlined]:[font-variation-settings:'FILL'_1]"
+          }`}
         >
-          <span className="material-symbols-outlined" aria-hidden="true">
+          <span
+            className={`material-symbols-outlined ${region === "desktop" ? "text-[18px]" : "text-[20px]"}`}
+            aria-hidden="true"
+          >
             {icon}
           </span>
           <span>{region === "desktop" ? wideLabel : label}</span>
         </Link>
       ))}
+      {region !== "mobile" && (
+        <div
+          className={`mt-auto flex items-center gap-2 ${region === "desktop" ? "flex-wrap justify-between border-t border-surface-container-high pt-3" : "flex-col"}`}
+        >
+          <CurrencyPill
+            compact={region === "tablet"}
+            className={region === "tablet" ? "px-2" : "w-full"}
+          />
+          {region === "desktop" && (
+            <Link to="/profile" className="flex min-w-0 items-center gap-2">
+              <InitialsAvatar name={who.replace(/^@/, "")} className="size-8 text-xs" />
+              <span className="truncate text-xs font-medium">{who}</span>
+            </Link>
+          )}
+          <ModeToggle />
+        </div>
+      )}
     </nav>
   );
 }
@@ -63,7 +136,7 @@ function Navigation({ region }: { region: "mobile" | "tablet" | "desktop" }) {
 export function AppShell() {
   const { data: session } = authClient.useSession();
   const authSetupPending = useAuthSetupPending();
-  const { currency, setCurrency, supportedCurrencies, hydrateDefaultCurrency } = useCurrency();
+  const { hydrateDefaultCurrency } = useCurrency();
   const profile = useQuery(profileQueryOptions(session?.user?.id));
   useEffect(() => {
     if (!authSetupPending && profile.data?.defaultCurrency)
@@ -74,32 +147,21 @@ export function AppShell() {
       <Navigation region="tablet" />
       <Navigation region="desktop" />
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-        <header className="flex min-h-14 shrink-0 items-center justify-end gap-2 px-4 lg:px-8">
-          <Link
-            to="/"
-            className="mr-auto font-display text-xl font-extrabold tracking-tight text-primary md:hidden"
-          >
-            {APP_NAME}
-          </Link>
-          <label className="flex items-center gap-2 text-sm">
-            <span className="sr-only">Display currency</span>
-            <select
-              aria-label="Display currency"
-              value={currency}
-              onChange={(event) => setCurrency(event.target.value)}
-              className="min-h-11 rounded-lg border bg-background px-2"
-            >
-              {supportedCurrencies.map((item) => (
-                <option key={item.code} value={item.code}>
-                  {item.code}
-                </option>
-              ))}
-            </select>
-          </label>
+        <header className="flex min-h-16 shrink-0 items-center justify-end gap-2 px-4 md:hidden">
+          <div className="mr-auto">
+            <BrandMark showName />
+          </div>
+          <CurrencyPill />
           <ModeToggle />
+          <Link to="/profile" aria-label="Profile">
+            <InitialsAvatar
+              name={(profile.data?.handle ?? session?.user?.name ?? APP_NAME).replace(/^@/, "")}
+              className="size-11 text-sm"
+            />
+          </Link>
         </header>
         <main className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-20 md:pb-0">
-          <div className="mx-auto w-full max-w-7xl p-4 lg:p-8">
+          <div className="mx-auto w-full max-w-7xl p-4 md:p-6 lg:px-6 lg:py-4">
             <Outlet />
           </div>
         </main>

@@ -4,7 +4,7 @@ import type { CurrencyMetadata, SupportedCurrencyCode } from "./types.js";
 export const DEFAULT_CURRENCY = "USD";
 
 /** Application name */
-export const APP_NAME = "Splitly";
+export const APP_NAME = "Tabby";
 
 /** Supported split modes */
 export const SPLIT_MODES = ["equal", "exact", "percentage"] as const;

@@ -73,7 +73,7 @@ export function ProfilePage() {
     return (
       <main role="status" className="mx-auto max-w-3xl rounded-3xl border bg-card p-6 text-center">
         <h1 className="text-2xl font-black">User Profile &amp; Settings</h1>
-        <p className="mt-2 text-muted-foreground">Sign in to manage your Splitly profile.</p>
+        <p className="mt-2 text-muted-foreground">Sign in to manage your Tabby profile.</p>
       </main>
     );
   }
@@ -131,35 +131,43 @@ export function ProfilePage() {
     });
   }
 
+  const fieldClass =
+    "min-h-11 rounded-2xl border border-border/45 bg-surface-container-low px-4 font-normal";
+
   return (
-    <main className="mx-auto max-w-5xl space-y-5">
+    <main className="mx-auto max-w-5xl space-y-6 lg:space-y-4">
       <header>
-        <h1 className="text-3xl font-black tracking-tight">Profile &amp; Settings</h1>
-        <p className="mt-1 hidden text-muted-foreground lg:block">
+        <h1 className="font-display text-2xl font-bold tracking-tight md:text-4xl lg:text-2xl">
+          <span className="md:hidden">Profile</span>
+          <span className="max-md:hidden">Profile &amp; Settings</span>
+        </h1>
+        <p className="mt-1 hidden text-sm text-muted-foreground lg:block">
           Manage your @handle, payout rails, and appearance
         </p>
       </header>
-      <div className="grid items-start gap-5 lg:grid-cols-[5fr_7fr] lg:grid-rows-[auto_1fr]">
-        <section className="flex flex-wrap items-center gap-4 rounded-3xl bg-card p-5 shadow-sm lg:flex-col lg:items-start lg:p-7">
+      <div className="grid items-start gap-6 lg:grid-cols-[5fr_7fr] lg:grid-rows-[auto_1fr] lg:gap-4">
+        <section className="flex items-center gap-4 rounded-3xl border border-border/45 bg-card p-6 shadow-card-elevated lg:gap-3 lg:p-4">
           <span
             aria-hidden="true"
-            className="grid size-16 shrink-0 place-items-center rounded-full bg-primary text-xl font-black text-primary-foreground"
+            className="grid size-16 shrink-0 place-items-center rounded-full bg-primary/15 font-display text-xl font-semibold text-primary lg:size-12"
           >
             {profileInitials(profile)}
           </span>
           <div className="min-w-0">
-            <h1 className="truncate text-2xl font-black">
-              {profile.name ?? profile.handle ?? "Splitly member"}
+            <h1 className="truncate font-display text-xl font-bold">
+              {profile.name ?? profile.handle ?? "Tabby member"}
             </h1>
-            <p className="font-mono text-sm">
+            <p className="text-sm text-muted-foreground">
               {[profile.handle, profile.defaultCurrency].filter(Boolean).join(" · ")}
             </p>
-            <p className="truncate text-muted-foreground">{profile.email ?? "Email unavailable"}</p>
+            <p className="truncate text-sm text-muted-foreground">
+              {profile.email ?? "Email unavailable"}
+            </p>
           </div>
         </section>
-        <div className="space-y-5 lg:col-start-2 lg:row-span-2">
-          <section className="grid grid-cols-2 gap-3" aria-label="Payout rails">
-            <h2 className="col-span-2 text-xl font-bold">Payout rails</h2>
+        <div className="space-y-6 lg:col-start-2 lg:row-span-2 lg:space-y-4">
+          <section className="grid grid-cols-2 gap-3 lg:gap-2" aria-label="Payout rails">
+            <h2 className="col-span-2 font-display text-base font-semibold">Payout rails</h2>
 
             {(
               [
@@ -172,50 +180,96 @@ export function ProfilePage() {
                 type="button"
                 disabled
                 aria-disabled="true"
-                className="flex min-h-11 flex-wrap items-center justify-between gap-1 rounded-2xl bg-card p-3 text-left opacity-70"
+                className="flex min-h-14 flex-wrap items-center justify-between gap-1 rounded-3xl border border-border/40 bg-surface-container-low px-4 py-3 text-left shadow-card-rest lg:min-h-12 lg:p-3"
               >
-                <span className="flex items-center gap-2 font-bold">
+                <span className="flex items-center gap-2 text-sm font-semibold">
                   <Icon className="size-4" aria-hidden="true" />
                   {name}
                 </span>
-                <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-semibold text-muted-foreground">
-                  Coming soon
-                </span>
+                <span className="text-xs font-medium text-muted-foreground">Coming soon</span>
               </button>
             ))}
           </section>
-          <section className="grid gap-3" aria-label="Preferences">
-            <h2 className="text-xl font-bold">Preferences</h2>
-            <button
-              type="button"
-              aria-pressed={theme === "dark"}
-              onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
-              className="flex min-h-11 items-center justify-between rounded-2xl border bg-card p-4 text-left font-semibold"
-            >
-              <span>
-                Dark appearance <span className="sr-only">theme</span>
-              </span>
-              <span className="ml-auto mr-2 capitalize text-muted-foreground">{theme}</span>
-              {theme === "dark" ? (
-                <Moon className="size-4 text-primary" aria-hidden="true" />
-              ) : (
-                <Sun className="size-4 text-primary" aria-hidden="true" />
-              )}
-            </button>
+          <section className="grid gap-3 lg:gap-2" aria-label="Preferences">
+            <h2 className="font-display text-base font-semibold">Preferences</h2>
+            <div className="grid gap-4 rounded-3xl border border-border/40 bg-surface-container-low p-6 shadow-card-rest lg:gap-3 lg:p-4">
+              <button
+                type="button"
+                aria-pressed={theme === "dark"}
+                onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+                className="flex min-h-11 items-center justify-between gap-3 text-left"
+              >
+                <span>
+                  <span className="block font-display font-semibold">
+                    Dark appearance <span className="sr-only">theme</span>
+                  </span>
+                  <span className="block text-sm text-muted-foreground">
+                    Switch between light and dark theme
+                  </span>
+                </span>
+                <span className="inline-flex items-center gap-1 rounded-full bg-primary px-3 py-1 text-xs font-semibold capitalize text-primary-foreground">
+                  {theme === "dark" ? (
+                    <Moon className="size-3.5" aria-hidden="true" />
+                  ) : (
+                    <Sun className="size-3.5" aria-hidden="true" />
+                  )}
+                  {theme}
+                </span>
+              </button>
+              <label className="flex min-h-11 cursor-pointer items-center justify-between gap-3">
+                <span>
+                  <span className="block font-display font-semibold">Auto-split tax &amp; tip</span>
+                  <span className="block text-sm text-muted-foreground">
+                    Proportional on itemized bills
+                  </span>
+                </span>
+                <input
+                  type="checkbox"
+                  className="peer sr-only"
+                  checked={autoSplitTaxTip}
+                  disabled={updateProfile.isPending}
+                  onChange={(event) => {
+                    const next = event.target.checked;
+                    setAutoSplitTaxTip(next);
+                    setErrorMessage(null);
+                    updateProfile.mutate(
+                      { autoSplitTaxTip: next },
+                      {
+                        onError: (error) => {
+                          setAutoSplitTaxTip(!next);
+                          setErrorMessage(
+                            error instanceof Error ? error.message : "Could not save setting",
+                          );
+                        },
+                      },
+                    );
+                  }}
+                />
+                <span
+                  aria-hidden="true"
+                  className="rounded-full bg-surface-container-high px-3 py-1 text-xs font-semibold text-muted-foreground peer-checked:bg-success/15 peer-checked:text-success peer-focus-visible:outline-2 peer-focus-visible:outline-ring"
+                >
+                  {autoSplitTaxTip ? "On" : "Off"}
+                </span>
+              </label>
+            </div>
 
-            <form onSubmit={save} className="bento-card space-y-5 rounded-3xl bg-card p-5">
-              <label className="grid gap-2 font-semibold">
+            <form
+              onSubmit={save}
+              className="grid gap-4 rounded-3xl border border-border/40 bg-surface-container-low p-6 shadow-card-rest md:grid-cols-2 lg:gap-3 lg:p-4"
+            >
+              <label className="grid gap-1 text-xs font-medium text-muted-foreground">
                 <span>@handle</span>
                 <input
                   name="handle"
                   value={handle}
                   onChange={(event) => setHandle(event.target.value)}
                   placeholder="@alex"
-                  className="min-h-11 rounded-xl border bg-background px-3"
+                  className={`${fieldClass} text-base text-foreground`}
                 />
               </label>
 
-              <label className="grid gap-2 font-semibold">
+              <label className="grid gap-1 text-xs font-medium text-muted-foreground">
                 <span>Default currency</span>
                 <select
                   name="defaultCurrency"
@@ -226,7 +280,7 @@ export function ProfilePage() {
                       setDefaultCurrency(value);
                     }
                   }}
-                  className="min-h-11 rounded-xl border bg-background px-3"
+                  className={`${fieldClass} text-base text-foreground`}
                 >
                   {Object.values(SUPPORTED_CURRENCIES).map((item) => (
                     <option key={item.code} value={item.code}>
@@ -236,30 +290,21 @@ export function ProfilePage() {
                 </select>
               </label>
 
-              <label className="flex min-h-11 items-center gap-3 font-medium">
-                <input
-                  type="checkbox"
-                  checked={autoSplitTaxTip}
-                  onChange={(event) => setAutoSplitTaxTip(event.target.checked)}
-                />
-                <span>Automatically split tax and tip</span>
-              </label>
-
               <button
                 type="submit"
                 disabled={updateProfile.isPending}
-                className="min-h-11 rounded-full bg-primary px-5 font-bold text-primary-foreground disabled:opacity-60"
+                className="min-h-11 w-fit rounded-full bg-primary px-6 text-sm font-semibold text-primary-foreground shadow-card-rest disabled:opacity-60"
               >
                 {updateProfile.isPending ? "Saving…" : "Save profile"}
               </button>
 
               {errorMessage && (
-                <p role="alert" className="text-sm font-semibold text-destructive">
+                <p role="alert" className="text-sm font-semibold text-destructive md:col-span-2">
                   {errorMessage}
                 </p>
               )}
               {savedMessage && (
-                <p role="status" className="text-sm font-semibold text-primary">
+                <p role="status" className="text-sm font-semibold text-primary md:col-span-2">
                   {savedMessage}
                 </p>
               )}
@@ -269,7 +314,7 @@ export function ProfilePage() {
         <button
           type="button"
           onClick={() => void authClient.signOut()}
-          className="order-last inline-flex w-fit min-h-11 lg:col-start-1 lg:row-start-2 items-center gap-2 rounded-full border px-5 font-bold"
+          className="order-last inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-destructive/15 px-5 text-sm font-semibold text-destructive lg:col-start-1 lg:row-start-2"
         >
           <LogOut className="size-4" aria-hidden="true" />
           <span>Sign out</span>

@@ -552,8 +552,6 @@ describe("ST-012 Stitch analytics, profile, and public-share routes", () => {
 
     const handleInput = await screen.findByLabelText(/handle/i);
     const currencySelect = screen.getByLabelText(/currency/i);
-    const taxCheckbox = screen.getByLabelText(/tax/i);
-
     const optionValues = Array.from(
       within(currencySelect).getAllByRole("option"),
       (option) => (option as HTMLOptionElement).value,
@@ -564,7 +562,6 @@ describe("ST-012 Stitch analytics, profile, and public-share routes", () => {
     await user.clear(handleInput);
     await user.type(handleInput, "  new_handle  ");
     await user.selectOptions(currencySelect, "JPY");
-    await user.click(taxCheckbox);
 
     await user.click(screen.getByRole("button", { name: /save profile/i }));
 
@@ -574,7 +571,7 @@ describe("ST-012 Stitch analytics, profile, and public-share routes", () => {
     expect(patchPayloads[0]).toEqual({
       handle: "@new_handle",
       defaultCurrency: "JPY",
-      autoSplitTaxTip: true,
+      autoSplitTaxTip: false,
     });
     expect(localStorage.getItem(CURRENCY_STORAGE_KEY)).toBe("EUR");
 
@@ -582,7 +579,7 @@ describe("ST-012 Stitch analytics, profile, and public-share routes", () => {
       ...MOCK_PROFILE,
       handle: "@new_handle",
       defaultCurrency: "JPY",
-      autoSplitTaxTip: true,
+      autoSplitTaxTip: false,
     };
     patchDeferred.resolve(createJsonResponse(currentProfile));
 
@@ -615,6 +612,35 @@ describe("ST-012 Stitch analytics, profile, and public-share routes", () => {
       expect(screen.getByRole("alert")).toHaveTextContent("Handle already taken");
     });
     expect(localStorage.getItem(CURRENCY_STORAGE_KEY)).toBe("JPY");
+  });
+
+  it("6b. saves auto-split tax & tip on toggle and reverts it when the save fails", async () => {
+    const user = userEvent.setup();
+    const patchPayloads: UpdateProfileInput[] = [];
+    let failPatch = false;
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      const url = getRequestUrl(input);
+      if (url.endsWith("/api/profile") && init?.method === "PATCH") {
+        patchPayloads.push(JSON.parse(String(init.body ?? "{}")) as UpdateProfileInput);
+        return failPatch
+          ? createJsonResponse({ error: "Server down" }, 500)
+          : createJsonResponse({ ...MOCK_PROFILE, autoSplitTaxTip: true });
+      }
+      return createJsonResponse({ ...MOCK_PROFILE, autoSplitTaxTip: false });
+    });
+
+    renderWithQueryClient(<ProfilePage />);
+    const taxCheckbox = (await screen.findByLabelText(/tax/i)) as HTMLInputElement;
+
+    await user.click(taxCheckbox);
+    await waitFor(() => expect(patchPayloads).toEqual([{ autoSplitTaxTip: true }]));
+    await waitFor(() => expect(taxCheckbox).not.toBeDisabled());
+    expect(taxCheckbox.checked).toBe(true);
+
+    failPatch = true;
+    await user.click(taxCheckbox);
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Server down"));
+    expect(taxCheckbox.checked).toBe(true);
   });
 
   it("7. toggles light/dark via splitly-theme without creating the legacy theme key", async () => {
