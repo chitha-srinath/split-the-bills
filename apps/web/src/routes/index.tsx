@@ -119,11 +119,11 @@ function DashboardPage() {
           </div>
         </section>
         <section className="min-w-0 lg:col-span-7">
-          <div className="mb-3 flex items-center justify-between gap-2 lg:sr-only">
-            <h2 className="font-display text-xl font-bold">Active groups</h2>
+          <div className="mb-3 flex items-center justify-between gap-2 lg:mb-0">
+            <h2 className="font-display text-xl font-bold lg:sr-only">Active groups</h2>
             <Link
               to="/groups/new"
-              className="inline-flex min-h-9 items-center gap-1 rounded-full border border-border/40 bg-card px-3 text-xs font-semibold text-primary"
+              className="lg:hidden inline-flex min-h-9 items-center gap-1 rounded-full border border-border/40 bg-card px-3 text-xs font-semibold text-primary"
             >
               <UserPlus size={16} />
               Add group

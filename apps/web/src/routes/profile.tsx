@@ -227,7 +227,23 @@ export function ProfilePage() {
                   type="checkbox"
                   className="peer sr-only"
                   checked={autoSplitTaxTip}
-                  onChange={(event) => setAutoSplitTaxTip(event.target.checked)}
+                  disabled={updateProfile.isPending}
+                  onChange={(event) => {
+                    const next = event.target.checked;
+                    setAutoSplitTaxTip(next);
+                    setErrorMessage(null);
+                    updateProfile.mutate(
+                      { autoSplitTaxTip: next },
+                      {
+                        onError: (error) => {
+                          setAutoSplitTaxTip(!next);
+                          setErrorMessage(
+                            error instanceof Error ? error.message : "Could not save setting",
+                          );
+                        },
+                      },
+                    );
+                  }}
                 />
                 <span
                   aria-hidden="true"

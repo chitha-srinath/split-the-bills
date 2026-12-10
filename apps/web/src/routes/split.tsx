@@ -396,7 +396,7 @@ export function SplitPage({
                 : mode === "exact"
                   ? "Exact split"
                   : "Percent split"}{" "}
-              · {participants.length} members
+              · {participants.length} {participants.length === 1 ? "member" : "members"}
             </p>
             <strong>
               {mode === "equal"
