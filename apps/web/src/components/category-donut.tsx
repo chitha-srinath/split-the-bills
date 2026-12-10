@@ -35,7 +35,12 @@ export function CategoryDonut({ dining, transit, staysOther, className }: Catego
   const segments = [
     { label: "Dining", value: dining, color: "var(--primary)", swatch: "bg-primary" },
     { label: "Transit", value: transit, color: "var(--success)", swatch: "bg-success" },
-    { label: "Stays/Other", value: staysOther, color: "var(--secondary)", swatch: "bg-secondary" },
+    {
+      label: "Stays/Other",
+      value: staysOther,
+      color: "var(--muted-foreground)",
+      swatch: "bg-muted-foreground",
+    },
   ].map((segment) => ({ ...segment, percent: (segment.value / total) * 100 }));
 
   let start = 0;

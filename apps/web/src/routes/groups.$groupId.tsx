@@ -29,13 +29,15 @@ export function balanceSentence(
   isSelf: (name: string) => boolean,
 ): string {
   const names = (list: string[]) => [...new Set(list)].join(" & ");
+  // A bill paid under one self alias and split under another is not a debt to or from anyone else.
+  const others = transfers.filter((t) => !(isSelf(t.from) && isSelf(t.to)));
   if (net > 0) {
-    const owers = transfers.filter((t) => isSelf(t.to)).map((t) => t.from);
+    const owers = others.filter((t) => isSelf(t.to)).map((t) => t.from);
     if (owers.length === 0) return "Friends owe you";
     return `${names(owers)} ${new Set(owers).size === 1 ? "owes" : "owe"} you`;
   }
   if (net < 0) {
-    const owees = transfers.filter((t) => isSelf(t.from)).map((t) => t.to);
+    const owees = others.filter((t) => isSelf(t.from)).map((t) => t.to);
     return `You owe ${owees.length ? names(owees) : "friends"}`;
   }
   return "Everyone is settled";
