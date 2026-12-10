@@ -79,7 +79,7 @@ function GroupLedgerPage() {
               {format(detail.group.totalSpendDisplay)}
             </p>
           </div>
-          <div className="flex shrink-0 -space-x-2">
+          <div className="flex shrink-0 -space-x-1">
             {detail.group.members.map((member) => (
               <span key={member} title={member} aria-label={member} role="img">
                 <InitialsAvatar name={member} className="size-8 text-xs lg:size-7" />

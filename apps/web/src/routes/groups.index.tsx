@@ -33,6 +33,8 @@ function AllGroupsPage() {
       </div>
     );
   const all = groups.data ?? [];
+  // Same "settled" rule as GroupCard's badge.
+  const active = all.filter((g) => !(g.netBalanceDisplay === 0 && g.billCount > 0)).length;
   const needle = query.trim().toLowerCase();
   const visible = all
     .filter((group) => !needle || group.name.toLowerCase().includes(needle))
@@ -65,8 +67,8 @@ function AllGroupsPage() {
               All groups
             </h1>
             <p className="text-sm text-muted-foreground">
-              {all.length} active {all.length === 1 ? "group" : "groups"} · Filter, sort, or create
-              a new group
+              {active} active {active === 1 ? "group" : "groups"} · Filter, sort, or create a new
+              group
             </p>
           </div>
         </div>

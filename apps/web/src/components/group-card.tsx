@@ -41,7 +41,7 @@ export function GroupCard({
           {format(net)}
         </AmountText>
       </div>
-      <div className="flex -space-x-2">
+      <div className="flex -space-x-1">
         {(group.members ?? []).slice(0, 4).map((member) => (
           <InitialsAvatar key={member} name={member} className="size-8 text-xs lg:size-7" />
         ))}
