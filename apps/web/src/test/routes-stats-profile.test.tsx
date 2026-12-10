@@ -631,11 +631,15 @@ describe("ST-012 Stitch analytics, profile, and public-share routes", () => {
 
     renderWithQueryClient(<ProfilePage />);
     const taxCheckbox = (await screen.findByLabelText(/tax/i)) as HTMLInputElement;
+    const handleInput = screen.getByLabelText(/handle/i);
+    await user.clear(handleInput);
+    await user.type(handleInput, "unsaved_edit");
 
     await user.click(taxCheckbox);
     await waitFor(() => expect(patchPayloads).toEqual([{ autoSplitTaxTip: true }]));
     await waitFor(() => expect(taxCheckbox).not.toBeDisabled());
     expect(taxCheckbox.checked).toBe(true);
+    expect(handleInput).toHaveValue("unsaved_edit");
 
     failPatch = true;
     await user.click(taxCheckbox);

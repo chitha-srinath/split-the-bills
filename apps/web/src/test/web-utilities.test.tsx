@@ -54,7 +54,7 @@ describe("web shared utilities", () => {
     const strokes = [...chart.querySelectorAll("circle[stroke-dasharray]")].map((c) =>
       c.getAttribute("stroke"),
     );
-    expect(strokes).toEqual(["var(--primary)", "var(--success)", "var(--secondary)"]);
+    expect(strokes).toEqual(["var(--primary)", "var(--success)", "var(--muted-foreground)"]);
   });
 
   it("generates a QR code a scanner decodes back to the share link", () => {
@@ -91,6 +91,17 @@ describe("web shared utilities", () => {
     expect(balanceSentence(10, owedBy, isSelf)).toBe("Zoya & Kenji owe you");
     expect(balanceSentence(-5, [{ from: "Aarav", to: "Rohan" }], isSelf)).toBe("You owe Rohan");
     expect(balanceSentence(0, [], isSelf)).toBe("Everyone is settled");
+    const selfAlias = (name: string) => name === "Maya Chen" || name === "@maya";
+    expect(
+      balanceSentence(
+        10,
+        [
+          { from: "@maya", to: "Maya Chen" },
+          { from: "Zoya", to: "Maya Chen" },
+        ],
+        selfAlias,
+      ),
+    ).toBe("Zoya owes you");
     expect(initials("  maya  lin ")).toBe("ML");
   });
 });

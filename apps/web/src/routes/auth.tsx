@@ -140,7 +140,7 @@ function AuthPage() {
               className="h-40 w-full object-cover sm:h-52 md:h-64 lg:h-56"
             />
             <div className="absolute inset-0 flex items-end bg-black/30 p-4 md:p-6 lg:p-4">
-              <span className="rounded-full bg-primary-container px-4 py-2 text-xs font-semibold text-primary-foreground md:text-sm lg:px-3 lg:py-1 lg:text-xs">
+              <span className="rounded-full bg-primary-container px-4 py-2 text-xs font-semibold text-on-primary-container md:text-sm lg:px-3 lg:py-1 lg:text-xs">
                 {supportedCurrencies.length} currencies · Zero math
               </span>
             </div>
