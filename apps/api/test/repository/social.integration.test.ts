@@ -12,6 +12,7 @@ import { GroupModel, MongooseGroupRepository } from "../../src/repositories/grou
 import { MongooseNotificationRepository } from "../../src/repositories/notification-repository.js";
 import { MongoUserDirectory } from "../../src/repositories/user-directory.js";
 import { ProfileModel } from "../../src/models/profile.js";
+import { MongooseProfileRepository } from "../../src/repositories/profile-repository.js";
 
 const uri = process.env.MONGODB_URI_TEST;
 
@@ -96,6 +97,20 @@ describe.skipIf(!uri)("social repositories against a real MongoDB", () => {
     expect(await groups.listShared("q")).toEqual([]);
     expect(await groups.listShared("p")).toEqual([]);
     expect((await groups.listShared("r")).map((g) => g.name)).toEqual(["B"]);
+  });
+
+  it("stores new profiles with every schema default filled in", async () => {
+    const profiles = new MongooseProfileRepository();
+    await profiles.getOrCreateDefault("fresh-a");
+    await profiles.updateProfile("fresh-b", { defaultCurrency: "KRW" });
+    const stored = await ProfileModel.find({ userId: /^fresh-/ })
+      .sort({ userId: 1 })
+      .lean();
+    const defaults = { handle: null, autoSplitTaxTip: true, emailNotifications: true };
+    expect(stored).toMatchObject([
+      { userId: "fresh-a", defaultCurrency: "USD", ...defaults },
+      { userId: "fresh-b", defaultCurrency: "KRW", ...defaults },
+    ]);
   });
 
   it("lists newest notifications first and marks them read", async () => {

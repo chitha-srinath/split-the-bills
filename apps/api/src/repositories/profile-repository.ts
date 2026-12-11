@@ -71,14 +71,8 @@ export class MongooseProfileRepository implements ProfileRepository {
       const doc = await this.profileModel
         .findOneAndUpdate(
           { userId: normalizedUserId },
-          {
-            $setOnInsert: {
-              userId: normalizedUserId,
-              handle: null,
-              defaultCurrency: DEFAULT_CURRENCY,
-              autoSplitTaxTip: true,
-            },
-          },
+          // setDefaultsOnInsert fills every other field from the schema's defaults.
+          { $setOnInsert: { userId: normalizedUserId } },
           {
             upsert: true,
             returnDocument: "after",
@@ -122,23 +116,10 @@ export class MongooseProfileRepository implements ProfileRepository {
       setFields.emailNotifications = input.emailNotifications;
     }
 
-    const setOnInsertFields: Partial<ProfileDocument> = {
-      userId: normalizedUserId,
-    };
-    if (!("handle" in setFields)) {
-      setOnInsertFields.handle = null;
-    }
-    if (!("defaultCurrency" in setFields)) {
-      setOnInsertFields.defaultCurrency = DEFAULT_CURRENCY;
-    }
-    if (!("autoSplitTaxTip" in setFields)) {
-      setOnInsertFields.autoSplitTaxTip = true;
-    }
-
+    // Fields not being set come from the schema's defaults (setDefaultsOnInsert).
+    const setOnInsert = { $setOnInsert: { userId: normalizedUserId } };
     const updateDoc =
-      Object.keys(setFields).length > 0
-        ? { $set: setFields, $setOnInsert: setOnInsertFields }
-        : { $setOnInsert: setOnInsertFields };
+      Object.keys(setFields).length > 0 ? { $set: setFields, ...setOnInsert } : setOnInsert;
 
     try {
       const doc = await this.profileModel

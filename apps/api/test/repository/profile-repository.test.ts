@@ -237,9 +237,6 @@ describe("ST-005 — Profile model and ProfileRepository", () => {
         {
           $setOnInsert: {
             userId: "user-1",
-            handle: null,
-            defaultCurrency: DEFAULT_CURRENCY,
-            autoSplitTaxTip: true,
           },
         },
         expect.objectContaining({
@@ -399,8 +396,6 @@ describe("ST-005 — Profile model and ProfileRepository", () => {
           $set: { defaultCurrency: "KRW" },
           $setOnInsert: {
             userId: "user-1",
-            handle: null,
-            autoSplitTaxTip: true,
           },
         },
         expect.objectContaining({
@@ -427,8 +422,6 @@ describe("ST-005 — Profile model and ProfileRepository", () => {
           $set: { handle: "@maya" },
           $setOnInsert: {
             userId: "user-2",
-            defaultCurrency: DEFAULT_CURRENCY,
-            autoSplitTaxTip: true,
           },
         },
         expect.objectContaining({
@@ -466,9 +459,6 @@ describe("ST-005 — Profile model and ProfileRepository", () => {
         {
           $setOnInsert: {
             userId: "user-empty",
-            handle: null,
-            defaultCurrency: DEFAULT_CURRENCY,
-            autoSplitTaxTip: true,
           },
         },
         expect.objectContaining({
