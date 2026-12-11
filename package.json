@@ -38,6 +38,7 @@
     "lint-staged": "^17.6.2",
     "oxfmt": "^0.81.0",
     "oxlint": "^1.96.0",
+    "oxlint-plugin-react-doctor": "^0.9.23",
     "turbo": "^2.11.13",
     "typescript": "^7.0.0",
     "vitest": "^5.1.2"
