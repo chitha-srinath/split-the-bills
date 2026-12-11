@@ -71,9 +71,9 @@ export async function friendsRoute(app: FastifyInstance, options: FriendsRouteOp
       reply.header("Retry-After", String(Math.ceil((recent[0]! + HOUR - now) / 1000)));
       return reply.status(429).send({ error: "Too many friend requests. Try again in a while." });
     }
-    recentAdds.set(request.userId, [...recent, now]);
     const parsed = addFriendInput.safeParse(request.body);
     if (!parsed.success) return reply.status(400).send({ error: "Enter an @handle or an email." });
+    recentAdds.set(request.userId, [...recent, now]);
     const { query } = parsed.data;
     const email = isEmail(query) ? query.toLowerCase() : null;
     const target = email
@@ -90,7 +90,7 @@ export async function friendsRoute(app: FastifyInstance, options: FriendsRouteOp
       if (!request.userEmailVerified)
         return reply.status(403).send({
           error:
-            "Inviting by email needs a verified email. Sign in with Google, or add them by @handle.",
+            "Inviting by email needs a verified email. Verify yours from your Profile, or add them by @handle.",
         });
       const token = await friendRepository.invite(me, email);
       await notifier.invite(email, await myName(request), token);

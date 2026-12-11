@@ -586,6 +586,25 @@ describe("ST-011 SplitPage and ScanPage RTL suite", () => {
     });
   });
 
+  it("6d. /split only offers groups the user owns; shared groups are read-only", () => {
+    const group = (name: string, role: "owner" | "member") => ({
+      id: name,
+      name,
+      members: ["Friend"],
+      currencies: [],
+      billCount: 0,
+      netBalanceDisplay: 0,
+      totalSpendDisplay: 0,
+      transfers: [],
+      role,
+    });
+    renderWithQuery(
+      <SplitPage groups={[group("Flat 4B", "owner"), group("Goa Trip", "member")]} />,
+    );
+    const options = within(screen.getByLabelText(/squad selector/i)).getAllByRole("option");
+    expect(options.map((option) => option.textContent)).toEqual(["No group", "Flat 4B"]);
+  });
+
   it("7. manages participants, active pill, item assignment toggles, and proportional tax/tip calculation", async () => {
     const user = userEvent.setup();
     localStorage.setItem("splitly_currency", "JPY");

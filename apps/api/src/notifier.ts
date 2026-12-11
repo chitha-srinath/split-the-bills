@@ -73,6 +73,26 @@ function emailFor(type: NotificationType, data: NotificationData, appUrl: string
   }
 }
 
+/** better-auth's sendVerificationEmail hook. Never throws: a failed send must not fail sign-up. */
+export function createVerificationSender(sendEmail: SendEmail, log: Log) {
+  return async ({ user, url }: { user: { email: string }; url: string }) => {
+    try {
+      await sendEmail({
+        to: user.email,
+        subject: `Confirm your email for ${APP_NAME}`,
+        html: emailHtml(
+          `Confirm this address so you can invite friends to ${APP_NAME} by email.`,
+          "Confirm email",
+          url,
+          "If you didn't sign up, you can ignore this email.",
+        ),
+      });
+    } catch (error) {
+      log.error(error, "verification email failed");
+    }
+  };
+}
+
 export interface Notifier {
   /** Stores the notification and emails it when the recipient allows. Never throws. */
   notify(userId: string, type: NotificationType, data: NotificationData): Promise<void>;

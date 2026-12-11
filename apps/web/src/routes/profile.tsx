@@ -150,6 +150,9 @@ export function ProfilePage() {
             <p className="truncate text-sm text-muted-foreground">
               {profile.email ?? "Email unavailable"}
             </p>
+            {session.user.emailVerified === false && session.user.email && (
+              <VerifyEmail email={session.user.email} />
+            )}
           </div>
         </section>
         <div className="space-y-6 lg:col-start-2 lg:row-span-2 lg:space-y-4">
@@ -344,5 +347,40 @@ export function ProfilePage() {
         </button>
       </div>
     </main>
+  );
+}
+
+/** Password sign-ups start unverified, and inviting friends by email needs a verified address. */
+function VerifyEmail({ email }: { email: string }) {
+  const [state, setState] = useState<"idle" | "sending" | "sent" | "failed">("idle");
+  if (state === "sent")
+    return (
+      <p role="status" className="text-sm text-success">
+        Check your inbox for the link.
+      </p>
+    );
+  return (
+    <p className="text-sm">
+      <span className="text-muted-foreground">Email not verified. </span>
+      <button
+        type="button"
+        disabled={state === "sending"}
+        onClick={async () => {
+          setState("sending");
+          const result = await authClient
+            .sendVerificationEmail({ email, callbackURL: `${window.location.origin}/profile` })
+            .catch(() => ({ error: true }));
+          setState(result.error ? "failed" : "sent");
+        }}
+        className="font-semibold text-primary underline disabled:opacity-50"
+      >
+        Send verification link
+      </button>
+      {state === "failed" && (
+        <span role="alert" className="block text-destructive">
+          Could not send the link. Try again.
+        </span>
+      )}
+    </p>
   );
 }

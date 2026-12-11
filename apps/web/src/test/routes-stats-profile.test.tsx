@@ -17,22 +17,30 @@ import {
   type UpdateProfileInput,
 } from "@bill-splitter/core";
 
-const { mockUseSession, mockSignOut, mockNavigate, mockUseParams, registeredRoutePaths } =
-  vi.hoisted(() => {
-    const registeredRoutePaths: string[] = [];
-    return {
-      mockUseSession: vi.fn(),
-      mockSignOut: vi.fn().mockResolvedValue({}),
-      mockNavigate: vi.fn(),
-      mockUseParams: vi.fn<() => Record<string, string | undefined>>(() => ({})),
-      registeredRoutePaths,
-    };
-  });
+const {
+  mockUseSession,
+  mockSignOut,
+  mockSendVerificationEmail,
+  mockNavigate,
+  mockUseParams,
+  registeredRoutePaths,
+} = vi.hoisted(() => {
+  const registeredRoutePaths: string[] = [];
+  return {
+    mockUseSession: vi.fn(),
+    mockSignOut: vi.fn().mockResolvedValue({}),
+    mockSendVerificationEmail: vi.fn().mockResolvedValue({ data: { status: true }, error: null }),
+    mockNavigate: vi.fn(),
+    mockUseParams: vi.fn<() => Record<string, string | undefined>>(() => ({})),
+    registeredRoutePaths,
+  };
+});
 
 vi.mock("../lib/auth-client", () => ({
   authClient: {
     useSession: () => mockUseSession(),
     signOut: () => mockSignOut(),
+    sendVerificationEmail: (input: unknown) => mockSendVerificationEmail(input),
   },
   useAuthSetupPending: () => false,
 }));
@@ -667,6 +675,32 @@ describe("ST-012 Stitch analytics, profile, and public-share routes", () => {
     await screen.findByRole("button", { name: /save profile/i });
     expect(screen.queryByRole("button", { name: /share/i })).not.toBeInTheDocument();
     expect(screen.queryByRole("img", { name: /qr code/i })).not.toBeInTheDocument();
+  });
+
+  it("8b. offers an unverified user a verification link, which email invites need", async () => {
+    const user = userEvent.setup();
+    mockUseSession.mockReturnValue({
+      data: {
+        user: { id: "user-1", name: "Maya Chen", email: "maya@example.com", emailVerified: false },
+      },
+      isPending: false,
+    });
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(createJsonResponse(MOCK_PROFILE));
+    renderWithQueryClient(<ProfilePage />);
+
+    await user.click(await screen.findByRole("button", { name: /send verification link/i }));
+    expect(mockSendVerificationEmail).toHaveBeenCalledWith({
+      email: "maya@example.com",
+      callbackURL: `${window.location.origin}/profile`,
+    });
+    expect(await screen.findByText(/check your inbox/i)).toBeInTheDocument();
+  });
+
+  it("8c. shows no verification prompt once the email is verified", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(createJsonResponse(MOCK_PROFILE));
+    renderWithQueryClient(<ProfilePage />);
+    await screen.findByRole("button", { name: /save profile/i });
+    expect(screen.queryByRole("button", { name: /send verification link/i })).toBeNull();
   });
 
   it("9. disables Apple Pay and Wise payout rails as Coming soon and invokes signOut", async () => {

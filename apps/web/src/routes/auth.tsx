@@ -64,7 +64,13 @@ function AuthPage() {
       }
       beginAuthSetup();
       if (!pendingProfileRetry) {
-        const result = await authClient.signUp.email({ name, email, password });
+        // The verification email links back here; without it better-auth sends users to the API's "/".
+        const result = await authClient.signUp.email({
+          name,
+          email,
+          password,
+          callbackURL: `${window.location.origin}/profile`,
+        });
         if (result.error) {
           endAuthSetup();
           throw new Error(result.error.message ?? "Sign up failed");

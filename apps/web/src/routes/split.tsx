@@ -32,7 +32,7 @@ function SplitRoute() {
   const { data: session } = authClient.useSession();
   const groups = useQuery(groupsQueryOptions(session?.user?.id));
   if (groupId && groups.isLoading) return <p role="status">Loading group…</p>;
-  const selected = groups.data?.find((group) => group.id === groupId);
+  const selected = groups.data?.find((group) => group.id === groupId && group.role !== "member");
   if (groupId && !selected) return <p role="alert">Could not load the selected group.</p>;
   return <SplitPage key={groupId ?? ""} groups={groups.data} initialGroup={selected} />;
 }
@@ -45,6 +45,8 @@ export function SplitPage({
   initialGroup?: GroupSummary;
 }) {
   const navigate = useNavigate();
+  // Bills belong to the group's owner; a member's bill would land in a private copy of the group.
+  const ownGroups = groups.filter((group) => group.role !== "member");
   const { creatorName } = useSelfAliases();
   const { format } = useCurrency();
   const createBill = useCreateBill();
@@ -249,7 +251,7 @@ export function SplitPage({
                   value={group}
                   onChange={(e) => {
                     setGroup(e.target.value);
-                    const selected = groups.find((item) => item.name === e.target.value);
+                    const selected = ownGroups.find((item) => item.name === e.target.value);
                     if (selected) {
                       setParticipants([...new Set([creatorName, ...selected.members])]);
                       setPaidBy(creatorName);
@@ -259,7 +261,7 @@ export function SplitPage({
                   }}
                 >
                   <option value="">No group</option>
-                  {groups.map((item) => (
+                  {ownGroups.map((item) => (
                     <option key={item.id} value={item.name}>
                       {item.name}
                     </option>

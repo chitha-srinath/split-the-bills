@@ -377,6 +377,10 @@ describe("abuse limits", () => {
     const blocked = await as("alice").post("/api/friends", { query: "@bob" });
     expect(blocked.statusCode).toBe(429);
     expect(Number(blocked.headers["retry-after"])).toBeGreaterThan(0);
+    // Input that fails validation is not a lookup, so it does not use up the budget.
+    for (let i = 0; i < ADD_FRIEND_LIMIT; i++)
+      expect((await as("bob").post("/api/friends", { query: "a" })).statusCode).toBe(400);
+    expect((await as("bob").post("/api/friends", { query: "@cy" })).statusCode).toBe(201);
     // The budget is per user.
     expect((await as("cy").post("/api/friends", { query: "@bob" })).statusCode).toBe(201);
   });
