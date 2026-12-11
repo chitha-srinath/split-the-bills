@@ -87,6 +87,8 @@ describe.skipIf(!uri)("social repositories against a real MongoDB", () => {
     expect(unreadCount).toBe(2);
     await notifications.markRead("n", [list[0]!.id, "junk"]);
     expect((await notifications.list("n")).unreadCount).toBe(1);
+    await notifications.markRead("n", undefined, new Date(0));
+    expect((await notifications.list("n")).unreadCount).toBe(1);
     await notifications.markRead("n");
     expect((await notifications.list("n")).unreadCount).toBe(0);
   });

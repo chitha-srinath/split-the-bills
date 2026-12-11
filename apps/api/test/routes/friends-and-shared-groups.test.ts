@@ -259,6 +259,9 @@ describe("notifications", () => {
     await as("bob").post("/api/notifications/read", { ids: [notifications[0]!.id] });
     expect((await notificationsOf(as("bob"))).unreadCount).toBe(0);
 
+    // `before` leaves notifications newer than the cutoff unread.
+    await as("alice").post("/api/notifications/read", { before: "2000-01-01T00:00:00.000Z" });
+    expect((await notificationsOf(as("alice"))).unreadCount).toBe(1);
     await as("alice").post("/api/notifications/read");
     expect((await notificationsOf(as("alice"))).unreadCount).toBe(0);
     expect((await as("alice").post("/api/notifications/read", { ids: "x" })).statusCode).toBe(400);

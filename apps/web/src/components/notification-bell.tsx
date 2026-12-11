@@ -10,6 +10,7 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { Bell } from "lucide-react";
+import { useRef } from "react";
 import { notificationsQueryOptions, useMarkNotificationsRead } from "../lib/api-client";
 import { authClient } from "../lib/auth-client";
 
@@ -40,6 +41,7 @@ export function NotificationBell({ className = "" }: { className?: string }) {
   const query = useQuery(notificationsQueryOptions(session?.user?.id));
   const markRead = useMarkNotificationsRead();
   const navigate = useNavigate();
+  const seenUpTo = useRef<string | undefined>(undefined);
   const unread = query.data?.unreadCount ?? 0;
   const items = query.data?.notifications ?? [];
   const label = unread > 0 ? `Notifications, ${unread} unread` : "Notifications";
@@ -47,8 +49,10 @@ export function NotificationBell({ className = "" }: { className?: string }) {
   return (
     <DropdownMenu
       onOpenChange={(open) => {
-        // Opening the list counts as reading it.
-        if (!open && unread > 0) markRead.mutate(undefined);
+        // Opening the list counts as reading it, up to the newest item shown when it opened:
+        // anything a poll adds while open stays unread.
+        if (open) seenUpTo.current = items[0]?.createdAt;
+        else if (unread > 0 && seenUpTo.current) markRead.mutate({ before: seenUpTo.current });
       }}
     >
       <DropdownMenuTrigger

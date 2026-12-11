@@ -357,9 +357,14 @@ export class InMemoryNotificationRepository implements NotificationRepository {
     };
   }
 
-  async markRead(userId: string, ids?: string[]) {
+  async markRead(userId: string, ids?: string[], before?: Date) {
     for (const n of this.items)
-      if (n.userId === userId && (!ids || ids.includes(n.id))) n.read = true;
+      if (
+        n.userId === userId &&
+        (!ids || ids.includes(n.id)) &&
+        (!before || new Date(n.createdAt) <= before)
+      )
+        n.read = true;
   }
 }
 

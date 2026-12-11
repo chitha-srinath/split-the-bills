@@ -24,6 +24,8 @@ const schema = new mongoose.Schema<NotificationDocument>(
   { timestamps: { createdAt: true, updatedAt: false } },
 );
 schema.index({ userId: 1, createdAt: -1 });
+// Only the newest page is ever shown, so old notifications just expire.
+schema.index({ createdAt: 1 }, { expireAfterSeconds: 90 * 24 * 60 * 60 });
 export const NotificationModel =
   (mongoose.models.Notification as Model<NotificationDocument> | undefined) ??
   mongoose.model<NotificationDocument>("Notification", schema);
@@ -34,8 +36,8 @@ export interface NotificationRepository {
   create(userId: string, type: NotificationType, data: NotificationData): Promise<void>;
   /** The newest NOTIFICATION_PAGE notifications and the total unread count. */
   list(userId: string): Promise<{ notifications: AppNotification[]; unreadCount: number }>;
-  /** Marks the given ids read, or every unread one when ids is omitted. */
-  markRead(userId: string, ids?: string[]): Promise<void>;
+  /** Marks the given ids read (or every unread one when ids is omitted), limited to those created at or before `before`. */
+  markRead(userId: string, ids?: string[], before?: Date): Promise<void>;
 }
 
 export class MongooseNotificationRepository implements NotificationRepository {
@@ -62,10 +64,11 @@ export class MongooseNotificationRepository implements NotificationRepository {
       unreadCount,
     };
   }
-  async markRead(userId: string, ids?: string[]) {
+  async markRead(userId: string, ids?: string[], before?: Date) {
     const scope = ids ? { _id: { $in: ids.filter((id) => mongoose.isValidObjectId(id)) } } : {};
+    const cutoff = before ? { createdAt: { $lte: before } } : {};
     await NotificationModel.updateMany(
-      { userId, readAt: null, ...scope },
+      { userId, readAt: null, ...scope, ...cutoff },
       { $set: { readAt: new Date() } },
     ).exec();
   }

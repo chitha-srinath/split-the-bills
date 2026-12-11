@@ -22,7 +22,9 @@ import type {
   SupportedCurrencyCode,
   UpdateProfileInput,
 } from "@bill-splitter/core";
-import { getApiBaseUrl } from "./api-base";
+import { http } from "./http";
+
+export { ApiError, type ApiValidationIssue } from "./http";
 
 /** Sole production QueryClient singleton consumed by the app root provider and cache mutations. */
 export const queryClient = new QueryClient({
@@ -34,23 +36,6 @@ export const queryClient = new QueryClient({
   },
 });
 
-export interface ApiValidationIssue {
-  path: string;
-  message: string;
-}
-
-export class ApiError extends Error {
-  readonly status: number;
-  readonly issues?: ApiValidationIssue[];
-
-  constructor(message: string, status: number, issues?: ApiValidationIssue[]) {
-    super(message);
-    this.name = "ApiError";
-    this.status = status;
-    this.issues = issues;
-  }
-}
-
 function normalizeOptionalString(value: string | null | undefined): string | null {
   if (typeof value !== "string") {
     return null;
@@ -59,97 +44,21 @@ function normalizeOptionalString(value: string | null | undefined): string | nul
   return trimmed.length > 0 ? trimmed : null;
 }
 
-function isValidationIssue(value: unknown): value is ApiValidationIssue {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    "path" in value &&
-    "message" in value &&
-    typeof value.path === "string" &&
-    typeof value.message === "string"
-  );
-}
+type RequestInit = { method?: string; body?: string };
 
-function extractErrorDetails(data: unknown): {
-  message?: string;
-  issues?: ApiValidationIssue[];
-} {
-  if (typeof data !== "object" || data === null) {
-    return {};
-  }
-  const errorValue = "error" in data ? data.error : undefined;
-  const messageValue = "message" in data ? data.message : undefined;
-  const message =
-    typeof errorValue === "string" && errorValue.trim().length > 0
-      ? errorValue
-      : typeof messageValue === "string" && messageValue.trim().length > 0
-        ? messageValue
-        : undefined;
-  const issuesValue = "issues" in data ? data.issues : undefined;
-  const issues = Array.isArray(issuesValue) ? issuesValue.filter(isValidationIssue) : undefined;
-  return {
-    message,
-    issues: issues && issues.length > 0 ? issues : undefined,
-  };
-}
-
-async function parseErrorResponse(response: Response): Promise<ApiError> {
-  const fallbackMessage = response.statusText
-    ? `Request failed (${response.status} ${response.statusText})`
-    : `Request failed with status ${response.status}`;
-
-  try {
-    const body: unknown = await response.json();
-    const { message, issues } = extractErrorDetails(body);
-    return new ApiError(message ?? fallbackMessage, response.status, issues);
-  } catch {
-    return new ApiError(fallbackMessage, response.status);
-  }
-}
-
-function buildJsonHeaders(initHeaders?: HeadersInit, hasBody = false): Record<string, string> {
-  const result: Record<string, string> = {};
-  if (initHeaders instanceof Headers) {
-    for (const [key, value] of initHeaders.entries()) {
-      result[key] = value;
-    }
-  } else if (Array.isArray(initHeaders)) {
-    for (const [key, value] of initHeaders) {
-      result[key] = value;
-    }
-  } else if (initHeaders) {
-    Object.assign(result, initHeaders);
-  }
-
-  const hasHeader = (target: string) =>
-    Object.keys(result).some((key) => key.toLowerCase() === target.toLowerCase());
-
-  if (!hasHeader("Accept")) {
-    result.Accept = "application/json";
-  }
-  if (hasBody && !hasHeader("Content-Type")) {
-    result["Content-Type"] = "application/json";
-  }
-
-  return result;
-}
-
+/** Callers pass pre-serialized JSON bodies; errors become ApiError in the http response interceptor. */
 async function requestJson<T>(apiPath: string, init: RequestInit = {}): Promise<T> {
-  const url = `${getApiBaseUrl()}${apiPath}`;
-  const headers = buildJsonHeaders(init.headers, init.body !== undefined);
-
-  const response = await fetch(url, {
-    ...init,
-    credentials: "include",
-    headers,
+  const response = await http.request<T>({
+    url: apiPath,
+    method: init.method ?? "GET",
+    data: init.body,
+    headers: init.body !== undefined ? { "Content-Type": "application/json" } : undefined,
   });
+  return response.data;
+}
 
-  if (!response.ok) {
-    throw await parseErrorResponse(response);
-  }
-
-  const payload: T = await response.json();
-  return payload;
+async function requestNoContent(apiPath: string, init: RequestInit): Promise<void> {
+  await requestJson<unknown>(apiPath, init);
 }
 
 export function billsQueryOptions(userId: string | null | undefined) {
@@ -389,19 +298,12 @@ export const useUnlinkGroupMember = () =>
     ),
   );
 
-export const useMarkNotificationsRead = () =>
-  useFriendsMutation((ids?: string[]) =>
-    requestNoContent("/api/notifications/read", {
-      method: "POST",
-      body: JSON.stringify(ids ? { ids } : {}),
-    }),
-  );
-
-async function requestNoContent(apiPath: string, init: RequestInit): Promise<void> {
-  const response = await fetch(`${getApiBaseUrl()}${apiPath}`, {
-    ...init,
-    credentials: "include",
-    headers: buildJsonHeaders(init.headers, init.body !== undefined),
+/** `before` (ISO time) limits marking to notifications the user has actually seen. */
+export function useMarkNotificationsRead() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { ids?: string[]; before?: string }) =>
+      requestNoContent("/api/notifications/read", { method: "POST", body: JSON.stringify(body) }),
+    onSuccess: () => client.invalidateQueries({ queryKey: ["notifications"] }),
   });
-  if (!response.ok) throw await parseErrorResponse(response);
 }
