@@ -1,0 +1,147 @@
+import { CircleAlert, CloudOff, RefreshCw, X } from "lucide-react";
+import type { ReactNode } from "react";
+
+/** One shimmering placeholder block. */
+export function Bone({ className = "" }: { className?: string }) {
+  return <div aria-hidden="true" className={`shimmer ${className}`} />;
+}
+
+/** Announces the loading state once; the bones inside are decorative. */
+export function LoadingState({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <main role="status" aria-busy="true" className="mx-auto max-w-5xl space-y-6 pb-24 lg:space-y-4">
+      <span className="sr-only">{label}</span>
+      {children}
+    </main>
+  );
+}
+
+export function GroupCardSkeleton() {
+  return (
+    <div className="flex flex-col gap-3 rounded-3xl border border-border/30 bg-surface-container-low p-4">
+      <div className="flex items-center justify-between">
+        <Bone className="h-5 w-14 rounded-full" />
+        <Bone className="size-5 rounded-full" />
+      </div>
+      <div className="space-y-1.5">
+        <Bone className="h-5 w-28 max-w-full rounded-md" />
+        <Bone className="h-4 w-20 rounded-md" />
+      </div>
+      <div className="flex -space-x-2">
+        <Bone className="size-7 rounded-full ring-2 ring-surface-container-low" />
+        <Bone className="size-7 rounded-full ring-2 ring-surface-container-low" />
+      </div>
+    </div>
+  );
+}
+
+export function GroupGridSkeleton({ count, className }: { count: number; className: string }) {
+  return (
+    <div className={`grid grid-cols-2 gap-3 ${className}`}>
+      {Array.from({ length: count }, (_, index) => (
+        <GroupCardSkeleton key={index} />
+      ))}
+    </div>
+  );
+}
+
+/** Full-width failure card: says what failed and offers the one fix the user has. */
+export function ErrorState({
+  title,
+  onRetry,
+  retrying,
+}: {
+  title: string;
+  onRetry: () => void;
+  retrying?: boolean;
+}) {
+  return (
+    <section
+      role="alert"
+      className="mx-auto flex max-w-5xl flex-col items-center gap-4 rounded-3xl border border-destructive/35 bg-card p-6 text-center shadow-card-rest lg:p-10"
+    >
+      <span className="grid size-14 place-items-center rounded-2xl bg-destructive/10 text-destructive">
+        <CloudOff size={28} aria-hidden="true" />
+      </span>
+      <div className="max-w-sm space-y-1">
+        <h1 className="font-display text-xl font-bold">{title}</h1>
+        <p className="text-sm text-muted-foreground">
+          Check your connection and try again. Nothing you saved was lost.
+        </p>
+      </div>
+      <button
+        type="button"
+        onClick={onRetry}
+        disabled={retrying}
+        className="inline-flex min-h-11 items-center gap-2 rounded-full bg-primary px-6 text-sm font-semibold text-primary-foreground disabled:opacity-60"
+      >
+        <RefreshCw size={18} aria-hidden="true" className={retrying ? "animate-spin" : ""} />
+        {retrying ? "Retrying…" : "Try again"}
+      </button>
+    </section>
+  );
+}
+
+/** Empty screen as an invitation to act: icon, what is missing, and the actions that fill it. */
+export function EmptyState({
+  icon,
+  title,
+  body,
+  children,
+}: {
+  icon: ReactNode;
+  title: string;
+  body: string;
+  children: ReactNode;
+}) {
+  return (
+    <section className="flex min-h-80 flex-col items-center justify-center gap-4 rounded-3xl border border-border/40 bg-card p-6 text-center shadow-card-rest">
+      <span className="grid size-16 place-items-center rounded-2xl bg-surface-container-high text-primary">
+        {icon}
+      </span>
+      <div className="max-w-xs space-y-1">
+        <h2 className="font-display text-xl font-bold">{title}</h2>
+        <p className="text-sm text-muted-foreground">{body}</p>
+      </div>
+      <div className="flex w-full max-w-sm flex-col gap-2 sm:flex-row sm:justify-center">
+        {children}
+      </div>
+    </section>
+  );
+}
+
+/** Floating error toast, anchored above the mobile dock. */
+export function ErrorToast({
+  message,
+  onRetry,
+  onDismiss,
+}: {
+  message: string;
+  onRetry: () => void;
+  onDismiss: () => void;
+}) {
+  return (
+    <div
+      role="alert"
+      className="fixed inset-x-4 bottom-24 z-40 mx-auto flex max-w-xl items-center gap-3 rounded-2xl border-l-4 border-destructive bg-foreground py-3 pr-2 pl-4 text-background shadow-card-elevated lg:inset-x-auto lg:right-6 lg:bottom-6 lg:w-96"
+    >
+      <CircleAlert size={20} aria-hidden="true" className="shrink-0 text-destructive" />
+      <p className="min-w-0 flex-1 text-sm">{message}</p>
+      <button
+        type="button"
+        onClick={onRetry}
+        className="min-h-9 shrink-0 rounded-full px-3 text-sm font-semibold underline-offset-2 hover:underline"
+      >
+        Retry
+      </button>
+      <button
+        type="button"
+        onClick={onDismiss}
+        aria-label="Dismiss"
+        className="grid size-9 shrink-0 place-items-center rounded-full opacity-80 hover:opacity-100"
+      >
+        <X size={18} aria-hidden="true" />
+      </button>
+    </div>
+  );
+}

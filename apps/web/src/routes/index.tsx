@@ -1,11 +1,19 @@
 import { computeNetBalanceSummary, selfOpenShares } from "@bill-splitter/core";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowRight, ScanLine, UserPlus, Zap } from "lucide-react";
+import { ArrowRight, ScanLine, UserPlus, Users, Zap } from "lucide-react";
 import { AmountText } from "../components/amount-text";
 import { GroupCard } from "../components/group-card";
 import { InitialsAvatar } from "../components/initials-avatar";
 import { ShareBillSheet } from "../components/share-bill-sheet";
+import {
+  Bone,
+  EmptyState,
+  ErrorState,
+  ErrorToast,
+  GroupGridSkeleton,
+  LoadingState,
+} from "../components/state-views";
 import { useCurrency } from "../hooks/use-currency";
 import { useSelfAliases } from "../hooks/use-self-aliases";
 import {
@@ -32,26 +40,28 @@ function DashboardPage() {
   const groups = useQuery({ ...groupsQueryOptions(session?.user?.id, currency) });
   useQuery({ ...profileQueryOptions(session?.user?.id) });
   const settle = useSettleBill();
-  if (sessionPending)
-    return (
-      <div className="grid min-h-72 place-items-center" aria-label="Loading dashboard">
-        Loading your balances…
-      </div>
-    );
+  if (sessionPending) return <DashboardSkeleton label="Loading your balances…" />;
   if (!session?.user?.id)
     return <p className="rounded-2xl bg-card p-6">Sign in to view your balances.</p>;
-  if (bills.isPending || groups.isPending) return <p role="status">Loading your workspace…</p>;
+  if (bills.isPending || groups.isPending)
+    return <DashboardSkeleton label="Loading your workspace…" />;
   if (bills.isError || groups.isError)
     return (
-      <div role="alert" className="rounded-2xl bg-destructive/10 p-6 text-destructive">
-        Could not load your workspace.
-      </div>
+      <ErrorState
+        title="Could not load your workspace"
+        retrying={bills.isFetching || groups.isFetching}
+        onRetry={() => {
+          if (bills.isError) void bills.refetch();
+          if (groups.isError) void groups.refetch();
+        }}
+      />
     );
   const billRows = bills.data ?? [];
   const summary = computeNetBalanceSummary(billRows, selfAliases, currency);
   const open = billRows.flatMap((bill) =>
     selfOpenShares(bill, selfAliases).map(({ split, owedToYou }) => ({ bill, split, owedToYou })),
   );
+  const brandNew = billRows.length === 0 && (groups.data ?? []).length === 0;
   return (
     <main className="mx-auto max-w-5xl space-y-6 pb-24 lg:space-y-4">
       <header className="flex flex-wrap items-center justify-between gap-4 max-md:sr-only">
@@ -129,114 +139,187 @@ function DashboardPage() {
             </Link>
           </div>
         </section>
-        <section className="min-w-0">
-          <div className="mb-3 flex items-center justify-between gap-2">
-            <h2 className="font-display text-xl font-bold">Recent groups</h2>
-            <div className="flex items-center gap-2">
+        {brandNew ? (
+          <EmptyState
+            icon={<Users size={32} aria-hidden="true" />}
+            title="No groups or bills yet"
+            body="Create your first group to start splitting dinner, rent, or trips with friends."
+          >
+            <Link
+              to="/groups/new"
+              className={`${actionClass} bg-primary text-primary-foreground shadow-card-rest`}
+            >
+              <UserPlus size={18} />
+              Create group
+            </Link>
+            <Link to="/friends" className={`${actionClass} bg-surface-container`}>
+              <Users size={18} />
+              Add friends
+            </Link>
+          </EmptyState>
+        ) : (
+          <section className="min-w-0">
+            <div className="mb-3 flex items-center justify-between gap-2">
+              <h2 className="font-display text-xl font-bold">Recent groups</h2>
+              <div className="flex items-center gap-2">
+                <Link
+                  to="/groups"
+                  className="inline-flex min-h-9 items-center gap-1 rounded-full px-2 text-xs font-semibold text-primary"
+                >
+                  Show all groups
+                  <ArrowRight size={16} aria-hidden="true" />
+                </Link>
+                <Link
+                  to="/groups/new"
+                  className="lg:hidden inline-flex min-h-9 items-center gap-1 rounded-full border border-border/40 bg-card px-3 text-xs font-semibold text-primary"
+                >
+                  <UserPlus size={16} />
+                  Add group
+                </Link>
+              </div>
+            </div>
+            {(groups.data ?? []).length === 0 ? (
+              <p className="rounded-3xl border border-border/40 bg-surface-container-low p-6">
+                No active groups yet.
+              </p>
+            ) : (
+              <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                {groups.data?.slice(0, 4).map((group) => (
+                  <GroupCard key={group.id} group={group} format={format} />
+                ))}
+              </div>
+            )}
+          </section>
+        )}
+      </div>
+      {!brandNew && (
+        <section>
+          <div className="mb-3 flex items-center justify-between gap-4">
+            <h2 className="font-display text-xl font-bold">
+              Open bills<span className="max-lg:hidden"> &amp; friend IOUs</span>
+            </h2>
+            <div className="flex items-center gap-3">
+              <span className="text-xs font-semibold text-muted-foreground">
+                {open.length} open
+              </span>
               <Link
-                to="/groups"
-                className="inline-flex min-h-9 items-center gap-1 rounded-full px-2 text-xs font-semibold text-primary"
+                to="/scan"
+                className="inline-flex min-h-9 items-center gap-1 rounded-full bg-surface-container-high px-3 text-xs font-semibold"
               >
-                Show all groups
-                <ArrowRight size={16} aria-hidden="true" />
-              </Link>
-              <Link
-                to="/groups/new"
-                className="lg:hidden inline-flex min-h-9 items-center gap-1 rounded-full border border-border/40 bg-card px-3 text-xs font-semibold text-primary"
-              >
-                <UserPlus size={16} />
-                Add group
+                <ScanLine size={16} aria-hidden="true" />
+                Itemize a receipt
               </Link>
             </div>
           </div>
-          {(groups.data ?? []).length === 0 ? (
+          {open.length === 0 ? (
             <p className="rounded-3xl border border-border/40 bg-surface-container-low p-6">
-              No active groups yet.
+              Nothing open. Nice work.
             </p>
           ) : (
-            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-              {groups.data?.slice(0, 4).map((group) => (
-                <GroupCard key={group.id} group={group} format={format} />
+            <div className="grid gap-3 lg:grid-cols-2">
+              {open.map(({ bill, split, owedToYou: owed }) => (
+                <article
+                  key={`${bill.id}-${split.participant}`}
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-border/40 bg-surface-container-low p-4 shadow-card-rest lg:p-3"
+                >
+                  <div className="flex min-w-0 flex-1 basis-56 items-center gap-3">
+                    <InitialsAvatar
+                      name={owed ? split.participant : (bill.paidBy ?? "?")}
+                      className="size-11 text-sm lg:size-10"
+                    />
+                    <div className="min-w-0">
+                      <h3 className="font-display font-semibold">{bill.title}</h3>
+                      <p className="text-sm text-muted-foreground">
+                        {owed ? `${split.participant} owes you` : `You owe ${bill.paidBy}`} ·{" "}
+                        {bill.group ?? "Ungrouped"} · {bill.category ?? "Other"} ·{" "}
+                        {new Date(bill.createdAt).toLocaleDateString()}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="ml-auto flex items-center gap-2">
+                    <AmountText
+                      className={`text-sm font-medium ${owed ? "text-success" : "text-primary"}`}
+                    >
+                      {owed ? "+" : "-"}
+                      {convertAndFormat(split.amount, bill.currency ?? currency)}
+                    </AmountText>
+                    <ShareBillSheet bill={bill} variant="icon" />
+                    <button
+                      type="button"
+                      aria-label={`Settle ${bill.title} for ${split.participant}`}
+                      disabled={settle.isPending}
+                      onClick={() =>
+                        settle.mutate({
+                          billId: bill.id,
+                          participant: split.participant,
+                          settled: true,
+                        })
+                      }
+                      className="min-h-11 rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground"
+                    >
+                      Settle
+                    </button>
+                  </div>
+                </article>
               ))}
             </div>
           )}
         </section>
-      </div>
-      <section>
-        <div className="mb-3 flex items-center justify-between gap-4">
-          <h2 className="font-display text-xl font-bold">
-            Open bills<span className="max-lg:hidden"> &amp; friend IOUs</span>
-          </h2>
-          <div className="flex items-center gap-3">
-            <span className="text-xs font-semibold text-muted-foreground">{open.length} open</span>
-            <Link
-              to="/scan"
-              className="inline-flex min-h-9 items-center gap-1 rounded-full bg-surface-container-high px-3 text-xs font-semibold"
-            >
-              <ScanLine size={16} aria-hidden="true" />
-              Itemize a receipt
-            </Link>
-          </div>
-        </div>
-        {open.length === 0 ? (
-          <p className="rounded-3xl border border-border/40 bg-surface-container-low p-6">
-            Nothing open. Nice work.
-          </p>
-        ) : (
-          <div className="grid gap-3 lg:grid-cols-2">
-            {open.map(({ bill, split, owedToYou: owed }) => (
-              <article
-                key={`${bill.id}-${split.participant}`}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-border/40 bg-surface-container-low p-4 shadow-card-rest lg:p-3"
-              >
-                <div className="flex min-w-0 flex-1 basis-56 items-center gap-3">
-                  <InitialsAvatar
-                    name={owed ? split.participant : (bill.paidBy ?? "?")}
-                    className="size-11 text-sm lg:size-10"
-                  />
-                  <div className="min-w-0">
-                    <h3 className="font-display font-semibold">{bill.title}</h3>
-                    <p className="text-sm text-muted-foreground">
-                      {owed ? `${split.participant} owes you` : `You owe ${bill.paidBy}`} ·{" "}
-                      {bill.group ?? "Ungrouped"} · {bill.category ?? "Other"} ·{" "}
-                      {new Date(bill.createdAt).toLocaleDateString()}
-                    </p>
-                  </div>
-                </div>
-                <div className="ml-auto flex items-center gap-2">
-                  <AmountText
-                    className={`text-sm font-medium ${owed ? "text-success" : "text-primary"}`}
-                  >
-                    {owed ? "+" : "-"}
-                    {convertAndFormat(split.amount, bill.currency ?? currency)}
-                  </AmountText>
-                  <ShareBillSheet bill={bill} variant="icon" />
-                  <button
-                    type="button"
-                    aria-label={`Settle ${bill.title} for ${split.participant}`}
-                    disabled={settle.isPending}
-                    onClick={() =>
-                      settle.mutate({
-                        billId: bill.id,
-                        participant: split.participant,
-                        settled: true,
-                      })
-                    }
-                    className="min-h-11 rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground"
-                  >
-                    Settle
-                  </button>
-                </div>
-              </article>
-            ))}
-            {settle.isError && (
-              <p role="alert" className="text-destructive">
-                Could not settle this bill.
-              </p>
-            )}
-          </div>
-        )}
-      </section>
+      )}
+      {settle.isError && (
+        <ErrorToast
+          message="Could not settle this bill. Check your connection."
+          onRetry={() => settle.variables && settle.mutate(settle.variables)}
+          onDismiss={() => settle.reset()}
+        />
+      )}
     </main>
+  );
+}
+
+function DashboardSkeleton({ label }: { label: string }) {
+  return (
+    <LoadingState label={label}>
+      <div className="space-y-2 max-md:hidden">
+        <Bone className="h-9 w-72 max-w-full rounded-lg lg:h-7" />
+        <Bone className="h-4 w-80 max-w-full rounded-full" />
+      </div>
+      <section className="flex flex-col gap-5 rounded-3xl bg-primary p-6 text-primary-foreground shadow-card-elevated md:flex-row md:items-center md:justify-between lg:p-4">
+        <div className="space-y-4">
+          <Bone className="h-6 w-32 rounded-full" />
+          <Bone className="h-10 w-40 rounded-lg" />
+          <Bone className="h-4 w-56 rounded-full" />
+        </div>
+        <div className="grid grid-cols-2 gap-3 md:w-64 md:grid-cols-1 lg:flex lg:w-auto">
+          <Bone className="h-11 rounded-full lg:w-32" />
+          <Bone className="h-11 rounded-full lg:w-32" />
+        </div>
+      </section>
+      <section className="space-y-3">
+        <div className="flex items-center justify-between">
+          <Bone className="h-6 w-36 rounded-lg" />
+          <Bone className="h-7 w-28 rounded-full" />
+        </div>
+        <GroupGridSkeleton count={4} className="lg:grid-cols-4" />
+      </section>
+      <section className="space-y-3">
+        <Bone className="h-6 w-40 rounded-lg" />
+        <div className="grid gap-3 lg:grid-cols-2">
+          {[0, 1].map((row) => (
+            <div
+              key={row}
+              className="flex items-center gap-3 rounded-3xl border border-border/30 bg-surface-container-low p-4"
+            >
+              <Bone className="size-11 shrink-0 rounded-full" />
+              <div className="flex-1 space-y-1.5">
+                <Bone className="h-5 w-32 rounded-md" />
+                <Bone className="h-4 w-48 max-w-full rounded-md" />
+              </div>
+              <Bone className="h-11 w-20 shrink-0 rounded-full" />
+            </div>
+          ))}
+        </div>
+      </section>
+    </LoadingState>
   );
 }

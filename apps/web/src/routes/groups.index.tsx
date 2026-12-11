@@ -1,8 +1,15 @@
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowLeft, Search, UserPlus } from "lucide-react";
+import { ArrowLeft, Search, UserPlus, Users } from "lucide-react";
 import { useState } from "react";
 import { GroupCard } from "../components/group-card";
+import {
+  Bone,
+  EmptyState,
+  ErrorState,
+  GroupGridSkeleton,
+  LoadingState,
+} from "../components/state-views";
 import { useCurrency } from "../hooks/use-currency";
 import { groupsQueryOptions } from "../lib/api-client";
 import { authClient } from "../lib/auth-client";
@@ -25,12 +32,27 @@ function AllGroupsPage() {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<(typeof filters)[number]>("All");
   const [sort, setSort] = useState<keyof typeof sorts>("recent");
-  if (groups.isPending) return <p role="status">Loading your groups…</p>;
+  if (groups.isPending)
+    return (
+      <LoadingState label="Loading your groups…">
+        <div className="flex items-center gap-3">
+          <Bone className="size-11 shrink-0 rounded-full lg:size-9" />
+          <div className="space-y-1.5">
+            <Bone className="h-7 w-40 rounded-lg" />
+            <Bone className="h-4 w-64 max-w-full rounded-full" />
+          </div>
+        </div>
+        <Bone className="h-20 rounded-3xl" />
+        <GroupGridSkeleton count={6} className="lg:grid-cols-3" />
+      </LoadingState>
+    );
   if (groups.isError)
     return (
-      <div role="alert" className="rounded-2xl bg-destructive/10 p-6 text-destructive">
-        Could not load your groups.
-      </div>
+      <ErrorState
+        title="Could not load your groups"
+        retrying={groups.isFetching}
+        onRetry={() => void groups.refetch()}
+      />
     );
   const all = groups.data ?? [];
   // Same "settled" rule as GroupCard's badge.
@@ -130,9 +152,19 @@ function AllGroupsPage() {
         </label>
       </section>
       {all.length === 0 ? (
-        <p className="rounded-3xl border border-border/40 bg-surface-container-low p-6">
-          No groups yet. Create one to start splitting bills.
-        </p>
+        <EmptyState
+          icon={<Users size={32} aria-hidden="true" />}
+          title="No groups yet"
+          body="Create one to start splitting bills."
+        >
+          <Link
+            to="/groups/new"
+            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-primary px-6 text-sm font-semibold text-primary-foreground shadow-card-rest"
+          >
+            <UserPlus size={18} />
+            Create group
+          </Link>
+        </EmptyState>
       ) : visible.length === 0 ? (
         <p className="rounded-3xl border border-border/40 bg-surface-container-low p-6">
           No groups match your search or filter.

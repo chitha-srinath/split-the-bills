@@ -1,0 +1,169 @@
+import type { Bill } from "@bill-splitter/core";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import type { ComponentType, ReactNode } from "react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { Route as GroupsRoute } from "../routes/groups.index";
+import { Route as HomeRoute } from "../routes/index";
+
+vi.mock("../lib/auth-client", () => ({
+  authClient: {
+    useSession: () => ({ data: { user: { id: "user-1", name: "Maya" } }, isPending: false }),
+  },
+  useAuthSetupPending: () => false,
+}));
+
+vi.mock("@tanstack/react-router", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@tanstack/react-router")>();
+  return {
+    ...actual,
+    createFileRoute:
+      () =>
+      <TConfig extends object>(config: TConfig) => ({ ...config, useSearch: () => ({}) }),
+    Link: ({ children, to }: { children: ReactNode; to: string }) => <a href={to}>{children}</a>,
+    useNavigate: () => vi.fn(),
+  };
+});
+
+const BILL: Bill = {
+  id: "bill-1",
+  title: "Ichiran dinner",
+  totalAmount: 40,
+  currency: "USD",
+  participants: ["Maya", "Ravi"],
+  splitAmount: 20,
+  paidBy: "Maya",
+  splitMode: "equal",
+  splits: [
+    { participant: "Maya", amount: 20, settled: false },
+    { participant: "Ravi", amount: 20, settled: false },
+  ],
+  group: null,
+  shareToken: null,
+  createdAt: "2026-12-01T12:00:00.000Z",
+};
+
+type Reply = (url: string, method: string) => Response | Promise<Response>;
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+
+function mockApi(reply: Reply) {
+  return vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+    const request = input instanceof Request ? input : new Request(String(input), init);
+    return reply(new URL(request.url, window.location.origin).pathname, request.method);
+  });
+}
+
+const profile = { userId: "user-1", handle: null, defaultCurrency: "USD", autoSplitTaxTip: true };
+
+function renderRoute(route: unknown) {
+  const Page = (route as { component: ComponentType }).component;
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <QueryClientProvider client={client}>
+      <Page />
+    </QueryClientProvider>,
+  );
+}
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+describe("Loading, empty and error states", () => {
+  it("home shows a shimmer skeleton announced as loading", () => {
+    mockApi(() => new Promise<Response>(() => {}));
+    renderRoute(HomeRoute);
+    const status = screen.getByRole("status");
+    expect(status).toHaveAttribute("aria-busy", "true");
+    expect(status).toHaveTextContent("Loading your workspace…");
+    expect(status.querySelectorAll(".shimmer").length).toBeGreaterThan(0);
+  });
+
+  it("home error offers a retry that reloads the workspace", async () => {
+    const user = userEvent.setup();
+    let fail = true;
+    mockApi((url) => {
+      if (url.startsWith("/api/bills"))
+        return fail ? json({ error: "down" }, 500) : json({ bills: [] });
+      return url.startsWith("/api/groups") ? json([]) : json(profile);
+    });
+    renderRoute(HomeRoute);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Could not load your workspace");
+    fail = false;
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByText("No groups or bills yet")).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("a brand-new account sees one empty state with create and add-friend actions", async () => {
+    mockApi((url) =>
+      url.startsWith("/api/bills")
+        ? json({ bills: [] })
+        : url.startsWith("/api/groups")
+          ? json([])
+          : json(profile),
+    );
+    renderRoute(HomeRoute);
+    const empty = (await screen.findByRole("heading", { name: "No groups or bills yet" })).closest(
+      "section",
+    )!;
+    expect(within(empty).getByRole("link", { name: /create group/i })).toHaveAttribute(
+      "href",
+      "/groups/new",
+    );
+    expect(within(empty).getByRole("link", { name: /add friends/i })).toHaveAttribute(
+      "href",
+      "/friends",
+    );
+    expect(screen.queryByText("Recent groups")).not.toBeInTheDocument();
+  });
+
+  it("a failed settle raises a toast that retries the same settle and can be dismissed", async () => {
+    const user = userEvent.setup();
+    const fetchSpy = mockApi((url, method) =>
+      method === "PATCH"
+        ? json({ error: "down" }, 500)
+        : url.startsWith("/api/bills")
+          ? json({ bills: [BILL] })
+          : url.startsWith("/api/groups")
+            ? json([])
+            : json(profile),
+    );
+    renderRoute(HomeRoute);
+    await user.click(
+      await screen.findByRole("button", { name: /settle ichiran dinner for ravi/i }),
+    );
+    const toast = await screen.findByRole("alert");
+    expect(toast).toHaveTextContent("Could not settle this bill");
+
+    const patches = () =>
+      fetchSpy.mock.calls.filter(([input]) => (input as Request).method === "PATCH").length;
+    await user.click(within(toast).getByRole("button", { name: "Retry" }));
+    await waitFor(() => expect(patches()).toBe(2));
+
+    await user.click(
+      await within(screen.getByRole("alert")).findByRole("button", { name: "Dismiss" }),
+    );
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("all groups shows a skeleton, then an error with retry, then the empty state", async () => {
+    const user = userEvent.setup();
+    let fail = true;
+    mockApi(() => (fail ? json({ error: "down" }, 500) : json([])));
+    renderRoute(GroupsRoute);
+    expect(screen.getByRole("status")).toHaveTextContent("Loading your groups…");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Could not load your groups");
+    fail = false;
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+    const empty = (await screen.findByRole("heading", { name: "No groups yet" })).closest(
+      "section",
+    )!;
+    expect(within(empty).getByRole("link", { name: /create group/i })).toHaveAttribute(
+      "href",
+      "/groups/new",
+    );
+  });
+});
