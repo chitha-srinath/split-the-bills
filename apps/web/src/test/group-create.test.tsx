@@ -1,0 +1,72 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import type { ComponentType, ReactNode } from "react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { Route as NewGroupRoute } from "../routes/groups.new";
+
+vi.mock("../lib/auth-client", () => ({
+  authClient: {
+    useSession: () => ({ data: { user: { id: "u-me", name: "Maya" } }, isPending: false }),
+  },
+  useAuthSetupPending: () => false,
+}));
+
+vi.mock("@tanstack/react-router", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@tanstack/react-router")>();
+  return {
+    ...actual,
+    createFileRoute: () => (config: object) => config,
+    Link: ({ children, to }: { children: ReactNode; to: string }) => <a href={to}>{children}</a>,
+    useNavigate: () => vi.fn(),
+  };
+});
+
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+
+afterEach(() => vi.restoreAllMocks());
+
+describe("creating a group", () => {
+  it("links the friend the user picked when two friends share a name", async () => {
+    const posted: unknown[] = [];
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      const request = input instanceof Request ? input : new Request(String(input), init);
+      const path = new URL(request.url).pathname;
+      if (path === "/api/friends")
+        return json({
+          friends: [
+            { id: "f1", userId: "u-alex-1", name: "Alex Kim", handle: "@alexk" },
+            { id: "f2", userId: "u-alex-2", name: "Alex Kim", handle: "@akim" },
+          ],
+          incoming: [],
+          outgoing: [],
+          invited: [],
+        });
+      if (path === "/api/groups" && request.method === "POST") {
+        posted.push(await request.json());
+        return json({ id: "trip~1", name: "Trip" }, 201);
+      }
+      if (path === "/api/groups") return json([]);
+      if (path === "/api/profile") return json({ handle: null, defaultCurrency: "USD" });
+      return json({ error: "unexpected" }, 500);
+    });
+    const Page = (NewGroupRoute as unknown as { component: ComponentType }).component;
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <Page />
+      </QueryClientProvider>,
+    );
+
+    expect(await screen.findByRole("button", { name: /@akim/ })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: /@alexk/ }));
+    await userEvent.type(screen.getByPlaceholderText(/flat 4b/i), "Trip");
+    await userEvent.click(screen.getAllByRole("button", { name: "Create group" })[0]!);
+
+    await vi.waitFor(() => expect(posted).toHaveLength(1));
+    expect(posted[0]).toMatchObject({
+      memberLinks: [{ userId: "u-alex-1" }],
+    });
+  });
+});

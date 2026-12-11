@@ -24,11 +24,12 @@ type Who = keyof typeof people;
 async function setup() {
   const profileRepository = new InMemoryProfileRepository();
   const social = socialDeps(profileRepository);
+  const groupRepository = new InMemoryGroupRepository();
   for (const person of Object.values(people)) social.userDirectory.add(person);
   const app = await buildApp({
     billRepository: new InMemoryBillRepository(),
     profileRepository,
-    groupRepository: new InMemoryGroupRepository(),
+    groupRepository,
     ...social,
     getSession: async (headers) => {
       const who = people[headers["x-user"] as Who];
@@ -55,7 +56,7 @@ async function setup() {
     const request = incoming.find((entry) => entry.userId === people[a].userId)!;
     expect((await as(b).post(`/api/friends/${request.id}/accept`)).statusCode).toBe(200);
   }
-  return { app, social, as, befriend };
+  return { app, social, groupRepository, as, befriend };
 }
 
 const notificationsOf = async (client: {
@@ -198,6 +199,24 @@ describe("shared groups", () => {
 
     expect((await as("bob").get(`/api/groups/${shared.id}`)).statusCode).toBe(404);
     expect((await as("bob").get("/api/groups")).json<GroupSummary[]>()).toEqual([]);
+  });
+
+  it("unfriending can be retried until group access is gone, even if a write fails", async () => {
+    const { as, befriend, groupRepository } = await setup();
+    await befriend("alice", "bob");
+    await as("alice").post("/api/groups", trip);
+    const shared = (await as("bob").get("/api/groups")).json<GroupSummary[]>()[0]!;
+    const [friend] = (await as("bob").get("/api/friends")).json<FriendsResponse>().friends;
+
+    const unlinkBetween = groupRepository.unlinkBetween.bind(groupRepository);
+    groupRepository.unlinkBetween = async () => {
+      groupRepository.unlinkBetween = unlinkBetween;
+      throw new Error("database unavailable");
+    };
+    expect((await as("bob").delete(`/api/friends/${friend!.id}`)).statusCode).toBe(500);
+    // The friendship survives the failed attempt, so the retry can finish the job.
+    expect((await as("bob").delete(`/api/friends/${friend!.id}`)).statusCode).toBe(204);
+    expect((await as("bob").get(`/api/groups/${shared.id}`)).statusCode).toBe(404);
   });
 
   it("lets a linked friend read the group from their side, and nobody else", async () => {

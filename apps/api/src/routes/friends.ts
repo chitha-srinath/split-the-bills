@@ -125,10 +125,14 @@ export async function friendsRoute(app: FastifyInstance, options: FriendsRouteOp
   });
 
   app.delete<{ Params: { id: string } }>("/friends/:id", async (request, reply) => {
-    const row = await friendRepository.remove(request.params.id, request.userId);
+    const row = (await friendRepository.list(request.userId)).find(
+      (r) => r.id === request.params.id,
+    );
     if (!row) return reply.status(404).send({ error: "Friend not found." });
     // Group access needs a friendship, so ending one ends both people's access to each other's groups.
+    // Revoke access before deleting the row: if either write fails, the row is still there to retry.
     if (row.addresseeId) await groupRepository.unlinkBetween(row.requesterId, row.addresseeId);
+    await friendRepository.remove(row.id, request.userId);
     return reply.status(204).send();
   });
 

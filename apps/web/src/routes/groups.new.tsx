@@ -32,7 +32,14 @@ function CreateGroupPage() {
   const { creatorName, isSelf } = useSelfAliases();
   const groups = useQuery(groupsQueryOptions(session?.user.id));
   const friends = useQuery(friendsQueryOptions(session?.user.id));
-  const friendByName = new Map((friends.data?.friends ?? []).map((f) => [f.name, f]));
+  const friendList = friends.data?.friends ?? [];
+  // Members are names, so two friends with one display name would collapse into one entry;
+  // give each a distinct member name so the friend the user picks is the one linked.
+  const memberName = (f: (typeof friendList)[number]) =>
+    friendList.some((o) => o.name === f.name && o.userId !== f.userId)
+      ? `${f.name} (${f.handle ?? f.userId})`
+      : f.name;
+  const friendByName = new Map(friendList.map((f) => [memberName(f), f]));
   const create = useCreateGroup();
   const navigate = useNavigate();
   const [name, setName] = useState("");
