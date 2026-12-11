@@ -268,6 +268,7 @@ function DashboardPage() {
       )}
       {settle.isError && (
         <ErrorToast
+          title="Settle failed"
           message="Could not settle this bill. Check your connection."
           onRetry={() => settle.variables && settle.mutate(settle.variables)}
           onDismiss={() => settle.reset()}

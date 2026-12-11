@@ -137,6 +137,7 @@ describe("Loading, empty and error states", () => {
     );
     const toast = await screen.findByRole("alert");
     expect(toast).toHaveTextContent("Could not settle this bill");
+    expect(toast).toHaveTextContent("Settle failed");
 
     const patches = () =>
       fetchSpy.mock.calls.filter(([input]) => (input as Request).method === "PATCH").length;

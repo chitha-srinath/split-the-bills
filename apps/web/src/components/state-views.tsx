@@ -60,10 +60,10 @@ export function ErrorState({
       role="alert"
       className="mx-auto flex max-w-5xl flex-col items-center gap-4 rounded-3xl border border-destructive/35 bg-card p-6 text-center shadow-card-rest lg:p-10"
     >
-      <span className="grid size-14 place-items-center rounded-2xl bg-destructive/10 text-destructive">
-        <CloudOff size={28} aria-hidden="true" />
+      <span className="grid size-14 place-items-center rounded-2xl bg-destructive/10 text-destructive md:size-16">
+        <CloudOff aria-hidden="true" className="size-7 md:size-8" />
       </span>
-      <div className="max-w-sm space-y-1">
+      <div className="max-w-xs space-y-1 md:max-w-md">
         <h1 className="font-display text-xl font-bold">{title}</h1>
         <p className="text-sm text-muted-foreground">
           Check your connection and try again. Nothing you saved was lost.
@@ -110,12 +110,14 @@ export function EmptyState({
   );
 }
 
-/** Floating error toast, anchored above the mobile dock. */
+/** Floating error toast: above the dock on mobile, top-right once the side rail replaces the dock. */
 export function ErrorToast({
+  title,
   message,
   onRetry,
   onDismiss,
 }: {
+  title?: string;
   message: string;
   onRetry: () => void;
   onDismiss: () => void;
@@ -123,10 +125,13 @@ export function ErrorToast({
   return (
     <div
       role="alert"
-      className="fixed inset-x-4 bottom-24 z-40 mx-auto flex max-w-xl items-center gap-3 rounded-2xl border-l-4 border-destructive bg-foreground py-3 pr-2 pl-4 text-background shadow-card-elevated lg:inset-x-auto lg:right-6 lg:bottom-6 lg:w-96"
+      className="fixed inset-x-4 bottom-24 z-40 mx-auto flex max-w-xl items-center gap-3 rounded-2xl border-l-4 border-destructive bg-foreground py-3 pr-2 pl-4 text-background shadow-card-elevated md:inset-x-auto md:top-6 md:right-6 md:bottom-auto md:w-80 lg:w-96"
     >
       <CircleAlert size={20} aria-hidden="true" className="shrink-0 text-destructive" />
-      <p className="min-w-0 flex-1 text-sm">{message}</p>
+      <div className="min-w-0 flex-1">
+        {title && <p className="hidden text-xs font-semibold md:block">{title}</p>}
+        <p className="text-sm">{message}</p>
+      </div>
       <button
         type="button"
         onClick={onRetry}
