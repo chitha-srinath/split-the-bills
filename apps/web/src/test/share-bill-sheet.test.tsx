@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ShareBillSheet, shareLinkForToken } from "../components/share-bill-sheet";
+import { fetchCalls, toFetchCall } from "./fetch-call";
 
 const BILL = { id: "bill-1", title: "Ichiran dinner", shareToken: null as string | null };
 const TOKEN = "tok_abcdefghijklmnop";
@@ -21,10 +22,10 @@ function jsonResponse(body: unknown, status = 200) {
   });
 }
 
-function shareCalls(fetchSpy: { mock: { calls: Parameters<typeof fetch>[] } }) {
-  return fetchSpy.mock.calls
-    .filter(([url]) => String(url).endsWith("/api/bills/bill-1/share"))
-    .map(([, init]) => JSON.parse(String((init as RequestInit).body)));
+async function shareCalls(fetchSpy: { mock: { calls: Parameters<typeof fetch>[] } }) {
+  return (await fetchCalls(fetchSpy))
+    .filter(({ url }) => url.endsWith("/api/bills/bill-1/share"))
+    .map(({ body }) => JSON.parse(String(body)));
 }
 
 afterEach(() => {
@@ -67,24 +68,22 @@ describe("ShareBillSheet", () => {
 
   it("creates a link when the bill has none, then stops sharing", async () => {
     const user = userEvent.setup();
-    const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async (_url, init) =>
-      jsonResponse({
-        ...BILL,
-        shareToken: JSON.parse(String(init?.body)).enabled ? TOKEN : null,
-      }),
-    );
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      const { body } = await toFetchCall(input, init);
+      return jsonResponse({ ...BILL, shareToken: JSON.parse(String(body)).enabled ? TOKEN : null });
+    });
     renderSheet(<ShareBillSheet bill={BILL} />);
 
     await user.click(screen.getByRole("button", { name: "Share bill" }));
     const sheet = await screen.findByRole("dialog");
     expect(await within(sheet).findByText(LINK)).toBeInTheDocument();
-    expect(shareCalls(fetchSpy)).toEqual([{ enabled: true }]);
+    expect(await shareCalls(fetchSpy)).toEqual([{ enabled: true }]);
 
     await user.click(within(sheet).getByRole("button", { name: "Stop sharing" }));
     expect(await within(sheet).findByText("Sharing stopped.")).toBeInTheDocument();
     expect(within(sheet).queryByText(LINK)).not.toBeInTheDocument();
     expect(within(sheet).queryByRole("img", { name: /qr code/i })).not.toBeInTheDocument();
-    expect(shareCalls(fetchSpy)).toEqual([{ enabled: true }, { enabled: false }]);
+    expect(await shareCalls(fetchSpy)).toEqual([{ enabled: true }, { enabled: false }]);
   });
 
   it("explains a failed link and lets the user try again", async () => {
@@ -103,7 +102,7 @@ describe("ShareBillSheet", () => {
 
     await user.click(within(sheet).getByRole("button", { name: "Try again" }));
     await waitFor(() => expect(within(sheet).getByText(LINK)).toBeInTheDocument());
-    expect(shareCalls(fetchSpy)).toHaveLength(2);
+    expect(await shareCalls(fetchSpy)).toHaveLength(2);
   });
 
   it("labels the icon trigger with the bill name", () => {

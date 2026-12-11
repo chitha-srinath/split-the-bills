@@ -8,6 +8,7 @@ import { initials } from "../components/initials-avatar";
 import { balanceSentence, splitLabel } from "../routes/groups.$groupId";
 import { useSelfAliases } from "../hooks/use-self-aliases";
 import { generateQrMatrix, QrCodeSvg } from "../lib/qr";
+import { fetchCalls } from "./fetch-call";
 
 const { useSessionMock } = vi.hoisted(() => ({ useSessionMock: vi.fn() }));
 
@@ -32,10 +33,7 @@ describe("web shared utilities", () => {
     );
     expect(result.current.isSelf("@ADA")).toBe(true);
     expect(result.current.creatorName).toBe("Ada Lovelace");
-    expect(fetchMock).toHaveBeenCalledWith(
-      expect.stringContaining("/api/profile"),
-      expect.anything(),
-    );
+    expect((await fetchCalls(fetchMock))[0]?.url).toContain("/api/profile");
     fetchMock.mockRestore();
   });
 

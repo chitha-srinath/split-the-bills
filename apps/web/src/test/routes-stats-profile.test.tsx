@@ -66,6 +66,7 @@ import { ProfilePage, profileInitials } from "../routes/profile";
 import { SharedBillPage } from "../routes/shared.$token";
 import { StatsPage, analyticsRangeLabel, buildCategoryTotals } from "../routes/stats";
 import { useThemeStore } from "../stores/theme-store";
+import { toFetchCall } from "./fetch-call";
 
 const FIXED_NOW = new Date("2026-12-05T12:00:00.000Z");
 const CURRENCY_STORAGE_KEY = "splitly_currency";
@@ -229,12 +230,6 @@ function source(name: string): string {
   return fs.readFileSync(path.resolve(import.meta.dirname, `../routes/${name}`), "utf8");
 }
 
-function getRequestUrl(input: RequestInfo | URL): string {
-  if (typeof input === "string") return input;
-  if (input instanceof URL) return input.toString();
-  return input.url;
-}
-
 describe("ST-012 Stitch analytics, profile, and public-share routes", () => {
   beforeEach(() => {
     localStorage.clear();
@@ -266,7 +261,7 @@ describe("ST-012 Stitch analytics, profile, and public-share routes", () => {
     vi.setSystemTime(FIXED_NOW);
 
     vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
-      const url = getRequestUrl(input);
+      const { url } = await toFetchCall(input);
       if (url.endsWith("/api/bills")) {
         return createJsonResponse({ bills: MOCK_BILLS });
       }
@@ -320,7 +315,7 @@ describe("ST-012 Stitch analytics, profile, and public-share routes", () => {
     vi.setSystemTime(FIXED_NOW);
 
     vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
-      const url = getRequestUrl(input);
+      const { url } = await toFetchCall(input);
       if (url.endsWith("/api/bills")) {
         return createJsonResponse({ bills: MOCK_BILLS });
       }
@@ -387,7 +382,7 @@ describe("ST-012 Stitch analytics, profile, and public-share routes", () => {
     vi.setSystemTime(FIXED_NOW);
 
     vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
-      const url = getRequestUrl(input);
+      const { url } = await toFetchCall(input);
       if (url.endsWith("/api/bills")) {
         return createJsonResponse({ bills: MOCK_BILLS });
       }
@@ -441,7 +436,7 @@ describe("ST-012 Stitch analytics, profile, and public-share routes", () => {
   it("4. renders accessible loading, fetch-error, empty-bills, and unauthenticated states on /stats", async () => {
     const billsDeferred = createDeferred<Response>();
     const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
-      const url = getRequestUrl(input);
+      const { url } = await toFetchCall(input);
       if (url.endsWith("/api/profile")) {
         return createJsonResponse(MOCK_PROFILE);
       }
@@ -453,7 +448,7 @@ describe("ST-012 Stitch analytics, profile, and public-share routes", () => {
     firstRender.unmount();
 
     fetchSpy.mockImplementation(async (input) => {
-      const url = getRequestUrl(input);
+      const { url } = await toFetchCall(input);
       if (url.endsWith("/api/profile")) {
         return createJsonResponse(MOCK_PROFILE);
       }
@@ -466,7 +461,7 @@ describe("ST-012 Stitch analytics, profile, and public-share routes", () => {
     errorRender.unmount();
 
     fetchSpy.mockImplementation(async (input) => {
-      const url = getRequestUrl(input);
+      const { url } = await toFetchCall(input);
       if (url.endsWith("/api/profile")) {
         return createJsonResponse(MOCK_PROFILE);
       }
@@ -496,7 +491,7 @@ describe("ST-012 Stitch analytics, profile, and public-share routes", () => {
     });
 
     vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
-      const url = getRequestUrl(input);
+      const { url } = await toFetchCall(input);
       if (url.endsWith("/api/profile")) {
         return createJsonResponse(MOCK_PROFILE);
       }
@@ -537,12 +532,12 @@ describe("ST-012 Stitch analytics, profile, and public-share routes", () => {
     let currentProfile: ProfileResponse = { ...MOCK_PROFILE, autoSplitTaxTip: false };
 
     vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
-      const url = getRequestUrl(input);
-      if (url.endsWith("/api/profile") && (!init?.method || init.method === "GET")) {
+      const { url, method, body } = await toFetchCall(input, init);
+      if (url.endsWith("/api/profile") && method === "GET") {
         return createJsonResponse(currentProfile);
       }
-      if (url.endsWith("/api/profile") && init?.method === "PATCH") {
-        const parsed = JSON.parse(String(init.body ?? "{}")) as UpdateProfileInput;
+      if (url.endsWith("/api/profile") && method === "PATCH") {
+        const parsed = JSON.parse(body ?? "{}") as UpdateProfileInput;
         patchPayloads.push(parsed);
         return patchDeferred.promise;
       }
@@ -597,8 +592,8 @@ describe("ST-012 Stitch analytics, profile, and public-share routes", () => {
     expect(localStorage.getItem(CURRENCY_STORAGE_KEY)).toBe("JPY");
 
     vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
-      const url = getRequestUrl(input);
-      if (url.endsWith("/api/profile") && init?.method === "PATCH") {
+      const { url, method } = await toFetchCall(input, init);
+      if (url.endsWith("/api/profile") && method === "PATCH") {
         return createJsonResponse({ error: "Handle already taken" }, 409);
       }
       return createJsonResponse(currentProfile);
@@ -620,9 +615,9 @@ describe("ST-012 Stitch analytics, profile, and public-share routes", () => {
     const patchPayloads: UpdateProfileInput[] = [];
     let failPatch = false;
     vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
-      const url = getRequestUrl(input);
-      if (url.endsWith("/api/profile") && init?.method === "PATCH") {
-        patchPayloads.push(JSON.parse(String(init.body ?? "{}")) as UpdateProfileInput);
+      const { url, method, body } = await toFetchCall(input, init);
+      if (url.endsWith("/api/profile") && method === "PATCH") {
+        patchPayloads.push(JSON.parse(body ?? "{}") as UpdateProfileInput);
         return failPatch
           ? createJsonResponse({ error: "Server down" }, 500)
           : createJsonResponse({ ...MOCK_PROFILE, autoSplitTaxTip: true });
@@ -698,7 +693,7 @@ describe("ST-012 Stitch analytics, profile, and public-share routes", () => {
 
     const requestedUrls: string[] = [];
     vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
-      const url = getRequestUrl(input);
+      const { url } = await toFetchCall(input);
       requestedUrls.push(url);
       if (url.endsWith("/api/shared/share-tok-123456")) {
         return createJsonResponse(MOCK_PUBLIC_BILL);

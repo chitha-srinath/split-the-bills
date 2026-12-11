@@ -6,6 +6,7 @@ import type { ComponentType, ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Route as GroupRoute } from "../routes/groups.$groupId";
 import { Route as HomeRoute } from "../routes/index";
+import { toFetchCall } from "./fetch-call";
 
 const GROUP_ID = toGroupId("Trip");
 
@@ -63,7 +64,7 @@ const GROUP = {
 
 function mockApi(group: object = GROUP) {
   vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
-    const url = String(input);
+    const { url } = await toFetchCall(input);
     const body = url.includes("/api/bills")
       ? { bills: [BILL] }
       : url.includes(`/api/groups/${encodeURIComponent(GROUP_ID)}`)
