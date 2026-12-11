@@ -366,12 +366,12 @@ describe("ST-011 SplitPage and ScanPage RTL suite", () => {
     );
 
     const mayaPct = screen.getByLabelText("Maya Chen percentage") as HTMLInputElement;
-    await user.clear(mayaPct);
-    await user.clear(friendPct);
     const friendPct = screen.getByLabelText("Friend percentage") as HTMLInputElement;
     expect(mayaPct.value).toBe("49.97");
     expect(friendPct.value).toBe("50.03");
     expect(saveBtn).toBeEnabled();
+    await user.clear(mayaPct);
+    await user.clear(friendPct);
 
     // Invalid sum 40 + 40 = 80
     await user.type(mayaPct, "40");
@@ -392,6 +392,7 @@ describe("ST-011 SplitPage and ScanPage RTL suite", () => {
     await user.clear(mayaPct);
     await user.type(mayaPct, "70");
     await user.clear(friendPct);
+    await user.type(friendPct, "30");
     // Percent -> Amount -> Percent round-trips the typed shares
     await user.click(screen.getByRole("button", { name: "Amount ($)" }));
     expect((screen.getByLabelText("Maya Chen amount") as HTMLInputElement).value).toBe("21");
@@ -400,7 +401,6 @@ describe("ST-011 SplitPage and ScanPage RTL suite", () => {
     expect((screen.getByLabelText("Maya Chen percentage") as HTMLInputElement).value).toBe("70");
     expect((screen.getByLabelText("Friend percentage") as HTMLInputElement).value).toBe("30");
 
-    await user.type(friendPct, "30");
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(saveBtn).toBeEnabled();
     expect(within(liveSummary).getByText("$21.00")).toBeInTheDocument();
