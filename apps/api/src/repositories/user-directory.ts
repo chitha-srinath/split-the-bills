@@ -1,6 +1,6 @@
 import type { FriendPerson } from "@bill-splitter/core";
 import { ObjectId, type Db } from "mongodb";
-import { normalizeHandle, ProfileModel } from "../models/profile.js";
+import { HANDLE_COLLATION, normalizeHandle, ProfileModel } from "../models/profile.js";
 
 export type DirectoryUser = FriendPerson & { email: string | null };
 
@@ -32,9 +32,10 @@ export class MongoUserDirectory implements UserDirectory {
   async findByHandle(handle: string) {
     const normalized = normalizeHandle(handle);
     if (!normalized) return null;
-    // Handles are stored as typed; match case-insensitively without trusting regex input.
-    const escaped = normalized.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    const profile = await ProfileModel.findOne({ handle: new RegExp(`^${escaped}$`, "i") }).lean();
+    // Same collation as the unique index, so this is an exact, indexed, case-insensitive match.
+    const profile = await ProfileModel.findOne({ handle: normalized })
+      .collation(HANDLE_COLLATION)
+      .lean();
     return profile ? ((await this.describe([profile.userId])).get(profile.userId) ?? null) : null;
   }
 

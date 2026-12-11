@@ -133,15 +133,22 @@ export function SharedGroupBanner({ group }: { group: GroupSummary }) {
         disabled={leave.isPending || !session}
         onClick={() => {
           if (!session || !confirm(`Leave ${group.name}? You'll lose access to its bills.`)) return;
-          leave.mutate(
-            { groupId: group.id, userId: session.user.id },
-            { onSuccess: () => void navigate({ to: "/groups" }) },
-          );
+          // mutateAsync, not mutate's onSuccess: the refetch after leaving 404s this group and
+          // unmounts the banner, which would drop a per-call onSuccess before it navigates.
+          leave
+            .mutateAsync({ groupId: group.id, userId: session.user.id })
+            .then(() => navigate({ to: "/groups" }))
+            .catch(() => {}); // the error renders from leave.error below
         }}
         className="min-h-10 rounded-full px-3 font-semibold text-destructive hover:bg-destructive/10"
       >
         Leave group
       </button>
+      {leave.error && (
+        <p role="alert" className="w-full text-destructive">
+          {leave.error.message}
+        </p>
+      )}
     </div>
   );
 }

@@ -39,6 +39,7 @@ import {
 import type { DirectoryUser, UserDirectory } from "../../src/repositories/user-directory.js";
 import { createNotifier, type EmailMessage } from "../../src/notifier.js";
 import {
+  HandleTakenError,
   toUserProfilePreferences,
   type ProfileRepository,
 } from "../../src/repositories/profile-repository.js";
@@ -167,7 +168,15 @@ export class InMemoryProfileRepository implements ProfileRepository {
 
   async updateProfile(userId: string, input: UpdateProfileInput): Promise<UserProfilePreferences> {
     const record = this.record(userId);
-    if (input.handle !== undefined) record.handle = normalizeHandle(input.handle);
+    const handle = input.handle === undefined ? undefined : normalizeHandle(input.handle);
+    if (
+      handle &&
+      [...this.storage.values()].some(
+        (other) => other !== record && other.handle?.toLowerCase() === handle.toLowerCase(),
+      )
+    )
+      throw new HandleTakenError();
+    if (handle !== undefined) record.handle = handle;
     if (input.defaultCurrency !== undefined) record.defaultCurrency = input.defaultCurrency;
     if (input.autoSplitTaxTip !== undefined) record.autoSplitTaxTip = input.autoSplitTaxTip;
     if (input.emailNotifications !== undefined)

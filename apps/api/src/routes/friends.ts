@@ -14,12 +14,18 @@ export interface FriendsRouteOptions extends FastifyPluginOptions {
   requireAuth: RequireAuth;
 }
 
+/** Lookups by email reveal whether an account exists, so each user gets a small hourly budget. */
+export const ADD_FRIEND_LIMIT = 20;
+const HOUR = 60 * 60 * 1000;
+
 const addFriendInput = z.object({ query: z.string().trim().min(2).max(254) }).strict();
 const isEmail = (value: string) => z.email().safeParse(value).success;
 
 export async function friendsRoute(app: FastifyInstance, options: FriendsRouteOptions) {
   const { friendRepository, userDirectory, notifier, requireAuth } = options;
   app.addHook("preHandler", requireAuth);
+  // shortcut: per-process memory, so the budget resets on restart and is per instance; move to Redis when the API runs on several instances.
+  const recentAdds = new Map<string, number[]>();
 
   async function myName(request: FastifyRequest) {
     return (
@@ -58,6 +64,13 @@ export async function friendsRoute(app: FastifyInstance, options: FriendsRouteOp
   });
 
   app.post<{ Body: unknown }>("/friends", async (request, reply) => {
+    const now = Date.now();
+    const recent = (recentAdds.get(request.userId) ?? []).filter((at) => now - at < HOUR);
+    if (recent.length >= ADD_FRIEND_LIMIT) {
+      reply.header("Retry-After", String(Math.ceil((recent[0]! + HOUR - now) / 1000)));
+      return reply.status(429).send({ error: "Too many friend requests. Try again in a while." });
+    }
+    recentAdds.set(request.userId, [...recent, now]);
     const parsed = addFriendInput.safeParse(request.body);
     if (!parsed.success) return reply.status(400).send({ error: "Enter an @handle or an email." });
     const { query } = parsed.data;

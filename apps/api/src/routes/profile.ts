@@ -1,6 +1,6 @@
 import { updateProfileSchema } from "@bill-splitter/core";
 import type { FastifyInstance, FastifyPluginOptions, FastifyReply, FastifyRequest } from "fastify";
-import type { ProfileRepository } from "../repositories/profile-repository.js";
+import { HandleTakenError, type ProfileRepository } from "../repositories/profile-repository.js";
 
 type RequireAuth = (request: FastifyRequest, reply: FastifyReply) => Promise<unknown>;
 
@@ -37,7 +37,13 @@ export async function profileRoute(app: FastifyInstance, options: ProfileRouteOp
       });
     }
 
-    const updated = await profileRepository.updateProfile(request.userId, result.data);
-    return { ...updated, name: request.userName, email: request.userEmail };
+    try {
+      const updated = await profileRepository.updateProfile(request.userId, result.data);
+      return { ...updated, name: request.userName, email: request.userEmail };
+    } catch (error) {
+      if (error instanceof HandleTakenError)
+        return reply.status(409).send({ error: error.message, issues: error.issues });
+      throw error;
+    }
   });
 }

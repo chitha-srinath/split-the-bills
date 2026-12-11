@@ -24,7 +24,7 @@ describe.skipIf(!uri)("social repositories against a real MongoDB", () => {
     await mongoose.connect(uri!, {
       dbName: `bill-splitter-test-${randomBytes(4).toString("hex")}`,
     });
-    await Promise.all([FriendshipModel.init(), GroupModel.init()]);
+    await Promise.all([FriendshipModel.init(), GroupModel.init(), ProfileModel.init()]);
   });
 
   afterAll(async () => {
@@ -111,5 +111,11 @@ describe.skipIf(!uri)("social repositories against a real MongoDB", () => {
     expect(await directory.findByHandle("dana_k")).toEqual(expected);
     expect(await directory.findByHandle("@dana.k")).toBeNull(); // regex characters are literal
     expect((await directory.describe([String(insertedId), "missing"])).size).toBe(1);
+    // Handles are unique ignoring case; null handles never collide.
+    await expect(ProfileModel.create({ userId: "other", handle: "dana_k" })).rejects.toMatchObject({
+      code: 11000,
+    });
+    await ProfileModel.create({ userId: "no-handle-1", handle: null });
+    await ProfileModel.create({ userId: "no-handle-2", handle: null });
   });
 });

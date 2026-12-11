@@ -20,6 +20,16 @@ function requireValidUserId(userId: string): string {
   return userId.trim();
 }
 
+/** Thrown when another profile already uses the handle (any letter case). */
+export class HandleTakenError extends RepositoryValidationError {
+  constructor() {
+    super("That handle is taken", [{ path: "handle", message: "That handle is taken" }]);
+  }
+}
+
+const isHandleConflict = (error: unknown) =>
+  isDuplicateKeyError(error) && "handle" in ((error as { keyPattern?: object }).keyPattern ?? {});
+
 function isDuplicateKeyError(error: unknown): boolean {
   return (
     typeof error === "object" &&
@@ -154,6 +164,7 @@ export class MongooseProfileRepository implements ProfileRepository {
 
       return toUserProfilePreferences(doc as ProfileDocument);
     } catch (error) {
+      if (isHandleConflict(error)) throw new HandleTakenError();
       if (isDuplicateKeyError(error)) {
         const retryDoc =
           Object.keys(setFields).length > 0

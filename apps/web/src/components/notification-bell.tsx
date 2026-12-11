@@ -3,6 +3,7 @@ import { Button } from "@bill-splitter/ui/components/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuTrigger,
@@ -76,32 +77,38 @@ export function NotificationBell({ className = "" }: { className?: string }) {
         )}
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="max-h-96 w-80 overflow-y-auto">
-        <DropdownMenuLabel>Notifications</DropdownMenuLabel>
-        {items.length === 0 && (
-          <p className="px-2 py-4 text-sm text-muted-foreground">You're all caught up.</p>
-        )}
-        {items.map((item) => (
-          <DropdownMenuItem
-            key={item.id}
-            className={`min-h-11 items-start gap-2 ${item.read ? "text-muted-foreground" : "bg-primary/5"}`}
-            onClick={() =>
-              void navigate(
-                item.data.groupId
-                  ? { to: "/groups/$groupId", params: { groupId: item.data.groupId } }
-                  : { to: "/friends" },
-              )
-            }
-          >
-            {!item.read && (
-              <span aria-hidden="true" className="mt-1.5 size-2 shrink-0 rounded-full bg-primary" />
-            )}
-            <span className="flex-1 text-sm">
-              {notificationText(item)}
-              {!item.read && <span className="sr-only"> (unread)</span>}
-            </span>
-            <span className="text-xs text-muted-foreground">{timeAgo(item.createdAt)}</span>
-          </DropdownMenuItem>
-        ))}
+        {/* Base UI requires a menu label to sit inside a group. */}
+        <DropdownMenuGroup>
+          <DropdownMenuLabel>Notifications</DropdownMenuLabel>
+          {items.length === 0 && (
+            <p className="px-2 py-4 text-sm text-muted-foreground">You're all caught up.</p>
+          )}
+          {items.map((item) => (
+            <DropdownMenuItem
+              key={item.id}
+              className={`min-h-11 items-start gap-2 ${item.read ? "text-muted-foreground" : "bg-primary/5"}`}
+              onClick={() =>
+                void navigate(
+                  item.data.groupId
+                    ? { to: "/groups/$groupId", params: { groupId: item.data.groupId } }
+                    : { to: "/friends" },
+                )
+              }
+            >
+              {!item.read && (
+                <span
+                  aria-hidden="true"
+                  className="mt-1.5 size-2 shrink-0 rounded-full bg-primary"
+                />
+              )}
+              <span className="flex-1 text-sm">
+                {notificationText(item)}
+                {!item.read && <span className="sr-only"> (unread)</span>}
+              </span>
+              <span className="text-xs text-muted-foreground">{timeAgo(item.createdAt)}</span>
+            </DropdownMenuItem>
+          ))}
+        </DropdownMenuGroup>
       </DropdownMenuContent>
     </DropdownMenu>
   );

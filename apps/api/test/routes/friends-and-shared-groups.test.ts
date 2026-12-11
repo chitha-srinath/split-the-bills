@@ -6,6 +6,7 @@ import type {
   NotificationsResponse,
 } from "@bill-splitter/core";
 import { buildApp } from "../../src/app.js";
+import { ADD_FRIEND_LIMIT } from "../../src/routes/friends.js";
 import {
   InMemoryBillRepository,
   InMemoryGroupRepository,
@@ -265,5 +266,29 @@ describe("notifications", () => {
     await as("alice").post("/api/notifications/read");
     expect((await notificationsOf(as("alice"))).unreadCount).toBe(0);
     expect((await as("alice").post("/api/notifications/read", { ids: "x" })).statusCode).toBe(400);
+  });
+});
+
+describe("abuse limits", () => {
+  it("caps how many people one user can look up and add per hour", async () => {
+    const { as } = await setup();
+    for (let i = 0; i < ADD_FRIEND_LIMIT; i++)
+      expect((await as("alice").post("/api/friends", { query: `@ghost${i}` })).statusCode).toBe(
+        404,
+      );
+    const blocked = await as("alice").post("/api/friends", { query: "@bob" });
+    expect(blocked.statusCode).toBe(429);
+    expect(Number(blocked.headers["retry-after"])).toBeGreaterThan(0);
+    // The budget is per user.
+    expect((await as("cy").post("/api/friends", { query: "@bob" })).statusCode).toBe(201);
+  });
+
+  it("keeps handles unique regardless of case", async () => {
+    const { as } = await setup();
+    expect((await as("alice").patch("/api/profile", { handle: "sam" })).statusCode).toBe(200);
+    const taken = await as("bob").patch("/api/profile", { handle: "SAM" });
+    expect(taken.statusCode).toBe(409);
+    expect(taken.json()).toMatchObject({ error: "That handle is taken" });
+    expect((await as("alice").patch("/api/profile", { handle: "Sam" })).statusCode).toBe(200);
   });
 });

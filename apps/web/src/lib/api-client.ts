@@ -266,6 +266,8 @@ export const useAcceptFriend = () =>
   useFriendsMutation((id: string) =>
     requestJson<{ status: string }>(`/api/friends/${encodeURIComponent(id)}/accept`, {
       method: "POST",
+      // An empty JSON body: Fastify rejects a POST that declares a type but sends no body.
+      body: "{}",
     }),
   );
 
@@ -278,6 +280,8 @@ export const useClaimInvite = () =>
   useFriendsMutation((token: string) =>
     requestJson<{ status: string }>(`/api/friends/invites/${encodeURIComponent(token)}/claim`, {
       method: "POST",
+      // An empty JSON body: Fastify rejects a POST that declares a type but sends no body.
+      body: "{}",
     }),
   );
 
