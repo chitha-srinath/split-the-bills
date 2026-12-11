@@ -113,9 +113,28 @@ describe.skipIf(!uri)("social repositories against a real MongoDB", () => {
     ]);
   });
 
+  it("batches: one write notifies many, opt-outs come in one read, find checks membership", async () => {
+    await notifications.create(["batch-1", "batch-2"], "bill_added", { fromName: "A" });
+    expect((await notifications.list("batch-1")).unreadCount).toBe(1);
+    expect((await notifications.list("batch-2")).unreadCount).toBe(1);
+    await notifications.create([], "bill_added", { fromName: "A" }); // no-op, no error
+
+    const profiles = new MongooseProfileRepository();
+    await profiles.updateProfile("opt-out", { emailNotifications: false });
+    await profiles.updateProfile("opt-in", { emailNotifications: true });
+    expect(await profiles.emailOptOuts(["opt-out", "opt-in", "no-profile"])).toEqual(
+      new Set(["opt-out"]),
+    );
+
+    const row = (await friends.request("find-a", "find-b"))!;
+    expect(await friends.find(row.id, "find-b")).toMatchObject({ requesterId: "find-a" });
+    expect(await friends.find(row.id, "stranger")).toBeNull();
+    expect(await friends.find("not-an-id", "find-a")).toBeNull();
+  });
+
   it("lists newest notifications first and marks them read", async () => {
-    await notifications.create("n", "friend_request", { fromName: "A" });
-    await notifications.create("n", "bill_added", { fromName: "B", billTitle: "Tea" });
+    await notifications.create(["n"], "friend_request", { fromName: "A" });
+    await notifications.create(["n"], "bill_added", { fromName: "B", billTitle: "Tea" });
     const { notifications: list, unreadCount } = await notifications.list("n");
     expect(unreadCount).toBe(2);
     await notifications.markRead("n", [list[0]!.id, "junk"]);

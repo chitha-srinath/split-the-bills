@@ -60,6 +60,8 @@ export function toUserProfilePreferences(
 export interface ProfileRepository {
   getOrCreateDefault(userId: string): Promise<UserProfilePreferences>;
   updateProfile(userId: string, input: UpdateProfileInput): Promise<UserProfilePreferences>;
+  /** Which of these users turned email notifications off (no profile yet means on). */
+  emailOptOuts(userIds: string[]): Promise<Set<string>>;
 }
 
 export class MongooseProfileRepository implements ProfileRepository {
@@ -95,6 +97,14 @@ export class MongooseProfileRepository implements ProfileRepository {
       }
       throw error;
     }
+  }
+
+  async emailOptOuts(userIds: string[]): Promise<Set<string>> {
+    if (userIds.length === 0) return new Set();
+    const docs = await this.profileModel
+      .find({ userId: { $in: userIds }, emailNotifications: false }, { userId: 1 })
+      .lean();
+    return new Set(docs.map((doc) => doc.userId));
   }
 
   async updateProfile(userId: string, input: UpdateProfileInput): Promise<UserProfilePreferences> {

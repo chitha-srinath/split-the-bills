@@ -71,16 +71,17 @@ export async function billsRoute(app: FastifyInstance, options: BillsRouteOption
     try {
       const bill = await billRepository.create(request.userId, result.data);
       const group = bill.group ? await groupRepository.findOwned(request.userId, bill.group) : null;
-      await Promise.all(
-        (group?.memberLinks ?? []).map((link) =>
-          notifier.notify(link.userId, "bill_added", {
+      if (group)
+        await notifier.notify(
+          group.memberLinks.map((link) => link.userId),
+          "bill_added",
+          {
             fromName: request.userName ?? "A friend",
-            groupName: group!.name,
-            groupId: sharedGroupId(group!.id),
+            groupName: group.name,
+            groupId: sharedGroupId(group.id),
             billTitle: bill.title,
-          }),
-        ),
-      );
+          },
+        );
       return reply.status(201).send(bill);
     } catch (error) {
       return handleRepositoryError(reply, error);

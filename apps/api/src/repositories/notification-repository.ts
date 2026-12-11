@@ -33,7 +33,8 @@ export const NotificationModel =
 export const NOTIFICATION_PAGE = 50;
 
 export interface NotificationRepository {
-  create(userId: string, type: NotificationType, data: NotificationData): Promise<void>;
+  /** One notification per recipient, in a single write. */
+  create(userIds: string[], type: NotificationType, data: NotificationData): Promise<void>;
   /** The newest NOTIFICATION_PAGE notifications and the total unread count. */
   list(userId: string): Promise<{ notifications: AppNotification[]; unreadCount: number }>;
   /** Marks the given ids read (or every unread one when ids is omitted), limited to those created at or before `before`. */
@@ -41,8 +42,9 @@ export interface NotificationRepository {
 }
 
 export class MongooseNotificationRepository implements NotificationRepository {
-  async create(userId: string, type: NotificationType, data: NotificationData) {
-    await NotificationModel.create({ userId, type, data });
+  async create(userIds: string[], type: NotificationType, data: NotificationData) {
+    if (userIds.length === 0) return;
+    await NotificationModel.insertMany(userIds.map((userId) => ({ userId, type, data })));
   }
   async list(userId: string) {
     const [docs, unreadCount] = await Promise.all([

@@ -94,8 +94,8 @@ export function createVerificationSender(sendEmail: SendEmail, log: Log) {
 }
 
 export interface Notifier {
-  /** Stores the notification and emails it when the recipient allows. Never throws. */
-  notify(userId: string, type: NotificationType, data: NotificationData): Promise<void>;
+  /** Stores the notification for every recipient and emails those who allow it. Never throws. */
+  notify(userIds: string[], type: NotificationType, data: NotificationData): Promise<void>;
   /** Emails an invite link to someone without an account. Never throws. */
   invite(email: string, fromName: string, token: string): Promise<void>;
 }
@@ -111,26 +111,35 @@ export function createNotifier(deps: {
   const { notificationRepository, profileRepository, userDirectory, sendEmail, appUrl, log } = deps;
   // shortcut: emails are sent inline with no retry; move to an outbox + worker when volume or reliability matters.
   return {
-    async notify(userId, type, data) {
+    async notify(userIds, type, data) {
+      if (userIds.length === 0) return;
       try {
-        await notificationRepository.create(userId, type, data);
+        // A fixed number of queries however many recipients: one write, then two batched reads.
+        await notificationRepository.create(userIds, type, data);
         const email = emailFor(type, data, appUrl);
-        if (!email || !(await profileRepository.getOrCreateDefault(userId)).emailNotifications)
-          return;
-        const to = (await userDirectory.describe([userId])).get(userId)?.email;
-        if (!to) return;
-        await sendEmail({
-          to,
-          subject: email.subject,
-          html: emailHtml(
-            email.line,
-            email.action,
-            email.url,
-            `You get this because email notifications are on. Turn them off in ${APP_NAME} → Profile.`,
-          ),
-        });
+        if (!email) return;
+        const [optOuts, people] = await Promise.all([
+          profileRepository.emailOptOuts(userIds),
+          userDirectory.describe(userIds),
+        ]);
+        const html = emailHtml(
+          email.line,
+          email.action,
+          email.url,
+          `You get this because email notifications are on. Turn them off in ${APP_NAME} → Profile.`,
+        );
+        await Promise.all(
+          userIds.map(async (userId) => {
+            const to = optOuts.has(userId) ? null : people.get(userId)?.email;
+            if (!to) return;
+            // Each send fails alone, so one bad address never blocks the others.
+            await sendEmail({ to, subject: email.subject, html }).catch((error: unknown) =>
+              log.error(error, `notify ${type} email to ${userId} failed`),
+            );
+          }),
+        );
       } catch (error) {
-        log.error(error, `notify ${type} to ${userId} failed`);
+        log.error(error, `notify ${type} to ${userIds.join(",")} failed`);
       }
     },
     async invite(email, fromName, token) {

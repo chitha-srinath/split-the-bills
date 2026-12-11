@@ -53,6 +53,8 @@ export const pairKey = (a: string, b: string) => [a, b].sort().join(":");
 export interface FriendRepository {
   /** Every row the user is part of, as requester or addressee. */
   list(userId: string): Promise<Friendship[]>;
+  /** One row by id, only if the user is part of it. */
+  find(id: string, userId: string): Promise<Friendship | null>;
   /** The row between two users, in either direction. */
   between(a: string, b: string): Promise<Friendship | null>;
   /** Null when the two users already have a row, in either direction. */
@@ -87,6 +89,13 @@ const mine = (userId: string) => ({ $or: [{ requesterId: userId }, { addresseeId
 export class MongooseFriendRepository implements FriendRepository {
   async list(userId: string) {
     return (await FriendshipModel.find(mine(userId)).lean<Lean[]>().exec()).map(toFriendship);
+  }
+  async find(id: string, userId: string) {
+    if (!mongoose.isValidObjectId(id)) return null;
+    const doc = await FriendshipModel.findOne({ _id: id, ...mine(userId) })
+      .lean<Lean>()
+      .exec();
+    return doc ? toFriendship(doc) : null;
   }
   async between(a: string, b: string) {
     const doc = await FriendshipModel.findOne({

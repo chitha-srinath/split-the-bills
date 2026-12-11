@@ -107,7 +107,9 @@ export async function friendsRoute(app: FastifyInstance, options: FriendsRouteOp
     if (existing) {
       // They already asked us: adding them back is accepting.
       await friendRepository.accept(existing.id, me);
-      await notifier.notify(target.userId, "friend_accepted", { fromName: await myName(request) });
+      await notifier.notify([target.userId], "friend_accepted", {
+        fromName: await myName(request),
+      });
       return reply.status(201).send({ status: "accepted", friend: person });
     }
     const row = await friendRepository.request(me, target.userId);
@@ -116,7 +118,7 @@ export async function friendsRoute(app: FastifyInstance, options: FriendsRouteOp
       return reply
         .status(409)
         .send({ error: `You and ${target.name} already have a request. Refresh to see it.` });
-    await notifier.notify(target.userId, "friend_request", {
+    await notifier.notify([target.userId], "friend_request", {
       fromName: await myName(request),
       friendshipId: row.id,
     });
@@ -126,14 +128,14 @@ export async function friendsRoute(app: FastifyInstance, options: FriendsRouteOp
   app.post<{ Params: { id: string } }>("/friends/:id/accept", async (request, reply) => {
     const row = await friendRepository.accept(request.params.id, request.userId);
     if (!row) return reply.status(404).send({ error: "Friend request not found." });
-    await notifier.notify(row.requesterId, "friend_accepted", { fromName: await myName(request) });
+    await notifier.notify([row.requesterId], "friend_accepted", {
+      fromName: await myName(request),
+    });
     return { status: "accepted" };
   });
 
   app.delete<{ Params: { id: string } }>("/friends/:id", async (request, reply) => {
-    const row = (await friendRepository.list(request.userId)).find(
-      (r) => r.id === request.params.id,
-    );
+    const row = await friendRepository.find(request.params.id, request.userId);
     if (!row) return reply.status(404).send({ error: "Friend not found." });
     // Group access needs a friendship, so ending one ends both people's access to each other's groups.
     // Revoke access before deleting the row: if either write fails, the row is still there to retry.
@@ -157,7 +159,7 @@ export async function friendsRoute(app: FastifyInstance, options: FriendsRouteOp
       const row = await friendRepository.claimInvite(request.params.token, request.userId);
       if (!row)
         return reply.status(404).send({ error: "This invite has expired or was already used." });
-      await notifier.notify(row.requesterId, "friend_accepted", {
+      await notifier.notify([row.requesterId], "friend_accepted", {
         fromName: await myName(request),
       });
       return { status: "accepted" };

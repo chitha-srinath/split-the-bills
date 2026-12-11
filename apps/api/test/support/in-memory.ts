@@ -199,6 +199,10 @@ export class InMemoryProfileRepository implements ProfileRepository {
     return toUserProfilePreferences(record);
   }
 
+  async emailOptOuts(userIds: string[]): Promise<Set<string>> {
+    return new Set(userIds.filter((id) => this.storage.get(id)?.emailNotifications === false));
+  }
+
   private record(userId: string): ProfileDocument {
     let record = this.storage.get(userId);
     if (!record) {
@@ -285,6 +289,10 @@ export class InMemoryFriendRepository implements FriendRepository {
 
   async list(userId: string) {
     return this.mine(userId);
+  }
+
+  async find(id: string, userId: string) {
+    return this.mine(userId).find((row) => row.id === id) ?? null;
   }
 
   async between(a: string, b: string) {
@@ -379,15 +387,16 @@ export class InMemoryFriendRepository implements FriendRepository {
 export class InMemoryNotificationRepository implements NotificationRepository {
   readonly items: (AppNotification & { userId: string })[] = [];
 
-  async create(userId: string, type: NotificationType, data: NotificationData) {
-    this.items.unshift({
-      id: randomBytes(12).toString("hex"),
-      userId,
-      type,
-      data,
-      read: false,
-      createdAt: new Date().toISOString(),
-    });
+  async create(userIds: string[], type: NotificationType, data: NotificationData) {
+    for (const userId of userIds)
+      this.items.unshift({
+        id: randomBytes(12).toString("hex"),
+        userId,
+        type,
+        data,
+        read: false,
+        createdAt: new Date().toISOString(),
+      });
   }
 
   async list(userId: string) {

@@ -109,14 +109,10 @@ export async function groupsRoute(app: FastifyInstance, options: GroupsRouteOpti
   app.addHook("preHandler", requireAuth);
 
   async function announce(group: SavedGroup, links: MemberLink[], fromName: string | null) {
-    await Promise.all(
-      links.map((link) =>
-        notifier.notify(link.userId, "added_to_group", {
-          fromName: fromName ?? "A friend",
-          groupName: group.name,
-          groupId: sharedGroupId(group.id),
-        }),
-      ),
+    await notifier.notify(
+      links.map((link) => link.userId),
+      "added_to_group",
+      { fromName: fromName ?? "A friend", groupName: group.name, groupId: sharedGroupId(group.id) },
     );
   }
 
@@ -162,13 +158,18 @@ export async function groupsRoute(app: FastifyInstance, options: GroupsRouteOpti
     return { groups, bills, currency };
   }
 
-  /** The name of the caller's own group with this id, from saved groups and bill group names. */
-  async function ownGroupName(userId: string, groupId: string) {
-    const [saved, billGroups] = await Promise.all([
+  /**
+   * The caller's own group with this id, from saved groups and bill group names. `saved` is the
+   * stored group row, absent for groups that so far exist only as a bill's group name.
+   */
+  async function ownGroup(userId: string, groupId: string) {
+    const [savedGroups, billGroups] = await Promise.all([
       groupRepository.list(userId),
       billRepository.groupNames(userId),
     ]);
-    return [...saved.map((g) => g.name), ...billGroups].find((n) => toGroupId(n) === groupId);
+    const saved = savedGroups.find((g) => toGroupId(g.name) === groupId);
+    const name = saved?.name ?? billGroups.find((n) => toGroupId(n) === groupId);
+    return name === undefined ? undefined : { name, saved };
   }
 
   /** A group someone else owns, summarized from the viewer's linked member name. */
@@ -234,12 +235,12 @@ export async function groupsRoute(app: FastifyInstance, options: GroupsRouteOpti
 
       const { profile, currency } = await currencyFor(request);
       if (!currency) return reply.status(400).send({ error: "Unsupported currency" });
-      const name = await ownGroupName(request.userId, request.params.groupId);
-      if (!name) return reply.status(404).send({ error: "Group not found" });
+      const own = await ownGroup(request.userId, request.params.groupId);
+      if (!own) return reply.status(404).send({ error: "Group not found" });
+      const { name, saved } = own;
 
-      const [[groupBills], saved] = await Promise.all([
-        billRepository.listGroups([{ ownerId: request.userId, name }]),
-        groupRepository.findOwned(request.userId, name),
+      const [groupBills = []] = await billRepository.listGroups([
+        { ownerId: request.userId, name },
       ]);
       groupBills.sort((a, b) => {
         const timeCompare = new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
@@ -263,7 +264,7 @@ export async function groupsRoute(app: FastifyInstance, options: GroupsRouteOpti
     async (request, reply) => {
       const parsed = linkInput.safeParse(request.body);
       if (!parsed.success) return reply.status(400).send({ error: "Choose a friend to add." });
-      const groupName = await ownGroupName(request.userId, request.params.groupId);
+      const groupName = (await ownGroup(request.userId, request.params.groupId))?.name;
       if (!groupName) return reply.status(404).send({ error: "Group not found" });
       const friend = (await userDirectory.describe([parsed.data.userId])).get(parsed.data.userId);
       const link = { userId: parsed.data.userId, name: parsed.data.name ?? friend?.name ?? "" };
@@ -289,8 +290,7 @@ export async function groupsRoute(app: FastifyInstance, options: GroupsRouteOpti
       if (sharedMatch) {
         if (target === request.userId) docId = sharedMatch[1];
       } else {
-        const name = await ownGroupName(request.userId, groupId);
-        docId = name ? (await groupRepository.findOwned(request.userId, name))?.id : undefined;
+        docId = (await ownGroup(request.userId, groupId))?.saved?.id;
       }
       if (!docId || !(await groupRepository.unlinkMember(docId, target)))
         return reply.status(404).send({ error: "Member not found" });

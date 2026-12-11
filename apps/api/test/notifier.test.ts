@@ -1,5 +1,48 @@
 import { describe, expect, it, vi } from "vitest";
-import { createVerificationSender, type EmailMessage } from "../src/notifier.js";
+import { createNotifier, createVerificationSender, type EmailMessage } from "../src/notifier.js";
+import {
+  InMemoryNotificationRepository,
+  InMemoryProfileRepository,
+  InMemoryUserDirectory,
+} from "./support/in-memory.js";
+
+describe("notify many recipients", () => {
+  it("stores one per recipient, emails only those who allow it, and isolates a failed send", async () => {
+    const notificationRepository = new InMemoryNotificationRepository();
+    const profileRepository = new InMemoryProfileRepository();
+    await profileRepository.updateProfile("quiet", { emailNotifications: false });
+    const userDirectory = new InMemoryUserDirectory();
+    for (const id of ["quiet", "broken", "ok"])
+      userDirectory.add({ userId: id, name: id, handle: null, email: `${id}@example.com` });
+    const sent: string[] = [];
+    const errors = vi.fn();
+    const notifier = createNotifier({
+      notificationRepository,
+      profileRepository,
+      userDirectory,
+      sendEmail: async ({ to }) => {
+        if (to.startsWith("broken")) throw new Error("Resend 500");
+        sent.push(to);
+      },
+      appUrl: "http://app.test",
+      log: { info: () => {}, error: errors },
+    });
+
+    await notifier.notify(["quiet", "broken", "ok"], "added_to_group", {
+      fromName: "Ana",
+      groupName: "Trip",
+      groupId: "s-1",
+    });
+
+    expect(notificationRepository.items.map((n) => n.userId).sort()).toEqual([
+      "broken",
+      "ok",
+      "quiet",
+    ]);
+    expect(sent).toEqual(["ok@example.com"]);
+    expect(errors).toHaveBeenCalledTimes(1);
+  });
+});
 
 const log = { info: vi.fn(), error: vi.fn() };
 const user = { email: "maya@example.com" };
