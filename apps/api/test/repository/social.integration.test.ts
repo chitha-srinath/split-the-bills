@@ -40,8 +40,8 @@ describe.skipIf(!uri)("social repositories against a real MongoDB", () => {
     expect(await friends.between("b", "a")).toMatchObject({ id: row.id });
     expect(await friends.friendIds("b")).toEqual(["a"]);
     expect(await friends.accept("not-an-id", "b")).toBeNull();
-    expect(await friends.remove(row.id, "z")).toBe(false);
-    expect(await friends.remove(row.id, "b")).toBe(true);
+    expect(await friends.remove(row.id, "z")).toBeNull();
+    expect(await friends.remove(row.id, "b")).toMatchObject({ requesterId: "a", addresseeId: "b" });
   });
 
   it("stores only a token hash and refreshes a repeated invite", async () => {
@@ -80,6 +80,17 @@ describe.skipIf(!uri)("social repositories against a real MongoDB", () => {
     expect(await groups.listShared("u-bob")).toEqual([]);
   });
 
+  it("unlinks two ex-friends from each other's groups only", async () => {
+    await groups.linkMember("p", "A", { name: "Q", userId: "q" });
+    await groups.linkMember("p", "B", { name: "Q", userId: "q" });
+    await groups.linkMember("p", "B", { name: "R", userId: "r" });
+    await groups.linkMember("q", "C", { name: "P", userId: "p" });
+    await groups.unlinkBetween("q", "p");
+    expect(await groups.listShared("q")).toEqual([]);
+    expect(await groups.listShared("p")).toEqual([]);
+    expect((await groups.listShared("r")).map((g) => g.name)).toEqual(["B"]);
+  });
+
   it("lists newest notifications first and marks them read", async () => {
     await notifications.create("n", "friend_request", { fromName: "A" });
     await notifications.create("n", "bill_added", { fromName: "B", billTitle: "Tea" });
@@ -97,7 +108,8 @@ describe.skipIf(!uri)("social repositories against a real MongoDB", () => {
     const db = mongoose.connection.db!;
     const { insertedId } = await db
       .collection("user")
-      .insertOne({ name: "Dana", email: "dana@example.com" });
+      .insertOne({ name: "Dana", email: "dana@example.com", emailVerified: true });
+    await db.collection("user").insertOne({ name: "Squatter", email: "taken@example.com" });
     await ProfileModel.create({ userId: String(insertedId), handle: "Dana_K" });
     const directory = new MongoUserDirectory(db);
 
@@ -108,6 +120,7 @@ describe.skipIf(!uri)("social repositories against a real MongoDB", () => {
       email: "dana@example.com",
     };
     expect(await directory.findByEmail(" DANA@example.com")).toEqual(expected);
+    expect(await directory.findByEmail("taken@example.com")).toBeNull(); // unverified email
     expect(await directory.findByHandle("dana_k")).toEqual(expected);
     expect(await directory.findByHandle("@dana.k")).toBeNull(); // regex characters are literal
     expect((await directory.describe([String(insertedId), "missing"])).size).toBe(1);

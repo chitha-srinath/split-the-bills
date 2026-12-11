@@ -15,6 +15,7 @@ interface AuthUser {
   _id: ObjectId | string;
   name?: string | null;
   email?: string | null;
+  emailVerified?: boolean;
 }
 
 export class MongoUserDirectory implements UserDirectory {
@@ -25,7 +26,11 @@ export class MongoUserDirectory implements UserDirectory {
   }
 
   async findByEmail(email: string) {
-    const user = await this.users.findOne({ email: email.trim().toLowerCase() });
+    // Unverified sign-ups could claim someone else's address; those people get an emailed invite instead.
+    const user = await this.users.findOne({
+      email: email.trim().toLowerCase(),
+      emailVerified: true,
+    });
     return user ? ((await this.describe([String(user._id)])).get(String(user._id)) ?? null) : null;
   }
 

@@ -253,6 +253,13 @@ export class InMemoryGroupRepository implements GroupRepository {
     if (group) group.memberLinks = group.memberLinks.filter((link) => link.userId !== userId);
     return group !== undefined && group.memberLinks.length !== before;
   }
+
+  async unlinkBetween(a: string, b: string) {
+    for (const group of this.groups) {
+      const other = group.ownerId === a ? b : group.ownerId === b ? a : null;
+      if (other) group.memberLinks = group.memberLinks.filter((link) => link.userId !== other);
+    }
+  }
 }
 
 export class InMemoryFriendRepository implements FriendRepository {
@@ -320,8 +327,7 @@ export class InMemoryFriendRepository implements FriendRepository {
     const index = this.rows.findIndex(
       (r) => r.id === id && (r.requesterId === userId || r.addresseeId === userId),
     );
-    if (index >= 0) this.rows.splice(index, 1);
-    return index >= 0;
+    return index >= 0 ? this.rows.splice(index, 1)[0]! : null;
   }
 
   async claimInvite(token: string, userId: string) {

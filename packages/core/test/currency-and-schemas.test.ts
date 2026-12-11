@@ -460,6 +460,12 @@ describe("ST-002 Currency & Schemas", () => {
       }
     });
 
+    it("accepts any group name a group can be created with (100 chars), not more", () => {
+      const bill = { title: "Dinner", totalAmount: 60, participants: ["Alex"], paidBy: "Alex" };
+      expect(createBillSchema.safeParse({ ...bill, group: "g".repeat(100) }).success).toBe(true);
+      expect(createBillSchema.safeParse({ ...bill, group: "g".repeat(101) }).success).toBe(false);
+    });
+
     it("rejects duplicate participants and missing payer", () => {
       const dup = createBillSchema.safeParse({
         title: "Dinner",

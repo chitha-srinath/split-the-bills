@@ -88,7 +88,8 @@ export const createBillSchema = z
     group: z
       .string()
       .trim()
-      .max(60, "Group name must be 60 characters or fewer")
+      // Same cap as POST /groups, so every group that can be created can hold a bill.
+      .max(100, "Group name must be 100 characters or fewer")
       .nullable()
       .optional()
       .transform((v) => (v && v.length > 0 ? v : null)),

@@ -49,8 +49,8 @@ export interface FriendRepository {
   invite(from: string, email: string): Promise<string>;
   /** Only the addressee of a pending request can accept it. */
   accept(id: string, userId: string): Promise<Friendship | null>;
-  /** Either side can decline, cancel or unfriend. */
-  remove(id: string, userId: string): Promise<boolean>;
+  /** Either side can decline, cancel or unfriend. Returns the removed row. */
+  remove(id: string, userId: string): Promise<Friendship | null>;
   claimInvite(token: string, userId: string): Promise<Friendship | null>;
   friendIds(userId: string): Promise<string[]>;
 }
@@ -109,10 +109,11 @@ export class MongooseFriendRepository implements FriendRepository {
     return doc ? toFriendship(doc) : null;
   }
   async remove(id: string, userId: string) {
-    if (!mongoose.isValidObjectId(id)) return false;
-    return (
-      (await FriendshipModel.deleteOne({ _id: id, ...mine(userId) }).exec()).deletedCount === 1
-    );
+    if (!mongoose.isValidObjectId(id)) return null;
+    const doc = await FriendshipModel.findOneAndDelete({ _id: id, ...mine(userId) })
+      .lean<Lean>()
+      .exec();
+    return doc ? toFriendship(doc) : null;
   }
   async claimInvite(token: string, userId: string) {
     const filter = { inviteTokenHash: hashToken(token), requesterId: { $ne: userId } };

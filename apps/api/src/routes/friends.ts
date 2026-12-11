@@ -3,12 +3,14 @@ import type { FastifyInstance, FastifyPluginOptions, FastifyReply, FastifyReques
 import { z } from "zod";
 import type { Notifier } from "../notifier.js";
 import type { FriendRepository } from "../repositories/friend-repository.js";
+import type { GroupRepository } from "../repositories/group-repository.js";
 import type { UserDirectory } from "../repositories/user-directory.js";
 
 type RequireAuth = (request: FastifyRequest, reply: FastifyReply) => Promise<unknown>;
 
 export interface FriendsRouteOptions extends FastifyPluginOptions {
   friendRepository: FriendRepository;
+  groupRepository: GroupRepository;
   userDirectory: UserDirectory;
   notifier: Notifier;
   requireAuth: RequireAuth;
@@ -22,7 +24,7 @@ const addFriendInput = z.object({ query: z.string().trim().min(2).max(254) }).st
 const isEmail = (value: string) => z.email().safeParse(value).success;
 
 export async function friendsRoute(app: FastifyInstance, options: FriendsRouteOptions) {
-  const { friendRepository, userDirectory, notifier, requireAuth } = options;
+  const { friendRepository, groupRepository, userDirectory, notifier, requireAuth } = options;
   app.addHook("preHandler", requireAuth);
   // shortcut: per-process memory, so the budget resets on restart and is per instance; move to Redis when the API runs on several instances.
   const recentAdds = new Map<string, number[]>();
@@ -119,8 +121,10 @@ export async function friendsRoute(app: FastifyInstance, options: FriendsRouteOp
   });
 
   app.delete<{ Params: { id: string } }>("/friends/:id", async (request, reply) => {
-    if (!(await friendRepository.remove(request.params.id, request.userId)))
-      return reply.status(404).send({ error: "Friend not found." });
+    const row = await friendRepository.remove(request.params.id, request.userId);
+    if (!row) return reply.status(404).send({ error: "Friend not found." });
+    // Group access needs a friendship, so ending one ends both people's access to each other's groups.
+    if (row.addresseeId) await groupRepository.unlinkBetween(row.requesterId, row.addresseeId);
     return reply.status(204).send();
   });
 

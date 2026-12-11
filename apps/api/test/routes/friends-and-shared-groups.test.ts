@@ -169,6 +169,20 @@ describe("shared groups", () => {
     expect((await as("alice").post("/api/groups", trip)).statusCode).toBe(201);
   });
 
+  it("unfriending ends the friend's access to the owner's groups", async () => {
+    const { as, befriend } = await setup();
+    await befriend("alice", "bob");
+    await as("alice").post("/api/groups", trip);
+    const shared = (await as("bob").get("/api/groups")).json<GroupSummary[]>()[0]!;
+    expect(shared.role).toBe("member");
+
+    const [friend] = (await as("bob").get("/api/friends")).json<FriendsResponse>().friends;
+    expect((await as("bob").delete(`/api/friends/${friend!.id}`)).statusCode).toBe(204);
+
+    expect((await as("bob").get(`/api/groups/${shared.id}`)).statusCode).toBe(404);
+    expect((await as("bob").get("/api/groups")).json<GroupSummary[]>()).toEqual([]);
+  });
+
   it("lets a linked friend read the group from their side, and nobody else", async () => {
     const { as, befriend, social } = await setup();
     await befriend("alice", "bob");

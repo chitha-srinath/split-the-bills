@@ -93,6 +93,7 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
   app.register(friendsRoute, {
     prefix: "/api",
     friendRepository,
+    groupRepository,
     userDirectory,
     notifier,
     requireAuth,

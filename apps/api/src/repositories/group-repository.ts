@@ -47,6 +47,8 @@ export interface GroupRepository {
    */
   linkMember(ownerId: string, groupName: string, link: MemberLink): Promise<SavedGroup | null>;
   unlinkMember(id: string, userId: string): Promise<boolean>;
+  /** Removes each user from the other's groups (used when they stop being friends). */
+  unlinkBetween(a: string, b: string): Promise<void>;
 }
 
 const isDuplicate = (error: unknown) =>
@@ -124,5 +126,18 @@ export class MongooseGroupRepository implements GroupRepository {
       { $pull: { memberLinks: { userId } } },
     ).exec();
     return result.modifiedCount === 1;
+  }
+  async unlinkBetween(a: string, b: string) {
+    await Promise.all(
+      [
+        [a, b],
+        [b, a],
+      ].map(([owner, member]) =>
+        GroupModel.updateMany(
+          { userId: owner, "memberLinks.userId": member },
+          { $pull: { memberLinks: { userId: member } } },
+        ).exec(),
+      ),
+    );
   }
 }
