@@ -284,6 +284,14 @@ export class InMemoryFriendRepository implements FriendRepository {
   }
 
   async request(from: string, to: string) {
+    // Like the unique pairKey index: any row between the two, either direction.
+    const pair = [from, to].sort().join(":");
+    if (
+      this.rows.some(
+        (r) => r.addresseeId && [r.requesterId, r.addresseeId].sort().join(":") === pair,
+      )
+    )
+      return null;
     const row = {
       id: randomBytes(12).toString("hex"),
       requesterId: from,
@@ -328,6 +336,12 @@ export class InMemoryFriendRepository implements FriendRepository {
       (r) => r.id === id && (r.requesterId === userId || r.addresseeId === userId),
     );
     return index >= 0 ? this.rows.splice(index, 1)[0]! : null;
+  }
+
+  async findInvite(token: string, userId: string) {
+    return (
+      this.rows.find((r) => r.tokenHash === hashToken(token) && r.requesterId !== userId) ?? null
+    );
   }
 
   async claimInvite(token: string, userId: string) {

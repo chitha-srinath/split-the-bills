@@ -34,7 +34,8 @@ describe.skipIf(!uri)("social repositories against a real MongoDB", () => {
 
   it("requests, accepts, lists and removes a friendship", async () => {
     const row = await friends.request("a", "b");
-    await expect(friends.request("a", "b")).rejects.toMatchObject({ code: 11000 });
+    expect(await friends.request("a", "b")).toBeNull(); // double click
+    expect(await friends.request("b", "a")).toBeNull(); // both asked at once
     expect(await friends.accept(row.id, "a")).toBeNull(); // only the addressee accepts
     expect(await friends.accept(row.id, "b")).toMatchObject({ status: "accepted" });
     expect(await friends.between("b", "a")).toMatchObject({ id: row.id });
@@ -51,11 +52,17 @@ describe.skipIf(!uri)("social repositories against a real MongoDB", () => {
     expect(rows).toHaveLength(1);
     expect(JSON.stringify(rows)).not.toContain(second);
     expect(await friends.claimInvite(first, "pal")).toBeNull(); // replaced by the second
+    expect(await friends.findInvite(second, "inviter")).toBeNull(); // not your own invite
+    expect(await friends.findInvite(second, "pal")).toMatchObject({ requesterId: "inviter" });
     expect(await friends.claimInvite(second, "pal")).toMatchObject({
       addresseeId: "pal",
       status: "accepted",
     });
     expect(await friends.claimInvite(second, "other")).toBeNull();
+    // Claiming an invite from someone you're already connected to spends it, no second row.
+    const again = await friends.invite("inviter", "pal2@example.com");
+    expect(await friends.claimInvite(again, "pal")).toBeNull();
+    expect(await FriendshipModel.countDocuments({ requesterId: "inviter" })).toBe(1);
   });
 
   it("links friends once, shares by membership, and unlinks", async () => {

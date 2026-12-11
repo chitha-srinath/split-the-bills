@@ -222,6 +222,20 @@ export function friendsQueryOptions(userId: string | null | undefined) {
   });
 }
 
+/** Who sent an invite link, so the user can choose before it is claimed. */
+export function inviteQueryOptions(token: string | null) {
+  return queryOptions({
+    queryKey: ["invite", token] as const,
+    queryFn: token
+      ? () =>
+          requestJson<{ fromName: string; fromHandle: string | null }>(
+            `/api/friends/invites/${encodeURIComponent(token)}`,
+          )
+      : skipToken,
+    retry: false,
+  });
+}
+
 /** Polled: there is no push channel, so new notifications show up within 30 seconds. */
 export function notificationsQueryOptions(userId: string | null | undefined) {
   const normalizedUserId = normalizeOptionalString(userId);

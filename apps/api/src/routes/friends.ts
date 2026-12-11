@@ -106,6 +106,11 @@ export async function friendsRoute(app: FastifyInstance, options: FriendsRouteOp
       return reply.status(201).send({ status: "accepted", friend: person });
     }
     const row = await friendRepository.request(me, target.userId);
+    // Lost a race with a request between the same two people (double click, or both at once).
+    if (!row)
+      return reply
+        .status(409)
+        .send({ error: `You and ${target.name} already have a request. Refresh to see it.` });
     await notifier.notify(target.userId, "friend_request", {
       fromName: await myName(request),
       friendshipId: row.id,
@@ -126,6 +131,15 @@ export async function friendsRoute(app: FastifyInstance, options: FriendsRouteOp
     // Group access needs a friendship, so ending one ends both people's access to each other's groups.
     if (row.addresseeId) await groupRepository.unlinkBetween(row.requesterId, row.addresseeId);
     return reply.status(204).send();
+  });
+
+  /** Who sent an invite, so the app can ask before claiming it. */
+  app.get<{ Params: { token: string } }>("/friends/invites/:token", async (request, reply) => {
+    const invite = await friendRepository.findInvite(request.params.token, request.userId);
+    if (!invite)
+      return reply.status(404).send({ error: "This invite has expired or was already used." });
+    const from = (await userDirectory.describe([invite.requesterId])).get(invite.requesterId);
+    return { fromName: from?.name ?? "Someone", fromHandle: from?.handle ?? null };
   });
 
   app.post<{ Params: { token: string } }>(

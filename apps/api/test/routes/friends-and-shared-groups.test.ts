@@ -122,6 +122,11 @@ describe("friends", () => {
     const token = decodeURIComponent(/invite=([^"&]+)/.exec(social.emails[0]!.html)![1]!);
     expect(social.emails[0]!.to).toBe("new@example.com");
 
+    expect((await as("alice").get(`/api/friends/invites/${token}`)).statusCode).toBe(404);
+    expect((await as("cy").get(`/api/friends/invites/${token}`)).json()).toEqual({
+      fromName: "Alice",
+      fromHandle: "@alice",
+    });
     expect((await as("alice").post(`/api/friends/invites/${token}/claim`)).statusCode).toBe(404);
     expect((await as("cy").post(`/api/friends/invites/${token}/claim`)).statusCode).toBe(200);
     expect((await as("cy").post(`/api/friends/invites/${token}/claim`)).statusCode).toBe(404);
@@ -129,6 +134,18 @@ describe("friends", () => {
       friends: [{ userId: "u-cy" }],
       invited: [],
     });
+  });
+
+  it("answers a repeated request with 409, not a server error", async () => {
+    const { as, social } = await setup();
+    // Simulate losing the race: the row appears after the route's own check.
+    const realBetween = social.friendRepository.between.bind(social.friendRepository);
+    social.friendRepository.between = async () => null;
+    await as("alice").post("/api/friends", { query: "@bob" });
+    const second = await as("bob").post("/api/friends", { query: "@alice" });
+    social.friendRepository.between = realBetween;
+    expect(second.statusCode).toBe(409);
+    expect((await as("bob").get("/api/friends")).json<FriendsResponse>().incoming).toHaveLength(1);
   });
 
   it("either side can remove a friendship", async () => {

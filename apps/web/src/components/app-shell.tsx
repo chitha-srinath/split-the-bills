@@ -6,7 +6,7 @@ import { useEffect } from "react";
 import { Link, Outlet, useLocation, useNavigate } from "@tanstack/react-router";
 import { useCurrency } from "../hooks/use-currency";
 import { authClient, useAuthSetupPending } from "../lib/auth-client";
-import { profileQueryOptions, useClaimInvite } from "../lib/api-client";
+import { profileQueryOptions } from "../lib/api-client";
 import { useQuery } from "@tanstack/react-query";
 
 const destinations = [
@@ -144,15 +144,12 @@ export function AppShell() {
   const authSetupPending = useAuthSetupPending();
   const { hydrateDefaultCurrency } = useCurrency();
   const profile = useQuery(profileQueryOptions(session?.user?.id));
-  const claimInvite = useClaimInvite();
   const navigate = useNavigate();
   useEffect(() => {
-    const token = localStorage.getItem(PENDING_INVITE_KEY);
-    if (!session?.user?.id || !token) return;
-    localStorage.removeItem(PENDING_INVITE_KEY);
-    // A failed claim (expired, own invite) still lands on Friends, where the user can add by handle.
-    claimInvite.mutate(token, { onSettled: () => void navigate({ to: "/friends" }) });
-  }, [session?.user?.id, claimInvite, navigate]);
+    // Friends asks before claiming, so opening a link alone never connects anyone.
+    if (session?.user?.id && localStorage.getItem(PENDING_INVITE_KEY))
+      void navigate({ to: "/friends" });
+  }, [session?.user?.id, navigate]);
   useEffect(() => {
     if (!authSetupPending && profile.data?.defaultCurrency)
       hydrateDefaultCurrency(profile.data.defaultCurrency);

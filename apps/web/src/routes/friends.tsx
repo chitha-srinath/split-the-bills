@@ -3,11 +3,14 @@ import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { Mail, UserPlus, X } from "lucide-react";
 import { useState, type FormEvent, type ReactNode } from "react";
+import { PENDING_INVITE_KEY } from "../components/app-shell";
 import { InitialsAvatar } from "../components/initials-avatar";
 import {
   friendsQueryOptions,
+  inviteQueryOptions,
   useAcceptFriend,
   useAddFriend,
+  useClaimInvite,
   useRemoveFriend,
 } from "../lib/api-client";
 import { authClient } from "../lib/auth-client";
@@ -65,6 +68,8 @@ function FriendsPage() {
           Friends you add to a group can see its bills and get notified.
         </p>
       </header>
+
+      <PendingInvite />
 
       <form
         onSubmit={submit}
@@ -134,7 +139,7 @@ function FriendsPage() {
                 onClick={() => {
                   if (
                     confirm(
-                      `Remove ${entry.name} from your friends? Groups they're in stay shared.`,
+                      `Remove ${entry.name} from your friends? You'll also stop sharing groups with each other.`,
                     )
                   )
                     remove.mutate(entry.id);
@@ -186,6 +191,55 @@ function FriendsPage() {
         </Section>
       )}
     </main>
+  );
+}
+
+/** An invite link the user opened: claimed only if they accept it here. */
+function PendingInvite() {
+  const [token, setToken] = useState(() => localStorage.getItem(PENDING_INVITE_KEY));
+  const invite = useQuery(inviteQueryOptions(token));
+  const claim = useClaimInvite();
+  if (!token || invite.isPending) return null;
+  const forget = () => {
+    localStorage.removeItem(PENDING_INVITE_KEY);
+    setToken(null);
+  };
+  const dismiss = (
+    <button
+      disabled={claim.isPending}
+      onClick={forget}
+      className="min-h-10 rounded-full px-3 text-xs font-semibold text-muted-foreground hover:bg-surface-container disabled:opacity-50"
+    >
+      Dismiss
+    </button>
+  );
+  if (invite.isError)
+    return (
+      <div role="status" className={card}>
+        <span className="min-w-0 flex-1 text-sm">
+          This invite link has expired or was already used.
+        </span>
+        {dismiss}
+      </div>
+    );
+  const { fromName, fromHandle } = invite.data;
+  return (
+    <section aria-label="Friend invite" className={card}>
+      <InitialsAvatar name={fromName} className="size-10 text-xs" />
+      <span className="min-w-0 flex-1 text-sm">
+        <span className="font-semibold">{fromName}</span>
+        {fromHandle ? ` (${fromHandle})` : ""} invited you to be friends.
+        {claim.error && <span className="block text-destructive">{claim.error.message}</span>}
+      </span>
+      <button
+        disabled={claim.isPending}
+        onClick={() => claim.mutate(token, { onSuccess: forget })}
+        className="min-h-10 rounded-full bg-primary px-4 text-xs font-semibold text-primary-foreground disabled:opacity-50"
+      >
+        Accept
+      </button>
+      {dismiss}
+    </section>
   );
 }
 

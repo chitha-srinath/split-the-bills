@@ -20,7 +20,7 @@ import { PENDING_INVITE_KEY } from "./components/app-shell";
 import "@bill-splitter/ui/globals.css";
 import "./index.css";
 
-// An emailed invite link survives the sign-in redirect; AppShell claims it once signed in.
+// An emailed invite link survives the sign-in redirect; the Friends page offers it once signed in.
 const invite = new URLSearchParams(window.location.search).get("invite");
 if (invite) localStorage.setItem(PENDING_INVITE_KEY, invite);
 
