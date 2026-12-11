@@ -564,6 +564,28 @@ describe("ST-011 SplitPage and ScanPage RTL suite", () => {
     expect(screen.getByRole("button", { name: "Share bill" })).toBeInTheDocument();
   });
 
+  it("6c. /split removes a participant and refuses a name that differs only in case", async () => {
+    const user = userEvent.setup();
+    renderWithQuery(<SplitPage />);
+    await user.type(screen.getByLabelText(/description/i), "Dinner");
+    await user.type(screen.getByLabelText(/^amount$/i), "30");
+    await user.type(screen.getByLabelText(/add participant/i), "Ann{enter}");
+    await user.type(screen.getByLabelText(/add participant/i), "ann{enter}");
+    expect(screen.getByText("Participant already exists.")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Remove Friend" }));
+    await user.click(screen.getByRole("button", { name: /save bill/i }));
+
+    await waitFor(() => expect(mockMutateAsync).toHaveBeenCalledTimes(1));
+    expect(mockMutateAsync.mock.calls[0]?.[0]).toMatchObject({
+      participants: ["Maya Chen", "Ann"],
+      splits: [
+        { participant: "Maya Chen", amount: 15 },
+        { participant: "Ann", amount: 15 },
+      ],
+    });
+  });
+
   it("7. manages participants, active pill, item assignment toggles, and proportional tax/tip calculation", async () => {
     const user = userEvent.setup();
     localStorage.setItem("splitly_currency", "JPY");

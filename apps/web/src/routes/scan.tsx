@@ -127,7 +127,7 @@ export function ScanPage() {
   };
   const addPerson = (input: HTMLInputElement | null) => {
     const name = input?.value.trim();
-    if (name && !participants.includes(name)) {
+    if (name && !participants.some((p) => p.toLowerCase() === name.toLowerCase())) {
       setParticipants((p) => [...p, name]);
       if (input) input.value = "";
     }

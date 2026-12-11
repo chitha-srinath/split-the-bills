@@ -673,3 +673,35 @@ describe("bill currency", () => {
     expect(createBillSchema.parse({ ...base, currency: " eur " }).currency).toBe("EUR");
   });
 });
+
+describe("bill amount and name limits", () => {
+  const base = { title: "Dinner", totalAmount: 30, participants: ["Bob", "Ann"], paidBy: "Bob" };
+
+  it("rejects totals, split amounts, and item amounts too large to split", () => {
+    expect(createBillSchema.safeParse({ ...base, totalAmount: 1e307 }).success).toBe(false);
+    expect(
+      createBillSchema.safeParse({
+        ...base,
+        splitMode: "exact",
+        splits: [
+          { participant: "Bob", amount: 1e307 },
+          { participant: "Ann", amount: 0 },
+        ],
+      }).success,
+    ).toBe(false);
+    expect(
+      createBillSchema.safeParse({
+        ...base,
+        items: [{ id: "1", name: "Wine", amount: 1e307, participants: ["Bob"] }],
+      }).success,
+    ).toBe(false);
+    expect(createBillSchema.safeParse({ ...base, totalAmount: 1_000_000_000 }).success).toBe(true);
+  });
+
+  it("treats names that differ only in letter case as the same participant", () => {
+    // Balances match names ignoring case, so "bob" would be read as the payer and owe nothing.
+    expect(
+      createBillSchema.safeParse({ ...base, participants: ["Bob", "bob", "Ann"] }).success,
+    ).toBe(false);
+  });
+});

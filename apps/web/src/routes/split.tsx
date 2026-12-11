@@ -13,7 +13,7 @@ import {
 } from "@bill-splitter/core";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { ArrowLeft, ChevronDown, RefreshCw, UserRoundPlus } from "lucide-react";
+import { ArrowLeft, ChevronDown, RefreshCw, UserRoundPlus, X } from "lucide-react";
 import { type FormEvent, useEffect, useMemo, useState } from "react";
 import { useSelfAliases } from "../hooks/use-self-aliases";
 import { useCurrency } from "../hooks/use-currency";
@@ -136,9 +136,19 @@ export function SplitPage({
     const n = draft.trim();
     if (!n) return;
     setError("");
-    if (participants.includes(n)) setError("Participant already exists.");
+    if (participants.some((p) => p.toLowerCase() === n.toLowerCase()))
+      setError("Participant already exists.");
     else setParticipants((p) => [...p, n]);
     setDraft("");
+  };
+  // paidBy falls back to the creator through the effect above when the payer is removed.
+  const remove = (name: string) => {
+    setError("");
+    setParticipants((p) => p.filter((x) => x !== name));
+    const drop = (x: Record<string, string>) =>
+      Object.fromEntries(Object.entries(x).filter(([key]) => key !== name));
+    setExact(drop);
+    setPercent(drop);
   };
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -403,6 +413,14 @@ export function SplitPage({
                   currency,
                 )}
               </span>
+              <button
+                type="button"
+                aria-label={`Remove ${p}`}
+                className="grid size-11 place-items-center rounded-full text-muted-foreground"
+                onClick={() => remove(p)}
+              >
+                <X size={16} aria-hidden="true" />
+              </button>
             </div>
           ))}
         </section>
