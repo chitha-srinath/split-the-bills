@@ -172,18 +172,16 @@ export async function groupsRoute(app: FastifyInstance, options: GroupsRouteOpti
   }
 
   /** A group someone else owns, summarized from the viewer's linked member name. */
-  async function sharedView(
+  function sharedView(
     group: SavedGroup,
     me: string,
     currency: SupportedCurrencyCode,
     ownerName: string | null,
-  ): Promise<{ group: GroupSummary; bills: Bill[] }> {
+    ownerBills: Bill[],
+  ): { group: GroupSummary; bills: Bill[] } {
     const selfName = group.memberLinks.find((link) => link.userId === me)!.name;
     // Share links belong to the owner; members only read.
-    const bills = (await billRepository.listGroup(group.ownerId, group.name)).map((bill) => ({
-      ...bill,
-      shareToken: null,
-    }));
+    const bills = ownerBills.map((bill) => ({ ...bill, shareToken: null }));
     const summary = mergeGroups(summarizeGroups(bills, [selfName], currency), [group])[0]!;
     return {
       group: {
@@ -207,10 +205,12 @@ export async function groupsRoute(app: FastifyInstance, options: GroupsRouteOpti
     const own = await loadOwnGroups(request);
     if (!own) return reply.status(400).send({ error: "Unsupported currency" });
     const shared = await groupRepository.listShared(request.userId);
-    const ownerOf = await ownerNames(shared);
-    // shortcut: one bills query per shared group; batch or cache when users join many large groups.
-    const views = await Promise.all(
-      shared.map((group) => sharedView(group, request.userId, own.currency, ownerOf(group))),
+    const [ownerOf, billLists] = await Promise.all([
+      ownerNames(shared),
+      billRepository.listGroups(shared),
+    ]);
+    const views = shared.map((group, i) =>
+      sharedView(group, request.userId, own.currency, ownerOf(group), billLists[i]!),
     );
     return [...own.groups, ...views.map((view) => view.group)];
   });
@@ -225,7 +225,11 @@ export async function groupsRoute(app: FastifyInstance, options: GroupsRouteOpti
         // The membership check lives in the query: non-members get the same 404 as a bad id.
         const group = await groupRepository.findShared(sharedMatch[1]!, request.userId);
         if (!group) return reply.status(404).send({ error: "Group not found" });
-        return sharedView(group, request.userId, currency, (await ownerNames([group]))(group));
+        const [ownerOf, [bills]] = await Promise.all([
+          ownerNames([group]),
+          billRepository.listGroups([group]),
+        ]);
+        return sharedView(group, request.userId, currency, ownerOf(group), bills!);
       }
 
       const { profile, currency } = await currencyFor(request);
@@ -233,8 +237,8 @@ export async function groupsRoute(app: FastifyInstance, options: GroupsRouteOpti
       const name = await ownGroupName(request.userId, request.params.groupId);
       if (!name) return reply.status(404).send({ error: "Group not found" });
 
-      const [groupBills, saved] = await Promise.all([
-        billRepository.listGroup(request.userId, name),
+      const [[groupBills], saved] = await Promise.all([
+        billRepository.listGroups([{ ownerId: request.userId, name }]),
         groupRepository.findOwned(request.userId, name),
       ]);
       groupBills.sort((a, b) => {

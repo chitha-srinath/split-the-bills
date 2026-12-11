@@ -78,6 +78,28 @@ describe.skipIf(!uri)("MongooseBillRepository against a real MongoDB", () => {
     ]);
   });
 
+  it("lists several groups' bills in one call, each only from its own owner", async () => {
+    const add = (userId: string, title: string, group: string) =>
+      repo.create(userId, { ...dinner, title, group });
+    await add("g-owner1", "Old trip", "Trip");
+    await new Promise((resolve) => setTimeout(resolve, 5)); // distinct createdAt for the order check
+    await add("g-owner1", "New trip", "Trip");
+    await add("g-owner1", "Rent", "Flat");
+    await add("g-owner2", "Other Trip", "Trip"); // same group name, different owner
+
+    const [trip, flat, otherTrip, none] = await repo.listGroups([
+      { ownerId: "g-owner1", name: " Trip " },
+      { ownerId: "g-owner1", name: "Flat" },
+      { ownerId: "g-owner2", name: "Trip" },
+      { ownerId: "g-owner1", name: "Nope" },
+    ]);
+    expect(trip?.map((b) => b.title)).toEqual(["New trip", "Old trip"]);
+    expect(flat?.map((b) => b.title)).toEqual(["Rent"]);
+    expect(otherTrip?.map((b) => b.title)).toEqual(["Other Trip"]);
+    expect(none).toEqual([]);
+    expect(await repo.listGroups([])).toEqual([]);
+  });
+
   it("keeps, rotates, and stops a share link", async () => {
     const bill = await repo.create("u1", dinner);
 

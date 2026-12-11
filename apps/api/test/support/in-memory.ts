@@ -81,11 +81,15 @@ export class InMemoryBillRepository implements BillRepository {
       .map(read);
   }
 
-  async listGroup(userId: string, group: string): Promise<Bill[]> {
-    return [...this.storage.values()]
-      .filter((record) => record.userId === userId && record.group?.trim() === group.trim())
-      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
-      .map(read);
+  async listGroups(groups: ReadonlyArray<{ ownerId: string; name: string }>): Promise<Bill[][]> {
+    const records = [...this.storage.values()].sort(
+      (a, b) => b.createdAt.getTime() - a.createdAt.getTime(),
+    );
+    return groups.map(({ ownerId, name }) =>
+      records
+        .filter((record) => record.userId === ownerId && record.group?.trim() === name.trim())
+        .map(read),
+    );
   }
 
   async groupNames(userId: string): Promise<string[]> {

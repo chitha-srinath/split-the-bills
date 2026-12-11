@@ -123,8 +123,8 @@ export function toPublicBillSummary(bill: Bill): PublicBillSummary {
 
 export interface BillRepository {
   listByUser(userId: string): Promise<Bill[]>;
-  /** One owner's bills in one group, newest first. */
-  listGroup(userId: string, group: string): Promise<Bill[]>;
+  /** Each group's bills (only its owner's), newest first: one list per input, in input order. */
+  listGroups(groups: ReadonlyArray<{ ownerId: string; name: string }>): Promise<Bill[][]>;
   /** True when any of the user's bills is filed under this group name. */
   hasGroup(userId: string, group: string): Promise<boolean>;
   /** Every distinct group name on the user's bills. */
@@ -145,12 +145,19 @@ export class MongooseBillRepository implements BillRepository {
     return documents.map((doc) => toBill(doc as unknown as BillDocument & { _id: unknown }));
   }
 
-  async listGroup(userId: string, group: string): Promise<Bill[]> {
-    const documents = await this.billModel
-      .find({ userId, group: group.trim() })
-      .sort({ createdAt: -1 })
-      .lean();
-    return documents.map((doc) => toBill(doc as unknown as BillDocument & { _id: unknown }));
+  async listGroups(groups: ReadonlyArray<{ ownerId: string; name: string }>): Promise<Bill[][]> {
+    if (groups.length === 0) return [];
+    // One query for every group; each $or branch uses the { userId, group, createdAt } index.
+    const key = (ownerId: string, name: string) => `${ownerId}\u0000${name}`;
+    const pairs = groups.map((g) => ({ userId: g.ownerId, group: g.name.trim() }));
+    const lists = new Map(pairs.map((p) => [key(p.userId, p.group), [] as Bill[]]));
+    const documents = await this.billModel.find({ $or: pairs }).sort({ createdAt: -1 }).lean();
+    for (const doc of documents) {
+      lists
+        .get(key(doc.userId, doc.group ?? ""))
+        ?.push(toBill(doc as unknown as BillDocument & { _id: unknown }));
+    }
+    return pairs.map((p) => lists.get(key(p.userId, p.group))!);
   }
 
   async hasGroup(userId: string, group: string): Promise<boolean> {
