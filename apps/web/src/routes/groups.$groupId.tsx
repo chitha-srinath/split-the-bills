@@ -4,6 +4,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { BedDouble, Car, Plus, Receipt, Utensils, Zap, type LucideIcon } from "lucide-react";
 import { useState } from "react";
 import { AmountText } from "../components/amount-text";
+import { GroupAccess, SharedGroupBanner } from "../components/group-access";
 import { InitialsAvatar } from "../components/initials-avatar";
 import { ShareBillSheet } from "../components/share-bill-sheet";
 import { useCurrency } from "../hooks/use-currency";
@@ -45,7 +46,7 @@ function GroupLedgerPage() {
   const { groupId } = Route.useParams();
   const { data: session } = authClient.useSession();
   const { currency, format } = useCurrency();
-  const { selfAliases, isSelf } = useSelfAliases();
+  const own = useSelfAliases();
   const query = useQuery({ ...groupQueryOptions(session?.user?.id, groupId, currency) });
   const [filter, setFilter] = useState<Filter>("All");
   if (!groupId) return <p role="alert">Missing group.</p>;
@@ -59,6 +60,11 @@ function GroupLedgerPage() {
     );
   const detail = query.data;
   if (!detail?.group) return <p role="alert">Group not found.</p>;
+  // In a group shared with you, "you" is the member name the owner linked you to.
+  const selfName = detail.group.role === "member" ? detail.group.selfName : undefined;
+  const readOnly = selfName !== undefined;
+  const selfAliases = readOnly ? [selfName] : own.selfAliases;
+  const isSelf = readOnly ? (name: string) => name === selfName : own.isSelf;
   const groupBills = detail.bills;
   const visible = groupBills.filter((bill) => {
     const balance = billBalance(bill, selfAliases);
@@ -87,6 +93,7 @@ function GroupLedgerPage() {
             ))}
           </div>
         </div>
+        {readOnly && <SharedGroupBanner group={detail.group} />}
         <section className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-border/35 bg-surface-container-low p-3">
           <div className="min-w-0">
             <h2 className="text-xs font-medium text-muted-foreground">Group balance</h2>
@@ -99,15 +106,18 @@ function GroupLedgerPage() {
               </AmountText>
             </p>
           </div>
-          <Link
-            to="/split"
-            search={{ groupId: detail.group.id }}
-            className="inline-flex min-h-11 items-center gap-1 rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-card-rest"
-          >
-            <Plus size={16} />
-            Add bill
-          </Link>
+          {!readOnly && (
+            <Link
+              to="/split"
+              search={{ groupId: detail.group.id }}
+              className="inline-flex min-h-11 items-center gap-1 rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-card-rest"
+            >
+              <Plus size={16} />
+              Add bill
+            </Link>
+          )}
         </section>
+        {!readOnly && <GroupAccess group={detail.group} />}
       </header>
       <div className="min-w-0 space-y-6 lg:space-y-4">
         <section>
@@ -141,6 +151,7 @@ function GroupLedgerPage() {
                   aliases={selfAliases}
                   isSelf={isSelf}
                   formatAmount={format}
+                  readOnly={readOnly}
                 />
               ))}
             </div>
@@ -194,11 +205,13 @@ function BillRow({
   aliases,
   isSelf,
   formatAmount,
+  readOnly,
 }: {
   bill: Bill;
   aliases: readonly string[];
   isSelf: (name: string) => boolean;
   formatAmount: (amount: number, currency: string) => string;
+  readOnly: boolean;
 }) {
   const balance = billBalance(bill, aliases);
   const Icon = categoryIcons[bill.category ?? ""] ?? Receipt;
@@ -228,7 +241,7 @@ function BillRow({
             {new Date(bill.createdAt).toLocaleDateString()}
           </span>
         </div>
-        <ShareBillSheet bill={bill} />
+        {!readOnly && <ShareBillSheet bill={bill} />}
       </div>
     </article>
   );

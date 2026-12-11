@@ -61,13 +61,13 @@ const GROUP = {
   transfers: [],
 };
 
-function mockApi() {
+function mockApi(group: object = GROUP) {
   vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
     const url = String(input);
     const body = url.includes("/api/bills")
       ? { bills: [BILL] }
       : url.includes(`/api/groups/${encodeURIComponent(GROUP_ID)}`)
-        ? { group: GROUP, bills: [BILL] }
+        ? { group, bills: [BILL] }
         : url.includes("/api/groups")
           ? [GROUP]
           : { userId: "user-1", handle: null, defaultCurrency: "USD", autoSplitTaxTip: true };
@@ -112,5 +112,25 @@ describe("Share bill triggers", () => {
     await user.click(await screen.findByRole("button", { name: "Share bill" }));
     const sheet = await screen.findByRole("dialog");
     expect(within(sheet).getByRole("heading", { name: "Ichiran dinner" })).toBeInTheDocument();
+  });
+
+  it("a group shared with you reads from your side and offers no edits", async () => {
+    mockApi({
+      ...GROUP,
+      netBalanceDisplay: -20,
+      role: "member",
+      ownerName: "Maya",
+      selfName: "Ravi",
+    });
+    renderRoute(GroupRoute);
+
+    expect(await screen.findByText(/manages this group/)).toHaveTextContent(
+      "Maya manages this group",
+    );
+    expect(screen.getByText(/You owe Maya/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Leave group" })).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Share bill" })).not.toBeInTheDocument();
+    expect(screen.queryByText("Add bill")).not.toBeInTheDocument();
+    expect(screen.queryByText("Friends with access")).not.toBeInTheDocument();
   });
 });

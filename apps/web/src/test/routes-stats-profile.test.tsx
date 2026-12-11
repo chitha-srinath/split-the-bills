@@ -77,6 +77,7 @@ const MOCK_PROFILE = {
   handle: "@maya",
   defaultCurrency: "EUR",
   autoSplitTaxTip: true,
+  emailNotifications: true,
   updatedAt: "2026-12-01T10:00:00.000Z",
   name: "Maya Chen",
   email: "maya@example.com",

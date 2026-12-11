@@ -34,6 +34,7 @@ export function ProfilePage() {
   const [handle, setHandle] = useState("");
   const [defaultCurrency, setDefaultCurrency] = useState<SupportedCurrencyCode>("USD");
   const [autoSplitTaxTip, setAutoSplitTaxTip] = useState(false);
+  const [emailNotifications, setEmailNotifications] = useState(true);
   const [savedMessage, setSavedMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -42,6 +43,7 @@ export function ProfilePage() {
     setHandle(query.data.handle ?? "");
     setDefaultCurrency(query.data.defaultCurrency);
     setAutoSplitTaxTip(query.data.autoSplitTaxTip);
+    setEmailNotifications(query.data.emailNotifications ?? true);
     hydrateDefaultCurrency(query.data.defaultCurrency);
   }, [query.data, hydrateDefaultCurrency]);
 
@@ -235,6 +237,42 @@ export function ProfilePage() {
                   className="rounded-full bg-surface-container-high px-3 py-1 text-xs font-semibold text-muted-foreground peer-checked:bg-success/15 peer-checked:text-success peer-focus-visible:outline-2 peer-focus-visible:outline-ring"
                 >
                   {autoSplitTaxTip ? "On" : "Off"}
+                </span>
+              </label>
+              <label className="flex min-h-11 cursor-pointer items-center justify-between gap-3">
+                <span>
+                  <span className="block font-display font-semibold">Email notifications</span>
+                  <span className="block text-sm text-muted-foreground">
+                    Friend requests and groups you're added to
+                  </span>
+                </span>
+                <input
+                  type="checkbox"
+                  className="peer sr-only"
+                  checked={emailNotifications}
+                  disabled={updateProfile.isPending}
+                  onChange={(event) => {
+                    const next = event.target.checked;
+                    setEmailNotifications(next);
+                    setErrorMessage(null);
+                    updateProfile.mutate(
+                      { emailNotifications: next },
+                      {
+                        onError: (error) => {
+                          setEmailNotifications(!next);
+                          setErrorMessage(
+                            error instanceof Error ? error.message : "Could not save setting",
+                          );
+                        },
+                      },
+                    );
+                  }}
+                />
+                <span
+                  aria-hidden="true"
+                  className="rounded-full bg-surface-container-high px-3 py-1 text-xs font-semibold text-muted-foreground peer-checked:bg-success/15 peer-checked:text-success peer-focus-visible:outline-2 peer-focus-visible:outline-ring"
+                >
+                  {emailNotifications ? "On" : "Off"}
                 </span>
               </label>
             </div>

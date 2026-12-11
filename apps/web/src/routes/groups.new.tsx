@@ -14,7 +14,7 @@ import {
 import { useState, type FormEvent } from "react";
 import { InitialsAvatar } from "../components/initials-avatar";
 import { authClient } from "../lib/auth-client";
-import { groupsQueryOptions, useCreateGroup } from "../lib/api-client";
+import { friendsQueryOptions, groupsQueryOptions, useCreateGroup } from "../lib/api-client";
 import { useSelfAliases } from "../hooks/use-self-aliases";
 
 export const Route = createFileRoute("/groups/new")({ component: CreateGroupPage });
@@ -31,6 +31,8 @@ function CreateGroupPage() {
   const { data: session } = authClient.useSession();
   const { creatorName, isSelf } = useSelfAliases();
   const groups = useQuery(groupsQueryOptions(session?.user.id));
+  const friends = useQuery(friendsQueryOptions(session?.user.id));
+  const friendByName = new Map((friends.data?.friends ?? []).map((f) => [f.name, f]));
   const create = useCreateGroup();
   const navigate = useNavigate();
   const [name, setName] = useState("");
@@ -41,7 +43,12 @@ function CreateGroupPage() {
   const [entryError, setEntryError] = useState("");
   const selected = [...new Set([creatorName, ...members])];
   const candidates = [
-    ...new Set([...selected, ...custom, ...(groups.data ?? []).flatMap((group) => group.members)]),
+    ...new Set([
+      ...selected,
+      ...friendByName.keys(),
+      ...custom,
+      ...(groups.data ?? []).flatMap((group) => group.members),
+    ]),
   ].filter((member) => member === creatorName || !isSelf(member)); // other self aliases (e.g. "Aarav" for @aarav) are already "You"
   function addMember() {
     const member = draft.trim();
@@ -58,7 +65,16 @@ function CreateGroupPage() {
     event.preventDefault();
     if (!name.trim() || draft.trim() || create.isPending) return;
     create.mutate(
-      { name: name.trim(), category, members: selected },
+      {
+        name: name.trim(),
+        category,
+        members: selected,
+        // Selected friends get read access to the group and a notification.
+        memberLinks: selected.flatMap((member) => {
+          const friend = member === creatorName ? undefined : friendByName.get(member);
+          return friend ? [{ name: member, userId: friend.userId }] : [];
+        }),
+      },
       {
         onSuccess: (group) => {
           void navigate({ to: "/groups/$groupId", params: { groupId: group.id } });
@@ -179,8 +195,19 @@ function CreateGroupPage() {
                   className="flex min-w-0 items-center gap-3 rounded-3xl border border-border/40 bg-surface-container-low p-3 text-left shadow-card-rest lg:gap-2"
                 >
                   <InitialsAvatar name={member} className="size-10 text-xs lg:size-9" />
-                  <span className="flex-1 truncate font-display font-semibold">
-                    {member === creatorName ? `You (${member})` : member}
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-display font-semibold">
+                      {member === creatorName ? `You (${member})` : member}
+                    </span>
+                    {member !== creatorName && friendByName.has(member) && (
+                      <span className="block truncate text-xs text-success">
+                        Friend
+                        {friendByName.get(member)!.handle
+                          ? ` · ${friendByName.get(member)!.handle}`
+                          : ""}{" "}
+                        · can view this group
+                      </span>
+                    )}
                   </span>
                   <span
                     className={`grid size-7 shrink-0 place-items-center rounded-full ${isSelected ? "bg-primary text-primary-foreground shadow-card-rest" : "border border-border bg-card"}`}

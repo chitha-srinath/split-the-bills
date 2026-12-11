@@ -46,6 +46,11 @@ export function GroupCard({
           <InitialsAvatar key={member} name={member} className="size-8 text-xs lg:size-7" />
         ))}
       </div>
+      {group.role === "member" && (
+        <p className="truncate text-xs text-muted-foreground">
+          Owned by {group.ownerName ?? "a friend"}
+        </p>
+      )}
     </Link>
   );
 }

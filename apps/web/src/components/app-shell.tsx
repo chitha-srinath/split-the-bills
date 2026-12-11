@@ -1,11 +1,12 @@
 import { APP_NAME } from "@bill-splitter/core";
 import { InitialsAvatar } from "./initials-avatar";
 import { ModeToggle } from "./mode-toggle";
+import { NotificationBell } from "./notification-bell";
 import { useEffect } from "react";
-import { Link, Outlet, useLocation } from "@tanstack/react-router";
+import { Link, Outlet, useLocation, useNavigate } from "@tanstack/react-router";
 import { useCurrency } from "../hooks/use-currency";
 import { authClient, useAuthSetupPending } from "../lib/auth-client";
-import { profileQueryOptions } from "../lib/api-client";
+import { profileQueryOptions, useClaimInvite } from "../lib/api-client";
 import { useQuery } from "@tanstack/react-query";
 
 const destinations = [
@@ -13,6 +14,7 @@ const destinations = [
   { label: "Stats", wideLabel: "Spend Stats", to: "/stats", icon: "bar_chart" },
   { label: "Split", wideLabel: "Add Bill & Split", to: "/split", icon: "add_circle" },
   { label: "Scan", wideLabel: "Itemized split", to: "/scan", icon: "document_scanner" },
+  { label: "Friends", wideLabel: "Friends", to: "/friends", icon: "group" },
   { label: "Profile", wideLabel: "Profile & Settings", to: "/profile", icon: "person" },
 ] as const;
 
@@ -126,6 +128,7 @@ function Navigation({ region }: { region: "mobile" | "tablet" | "desktop" }) {
               <span className="truncate text-xs font-medium">{who}</span>
             </Link>
           )}
+          <NotificationBell />
           <ModeToggle />
         </div>
       )}
@@ -133,11 +136,22 @@ function Navigation({ region }: { region: "mobile" | "tablet" | "desktop" }) {
   );
 }
 
+export const PENDING_INVITE_KEY = "tabby.pendingInvite";
+
 export function AppShell() {
   const { data: session } = authClient.useSession();
   const authSetupPending = useAuthSetupPending();
   const { hydrateDefaultCurrency } = useCurrency();
   const profile = useQuery(profileQueryOptions(session?.user?.id));
+  const claimInvite = useClaimInvite();
+  const navigate = useNavigate();
+  useEffect(() => {
+    const token = localStorage.getItem(PENDING_INVITE_KEY);
+    if (!session?.user?.id || !token) return;
+    localStorage.removeItem(PENDING_INVITE_KEY);
+    // A failed claim (expired, own invite) still lands on Friends, where the user can add by handle.
+    claimInvite.mutate(token, { onSettled: () => void navigate({ to: "/friends" }) });
+  }, [session?.user?.id, claimInvite, navigate]);
   useEffect(() => {
     if (!authSetupPending && profile.data?.defaultCurrency)
       hydrateDefaultCurrency(profile.data.defaultCurrency);
@@ -152,6 +166,7 @@ export function AppShell() {
             <BrandMark showName />
           </div>
           <CurrencyPill />
+          <NotificationBell />
           <ModeToggle />
           <Link to="/profile" aria-label="Profile">
             <InitialsAvatar

@@ -350,7 +350,9 @@ export class InMemoryNotificationRepository implements NotificationRepository {
   async list(userId: string) {
     const mine = this.items.filter((n) => n.userId === userId);
     return {
-      notifications: mine.slice(0, NOTIFICATION_PAGE).map(({ userId: _, ...n }) => n),
+      notifications: mine
+        .slice(0, NOTIFICATION_PAGE)
+        .map(({ id, type, data, read, createdAt }) => ({ id, type, data, read, createdAt })),
       unreadCount: mine.filter((n) => !n.read).length,
     };
   }

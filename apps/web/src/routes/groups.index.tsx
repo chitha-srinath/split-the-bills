@@ -138,11 +138,22 @@ function AllGroupsPage() {
           No groups match your search or filter.
         </p>
       ) : (
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
-          {visible.map((group) => (
-            <GroupCard key={group.id} group={group} format={format} />
-          ))}
-        </div>
+        [
+          { title: null, list: visible.filter((group) => group.role !== "member") },
+          { title: "Shared with you", list: visible.filter((group) => group.role === "member") },
+        ].map(
+          ({ title, list }) =>
+            list.length > 0 && (
+              <section key={title ?? "own"} className="space-y-3">
+                {title && <h2 className="font-display text-xl font-bold">{title}</h2>}
+                <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
+                  {list.map((group) => (
+                    <GroupCard key={group.id} group={group} format={format} />
+                  ))}
+                </div>
+              </section>
+            ),
+        )
       )}
     </main>
   );
