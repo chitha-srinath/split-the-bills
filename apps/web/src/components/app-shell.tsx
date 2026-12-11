@@ -12,7 +12,6 @@ import { useQuery } from "@tanstack/react-query";
 const destinations = [
   { label: "Groups", wideLabel: "Groups & Bills", to: "/", icon: "grid_view" },
   { label: "Stats", wideLabel: "Spend Stats", to: "/stats", icon: "bar_chart" },
-  { label: "Split", wideLabel: "Add Bill & Split", to: "/split", icon: "add_circle" },
   { label: "Scan", wideLabel: "Itemized split", to: "/scan", icon: "document_scanner" },
   { label: "Friends", wideLabel: "Friends", to: "/friends", icon: "group" },
   { label: "Profile", wideLabel: "Profile & Settings", to: "/profile", icon: "person" },
@@ -73,9 +72,11 @@ function Navigation({ region }: { region: "mobile" | "tablet" | "desktop" }) {
   const profile = useQuery(profileQueryOptions(session?.user?.id));
   const who = profile.data?.handle ?? session?.user?.name ?? APP_NAME;
   const { pathname } = useLocation();
-  // Group ledgers and the create-group flow live under the Groups destination.
+  // Group ledgers, the create-group flow and adding a bill live under the Groups destination.
   const isActive = (to: string) =>
-    to === "/" ? pathname === "/" || pathname.startsWith("/groups") : pathname.startsWith(to);
+    to === "/"
+      ? pathname === "/" || pathname.startsWith("/groups") || pathname.startsWith("/split")
+      : pathname.startsWith(to);
   return (
     <nav
       aria-label={`${region} navigation`}

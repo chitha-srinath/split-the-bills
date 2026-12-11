@@ -10,6 +10,9 @@ describe("ST-013 responsive shell and root seam", () => {
     );
     for (const path of ['to: "/"', 'to: "/stats"', 'to: "/scan"', 'to: "/profile"'])
       expect(source).toContain(path);
+    // Adding a bill starts from Groups (home, ledger), not from the primary nav.
+    expect(source).not.toContain('to: "/split"');
+    expect(source).toContain('pathname.startsWith("/split")');
     expect(source).toContain("md:hidden");
     expect(source).toContain("hidden w-20");
     expect(source).toContain("hidden w-56");
