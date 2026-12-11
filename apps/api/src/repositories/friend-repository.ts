@@ -79,7 +79,7 @@ const toFriendship = (doc: Lean): Friendship => ({
 });
 const inviteFilter = (token: string, userId: string) => ({
   // $type repeats the partial index's filter; without it the planner cannot use the index and scans.
-  inviteTokenHash: { $eq: hashToken(token), $type: "string" },
+  inviteTokenHash: { $eq: hashToken(token), $type: "string" as const },
   requesterId: { $ne: userId },
 });
 const mine = (userId: string) => ({ $or: [{ requesterId: userId }, { addresseeId: userId }] });
