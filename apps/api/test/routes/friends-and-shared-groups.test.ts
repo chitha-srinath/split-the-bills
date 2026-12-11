@@ -18,22 +18,36 @@ const people = {
   alice: { userId: "u-alice", name: "Alice", handle: "@alice", email: "alice@example.com" },
   bob: { userId: "u-bob", name: "Bob", handle: "@bob", email: "bob@example.com" },
   cy: { userId: "u-cy", name: "Cy", handle: "@cy", email: "cy@example.com" },
+  nova: { userId: "u-nova", name: "Nova", handle: "@nova", email: "nova@example.com" },
 };
+/** Signed up with a password and never confirmed the address. */
+const unverified = new Set<Who>(["nova"]);
 type Who = keyof typeof people;
 
 async function setup() {
   const profileRepository = new InMemoryProfileRepository();
   const social = socialDeps(profileRepository);
   const groupRepository = new InMemoryGroupRepository();
+  const billRepository = new InMemoryBillRepository();
   for (const person of Object.values(people)) social.userDirectory.add(person);
   const app = await buildApp({
-    billRepository: new InMemoryBillRepository(),
+    billRepository,
     profileRepository,
     groupRepository,
     ...social,
     getSession: async (headers) => {
       const who = people[headers["x-user"] as Who];
-      return who ? { user: { id: who.userId, name: who.name, email: who.email } } : null;
+      const key = headers["x-user"] as Who;
+      return who
+        ? {
+            user: {
+              id: who.userId,
+              name: who.name,
+              email: who.email,
+              emailVerified: !unverified.has(key),
+            },
+          }
+        : null;
     },
   });
   const as = (who: Who) => ({
@@ -56,7 +70,7 @@ async function setup() {
     const request = incoming.find((entry) => entry.userId === people[a].userId)!;
     expect((await as(b).post(`/api/friends/${request.id}/accept`)).statusCode).toBe(200);
   }
-  return { app, social, groupRepository, as, befriend };
+  return { app, social, groupRepository, billRepository, as, befriend };
 }
 
 const notificationsOf = async (client: {
@@ -135,6 +149,15 @@ describe("friends", () => {
       friends: [{ userId: "u-cy" }],
       invited: [],
     });
+  });
+
+  it("only lets users with a verified email send invite emails", async () => {
+    const { as, social } = await setup();
+    const sent = await as("nova").post("/api/friends", { query: "stranger@example.com" });
+    expect(sent.statusCode).toBe(403);
+    expect(social.emails).toEqual([]);
+    // Adding an existing account by handle sends no email to a stranger, so it stays open.
+    expect((await as("nova").post("/api/friends", { query: "@alice" })).statusCode).toBe(201);
   });
 
   it("answers a repeated request with 409, not a server error", async () => {
@@ -280,6 +303,31 @@ describe("shared groups", () => {
 
     expect((await as("alice").delete(`/api/groups/${own.id}/members/u-cy`)).statusCode).toBe(204);
     expect((await as("cy").get("/api/groups")).json<GroupSummary[]>()).toEqual([]);
+  });
+
+  it("one group's page and member changes read only that group's bills", async () => {
+    const { as, befriend, billRepository } = await setup();
+    await befriend("alice", "cy");
+    await as("alice").post("/api/bills", dinner);
+    await as("alice").post("/api/bills", { ...dinner, group: "Other", title: "Lunch" });
+    const own = (await as("alice").get("/api/groups"))
+      .json<GroupSummary[]>()
+      .find((g) => g.name === "Goa Trip")!;
+    billRepository.listByUser = async () => {
+      throw new Error("reads every bill");
+    };
+
+    const detail = await as("alice").get(`/api/groups/${own.id}`);
+    expect(detail.statusCode).toBe(200);
+    expect(detail.json<GroupDetail>()).toMatchObject({
+      group: { id: own.id, name: "Goa Trip", role: "owner", billCount: 1 },
+      bills: [{ title: dinner.title }],
+    });
+    expect(
+      (await as("alice").post(`/api/groups/${own.id}/members`, { userId: "u-cy" })).statusCode,
+    ).toBe(201);
+    expect((await as("alice").delete(`/api/groups/${own.id}/members/u-cy`)).statusCode).toBe(204);
+    expect((await as("alice").get("/api/groups/nope~00000000")).statusCode).toBe(404);
   });
 
   it("a member can leave, but cannot remove others", async () => {

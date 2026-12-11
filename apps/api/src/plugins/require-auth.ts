@@ -5,6 +5,7 @@ interface SessionUser {
   id: string;
   name?: string | null;
   email?: string | null;
+  emailVerified?: boolean | null;
 }
 
 interface Session {
@@ -27,5 +28,6 @@ export function createRequireAuth(getSession: GetSession) {
     request.userId = session.user.id;
     request.userName = session.user.name ?? null;
     request.userEmail = session.user.email ?? null;
+    request.userEmailVerified = session.user.emailVerified === true;
   };
 }

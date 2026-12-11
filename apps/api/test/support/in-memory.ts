@@ -82,7 +82,17 @@ export class InMemoryBillRepository implements BillRepository {
   }
 
   async listGroup(userId: string, group: string): Promise<Bill[]> {
-    return (await this.listByUser(userId)).filter((bill) => bill.group === group.trim());
+    return [...this.storage.values()]
+      .filter((record) => record.userId === userId && record.group?.trim() === group.trim())
+      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+      .map(read);
+  }
+
+  async groupNames(userId: string): Promise<string[]> {
+    const names = [...this.storage.values()]
+      .filter((record) => record.userId === userId)
+      .map((record) => record.group?.trim() ?? "");
+    return [...new Set(names.filter(Boolean))];
   }
 
   async hasGroup(userId: string, group: string): Promise<boolean> {

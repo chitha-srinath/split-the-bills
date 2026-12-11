@@ -86,6 +86,12 @@ export async function friendsRoute(app: FastifyInstance, options: FriendsRouteOp
         return reply.status(404).send({ error: `No one on the app has the handle ${query}.` });
       if (email === request.userEmail?.toLowerCase())
         return reply.status(400).send({ error: "That's your own email." });
+      // Sign-up needs no email check, so unverified accounts could mass-mail strangers from our sender.
+      if (!request.userEmailVerified)
+        return reply.status(403).send({
+          error:
+            "Inviting by email needs a verified email. Sign in with Google, or add them by @handle.",
+        });
       const token = await friendRepository.invite(me, email);
       await notifier.invite(email, await myName(request), token);
       return reply.status(201).send({ status: "invited" });

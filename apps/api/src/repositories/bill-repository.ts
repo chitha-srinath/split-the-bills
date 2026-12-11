@@ -127,6 +127,8 @@ export interface BillRepository {
   listGroup(userId: string, group: string): Promise<Bill[]>;
   /** True when any of the user's bills is filed under this group name. */
   hasGroup(userId: string, group: string): Promise<boolean>;
+  /** Every distinct group name on the user's bills. */
+  groupNames(userId: string): Promise<string[]>;
   findOwnedById(id: string, userId: string): Promise<Bill | null>;
   create(userId: string, input: CreateBillInput): Promise<Bill>;
   toggleSettle(id: string, userId: string, input: SettleBillInput): Promise<Bill | null>;
@@ -154,6 +156,11 @@ export class MongooseBillRepository implements BillRepository {
   async hasGroup(userId: string, group: string): Promise<boolean> {
     // Stored group names are trimmed on write, so an exact match is enough.
     return (await this.billModel.exists({ userId, group: group.trim() })) !== null;
+  }
+
+  async groupNames(userId: string): Promise<string[]> {
+    const names = await this.billModel.distinct("group", { userId, group: { $type: "string" } });
+    return names.filter((name): name is string => typeof name === "string" && name.length > 0);
   }
 
   async findOwnedById(id: string, userId: string): Promise<Bill | null> {

@@ -11,36 +11,22 @@
     },
     "typecheck": {
       "dependsOn": ["^build"],
-      "inputs": ["src/**", "test/**", "tests/**", "scripts/**", "tsconfig*.json"]
+      "inputs": ["src/**", "test/**", "scripts/**", "tsconfig*.json"]
     },
     "test": {
       "dependsOn": ["build", "^build"],
       "env": ["MONGODB_URI_TEST"],
-      "inputs": [
-        "src/**",
-        "test/**",
-        "tests/**",
-        "scripts/**",
-        "tsconfig*.json",
-        "vitest.config.ts"
-      ],
+      "inputs": ["src/**", "test/**", "scripts/**", "tsconfig*.json", "vitest.config.ts"],
       "outputs": ["coverage/**"]
     },
     "test:coverage": {
       "dependsOn": ["build", "^build"],
       "env": ["MONGODB_URI_TEST"],
-      "inputs": [
-        "src/**",
-        "test/**",
-        "tests/**",
-        "scripts/**",
-        "tsconfig*.json",
-        "vitest.config.ts"
-      ],
+      "inputs": ["src/**", "test/**", "scripts/**", "tsconfig*.json", "vitest.config.ts"],
       "outputs": ["coverage/**"]
     },
     "lint": {
-      "inputs": ["src/**", "test/**", "tests/**", "scripts/**", "oxlint.json", "tsconfig*.json"]
+      "inputs": ["src/**", "test/**", "scripts/**", "oxlint.json", "tsconfig*.json"]
     },
     "clean": {
       "cache": false

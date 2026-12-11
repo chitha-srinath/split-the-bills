@@ -162,6 +162,15 @@ export async function groupsRoute(app: FastifyInstance, options: GroupsRouteOpti
     return { groups, bills, currency };
   }
 
+  /** The name of the caller's own group with this id, from saved groups and bill group names. */
+  async function ownGroupName(userId: string, groupId: string) {
+    const [saved, billGroups] = await Promise.all([
+      groupRepository.list(userId),
+      billRepository.groupNames(userId),
+    ]);
+    return [...saved.map((g) => g.name), ...billGroups].find((n) => toGroupId(n) === groupId);
+  }
+
   /** A group someone else owns, summarized from the viewer's linked member name. */
   async function sharedView(
     group: SavedGroup,
@@ -219,24 +228,28 @@ export async function groupsRoute(app: FastifyInstance, options: GroupsRouteOpti
         return sharedView(group, request.userId, currency, (await ownerNames([group]))(group));
       }
 
-      const loaded = await loadOwnGroups(request);
-      if (!loaded) return reply.status(400).send({ error: "Unsupported currency" });
-      const { groups, bills } = loaded;
+      const { profile, currency } = await currencyFor(request);
+      if (!currency) return reply.status(400).send({ error: "Unsupported currency" });
+      const name = await ownGroupName(request.userId, request.params.groupId);
+      if (!name) return reply.status(404).send({ error: "Group not found" });
 
-      const group = groups.find((g) => g.id === request.params.groupId);
-      if (!group) {
-        return reply.status(404).send({ error: "Group not found" });
-      }
-
-      const groupBills = bills
-        .filter((b) => typeof b.group === "string" && b.group.trim().length > 0)
-        .filter((b) => toGroupId(b.group!) === request.params.groupId)
-        .sort((a, b) => {
-          const timeCompare = new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
-          return timeCompare !== 0 ? timeCompare : a.id.localeCompare(b.id);
-        });
-
-      return { group, bills: groupBills };
+      const [groupBills, saved] = await Promise.all([
+        billRepository.listGroup(request.userId, name),
+        groupRepository.findOwned(request.userId, name),
+      ]);
+      groupBills.sort((a, b) => {
+        const timeCompare = new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+        return timeCompare !== 0 ? timeCompare : a.id.localeCompare(b.id);
+      });
+      const selfAliases = resolveSelfAliases({
+        userName: request.userName,
+        handle: profile.handle,
+      });
+      const summary = mergeGroups(
+        summarizeGroups(groupBills, selfAliases, currency),
+        saved ? [saved] : [],
+      )[0]!;
+      return { group: { ...summary, role: "owner" }, bills: groupBills };
     },
   );
 
@@ -246,16 +259,15 @@ export async function groupsRoute(app: FastifyInstance, options: GroupsRouteOpti
     async (request, reply) => {
       const parsed = linkInput.safeParse(request.body);
       if (!parsed.success) return reply.status(400).send({ error: "Choose a friend to add." });
-      const own = await loadOwnGroups(request as Request);
-      const target = own?.groups.find((g) => g.id === request.params.groupId);
-      if (!target) return reply.status(404).send({ error: "Group not found" });
+      const groupName = await ownGroupName(request.userId, request.params.groupId);
+      if (!groupName) return reply.status(404).send({ error: "Group not found" });
       const friend = (await userDirectory.describe([parsed.data.userId])).get(parsed.data.userId);
       const link = { userId: parsed.data.userId, name: parsed.data.name ?? friend?.name ?? "" };
       const linkError = friend
         ? await invalidLinks(friendRepository, request.userId, [link.name], [link])
         : "You can only add your friends.";
       if (linkError) return reply.status(400).send({ error: linkError });
-      const saved = await groupRepository.linkMember(request.userId, target.name, link);
+      const saved = await groupRepository.linkMember(request.userId, groupName, link);
       if (!saved)
         return reply.status(409).send({ error: "That friend or member name is already linked." });
       await announce(saved, [link], request.userName);
@@ -273,8 +285,7 @@ export async function groupsRoute(app: FastifyInstance, options: GroupsRouteOpti
       if (sharedMatch) {
         if (target === request.userId) docId = sharedMatch[1];
       } else {
-        const own = await loadOwnGroups(request as Request);
-        const name = own?.groups.find((g) => g.id === groupId)?.name;
+        const name = await ownGroupName(request.userId, groupId);
         docId = name ? (await groupRepository.findOwned(request.userId, name))?.id : undefined;
       }
       if (!docId || !(await groupRepository.unlinkMember(docId, target)))
