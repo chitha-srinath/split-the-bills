@@ -12,10 +12,10 @@ Guidelines for using oxlint and oxfmt in the project.
 
 ## Tools
 
-| Tool     | Purpose    | Config File        | Command          |
-| -------- | ---------- | ------------------ | ---------------- |
-| oxlint   | Linter     | `oxlint.config.ts` | `pnpm lint`      |
-| oxfmt    | Formatter  | `.oxfmtrc.json`    | `pnpm fmt`       |
+| Tool   | Purpose   | Config File        | Command     |
+| ------ | --------- | ------------------ | ----------- |
+| oxlint | Linter    | `oxlint.config.ts` | `pnpm lint` |
+| oxfmt  | Formatter | `.oxfmtrc.json`    | `pnpm fmt`  |
 
 ## Running
 
@@ -35,15 +35,15 @@ Config file: [`oxlint.config.ts`](file:///c:/sai/code%20practice/AI/Bill-splitte
 
 ### Current Rules
 
-| Rule                              | Level   |
-| --------------------------------- | ------- |
-| `typescript/no-explicit-any`      | `warn`  |
-| `typescript/no-unused-vars`       | `warn`  |
-| `no-console`                      | `warn`  |
-| `no-debugger`                     | `error` |
-| `no-duplicate-imports`            | `error` |
-| `react/jsx-no-duplicate-props`    | `error` |
-| `react/no-unknown-property`       | `error` |
+| Rule                           | Level   |
+| ------------------------------ | ------- |
+| `typescript/no-explicit-any`   | `warn`  |
+| `typescript/no-unused-vars`    | `warn`  |
+| `no-console`                   | `warn`  |
+| `no-debugger`                  | `error` |
+| `no-duplicate-imports`         | `error` |
+| `react/jsx-no-duplicate-props` | `error` |
+| `react/no-unknown-property`    | `error` |
 
 ### Ignored Patterns
 
@@ -52,6 +52,7 @@ Config file: [`oxlint.config.ts`](file:///c:/sai/code%20practice/AI/Bill-splitte
 ### Adding a Rule
 
 Edit `oxlint.config.ts` and add to the `rules` object:
+
 ```ts
 rules: {
   "rule-category/rule-name": "warn" | "error" | "off",
@@ -64,13 +65,13 @@ Config file: [`.oxfmtrc.json`](file:///c:/sai/code%20practice/AI/Bill-splitter/.
 
 ### Current Settings
 
-| Setting        | Value  |
-| -------------- | ------ |
-| `semi`         | `true` |
-| `singleQuote`  | `false`|
-| `tabWidth`     | `2`    |
-| `trailingComma`| `"all"`|
-| `printWidth`   | `100`  |
+| Setting         | Value   |
+| --------------- | ------- |
+| `semi`          | `true`  |
+| `singleQuote`   | `false` |
+| `tabWidth`      | `2`     |
+| `trailingComma` | `"all"` |
+| `printWidth`    | `100`   |
 
 ## Editor Integration
 

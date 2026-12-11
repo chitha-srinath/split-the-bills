@@ -28,9 +28,6 @@
     "lint": {
       "inputs": ["src/**", "test/**", "tests/**", "oxlint.json", "tsconfig*.json"]
     },
-    "fmt:check": {
-      "inputs": ["**"]
-    },
     "clean": {
       "cache": false
     }

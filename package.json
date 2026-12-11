@@ -18,7 +18,7 @@
     "lint": "turbo run lint",
     "lint:fix": "oxlint --fix --tsconfig ./tsconfig.base.json .",
     "fmt": "oxfmt .",
-    "fmt:check": "turbo run fmt:check",
+    "fmt:check": "oxfmt --check .",
     "typecheck": "turbo run typecheck",
     "typecheck:turbo": "turbo run typecheck",
     "test": "turbo run test",

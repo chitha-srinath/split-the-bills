@@ -1,13 +1,7 @@
 import { defineConfig } from "oxlint";
 
 export default defineConfig({
-  ignorePatterns: [
-    "dist",
-    "node_modules",
-    "build",
-    "*.gen.ts",
-    "routeTree.gen.ts",
-  ],
+  ignorePatterns: ["dist", "node_modules", "build", "*.gen.ts", "routeTree.gen.ts"],
 
   rules: {
     // TypeScript

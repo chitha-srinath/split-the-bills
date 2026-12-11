@@ -41,6 +41,9 @@ jobs:
       - name: Run lint
         run: pnpm lint
 
+      - name: Check formatting
+        run: pnpm fmt:check
+
       - name: Run typecheck
         run: pnpm typecheck
 
