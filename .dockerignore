@@ -1,0 +1,14 @@
+**/node_modules
+**/dist
+**/.turbo
+.pnpm-store
+.git
+.env
+.env.*
+!.env.example
+.aidd
+.playwright-mcp
+coverage
+test-results
+playwright-report
+*.log

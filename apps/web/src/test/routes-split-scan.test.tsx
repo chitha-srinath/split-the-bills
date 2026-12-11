@@ -605,6 +605,38 @@ describe("ST-011 SplitPage and ScanPage RTL suite", () => {
     expect(options.map((option) => option.textContent)).toEqual(["No group", "Flat 4B"]);
   });
 
+  it("6e. /split keeps one self entry when a group lists you under other aliases", async () => {
+    const user = userEvent.setup();
+    const flat = {
+      id: "flat",
+      name: "Flat 4B",
+      members: ["maya", "Rohan", "Maya Chen"],
+      currencies: [],
+      billCount: 0,
+      netBalanceDisplay: 0,
+      totalSpendDisplay: 0,
+      transfers: [],
+      role: "owner" as const,
+    };
+    renderWithQuery(<SplitPage groups={[flat]} />);
+    await user.selectOptions(screen.getByLabelText(/squad selector/i), "Flat 4B");
+    const payer = screen.getByLabelText("Paid by") as HTMLSelectElement;
+    expect([...payer.options].map((option) => option.value)).toEqual(["maya", "Rohan"]);
+    expect(payer.value).toBe("maya");
+  });
+
+  it("6f. /split previews typed unequal shares, percent as money, while they don't add up", async () => {
+    const user = userEvent.setup();
+    renderWithQuery(<SplitPage />);
+    await user.type(screen.getByLabelText("Amount"), "200");
+    await user.click(screen.getByRole("button", { name: "Unequal" }));
+    await user.click(screen.getByRole("button", { name: /Percentage/ }));
+    await user.type(screen.getByLabelText("Friend percentage"), "40");
+    const live = screen.getByRole("region", { name: "Live split" });
+    expect(within(live).getByText(formatCurrency(80, "USD"))).toBeInTheDocument();
+    expect(within(live).getByText(formatCurrency(0, "USD"))).toBeInTheDocument();
+  });
+
   it("7. manages participants, active pill, item assignment toggles, and proportional tax/tip calculation", async () => {
     const user = userEvent.setup();
     localStorage.setItem("splitly_currency", "JPY");

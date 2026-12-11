@@ -37,8 +37,9 @@ export class MongoUserDirectory implements UserDirectory {
   async findByHandle(handle: string) {
     const normalized = normalizeHandle(handle);
     if (!normalized) return null;
-    // Same collation as the unique index, so this is an exact, indexed, case-insensitive match.
-    const profile = await ProfileModel.findOne({ handle: normalized })
+    // Same collation and $type filter as the partial unique index, so the planner can use it
+    // for an exact, case-insensitive match; drop either and the lookup scans every profile.
+    const profile = await ProfileModel.findOne({ handle: { $eq: normalized, $type: "string" } })
       .collation(HANDLE_COLLATION)
       .lean();
     return profile ? ((await this.describe([profile.userId])).get(profile.userId) ?? null) : null;

@@ -405,7 +405,10 @@ describe("ST-004 — API data layer & BillRepository", () => {
       });
 
       const summary = await repo.findByShareToken(validToken);
-      expect(mockModel.findOne).toHaveBeenCalledWith({ shareToken: validToken });
+      // $type must be in the filter or the partial shareToken index is skipped (full scan).
+      expect(mockModel.findOne).toHaveBeenCalledWith({
+        shareToken: { $eq: validToken, $type: "string" },
+      });
       expect(summary).toBeDefined();
       expect(summary?.title).toBe("Shared Bill");
       expect((summary as any)?.userId).toBeUndefined();

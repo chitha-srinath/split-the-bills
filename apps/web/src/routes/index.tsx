@@ -246,7 +246,11 @@ function DashboardPage() {
                     <ShareBillSheet bill={bill} variant="icon" />
                     <button
                       type="button"
-                      aria-label={`Settle ${bill.title} for ${split.participant}`}
+                      aria-label={
+                        owed
+                          ? `Settle ${bill.title} for ${split.participant}`
+                          : `Settle ${bill.title} with ${bill.paidBy}`
+                      }
                       disabled={settle.isPending}
                       onClick={() =>
                         settle.mutate({

@@ -287,7 +287,10 @@ export class MongooseBillRepository implements BillRepository {
     if (!/^[A-Za-z0-9_-]{16,64}$/.test(token)) {
       return null;
     }
-    const doc = await this.billModel.findOne({ shareToken: token }).lean();
+    // $type repeats the partial index's filter; without it the planner cannot use the index and scans.
+    const doc = await this.billModel
+      .findOne({ shareToken: { $eq: token, $type: "string" } })
+      .lean();
     return doc
       ? toPublicBillSummary(toBill(doc as unknown as BillDocument & { _id: unknown }))
       : null;

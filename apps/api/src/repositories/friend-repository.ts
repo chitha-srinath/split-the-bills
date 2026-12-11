@@ -33,6 +33,8 @@ schema.index(
   { unique: true, partialFilterExpression: { addresseeId: { $type: "string" } } },
 );
 schema.index({ addresseeId: 1 });
+// The partial index above skips unclaimed invites, so `requesterId` alone (the $or in `mine`) needs its own.
+schema.index({ requesterId: 1 });
 schema.index(
   { pairKey: 1 },
   { unique: true, partialFilterExpression: { pairKey: { $type: "string" } } },
@@ -76,7 +78,8 @@ const toFriendship = (doc: Lean): Friendship => ({
   status: doc.status,
 });
 const inviteFilter = (token: string, userId: string) => ({
-  inviteTokenHash: hashToken(token),
+  // $type repeats the partial index's filter; without it the planner cannot use the index and scans.
+  inviteTokenHash: { $eq: hashToken(token), $type: "string" },
   requesterId: { $ne: userId },
 });
 const mine = (userId: string) => ({ $or: [{ requesterId: userId }, { addresseeId: userId }] });

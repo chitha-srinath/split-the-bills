@@ -47,19 +47,24 @@ export function SplitPage({
   const navigate = useNavigate();
   // Bills belong to the group's owner; a member's bill would land in a private copy of the group.
   const ownGroups = groups.filter((group) => group.role !== "member");
-  const { creatorName } = useSelfAliases();
-  const { format } = useCurrency();
+  const { creatorName, isSelf } = useSelfAliases();
+  const { currency: preferredCurrency, format } = useCurrency();
+  // A group may already list you under another alias (e.g. your handle); keep its name, don't add yourself twice.
+  const groupParticipants = (members: string[]) => [
+    members.find(isSelf) ?? creatorName,
+    ...new Set(members.filter((m) => !isSelf(m))),
+  ];
   const createBill = useCreateBill();
   const [title, setTitle] = useState("");
   const [amount, setAmount] = useState("");
-  const [currency, setCurrency] = useState<SupportedCurrencyCode>("USD");
+  // Follow the user's app currency (it can load after first render) until they pick one here.
+  const [pickedCurrency, setCurrency] = useState<SupportedCurrencyCode | null>(null);
+  const currency = pickedCurrency ?? preferredCurrency;
   const [group, setGroup] = useState(initialGroup?.name ?? "");
   const [category, setCategory] = useState<BillCategory>("dining");
   const [mode, setMode] = useState<SplitMode>("equal");
   const [participants, setParticipants] = useState<string[]>(() =>
-    initialGroup
-      ? [...new Set([creatorName, ...initialGroup.members])]
-      : [creatorName || "You", "Friend"],
+    initialGroup ? groupParticipants(initialGroup.members) : [creatorName || "You", "Friend"],
   );
   const [paidBy, setPaidBy] = useState(creatorName || "You");
   const [draft, setDraft] = useState("");
@@ -72,8 +77,8 @@ export function SplitPage({
     setParticipants((p) => p.map((x, i) => (i === 0 && x === "You" ? creatorName : x)));
   }, [creatorName]);
   useEffect(() => {
-    setPaidBy((p) => (participants.includes(p) ? p : creatorName));
-  }, [creatorName, participants]);
+    setPaidBy((p) => (participants.includes(p) ? p : (participants.find(isSelf) ?? creatorName)));
+  }, [creatorName, participants, isSelf]);
   const total = roundToCurrency(Number(amount) || 0, currency);
   const exactSum = participants.reduce((s, p) => s + (Number(exact[p]) || 0), 0);
   const percentSum = participants.reduce((s, p) => s + (Number(percent[p]) || 0), 0);
@@ -107,6 +112,12 @@ export function SplitPage({
       }),
     [total, currency, participants, paidBy, mode, exact, percent],
   );
+  // While unequal shares don't add up, the engine smears the gap across people; preview what was typed.
+  const shareOf = (p: string) => {
+    if (mode === "equal" || !formError) return splits.find((s) => s.participant === p)?.amount ?? 0;
+    const typed = Number((mode === "exact" ? exact : percent)[p]) || 0;
+    return mode === "exact" ? typed : roundToCurrency((total * typed) / 100, currency);
+  };
   // Carry typed shares across Amount <-> Percent so the user doesn't retype them.
   const switchTo = (next: "exact" | "percentage") => {
     if (next === mode) return;
@@ -253,8 +264,9 @@ export function SplitPage({
                     setGroup(e.target.value);
                     const selected = ownGroups.find((item) => item.name === e.target.value);
                     if (selected) {
-                      setParticipants([...new Set([creatorName, ...selected.members])]);
-                      setPaidBy(creatorName);
+                      const next = groupParticipants(selected.members);
+                      setParticipants(next);
+                      setPaidBy(next[0]);
                       setExact({});
                       setPercent({});
                     }
@@ -401,20 +413,9 @@ export function SplitPage({
                 />
               )}
               <span className="member-share">
-                {total
-                  ? Math.round(
-                      ((splits.find((s) => s.participant === p)?.amount ?? 0) / total) * 1000,
-                    ) / 10
-                  : 0}
-                %
+                {total ? Math.round((shareOf(p) / total) * 1000) / 10 : 0}%
               </span>
-              <span className="participant-amount">
-                {format(
-                  splits.find((s) => s.participant === p)?.amount ??
-                    total / Math.max(participants.length, 1),
-                  currency,
-                )}
-              </span>
+              <span className="participant-amount">{format(shareOf(p), currency)}</span>
               <button
                 type="button"
                 aria-label={`Remove ${p}`}
@@ -439,15 +440,7 @@ export function SplitPage({
             <span>{format(total, currency)}</span>
             {splits.map((s) => (
               <div key={s.participant}>
-                <span>{s.participant}</span>{" "}
-                <span>
-                  {format(
-                    mode !== "equal" && formError
-                      ? Number((mode === "exact" ? exact : percent)[s.participant]) || 0
-                      : s.amount,
-                    currency,
-                  )}
-                </span>
+                <span>{s.participant}</span> <span>{format(shareOf(s.participant), currency)}</span>
               </div>
             ))}
           </section>

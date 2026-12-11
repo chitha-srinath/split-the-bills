@@ -93,157 +93,159 @@ function CreateGroupPage() {
   const submitLabel = create.isPending ? "Creating…" : "Create group";
   const memberCount = `${selected.length} ${selected.length === 1 ? "member" : "members"}`;
   return (
-    <form onSubmit={submit} className="mx-auto max-w-5xl space-y-6 pb-24 lg:space-y-4">
-      <header className="flex items-center gap-4 lg:gap-3">
-        <Link
-          to="/"
-          aria-label="Back to groups"
-          className="grid size-11 shrink-0 place-items-center rounded-full bg-surface-container"
-        >
-          <ArrowLeft size={20} />
-        </Link>
-        <div className="min-w-0 flex-1">
-          <h1 className="font-display text-xl font-bold tracking-tight md:text-4xl lg:text-2xl">
-            Create group<span className="max-lg:hidden"> &amp; add users</span>
-          </h1>
-          <p className="text-xs font-medium text-muted-foreground md:text-sm md:font-normal">
-            <span className="lg:hidden">Name your group and add all members</span>
-            <span className="max-lg:hidden">
-              Set the group name and pick everyone who splits bills here
-            </span>
-          </p>
-        </div>
-        <button
-          disabled={disabled}
-          className="min-h-11 shrink-0 rounded-full bg-primary px-6 text-sm lg:min-h-10 lg:px-4 font-semibold text-primary-foreground shadow-card-rest disabled:opacity-50 max-md:hidden"
-        >
-          {submitLabel}
-        </button>
-      </header>
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:gap-4">
-        <section className="space-y-4 rounded-3xl border border-border/45 bg-card p-6 shadow-card-elevated lg:space-y-3 lg:p-4">
-          <label className="grid gap-1 text-xs font-medium text-muted-foreground">
-            Group name
-            <input
-              required
-              maxLength={100}
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="e.g. Flat 4B Roomies"
-              className="min-h-12 w-full rounded-2xl border border-border/45 bg-surface-container-low px-4 font-display text-base font-semibold text-foreground"
-            />
-          </label>
-          <fieldset>
-            <legend className="mb-1 text-xs font-medium text-muted-foreground">Category</legend>
-            <div className="flex flex-wrap gap-1">
-              {(Object.keys(categories) as GroupCategory[]).map((value) => {
-                const Icon = categories[value];
+    <main className="mx-auto max-w-5xl pb-24">
+      <form onSubmit={submit} className="space-y-6 lg:space-y-4">
+        <header className="flex items-center gap-4 lg:gap-3">
+          <Link
+            to="/"
+            aria-label="Back to groups"
+            className="grid size-11 shrink-0 place-items-center rounded-full bg-surface-container"
+          >
+            <ArrowLeft size={20} />
+          </Link>
+          <div className="min-w-0 flex-1">
+            <h1 className="font-display text-xl font-bold tracking-tight md:text-4xl lg:text-2xl">
+              Create group<span className="max-lg:hidden"> &amp; add users</span>
+            </h1>
+            <p className="text-xs font-medium text-muted-foreground md:text-sm md:font-normal">
+              <span className="lg:hidden">Name your group and add all members</span>
+              <span className="max-lg:hidden">
+                Set the group name and pick everyone who splits bills here
+              </span>
+            </p>
+          </div>
+          <button
+            disabled={disabled}
+            className="min-h-11 shrink-0 rounded-full bg-primary px-6 text-sm lg:min-h-10 lg:px-4 font-semibold text-primary-foreground shadow-card-rest disabled:opacity-50 max-md:hidden"
+          >
+            {submitLabel}
+          </button>
+        </header>
+        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:gap-4">
+          <section className="space-y-4 rounded-3xl border border-border/45 bg-card p-6 shadow-card-elevated lg:space-y-3 lg:p-4">
+            <label className="grid gap-1 text-xs font-medium text-muted-foreground">
+              Group name
+              <input
+                required
+                maxLength={100}
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="e.g. Flat 4B Roomies"
+                className="min-h-12 w-full rounded-2xl border border-border/45 bg-surface-container-low px-4 font-display text-base font-semibold text-foreground"
+              />
+            </label>
+            <fieldset>
+              <legend className="mb-1 text-xs font-medium text-muted-foreground">Category</legend>
+              <div className="flex flex-wrap gap-1">
+                {(Object.keys(categories) as GroupCategory[]).map((value) => {
+                  const Icon = categories[value];
+                  return (
+                    <button
+                      key={value}
+                      type="button"
+                      aria-pressed={category === value}
+                      onClick={() => setCategory(value)}
+                      className={`inline-flex min-h-9 items-center gap-1 rounded-full px-3 text-xs font-semibold ${category === value ? "bg-primary text-primary-foreground shadow-card-rest" : "bg-surface-container"}`}
+                    >
+                      <Icon size={15} aria-hidden="true" />
+                      {value}
+                    </button>
+                  );
+                })}
+              </div>
+            </fieldset>
+          </section>
+          <section className="space-y-3">
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="font-display text-xl font-bold">Add users</h2>
+              <span className="text-xs font-semibold text-success">{selected.length} selected</span>
+            </div>
+            <div className="flex gap-1">
+              <input
+                aria-label="Member name"
+                maxLength={100}
+                value={draft}
+                onChange={(e) => setDraft(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    addMember();
+                  }
+                }}
+                placeholder="Add user name"
+                className="min-h-11 min-w-0 flex-1 rounded-2xl border border-border/45 bg-card px-4 text-sm shadow-card-rest"
+              />
+              <button
+                type="button"
+                onClick={addMember}
+                className="flex items-center gap-1 rounded-full border border-border/45 bg-surface-container-high px-4 text-xs font-semibold shadow-card-rest"
+              >
+                <Plus size={14} /> Add user
+              </button>
+            </div>
+            {entryError && <p role="alert">{entryError}</p>}
+            <div className="grid gap-2 md:grid-cols-2">
+              {candidates.map((member) => {
+                const isSelected = selected.includes(member);
                 return (
                   <button
-                    key={value}
+                    key={member}
                     type="button"
-                    aria-pressed={category === value}
-                    onClick={() => setCategory(value)}
-                    className={`inline-flex min-h-9 items-center gap-1 rounded-full px-3 text-xs font-semibold ${category === value ? "bg-primary text-primary-foreground shadow-card-rest" : "bg-surface-container"}`}
+                    aria-pressed={isSelected}
+                    disabled={member === creatorName}
+                    onClick={() =>
+                      setMembers(
+                        isSelected
+                          ? members.filter((other) => other !== member)
+                          : [...members, member],
+                      )
+                    }
+                    className="flex min-w-0 items-center gap-3 rounded-3xl border border-border/40 bg-surface-container-low p-3 text-left shadow-card-rest lg:gap-2"
                   >
-                    <Icon size={15} aria-hidden="true" />
-                    {value}
+                    <InitialsAvatar name={member} className="size-10 text-xs lg:size-9" />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-display font-semibold">
+                        {member === creatorName ? `You (${member})` : member}
+                      </span>
+                      {member !== creatorName && friendByName.has(member) && (
+                        <span className="block truncate text-xs text-success">
+                          Friend
+                          {friendByName.get(member)!.handle
+                            ? ` · ${friendByName.get(member)!.handle}`
+                            : ""}{" "}
+                          · can view this group
+                        </span>
+                      )}
+                    </span>
+                    <span
+                      className={`grid size-7 shrink-0 place-items-center rounded-full ${isSelected ? "bg-primary text-primary-foreground shadow-card-rest" : "border border-border bg-card"}`}
+                    >
+                      {isSelected && <Check size={16} aria-hidden="true" />}
+                    </span>
                   </button>
                 );
               })}
             </div>
-          </fieldset>
-        </section>
-        <section className="space-y-3">
-          <div className="flex items-center justify-between gap-3">
-            <h2 className="font-display text-xl font-bold">Add users</h2>
-            <span className="text-xs font-semibold text-success">{selected.length} selected</span>
-          </div>
-          <div className="flex gap-1">
-            <input
-              aria-label="Member name"
-              maxLength={100}
-              value={draft}
-              onChange={(e) => setDraft(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  e.preventDefault();
-                  addMember();
-                }
-              }}
-              placeholder="Add user name"
-              className="min-h-11 min-w-0 flex-1 rounded-2xl border border-border/45 bg-card px-4 text-sm shadow-card-rest"
-            />
-            <button
-              type="button"
-              onClick={addMember}
-              className="flex items-center gap-1 rounded-full border border-border/45 bg-surface-container-high px-4 text-xs font-semibold shadow-card-rest"
-            >
-              <Plus size={14} /> Add user
-            </button>
-          </div>
-          {entryError && <p role="alert">{entryError}</p>}
-          <div className="grid gap-2 md:grid-cols-2">
-            {candidates.map((member) => {
-              const isSelected = selected.includes(member);
-              return (
-                <button
-                  key={member}
-                  type="button"
-                  aria-pressed={isSelected}
-                  disabled={member === creatorName}
-                  onClick={() =>
-                    setMembers(
-                      isSelected
-                        ? members.filter((other) => other !== member)
-                        : [...members, member],
-                    )
-                  }
-                  className="flex min-w-0 items-center gap-3 rounded-3xl border border-border/40 bg-surface-container-low p-3 text-left shadow-card-rest lg:gap-2"
-                >
-                  <InitialsAvatar name={member} className="size-10 text-xs lg:size-9" />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate font-display font-semibold">
-                      {member === creatorName ? `You (${member})` : member}
-                    </span>
-                    {member !== creatorName && friendByName.has(member) && (
-                      <span className="block truncate text-xs text-success">
-                        Friend
-                        {friendByName.get(member)!.handle
-                          ? ` · ${friendByName.get(member)!.handle}`
-                          : ""}{" "}
-                        · can view this group
-                      </span>
-                    )}
-                  </span>
-                  <span
-                    className={`grid size-7 shrink-0 place-items-center rounded-full ${isSelected ? "bg-primary text-primary-foreground shadow-card-rest" : "border border-border bg-card"}`}
-                  >
-                    {isSelected && <Check size={16} aria-hidden="true" />}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        </section>
-      </div>
-      <div className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] -mx-4 flex flex-wrap items-center justify-between gap-3 border-t border-border/35 bg-card/95 px-4 py-4 shadow-dock backdrop-blur-md md:hidden">
-        <span>
-          <span className="block text-xs font-medium text-muted-foreground">Ready to split</span>
-          <span className="font-display font-semibold">{memberCount}</span>
-        </span>
-        <button
-          disabled={disabled}
-          className="min-h-12 rounded-full bg-primary px-6 font-semibold text-primary-foreground disabled:opacity-50"
-        >
-          {submitLabel}
-        </button>
-      </div>
-      {create.error && (
-        <p role="alert" className="w-full text-destructive">
-          {create.error.message}
-        </p>
-      )}
-    </form>
+          </section>
+        </div>
+        <div className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] -mx-4 flex flex-wrap items-center justify-between gap-3 border-t border-border/35 bg-card/95 px-4 py-4 shadow-dock backdrop-blur-md md:hidden">
+          <span>
+            <span className="block text-xs font-medium text-muted-foreground">Ready to split</span>
+            <span className="font-display font-semibold">{memberCount}</span>
+          </span>
+          <button
+            disabled={disabled}
+            className="min-h-12 rounded-full bg-primary px-6 font-semibold text-primary-foreground disabled:opacity-50"
+          >
+            {submitLabel}
+          </button>
+        </div>
+        {create.error && (
+          <p role="alert" className="w-full text-destructive">
+            {create.error.message}
+          </p>
+        )}
+      </form>
+    </main>
   );
 }

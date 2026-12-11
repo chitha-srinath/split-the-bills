@@ -173,11 +173,12 @@ export function AppShell() {
             />
           </Link>
         </header>
-        <main className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-20 md:pb-0">
+        {/* Each page renders its own <main>; nesting two would duplicate the landmark. */}
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-20 md:pb-0">
           <div className="mx-auto w-full max-w-7xl p-4 md:p-6 lg:px-6 lg:py-4">
             <Outlet />
           </div>
-        </main>
+        </div>
       </div>
       <Navigation region="mobile" />
     </div>

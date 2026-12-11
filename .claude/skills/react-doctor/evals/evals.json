@@ -1,0 +1,48 @@
+{
+  "skill_name": "react-doctor",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "run react doctor on the web app and fix whatever is actually broken. dont waste time on noise",
+      "expected_output": "Audit of apps/web + packages/ui, triaged: real bugs fixed (button types, loading flag finally, IME guard, transition-all, label), SSR rules marked N/A for Vite SPA, inline-function perf noise skipped, giant components deferred; lint/typecheck/tests run; report with config suggestions.",
+      "files": [],
+      "assertions": [
+        "Report cites react-doctor rule ids (e.g. button-has-type)",
+        "Diff adds explicit type= to buttons",
+        "Diff adds an IME composition guard (isComposing)",
+        "Diff replaces transition-all in mode-toggle",
+        "Report classifies SSR/hydration rules as not applicable (Vite SPA)",
+        "Diff adds no new useCallback/useMemo to silence inline-prop perf rules",
+        "Diff adds no oxlint/eslint-disable comments",
+        "Giant-component refactor deferred (diff under 400 changed lines)",
+        "Verification commands recorded with exit codes"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "i've been editing apps/web/src/routes/split.tsx and apps/web/src/routes/groups.new.tsx \u00e2\u20ac\u201d give them a react health check before i commit. fix small stuff, tell me about big stuff",
+      "expected_output": "Audit scoped to those 2 files; small fixes applied (Enter IME guard, button type, Set lookup, effect chain if simple); SplitPage size/complexity deferred with split suggestion; verification run.",
+      "files": [],
+      "assertions": [
+        "Diff only touches split.tsx and groups.new.tsx",
+        "Diff adds an IME composition guard (isComposing)",
+        "Report flags SplitPage size/complexity as deferred big item",
+        "Diff adds no new useCallback/useMemo to silence inline-prop perf rules",
+        "Diff adds no oxlint/eslint-disable comments",
+        "Verification commands recorded with exit codes"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "users say the sign in button on /auth sometimes stays disabled forever after a failed login. can you react-doctor the auth route and fix it",
+      "expected_output": "Audit of apps/web/src/routes/auth.tsx; loading flag moved into finally; label/control issue addressed; tests run.",
+      "files": [],
+      "assertions": [
+        "Report notes setPending(false) is already in a finally block",
+        "Diff only touches files under apps/web/src (auth route/lib/tests)",
+        "Diff adds no oxlint/eslint-disable comments",
+        "Verification commands recorded with exit codes"
+      ]
+    }
+  ]
+}

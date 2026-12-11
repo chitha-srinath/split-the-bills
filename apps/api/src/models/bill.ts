@@ -50,7 +50,7 @@ const billLineItemSchema = new Schema<BillLineItem>(
 
 export const billSchema = new Schema<BillDocument>(
   {
-    userId: { type: String, required: true, index: true },
+    userId: { type: String, required: true },
     title: { type: String, required: true, trim: true },
     totalAmount: { type: Number, required: true, min: 0 },
     participants: { type: [String], required: true },
