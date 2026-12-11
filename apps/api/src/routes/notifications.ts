@@ -1,8 +1,7 @@
-import type { FastifyInstance, FastifyPluginOptions, FastifyReply, FastifyRequest } from "fastify";
+import type { FastifyInstance, FastifyPluginOptions } from "fastify";
+import type { RequireAuth } from "../plugins/require-auth.js";
 import { z } from "zod";
 import type { NotificationRepository } from "../repositories/notification-repository.js";
-
-type RequireAuth = (request: FastifyRequest, reply: FastifyReply) => Promise<unknown>;
 
 export interface NotificationsRouteOptions extends FastifyPluginOptions {
   notificationRepository: NotificationRepository;

@@ -1,4 +1,5 @@
 import mongoose, { type Model } from "mongoose";
+import { isDuplicateKey } from "./mongo-errors.js";
 import { GROUP_CATEGORIES, type CreateGroupInput, type MemberLink } from "@bill-splitter/core";
 
 interface GroupDocument extends CreateGroupInput {
@@ -51,9 +52,6 @@ export interface GroupRepository {
   unlinkBetween(a: string, b: string): Promise<void>;
 }
 
-const isDuplicate = (error: unknown) =>
-  error instanceof mongoose.mongo.MongoServerError && error.code === 11000;
-
 type Lean = GroupDocument & { _id: unknown };
 const toSaved = (doc: Lean): SavedGroup => ({
   id: String(doc._id),
@@ -73,7 +71,7 @@ export class MongooseGroupRepository implements GroupRepository {
       await GroupModel.create({ ...group, userId });
       return true;
     } catch (error) {
-      if (isDuplicate(error)) return false;
+      if (isDuplicateKey(error)) return false;
       throw error;
     }
   }
@@ -115,7 +113,7 @@ export class MongooseGroupRepository implements GroupRepository {
         .exec();
       return doc ? toSaved(doc) : null;
     } catch (error) {
-      if (isDuplicate(error)) return null;
+      if (isDuplicateKey(error)) return null;
       throw error;
     }
   }

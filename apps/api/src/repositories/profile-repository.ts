@@ -8,6 +8,7 @@ import {
 } from "@bill-splitter/core";
 import { normalizeHandle, ProfileModel, type ProfileDocument } from "../models/profile.js";
 import { RepositoryValidationError } from "./bill-repository.js";
+import { isDuplicateKey } from "./mongo-errors.js";
 
 export { RepositoryValidationError };
 
@@ -28,16 +29,7 @@ export class HandleTakenError extends RepositoryValidationError {
 }
 
 const isHandleConflict = (error: unknown) =>
-  isDuplicateKeyError(error) && "handle" in ((error as { keyPattern?: object }).keyPattern ?? {});
-
-function isDuplicateKeyError(error: unknown): boolean {
-  return (
-    typeof error === "object" &&
-    error !== null &&
-    "code" in error &&
-    (error as { code?: unknown }).code === 11000
-  );
-}
+  isDuplicateKey(error) && "handle" in ((error as { keyPattern?: object }).keyPattern ?? {});
 
 export function toUserProfilePreferences(
   document: Partial<ProfileDocument> & { userId: string },
@@ -101,7 +93,7 @@ export class MongooseProfileRepository implements ProfileRepository {
 
       return toUserProfilePreferences(doc as ProfileDocument);
     } catch (error) {
-      if (isDuplicateKeyError(error)) {
+      if (isDuplicateKey(error)) {
         const existing = await this.profileModel.findOne({ userId: normalizedUserId }).lean();
         if (existing) {
           return toUserProfilePreferences(existing as ProfileDocument);
@@ -165,7 +157,7 @@ export class MongooseProfileRepository implements ProfileRepository {
       return toUserProfilePreferences(doc as ProfileDocument);
     } catch (error) {
       if (isHandleConflict(error)) throw new HandleTakenError();
-      if (isDuplicateKeyError(error)) {
+      if (isDuplicateKey(error)) {
         const retryDoc =
           Object.keys(setFields).length > 0
             ? await this.profileModel

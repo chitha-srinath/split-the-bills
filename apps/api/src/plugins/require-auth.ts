@@ -11,7 +11,9 @@ interface Session {
   user: SessionUser;
 }
 
-type GetSession = (headers: Record<string, unknown>) => Promise<Session | null>;
+export type GetSession = (headers: Record<string, unknown>) => Promise<Session | null>;
+
+export type RequireAuth = ReturnType<typeof createRequireAuth>;
 
 export function createRequireAuth(getSession: GetSession) {
   return async (request: FastifyRequest, reply: FastifyReply): Promise<unknown> => {

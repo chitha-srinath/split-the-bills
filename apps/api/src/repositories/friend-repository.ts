@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import mongoose, { type Model } from "mongoose";
+import { isDuplicateKey } from "./mongo-errors.js";
 
 /** One row per pair. An invite has no addressee until someone signs up and claims its token. */
 export interface Friendship {
@@ -46,8 +47,6 @@ export const FriendshipModel =
 
 export const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
 export const pairKey = (a: string, b: string) => [a, b].sort().join(":");
-const isDuplicate = (error: unknown) =>
-  error instanceof mongoose.mongo.MongoServerError && error.code === 11000;
 
 export interface FriendRepository {
   /** Every row the user is part of, as requester or addressee. */
@@ -107,7 +106,7 @@ export class MongooseFriendRepository implements FriendRepository {
       });
       return toFriendship(doc.toObject() as Lean);
     } catch (error) {
-      if (isDuplicate(error)) return null;
+      if (isDuplicateKey(error)) return null;
       throw error;
     }
   }
@@ -169,7 +168,7 @@ export class MongooseFriendRepository implements FriendRepository {
         .exec();
       return doc ? toFriendship(doc) : null;
     } catch (error) {
-      if (!isDuplicate(error)) throw error;
+      if (!isDuplicateKey(error)) throw error;
       return spend();
     }
   }

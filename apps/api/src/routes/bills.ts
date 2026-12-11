@@ -1,12 +1,11 @@
 import { createBillSchema, settleBillSchema, shareBillSchema } from "@bill-splitter/core";
-import type { FastifyInstance, FastifyPluginOptions, FastifyReply, FastifyRequest } from "fastify";
+import type { FastifyInstance, FastifyPluginOptions, FastifyReply } from "fastify";
+import type { RequireAuth } from "../plugins/require-auth.js";
 import type {} from "../types/fastify.js";
 import { type BillRepository, RepositoryValidationError } from "../repositories/bill-repository.js";
 import type { GroupRepository } from "../repositories/group-repository.js";
 import type { Notifier } from "../notifier.js";
 import { sharedGroupId } from "./groups.js";
-
-type RequireAuth = (request: FastifyRequest, reply: FastifyReply) => Promise<unknown>;
 
 export interface BillsRouteOptions extends FastifyPluginOptions {
   billRepository: BillRepository;

@@ -76,7 +76,8 @@ describe("ST-007 — Bills and Public Routes", () => {
 
     for (const filePath of modules) {
       const source = fs.readFileSync(filePath, "utf8");
-      expect(source).not.toMatch(/from ["'][^"']*(?:auth|config|env)\.js["']/);
+      // Whole file names only: plugins/require-auth.js is a plain module, src/auth.js loads secrets.
+      expect(source).not.toMatch(/from ["'](?:[^"']*\/)?(?:auth|config|env)\.js["']/);
       expect(source).not.toMatch(/from ["']mongoose["']/);
     }
 

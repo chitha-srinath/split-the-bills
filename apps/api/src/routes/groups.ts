@@ -1,4 +1,5 @@
-import type { FastifyInstance, FastifyPluginOptions, FastifyReply, FastifyRequest } from "fastify";
+import type { FastifyInstance, FastifyPluginOptions, FastifyRequest } from "fastify";
+import type { RequireAuth } from "../plugins/require-auth.js";
 import {
   GROUP_CATEGORIES,
   resolveSelfAliases,
@@ -18,8 +19,6 @@ import type { BillRepository } from "../repositories/bill-repository.js";
 import type { FriendRepository } from "../repositories/friend-repository.js";
 import type { ProfileRepository } from "../repositories/profile-repository.js";
 import type { UserDirectory } from "../repositories/user-directory.js";
-
-type RequireAuth = (request: FastifyRequest, reply: FastifyReply) => Promise<unknown>;
 
 export interface GroupsRouteOptions extends FastifyPluginOptions {
   billRepository: BillRepository;

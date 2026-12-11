@@ -1,12 +1,11 @@
 import type { FriendEntry, FriendsResponse } from "@bill-splitter/core";
-import type { FastifyInstance, FastifyPluginOptions, FastifyReply, FastifyRequest } from "fastify";
+import type { FastifyInstance, FastifyPluginOptions, FastifyRequest } from "fastify";
+import type { RequireAuth } from "../plugins/require-auth.js";
 import { z } from "zod";
 import type { Notifier } from "../notifier.js";
 import type { FriendRepository } from "../repositories/friend-repository.js";
 import type { GroupRepository } from "../repositories/group-repository.js";
 import type { UserDirectory } from "../repositories/user-directory.js";
-
-type RequireAuth = (request: FastifyRequest, reply: FastifyReply) => Promise<unknown>;
 
 export interface FriendsRouteOptions extends FastifyPluginOptions {
   friendRepository: FriendRepository;
