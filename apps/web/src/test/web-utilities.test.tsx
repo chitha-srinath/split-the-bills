@@ -4,10 +4,11 @@ import jsQR from "jsqr";
 import { describe, expect, it, vi } from "vitest";
 import { AmountText } from "../components/amount-text";
 import { CategoryDonut } from "../components/category-donut";
-import { initials } from "../components/initials-avatar";
+import { initials } from "../lib/initials";
 import { balanceSentence, splitLabel } from "../routes/groups.$groupId";
 import { useSelfAliases } from "../hooks/use-self-aliases";
-import { generateQrMatrix, QrCodeSvg } from "../lib/qr";
+import { QrCodeSvg } from "../lib/qr";
+import { generateQrMatrix } from "../lib/qr-matrix";
 import { fetchCalls } from "./fetch-call";
 
 const { useSessionMock } = vi.hoisted(() => ({ useSessionMock: vi.fn() }));

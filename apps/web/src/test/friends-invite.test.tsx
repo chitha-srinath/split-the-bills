@@ -3,7 +3,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ComponentType, ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { PENDING_INVITE_KEY } from "../components/app-shell";
+import { PENDING_INVITE_KEY } from "../lib/pending-invite";
 import { Route as FriendsRoute } from "../routes/friends";
 
 vi.mock("../lib/auth-client", () => ({

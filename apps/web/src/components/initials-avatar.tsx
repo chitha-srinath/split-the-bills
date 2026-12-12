@@ -1,12 +1,4 @@
-export function initials(name: string) {
-  return name
-    .trim()
-    .split(/\s+/)
-    .map((part) => part[0] ?? "")
-    .join("")
-    .slice(0, 2)
-    .toUpperCase();
-}
+import { initials } from "../lib/initials";
 
 /** Tinted initials disc used for people across the app (Stitch "surface-variant" avatar). */
 export function InitialsAvatar({

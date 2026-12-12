@@ -3,7 +3,8 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ShareBillSheet, shareLinkForToken } from "../components/share-bill-sheet";
+import { ShareBillSheet } from "../components/share-bill-sheet";
+import { shareLinkForToken } from "../lib/share-link";
 import { fetchCalls, toFetchCall } from "./fetch-call";
 
 const BILL = { id: "bill-1", title: "Ichiran dinner", shareToken: null as string | null };

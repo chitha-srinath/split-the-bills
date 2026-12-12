@@ -16,7 +16,7 @@ import "@fontsource/red-hat-mono/500.css";
 import "@fontsource/red-hat-mono/600.css";
 import { routeTree } from "./routeTree.gen";
 import { queryClient } from "./lib/api-client";
-import { PENDING_INVITE_KEY } from "./components/app-shell";
+import { PENDING_INVITE_KEY } from "./lib/pending-invite";
 import "@bill-splitter/ui/globals.css";
 import "./index.css";
 

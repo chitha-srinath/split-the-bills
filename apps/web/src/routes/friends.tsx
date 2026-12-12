@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { Mail, UserPlus, X } from "lucide-react";
 import { useState, type FormEvent, type ReactNode } from "react";
-import { PENDING_INVITE_KEY } from "../components/app-shell";
+import { PENDING_INVITE_KEY } from "../lib/pending-invite";
 import { InitialsAvatar } from "../components/initials-avatar";
 import {
   friendsQueryOptions,

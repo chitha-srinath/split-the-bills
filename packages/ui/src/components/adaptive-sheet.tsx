@@ -184,5 +184,4 @@ export {
   AdaptiveSheetFooter,
   AdaptiveSheetTitle,
   AdaptiveSheetDescription,
-  useAdaptiveSheet,
 };

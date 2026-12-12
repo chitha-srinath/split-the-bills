@@ -8,7 +8,7 @@ import {
   type ProfileResponse,
   type SupportedCurrencyCode,
 } from "@bill-splitter/core";
-import { initials } from "../components/initials-avatar";
+import { initials } from "../lib/initials";
 import { isSupportedCurrency, useCurrency } from "../hooks/use-currency";
 import { profileQueryOptions, useUpdateProfile } from "../lib/api-client";
 import { authClient } from "../lib/auth-client";

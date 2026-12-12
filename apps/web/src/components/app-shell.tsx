@@ -8,6 +8,7 @@ import { useCurrency } from "../hooks/use-currency";
 import { authClient, useAuthSetupPending } from "../lib/auth-client";
 import { profileQueryOptions } from "../lib/api-client";
 import { useQuery } from "@tanstack/react-query";
+import { PENDING_INVITE_KEY } from "../lib/pending-invite";
 
 const destinations = [
   { label: "Groups", wideLabel: "Groups & Bills", to: "/", icon: "grid_view" },
@@ -136,8 +137,6 @@ function Navigation({ region }: { region: "mobile" | "tablet" | "desktop" }) {
     </nav>
   );
 }
-
-export const PENDING_INVITE_KEY = "tabby.pendingInvite";
 
 export function AppShell() {
   const { data: session } = authClient.useSession();
