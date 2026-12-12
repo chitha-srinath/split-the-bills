@@ -208,10 +208,11 @@ function AuthPage() {
                 Email
                 <input name="email" type="email" className={fieldClass} />
               </label>
-              <label className={labelClass}>
-                Password
+              <div className={labelClass}>
+                <label htmlFor="auth-password">Password</label>
                 <span className="relative mt-1 block">
                   <input
+                    id="auth-password"
                     name="password"
                     type={showPassword ? "text" : "password"}
                     minLength={8}
@@ -230,7 +231,7 @@ function AuthPage() {
                     )}
                   </button>
                 </span>
-              </label>
+              </div>
               {mode === "sign-up" && (
                 <fieldset>
                   <legend className={labelClass}>Home currency</legend>
