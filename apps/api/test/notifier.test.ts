@@ -1,5 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
-import { createNotifier, createVerificationSender, type EmailMessage } from "../src/notifier.js";
+import {
+  createNotifier,
+  createVerificationSender,
+  parseSender,
+  type EmailMessage,
+} from "../src/notifier.js";
 import {
   InMemoryNotificationRepository,
   InMemoryProfileRepository,
@@ -63,5 +68,16 @@ describe("verification email", () => {
     }, log);
     await expect(send({ user, url })).resolves.toBeUndefined();
     expect(log.error).toHaveBeenCalled();
+  });
+});
+
+describe("parseSender", () => {
+  it("splits a display name from the address, and accepts a bare address", () => {
+    expect(parseSender("Srinath Reddy <a@b.co>")).toEqual({
+      name: "Srinath Reddy",
+      email: "a@b.co",
+    });
+    expect(parseSender("<a@b.co>")).toEqual({ email: "a@b.co" });
+    expect(parseSender(" a@b.co ")).toEqual({ email: "a@b.co" });
   });
 });

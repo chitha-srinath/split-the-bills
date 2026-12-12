@@ -46,8 +46,9 @@ export const envSchema = z.object({
   GOOGLE_CLIENT_ID: z.string().min(1, "GOOGLE_CLIENT_ID is required"),
   GOOGLE_CLIENT_SECRET: z.string().min(1, "GOOGLE_CLIENT_SECRET is required"),
   // Optional: without it, notification emails are logged instead of sent.
-  RESEND_API_KEY: z.string().min(1).optional(),
-  EMAIL_FROM: z.string().min(3).default("Tabby <onboarding@resend.dev>"),
+  BREVO_API_KEY: z.string().min(1).optional(),
+  // Must be a sender verified in Brevo.
+  EMAIL_FROM: z.string().min(3).default("Tabby <no-reply@example.com>"),
 });
 
 export type Env = z.infer<typeof envSchema>;

@@ -2,7 +2,7 @@ import { mongodbAdapter } from "@better-auth/mongo-adapter";
 import { betterAuth } from "better-auth/minimal";
 import { MongoClient } from "mongodb";
 import { clientOrigins, env } from "./config.js";
-import { createResendMailer, createVerificationSender } from "./notifier.js";
+import { createBrevoMailer, createVerificationSender } from "./notifier.js";
 
 // Runs before Fastify's logger exists, so it logs to the console.
 const log = {
@@ -25,7 +25,7 @@ export const auth = betterAuth({
   emailVerification: {
     sendOnSignUp: true,
     sendVerificationEmail: createVerificationSender(
-      createResendMailer(env.RESEND_API_KEY, env.EMAIL_FROM, log),
+      createBrevoMailer(env.BREVO_API_KEY, env.EMAIL_FROM, log),
       log,
     ),
   },

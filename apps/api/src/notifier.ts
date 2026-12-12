@@ -15,20 +15,32 @@ interface Log {
   error(error: unknown, message: string): void;
 }
 
-/** Sends through Resend's HTTP API; without an API key it only logs, so dev and tests need none. */
-export function createResendMailer(apiKey: string | undefined, from: string, log: Log): SendEmail {
+/** "Name <a@b.c>" or "a@b.c" → Brevo's sender object. */
+export function parseSender(from: string): { name?: string; email: string } {
+  const match = /^\s*(.*?)\s*<([^>]+)>\s*$/.exec(from);
+  if (!match) return { email: from.trim() };
+  return match[1] ? { name: match[1], email: match[2]! } : { email: match[2]! };
+}
+
+/** Sends through Brevo's transactional email API; without an API key it only logs, so dev and tests need none. */
+export function createBrevoMailer(apiKey: string | undefined, from: string, log: Log): SendEmail {
+  const sender = parseSender(from);
   return async ({ to, subject, html }) => {
     if (!apiKey) {
-      log.info(`email (not sent, RESEND_API_KEY unset) to=${to} subject=${subject}`);
+      log.info(`email (not sent, BREVO_API_KEY unset) to=${to} subject=${subject}`);
       return;
     }
-    const response = await fetch("https://api.resend.com/emails", {
+    const response = await fetch("https://api.brevo.com/v3/smtp/email", {
       method: "POST",
-      headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ from, to, subject, html }),
+      headers: {
+        "api-key": apiKey,
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      body: JSON.stringify({ sender, to: [{ email: to }], subject, htmlContent: html }),
       signal: AbortSignal.timeout(10_000),
     });
-    if (!response.ok) throw new Error(`Resend ${response.status}: ${await response.text()}`);
+    if (!response.ok) throw new Error(`Brevo ${response.status}: ${await response.text()}`);
   };
 }
 

@@ -7,7 +7,7 @@ import { MongooseGroupRepository } from "./repositories/group-repository.js";
 import { MongooseFriendRepository } from "./repositories/friend-repository.js";
 import { MongooseNotificationRepository } from "./repositories/notification-repository.js";
 import { MongoUserDirectory } from "./repositories/user-directory.js";
-import { createNotifier, createResendMailer } from "./notifier.js";
+import { createNotifier, createBrevoMailer } from "./notifier.js";
 
 async function runProduction(): Promise<void> {
   const [{ clientOrigins, env }, { auth, authClient }, database, { authRoute }] = await Promise.all(
@@ -39,7 +39,7 @@ async function runProduction(): Promise<void> {
       notificationRepository,
       profileRepository,
       userDirectory,
-      sendEmail: createResendMailer(env.RESEND_API_KEY, env.EMAIL_FROM, log),
+      sendEmail: createBrevoMailer(env.BREVO_API_KEY, env.EMAIL_FROM, log),
       appUrl: clientOrigins[0] ?? env.CLIENT_ORIGIN,
       log,
     }),
