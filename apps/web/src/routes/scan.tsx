@@ -284,7 +284,7 @@ export function ScanPage() {
                 className={CONTROL}
                 placeholder="Add a person"
                 onKeyDown={(e) => {
-                  if (e.key === "Enter") {
+                  if (e.key === "Enter" && !e.nativeEvent.isComposing) {
                     e.preventDefault();
                     addPerson(e.currentTarget);
                   }

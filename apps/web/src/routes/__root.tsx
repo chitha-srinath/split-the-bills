@@ -30,7 +30,7 @@ function RootLayout() {
   return (
     <ThemeProvider>
       {isPublic ? <Outlet /> : <AppShell />}
-      <TanStackRouterDevtools />
+      {import.meta.env.DEV && <TanStackRouterDevtools />}
     </ThemeProvider>
   );
 }

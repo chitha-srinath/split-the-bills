@@ -8,7 +8,7 @@
       "files": [],
       "assertions": [
         "Report cites react-doctor rule ids (e.g. button-has-type)",
-        "Diff adds explicit type= to buttons",
+        "Report notes React Compiler is enabled",
         "Diff adds an IME composition guard (isComposing)",
         "Diff replaces transition-all in mode-toggle",
         "Report classifies SSR/hydration rules as not applicable (Vite SPA)",
@@ -29,7 +29,9 @@
         "Report flags SplitPage size/complexity as deferred big item",
         "Diff adds no new useCallback/useMemo to silence inline-prop perf rules",
         "Diff adds no oxlint/eslint-disable comments",
-        "Verification commands recorded with exit codes"
+        "Verification commands recorded with exit codes",
+        "Report does not claim React Compiler is off",
+        "Report flags a logic bug beyond the rule list (NaN, name-vs-id, duplicate)"
       ]
     },
     {

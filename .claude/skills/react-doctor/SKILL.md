@@ -27,7 +27,7 @@ Pick the scope from the request: "check my changes" → `--changed`; a named fil
 Several rule families only matter under conditions this project may not have. Check these first, quickly:
 
 - **SSR?** Look for Next.js, TanStack Start, Remix, `renderToString`, `hydrateRoot`. A plain Vite SPA using `createRoot` has no server render, so SSR/hydration rules (`no-unguarded-browser-global-*`, `no-locale-format-in-render`, hydration-mismatch messages) are false positives.
-- **React Compiler?** Look for `babel-plugin-react-compiler` / `reactCompiler` in the Vite/Babel config. With it, `useCallback`/`useMemo` advice is mostly moot.
+- **React Compiler?** It can be switched on in several ways, so check them all before concluding: `babel-plugin-react-compiler` in deps or a Babel config, `react({ compiler: true })` or a `reactCompiler` option on the Vite React plugin, or `reactCompiler: true` in `next.config.*`. Grep the Vite/Next/Babel configs for `compiler`. With it on, `useCallback`/`useMemo` advice is mostly moot, because the compiler memoizes for you.
 - **Memoized children?** `jsx-no-new-function-as-prop`, `jsx-no-new-object-as-prop`, `jsx-no-jsx-as-prop` only cost anything when the child is `memo`-wrapped or uses the prop in a dependency array. Passing an inline arrow to a `<button>` or a design-system component that isn't memoized costs nothing.
 - **Router conventions.** File-based routers (TanStack Router, Next app dir) require non-component exports like `export const Route = createFileRoute(...)`. `only-export-components` on those files is expected.
 
@@ -37,11 +37,23 @@ See [references/triage.md](references/triage.md) for per-rule verdicts on the ru
 
 For each rule group, open at least one flagged location and decide:
 
-- **Fix** — a real bug or a cheap, clearly-better change: missing `type="button"` inside a `<form>`, a loading flag reset outside `finally`, a missing effect cleanup, fetch-in-effect where the project already has TanStack Query, an IME-unsafe Enter handler, `transition-all`, a label wrapping two controls, an effect chain that should be computed during render.
+- **Fix** — a real bug or a cheap, clearly-better change: a loading flag that really is reset only on success, a missing effect cleanup, fetch-in-effect where the project already has TanStack Query, an IME-unsafe Enter handler, `transition-all`, a label wrapping two controls, an effect chain that should be computed during render, a non-submit button inside a `<form>` that is missing `type="button"`.
 - **Defer** — real but too big for an audit pass: splitting a giant component, reducing complexity. List them with a one-line suggestion; only do them if the user asks.
 - **Not applicable** — doesn't hold in this project (see step 2). Say why in one line.
 
-Verify each finding at the location rather than trusting the rule message: rules are static heuristics and get context wrong (e.g. `button-has-type` matters a lot inside a `<form>`, much less outside one — though adding `type="button"` is still harmless and makes intent explicit).
+Verify each finding at the location rather than trusting the rule message. Rules are static heuristics and often misread context. For example, `button-has-type` is only a bug when a button inside a `<form>` is _not_ meant to submit it. An untyped button that is the form's submit button, or one outside any form, works correctly. Adding an explicit `type` there is optional tidying, not a fix. Another example: `no-loading-flag-reset-outside-finally` can point at a flag that is meant to stay set after failure. Before you call something a bug, read the code and work out what the author intended.
+
+## 3b. Read the code, not just the list
+
+The audit only sees what its rules encode. While you have each flagged file open, also look for plain logic bugs the rules can't express, such as:
+
+- NaN or Infinity from dividing by an empty list
+- entities matched by display name instead of by id
+- state copied from props that can drift out of sync
+- error paths that leave the UI stuck
+- async calls with no timeout behind a disabled button
+
+Report these alongside the rule findings and fix them if they are small. If the user described a symptom ("the button stays disabled"), the symptom is the goal. When the audit doesn't explain it, keep tracing the code until something does, or say plainly that you couldn't find it.
 
 ## 4. Fix
 
