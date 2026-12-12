@@ -59,3 +59,24 @@ jobs:
             python3 .aidd/framework/scripts/aidd-validate.py \
               .aidd/framework/schemas/state.schema.json .aidd/state.yaml
           fi
+
+  deploy:
+    # Render's auto-deploy never sees pushes (its GitHub App lacks repo access), so deploy from here.
+    name: Deploy to Render
+    needs: lint
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    concurrency: render-deploy
+    steps:
+      - name: Trigger tabby-api and tabby-web deploys
+        env:
+          RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+        run: |
+          for service in srv-dce6bgutlv9c73bhuc00 srv-dce6bg61egvs73fpo8hg; do
+            status=$(curl -sS -o response.json -w '%{http_code}' -X POST \
+              -H "Authorization: Bearer $RENDER_API_KEY" -H "Content-Type: application/json" \
+              -d "{\"commitId\":\"$GITHUB_SHA\"}" \
+              "https://api.render.com/v1/services/$service/deploys")
+            echo "$service -> HTTP $status $(jq -r '.id // .message' response.json)"
+            [ "$status" = 201 ]
+          done
