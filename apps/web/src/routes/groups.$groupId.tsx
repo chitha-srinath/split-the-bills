@@ -1,4 +1,9 @@
-import { calculateNetBalances, selfOpenShares, type Bill } from "@bill-splitter/core";
+import {
+  calculateNetBalances,
+  selfOpenShares,
+  type Bill,
+  type GroupSummary,
+} from "@bill-splitter/core";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { BedDouble, Car, Plus, Receipt, Utensils, Zap, type LucideIcon } from "lucide-react";
@@ -71,118 +76,185 @@ function GroupLedgerPage() {
     return filter === "All" || (filter === "Owed to you" ? balance > 0 : balance < 0);
   });
   const transfers = calculateNetBalances(groupBills);
-  const net = detail.group.netBalanceDisplay;
   return (
     <main className="mx-auto grid max-w-5xl items-start gap-6 pb-24 lg:grid-cols-[2fr_3fr] lg:gap-4">
-      <header className="flex flex-col gap-4 rounded-3xl border border-border/40 bg-card p-6 shadow-card-elevated lg:sticky lg:top-0 lg:gap-3 lg:p-4">
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <h1 className="font-display text-2xl font-bold tracking-tight md:text-4xl lg:text-2xl">
-              {detail.group.name}
-            </h1>
-            <p className="mt-1 text-sm text-muted-foreground">
-              {detail.group.billCount} bill items · Total spend{" "}
-              {format(detail.group.totalSpendDisplay)}
-            </p>
-          </div>
-          <div className="flex shrink-0 -space-x-1">
-            {detail.group.members.map((member) => (
-              <span key={member} title={member} aria-label={member} role="img">
-                <InitialsAvatar name={member} className="size-8 text-xs lg:size-7" />
-              </span>
-            ))}
-          </div>
-        </div>
-        {readOnly && <SharedGroupBanner group={detail.group} />}
-        <section className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-border/35 bg-surface-container-low p-3">
-          <div className="min-w-0">
-            <h2 className="text-xs font-medium text-muted-foreground">Group balance</h2>
-            <p
-              className={`font-display font-semibold ${net > 0 ? "text-success" : net < 0 ? "text-primary" : ""}`}
-            >
-              {balanceSentence(net, transfers, isSelf)}{" "}
-              <AmountText className="lg:block lg:font-display lg:text-[32px] lg:leading-9 lg:font-extrabold lg:tracking-tight">
-                {format(Math.abs(net))}
-              </AmountText>
-            </p>
-          </div>
-          {!readOnly && (
-            <Link
-              to="/split"
-              search={{ groupId: detail.group.id }}
-              className="inline-flex min-h-11 items-center gap-1 rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-card-rest"
-            >
-              <Plus size={16} />
-              Add bill
-            </Link>
-          )}
-        </section>
-        {!readOnly && <GroupAccess group={detail.group} />}
-      </header>
+      <LedgerHeader
+        group={detail.group}
+        readOnly={readOnly}
+        sentence={balanceSentence(detail.group.netBalanceDisplay, transfers, isSelf)}
+        format={format}
+      />
       <div className="min-w-0 space-y-6 lg:space-y-4">
-        <section>
-          <div className="mb-4 flex flex-wrap gap-2" role="group" aria-label="Ledger filters">
-            {(["All", "Owed to you", "You owe"] as const).map((value) => (
-              <button
-                key={value}
-                type="button"
-                onClick={() => setFilter(value)}
-                aria-pressed={filter === value}
-                className={`min-h-11 rounded-full px-4 text-xs font-semibold ${filter === value ? "bg-primary text-primary-foreground shadow-card-rest" : "border border-border/45 bg-card shadow-card-rest"}`}
-              >
-                {value === "All" ? "All items" : value}
-              </button>
-            ))}
-          </div>
-          {groupBills.length === 0 ? (
-            <p className="rounded-3xl border border-border/40 bg-surface-container-low p-6">
-              No expenses in this group yet.
-            </p>
-          ) : visible.length === 0 ? (
-            <p className="rounded-3xl border border-border/40 bg-surface-container-low p-6">
-              No expenses match this filter.
-            </p>
-          ) : (
-            <div className="space-y-2">
-              {visible.map((bill) => (
-                <BillRow
-                  key={bill.id}
-                  bill={bill}
-                  aliases={selfAliases}
-                  isSelf={isSelf}
-                  formatAmount={format}
-                  readOnly={readOnly}
-                />
-              ))}
-            </div>
-          )}
-        </section>
-        <section>
-          <h2 className="mb-3 font-display text-xl font-bold">Simplified debt</h2>
-          {transfers.length === 0 ? (
-            <p className="rounded-3xl border border-border/40 bg-surface-container-low p-5">
-              Everyone is settled.
-            </p>
-          ) : (
-            <div className="grid gap-2">
-              {transfers.map((transfer) => (
-                <p
-                  key={`${transfer.currency}-${transfer.from}-${transfer.to}`}
-                  className="flex items-center justify-between gap-2 rounded-3xl border border-border/40 bg-surface-container-low p-4 shadow-card-rest"
-                >
-                  <span className="font-semibold">
-                    {transfer.from} → {transfer.to}
-                  </span>
-                  <AmountText className="text-sm">
-                    {format(transfer.amount, transfer.currency)}
-                  </AmountText>
-                </p>
-              ))}
-            </div>
-          )}
-        </section>
+        <LedgerBills
+          filter={filter}
+          onFilter={setFilter}
+          hasBills={groupBills.length > 0}
+          visible={visible}
+          aliases={selfAliases}
+          isSelf={isSelf}
+          format={format}
+          readOnly={readOnly}
+        />
+        <SimplifiedDebt transfers={transfers} format={format} />
       </div>
     </main>
+  );
+}
+
+type Format = ReturnType<typeof useCurrency>["format"];
+
+function LedgerHeader({
+  group,
+  readOnly,
+  sentence,
+  format,
+}: {
+  group: GroupSummary;
+  readOnly: boolean;
+  sentence: string;
+  format: Format;
+}) {
+  const net = group.netBalanceDisplay;
+  return (
+    <header className="flex flex-col gap-4 rounded-3xl border border-border/40 bg-card p-6 shadow-card-elevated lg:sticky lg:top-0 lg:gap-3 lg:p-4">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="font-display text-2xl font-bold tracking-tight md:text-4xl lg:text-2xl">
+            {group.name}
+          </h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {group.billCount} bill items · Total spend {format(group.totalSpendDisplay)}
+          </p>
+        </div>
+        <div className="flex shrink-0 -space-x-1">
+          {group.members.map((member) => (
+            <span key={member} title={member} aria-label={member} role="img">
+              <InitialsAvatar name={member} className="size-8 text-xs lg:size-7" />
+            </span>
+          ))}
+        </div>
+      </div>
+      {readOnly && <SharedGroupBanner group={group} />}
+      <section className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-border/35 bg-surface-container-low p-3">
+        <div className="min-w-0">
+          <h2 className="text-xs font-medium text-muted-foreground">Group balance</h2>
+          <p
+            className={`font-display font-semibold ${net > 0 ? "text-success" : net < 0 ? "text-primary" : ""}`}
+          >
+            {sentence}{" "}
+            <AmountText className="lg:block lg:font-display lg:text-[32px] lg:leading-9 lg:font-extrabold lg:tracking-tight">
+              {format(Math.abs(net))}
+            </AmountText>
+          </p>
+        </div>
+        {!readOnly && (
+          <Link
+            to="/split"
+            search={{ groupId: group.id }}
+            className="inline-flex min-h-11 items-center gap-1 rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-card-rest"
+          >
+            <Plus size={16} />
+            Add bill
+          </Link>
+        )}
+      </section>
+      {!readOnly && <GroupAccess group={group} />}
+    </header>
+  );
+}
+
+function LedgerBills({
+  filter,
+  onFilter,
+  hasBills,
+  visible,
+  aliases,
+  isSelf,
+  format,
+  readOnly,
+}: {
+  filter: Filter;
+  onFilter: (filter: Filter) => void;
+  hasBills: boolean;
+  visible: Bill[];
+  aliases: readonly string[];
+  isSelf: (name: string) => boolean;
+  format: Format;
+  readOnly: boolean;
+}) {
+  return (
+    <section>
+      <div className="mb-4 flex flex-wrap gap-2" role="group" aria-label="Ledger filters">
+        {(["All", "Owed to you", "You owe"] as const).map((value) => (
+          <button
+            key={value}
+            type="button"
+            onClick={() => onFilter(value)}
+            aria-pressed={filter === value}
+            className={`min-h-11 rounded-full px-4 text-xs font-semibold ${filter === value ? "bg-primary text-primary-foreground shadow-card-rest" : "border border-border/45 bg-card shadow-card-rest"}`}
+          >
+            {value === "All" ? "All items" : value}
+          </button>
+        ))}
+      </div>
+      {!hasBills ? (
+        <p className="rounded-3xl border border-border/40 bg-surface-container-low p-6">
+          No expenses in this group yet.
+        </p>
+      ) : visible.length === 0 ? (
+        <p className="rounded-3xl border border-border/40 bg-surface-container-low p-6">
+          No expenses match this filter.
+        </p>
+      ) : (
+        <div className="space-y-2">
+          {visible.map((bill) => (
+            <BillRow
+              key={bill.id}
+              bill={bill}
+              aliases={aliases}
+              isSelf={isSelf}
+              formatAmount={format}
+              readOnly={readOnly}
+            />
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function SimplifiedDebt({
+  transfers,
+  format,
+}: {
+  transfers: ReturnType<typeof calculateNetBalances>;
+  format: Format;
+}) {
+  return (
+    <section>
+      <h2 className="mb-3 font-display text-xl font-bold">Simplified debt</h2>
+      {transfers.length === 0 ? (
+        <p className="rounded-3xl border border-border/40 bg-surface-container-low p-5">
+          Everyone is settled.
+        </p>
+      ) : (
+        <div className="grid gap-2">
+          {transfers.map((transfer) => (
+            <p
+              key={`${transfer.currency}-${transfer.from}-${transfer.to}`}
+              className="flex items-center justify-between gap-2 rounded-3xl border border-border/40 bg-surface-container-low p-4 shadow-card-rest"
+            >
+              <span className="font-semibold">
+                {transfer.from} → {transfer.to}
+              </span>
+              <AmountText className="text-sm">
+                {format(transfer.amount, transfer.currency)}
+              </AmountText>
+            </p>
+          ))}
+        </div>
+      )}
+    </section>
   );
 }
 
