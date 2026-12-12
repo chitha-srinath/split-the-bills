@@ -19,5 +19,8 @@ export default defineConfig({
     "react/no-unknown-property": "error",
     "react-doctor/no-fetch-in-effect": "warn",
     "react-doctor/no-derived-state": "warn",
+    // Both caught real bugs in the React Doctor audit (2026-12).
+    "react-doctor/no-enter-submit-without-ime-composition-guard": "error",
+    "react-doctor/no-transition-all": "warn",
   },
 });
