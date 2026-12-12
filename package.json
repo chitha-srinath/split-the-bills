@@ -44,7 +44,7 @@
     "vitest": "^5.1.2"
   },
   "lint-staged": {
-    "*.{js,jsx,ts,tsx}": [
+    "*.{js,jsx,mjs,cjs,ts,tsx}": [
       "oxlint --fix --tsconfig ./tsconfig.base.json",
       "oxfmt"
     ],

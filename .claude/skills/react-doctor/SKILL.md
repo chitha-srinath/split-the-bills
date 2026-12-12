@@ -18,7 +18,7 @@ node .claude/skills/react-doctor/scripts/audit.mjs apps/web/src/routes/split.tsx
 # add --json <path> for the full, untruncated list
 ```
 
-The script enables the plugin's recommended set plus framework rules detected from `package.json` deps (TanStack Query, Next.js, React Native…), skips tests and generated files, and prints findings grouped by rule, most severe first, each with the rule's fix recommendation. It needs `oxlint` and `oxlint-plugin-react-doctor` installed; if they're missing, tell the user the install command rather than installing silently.
+The script enables the plugin's recommended set plus framework rules detected from `package.json` deps (TanStack Query, Next.js, React Native…), skips tests and generated files, and prints findings grouped by rule, most severe first, each with the rule's fix recommendation. It also skips rule families that cannot apply to the project (SSR rules when nothing renders on a server, prop-memoization rules when React Compiler is on, `only-export-components` in router route files) and prints them under "Skipped"; list those under "Not applicable" in the report, and pass `--all` if detection looks wrong. It needs `oxlint` and `oxlint-plugin-react-doctor` installed; if they're missing, tell the user the install command rather than installing silently.
 
 Pick the scope from the request: "check my changes" → `--changed`; a named file or feature → those paths; "audit the app" → default. Grab `--json` if a rule has more than 8 hits and you need them all.
 
