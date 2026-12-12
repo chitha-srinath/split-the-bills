@@ -48,11 +48,7 @@ export function ProfilePage() {
   }, [query.data, hydrateDefaultCurrency]);
 
   if (sessionPending) {
-    return (
-      <main aria-busy="true" aria-label="Loading profile" className="mx-auto max-w-3xl p-6">
-        Loading profile…
-      </main>
-    );
+    return <ProfileLoading />;
   }
 
   if (!session?.user?.id) {
@@ -65,11 +61,7 @@ export function ProfilePage() {
   }
 
   if (query.isPending) {
-    return (
-      <main aria-busy="true" aria-label="Loading profile" className="mx-auto max-w-3xl p-6">
-        Loading profile…
-      </main>
-    );
+    return <ProfileLoading />;
   }
 
   if (query.isError || !query.data) {
@@ -118,8 +110,18 @@ export function ProfilePage() {
     });
   }
 
-  const fieldClass =
-    "min-h-11 rounded-2xl border border-border/45 bg-surface-container-low px-4 font-normal";
+  function saveSetting(
+    change: { autoSplitTaxTip: boolean } | { emailNotifications: boolean },
+    revert: () => void,
+  ) {
+    setErrorMessage(null);
+    updateProfile.mutate(change, {
+      onError: (error) => {
+        revert();
+        setErrorMessage(error instanceof Error ? error.message : "Could not save setting");
+      },
+    });
+  }
 
   return (
     <main className="mx-auto max-w-5xl space-y-6 lg:space-y-4">
@@ -133,208 +135,53 @@ export function ProfilePage() {
         </p>
       </header>
       <div className="grid items-start gap-6 lg:grid-cols-[5fr_7fr] lg:grid-rows-[auto_1fr] lg:gap-4">
-        <section className="flex items-center gap-4 rounded-3xl border border-border/45 bg-card p-6 shadow-card-elevated lg:gap-3 lg:p-4">
-          <span
-            aria-hidden="true"
-            className="grid size-16 shrink-0 place-items-center rounded-full bg-primary/15 font-display text-xl font-semibold text-primary lg:size-12"
-          >
-            {profileInitials(profile)}
-          </span>
-          <div className="min-w-0">
-            <h1 className="truncate font-display text-xl font-bold">
-              {profile.name ?? profile.handle ?? "Tabby member"}
-            </h1>
-            <p className="text-sm text-muted-foreground">
-              {[profile.handle, profile.defaultCurrency].filter(Boolean).join(" · ")}
-            </p>
-            <p className="truncate text-sm text-muted-foreground">
-              {profile.email ?? "Email unavailable"}
-            </p>
-            {session.user.emailVerified === false && session.user.email && (
-              <VerifyEmail email={session.user.email} />
-            )}
-          </div>
-        </section>
+        <IdentityCard
+          profile={profile}
+          unverifiedEmail={
+            session.user.emailVerified === false ? (session.user.email ?? undefined) : undefined
+          }
+        />
         <div className="space-y-6 lg:col-start-2 lg:row-span-2 lg:space-y-4">
-          <section className="grid grid-cols-2 gap-3 lg:gap-2" aria-label="Payout rails">
-            <h2 className="col-span-2 font-display text-base font-semibold">Payout rails</h2>
-
-            {(
-              [
-                { name: "Apple Pay", Icon: CreditCard },
-                { name: "Wise", Icon: Wallet },
-              ] as const
-            ).map(({ name, Icon }) => (
-              <button
-                key={name}
-                type="button"
-                disabled
-                aria-disabled="true"
-                className="flex min-h-14 flex-wrap items-center justify-between gap-1 rounded-3xl border border-border/40 bg-surface-container-low px-4 py-3 text-left shadow-card-rest lg:min-h-12 lg:p-3"
-              >
-                <span className="flex items-center gap-2 text-sm font-semibold">
-                  <Icon className="size-4" aria-hidden="true" />
-                  {name}
-                </span>
-                <span className="text-xs font-medium text-muted-foreground">Coming soon</span>
-              </button>
-            ))}
-          </section>
+          <PayoutRails />
           <section className="grid gap-3 lg:gap-2" aria-label="Preferences">
             <h2 className="font-display text-base font-semibold">Preferences</h2>
             <div className="grid gap-4 rounded-3xl border border-border/40 bg-surface-container-low p-6 shadow-card-rest lg:gap-3 lg:p-4">
-              <button
-                type="button"
-                aria-pressed={theme === "dark"}
-                onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
-                className="flex min-h-11 items-center justify-between gap-3 text-left"
-              >
-                <span>
-                  <span className="block font-display font-semibold">
-                    Dark appearance <span className="sr-only">theme</span>
-                  </span>
-                  <span className="block text-sm text-muted-foreground">
-                    Switch between light and dark theme
-                  </span>
-                </span>
-                <span className="inline-flex items-center gap-1 rounded-full bg-primary px-3 py-1 text-xs font-semibold capitalize text-primary-foreground">
-                  {theme === "dark" ? (
-                    <Moon className="size-3.5" aria-hidden="true" />
-                  ) : (
-                    <Sun className="size-3.5" aria-hidden="true" />
-                  )}
-                  {theme}
-                </span>
-              </button>
-              <label className="flex min-h-11 cursor-pointer items-center justify-between gap-3">
-                <span>
-                  <span className="block font-display font-semibold">Auto-split tax &amp; tip</span>
-                  <span className="block text-sm text-muted-foreground">
-                    Proportional on itemized bills
-                  </span>
-                </span>
-                <input
-                  type="checkbox"
-                  className="peer sr-only"
-                  checked={autoSplitTaxTip}
-                  disabled={updateProfile.isPending}
-                  onChange={(event) => {
-                    const next = event.target.checked;
-                    setAutoSplitTaxTip(next);
-                    setErrorMessage(null);
-                    updateProfile.mutate(
-                      { autoSplitTaxTip: next },
-                      {
-                        onError: (error) => {
-                          setAutoSplitTaxTip(!next);
-                          setErrorMessage(
-                            error instanceof Error ? error.message : "Could not save setting",
-                          );
-                        },
-                      },
-                    );
-                  }}
-                />
-                <span
-                  aria-hidden="true"
-                  className="rounded-full bg-surface-container-high px-3 py-1 text-xs font-semibold text-muted-foreground peer-checked:bg-success/15 peer-checked:text-success peer-focus-visible:outline-2 peer-focus-visible:outline-ring"
-                >
-                  {autoSplitTaxTip ? "On" : "Off"}
-                </span>
-              </label>
-              <label className="flex min-h-11 cursor-pointer items-center justify-between gap-3">
-                <span>
-                  <span className="block font-display font-semibold">Email notifications</span>
-                  <span className="block text-sm text-muted-foreground">
-                    Friend requests and groups you're added to
-                  </span>
-                </span>
-                <input
-                  type="checkbox"
-                  className="peer sr-only"
-                  checked={emailNotifications}
-                  disabled={updateProfile.isPending}
-                  onChange={(event) => {
-                    const next = event.target.checked;
-                    setEmailNotifications(next);
-                    setErrorMessage(null);
-                    updateProfile.mutate(
-                      { emailNotifications: next },
-                      {
-                        onError: (error) => {
-                          setEmailNotifications(!next);
-                          setErrorMessage(
-                            error instanceof Error ? error.message : "Could not save setting",
-                          );
-                        },
-                      },
-                    );
-                  }}
-                />
-                <span
-                  aria-hidden="true"
-                  className="rounded-full bg-surface-container-high px-3 py-1 text-xs font-semibold text-muted-foreground peer-checked:bg-success/15 peer-checked:text-success peer-focus-visible:outline-2 peer-focus-visible:outline-ring"
-                >
-                  {emailNotifications ? "On" : "Off"}
-                </span>
-              </label>
+              <ThemeSwitch
+                theme={theme}
+                onToggle={() => setTheme(theme === "dark" ? "light" : "dark")}
+              />
+              <SettingToggle
+                title="Auto-split tax & tip"
+                description="Proportional on itemized bills"
+                checked={autoSplitTaxTip}
+                disabled={updateProfile.isPending}
+                onChange={(next) => {
+                  setAutoSplitTaxTip(next);
+                  saveSetting({ autoSplitTaxTip: next }, () => setAutoSplitTaxTip(!next));
+                }}
+              />
+              <SettingToggle
+                title="Email notifications"
+                description="Friend requests and groups you're added to"
+                checked={emailNotifications}
+                disabled={updateProfile.isPending}
+                onChange={(next) => {
+                  setEmailNotifications(next);
+                  saveSetting({ emailNotifications: next }, () => setEmailNotifications(!next));
+                }}
+              />
             </div>
 
-            <form
+            <ProfileForm
               onSubmit={save}
-              className="grid gap-4 rounded-3xl border border-border/40 bg-surface-container-low p-6 shadow-card-rest md:grid-cols-2 lg:gap-3 lg:p-4"
-            >
-              <label className="grid gap-1 text-xs font-medium text-muted-foreground">
-                <span>@handle</span>
-                <input
-                  name="handle"
-                  value={handle}
-                  onChange={(event) => setHandle(event.target.value)}
-                  placeholder="@alex"
-                  className={`${fieldClass} text-base text-foreground`}
-                />
-              </label>
-
-              <label className="grid gap-1 text-xs font-medium text-muted-foreground">
-                <span>Default currency</span>
-                <select
-                  name="defaultCurrency"
-                  value={defaultCurrency}
-                  onChange={(event) => {
-                    const value = event.target.value;
-                    if (isSupportedCurrency(value)) {
-                      setDefaultCurrency(value);
-                    }
-                  }}
-                  className={`${fieldClass} text-base text-foreground`}
-                >
-                  {Object.values(SUPPORTED_CURRENCIES).map((item) => (
-                    <option key={item.code} value={item.code}>
-                      {item.code} · {item.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-
-              <button
-                type="submit"
-                disabled={updateProfile.isPending}
-                className="min-h-11 w-fit rounded-full bg-primary px-6 text-sm font-semibold text-primary-foreground shadow-card-rest disabled:opacity-60"
-              >
-                {updateProfile.isPending ? "Saving…" : "Save profile"}
-              </button>
-
-              {errorMessage && (
-                <p role="alert" className="text-sm font-semibold text-destructive md:col-span-2">
-                  {errorMessage}
-                </p>
-              )}
-              {savedMessage && (
-                <p role="status" className="text-sm font-semibold text-primary md:col-span-2">
-                  {savedMessage}
-                </p>
-              )}
-            </form>
+              handle={handle}
+              onHandle={setHandle}
+              defaultCurrency={defaultCurrency}
+              onCurrency={setDefaultCurrency}
+              saving={updateProfile.isPending}
+              errorMessage={errorMessage}
+              savedMessage={savedMessage}
+            />
           </section>
         </div>
         <button
@@ -347,6 +194,219 @@ export function ProfilePage() {
         </button>
       </div>
     </main>
+  );
+}
+
+function ProfileLoading() {
+  return (
+    <main aria-busy="true" aria-label="Loading profile" className="mx-auto max-w-3xl p-6">
+      Loading profile…
+    </main>
+  );
+}
+
+function IdentityCard({
+  profile,
+  unverifiedEmail,
+}: {
+  profile: ProfileResponse;
+  unverifiedEmail?: string;
+}) {
+  return (
+    <section className="flex items-center gap-4 rounded-3xl border border-border/45 bg-card p-6 shadow-card-elevated lg:gap-3 lg:p-4">
+      <span
+        aria-hidden="true"
+        className="grid size-16 shrink-0 place-items-center rounded-full bg-primary/15 font-display text-xl font-semibold text-primary lg:size-12"
+      >
+        {profileInitials(profile)}
+      </span>
+      <div className="min-w-0">
+        <h1 className="truncate font-display text-xl font-bold">
+          {profile.name ?? profile.handle ?? "Tabby member"}
+        </h1>
+        <p className="text-sm text-muted-foreground">
+          {[profile.handle, profile.defaultCurrency].filter(Boolean).join(" · ")}
+        </p>
+        <p className="truncate text-sm text-muted-foreground">
+          {profile.email ?? "Email unavailable"}
+        </p>
+        {unverifiedEmail && <VerifyEmail email={unverifiedEmail} />}
+      </div>
+    </section>
+  );
+}
+
+function PayoutRails() {
+  return (
+    <section className="grid grid-cols-2 gap-3 lg:gap-2" aria-label="Payout rails">
+      <h2 className="col-span-2 font-display text-base font-semibold">Payout rails</h2>
+
+      {(
+        [
+          { name: "Apple Pay", Icon: CreditCard },
+          { name: "Wise", Icon: Wallet },
+        ] as const
+      ).map(({ name, Icon }) => (
+        <button
+          key={name}
+          type="button"
+          disabled
+          aria-disabled="true"
+          className="flex min-h-14 flex-wrap items-center justify-between gap-1 rounded-3xl border border-border/40 bg-surface-container-low px-4 py-3 text-left shadow-card-rest lg:min-h-12 lg:p-3"
+        >
+          <span className="flex items-center gap-2 text-sm font-semibold">
+            <Icon className="size-4" aria-hidden="true" />
+            {name}
+          </span>
+          <span className="text-xs font-medium text-muted-foreground">Coming soon</span>
+        </button>
+      ))}
+    </section>
+  );
+}
+
+function ThemeSwitch({ theme, onToggle }: { theme: string; onToggle: () => void }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={theme === "dark"}
+      onClick={onToggle}
+      className="flex min-h-11 items-center justify-between gap-3 text-left"
+    >
+      <span>
+        <span className="block font-display font-semibold">
+          Dark appearance <span className="sr-only">theme</span>
+        </span>
+        <span className="block text-sm text-muted-foreground">
+          Switch between light and dark theme
+        </span>
+      </span>
+      <span className="inline-flex items-center gap-1 rounded-full bg-primary px-3 py-1 text-xs font-semibold capitalize text-primary-foreground">
+        {theme === "dark" ? (
+          <Moon className="size-3.5" aria-hidden="true" />
+        ) : (
+          <Sun className="size-3.5" aria-hidden="true" />
+        )}
+        {theme}
+      </span>
+    </button>
+  );
+}
+
+function SettingToggle({
+  title,
+  description,
+  checked,
+  disabled,
+  onChange,
+}: {
+  title: string;
+  description: string;
+  checked: boolean;
+  disabled: boolean;
+  onChange: (next: boolean) => void;
+}) {
+  return (
+    <label className="flex min-h-11 cursor-pointer items-center justify-between gap-3">
+      <span>
+        <span className="block font-display font-semibold">{title}</span>
+        <span className="block text-sm text-muted-foreground">{description}</span>
+      </span>
+      <input
+        type="checkbox"
+        className="peer sr-only"
+        checked={checked}
+        disabled={disabled}
+        onChange={(event) => onChange(event.target.checked)}
+      />
+      <span
+        aria-hidden="true"
+        className="rounded-full bg-surface-container-high px-3 py-1 text-xs font-semibold text-muted-foreground peer-checked:bg-success/15 peer-checked:text-success peer-focus-visible:outline-2 peer-focus-visible:outline-ring"
+      >
+        {checked ? "On" : "Off"}
+      </span>
+    </label>
+  );
+}
+
+const fieldClass =
+  "min-h-11 rounded-2xl border border-border/45 bg-surface-container-low px-4 font-normal";
+
+function ProfileForm({
+  onSubmit,
+  handle,
+  onHandle,
+  defaultCurrency,
+  onCurrency,
+  saving,
+  errorMessage,
+  savedMessage,
+}: {
+  onSubmit: (event: FormEvent) => void;
+  handle: string;
+  onHandle: (value: string) => void;
+  defaultCurrency: SupportedCurrencyCode;
+  onCurrency: (code: SupportedCurrencyCode) => void;
+  saving: boolean;
+  errorMessage: string | null;
+  savedMessage: string | null;
+}) {
+  return (
+    <form
+      onSubmit={onSubmit}
+      className="grid gap-4 rounded-3xl border border-border/40 bg-surface-container-low p-6 shadow-card-rest md:grid-cols-2 lg:gap-3 lg:p-4"
+    >
+      <label className="grid gap-1 text-xs font-medium text-muted-foreground">
+        <span>@handle</span>
+        <input
+          name="handle"
+          value={handle}
+          onChange={(event) => onHandle(event.target.value)}
+          placeholder="@alex"
+          className={`${fieldClass} text-base text-foreground`}
+        />
+      </label>
+
+      <label className="grid gap-1 text-xs font-medium text-muted-foreground">
+        <span>Default currency</span>
+        <select
+          name="defaultCurrency"
+          value={defaultCurrency}
+          onChange={(event) => {
+            const value = event.target.value;
+            if (isSupportedCurrency(value)) {
+              onCurrency(value);
+            }
+          }}
+          className={`${fieldClass} text-base text-foreground`}
+        >
+          {Object.values(SUPPORTED_CURRENCIES).map((item) => (
+            <option key={item.code} value={item.code}>
+              {item.code} · {item.name}
+            </option>
+          ))}
+        </select>
+      </label>
+
+      <button
+        type="submit"
+        disabled={saving}
+        className="min-h-11 w-fit rounded-full bg-primary px-6 text-sm font-semibold text-primary-foreground shadow-card-rest disabled:opacity-60"
+      >
+        {saving ? "Saving…" : "Save profile"}
+      </button>
+
+      {errorMessage && (
+        <p role="alert" className="text-sm font-semibold text-destructive md:col-span-2">
+          {errorMessage}
+        </p>
+      )}
+      {savedMessage && (
+        <p role="status" className="text-sm font-semibold text-primary md:col-span-2">
+          {savedMessage}
+        </p>
+      )}
+    </form>
   );
 }
 

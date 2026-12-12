@@ -48,7 +48,8 @@ function CreateGroupPage() {
   const [members, setMembers] = useState<string[]>([]);
   const [custom, setCustom] = useState<string[]>([]);
   const [entryError, setEntryError] = useState("");
-  const selected = [...new Set([creatorName, ...members])];
+  const selectedSet = new Set([creatorName, ...members]);
+  const selected = [...selectedSet];
   const candidates = [
     ...new Set([
       ...selected,
@@ -59,7 +60,7 @@ function CreateGroupPage() {
   ].filter((member) => member === creatorName || !isSelf(member)); // other self aliases (e.g. "Aarav" for @aarav) are already "You"
   function addMember() {
     const member = draft.trim();
-    if (!member || selected.includes(member)) {
+    if (!member || selectedSet.has(member)) {
       setEntryError(member ? "This member is already selected." : "Enter a member name.");
       return;
     }
@@ -186,7 +187,7 @@ function CreateGroupPage() {
             {entryError && <p role="alert">{entryError}</p>}
             <div className="grid gap-2 md:grid-cols-2">
               {candidates.map((member) => {
-                const isSelected = selected.includes(member);
+                const isSelected = selectedSet.has(member);
                 return (
                   <button
                     key={member}

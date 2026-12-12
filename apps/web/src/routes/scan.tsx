@@ -76,11 +76,12 @@ export function ScanPage() {
     setPaidBy((p) => (participants.includes(p) ? p : creatorName));
   }, [creatorName, participants]);
 
+  const participantSet = new Set(participants);
   const items: BillLineItem[] = draftItems.map((item) => ({
     id: item.id,
     name: item.name.trim(),
     amount: Number(item.amount) || 0,
-    participants: (assignments[item.id] ?? []).filter((name) => participants.includes(name)),
+    participants: (assignments[item.id] ?? []).filter((name) => participantSet.has(name)),
   }));
   const itemized = useMemo(() => {
     const calculated = computeItemizedSplits({
@@ -104,7 +105,6 @@ export function ScanPage() {
     .reduce((sum, split) => sum + split.amount, 0);
   const noItemsYet = draftItems.every((item) => !item.name.trim() && !item.amount);
 
-  const itemLabel = (item: DraftItem, index: number) => item.name.trim() || `item ${index + 1}`;
   const updateItem = (id: string, change: Partial<DraftItem>) => {
     setError("");
     setDraftItems((current) =>
@@ -213,213 +213,59 @@ export function ScanPage() {
       </header>
       <form onSubmit={submit}>
         <section className="space-y-6 rounded-3xl bg-card p-5">
-          <div className="grid gap-3 sm:grid-cols-3">
-            <label className={`${FIELD} sm:col-span-3`}>
-              Merchant
-              <input
-                aria-label="Merchant"
-                className={CONTROL}
-                placeholder="Restaurant or shop"
-                value={merchant}
-                onChange={(e) => setMerchant(e.target.value)}
-              />
-            </label>
-            <label className={FIELD}>
-              Currency
-              <select
-                aria-label="Currency"
-                className={CONTROL}
-                value={currency}
-                onChange={(e) => setPickedCurrency(e.target.value as SupportedCurrencyCode)}
-              >
-                {CURRENCY_CODES.map((code) => (
-                  <option key={code}>{code}</option>
-                ))}
-              </select>
-            </label>
-            <label className={FIELD}>
-              Tax
-              <input
-                aria-label="Tax"
-                className={CONTROL}
-                type="number"
-                inputMode="decimal"
-                min="0"
-                step="any"
-                value={tax}
-                onChange={(e) => setTax(Number(e.target.value) || 0)}
-              />
-            </label>
-            <label className={FIELD}>
-              Tip
-              <input
-                aria-label="Tip"
-                className={CONTROL}
-                type="number"
-                inputMode="decimal"
-                min="0"
-                step="any"
-                value={tip}
-                onChange={(e) => setTip(Number(e.target.value) || 0)}
-              />
-            </label>
-          </div>
-          <div className="flex flex-wrap items-baseline justify-between gap-2 border-y py-3">
-            <span className="font-semibold">Receipt total</span>
-            <span className="text-right">
-              <AmountText className="block text-2xl font-black">
-                {format(itemized.roundedTotal, currency)}
-              </AmountText>
-              {currency !== preferredCurrency && (
-                <small className="text-muted-foreground">
-                  {convertAndFormat(itemized.roundedTotal, currency)}
-                </small>
-              )}
-            </span>
-          </div>
-          <div className="space-y-3">
-            <div className="flex gap-2">
-              <input
-                aria-label="Add participant"
-                className={CONTROL}
-                placeholder="Add a person"
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" && !e.nativeEvent.isComposing) {
-                    e.preventDefault();
-                    addPerson(e.currentTarget);
-                  }
-                }}
-              />
-              <button
-                type="button"
-                className="min-h-11 rounded-full border px-4 font-bold"
-                onClick={() =>
-                  addPerson(
-                    document.querySelector<HTMLInputElement>('[aria-label="Add participant"]'),
-                  )
-                }
-              >
-                Add
-              </button>
-            </div>
-            <div role="group" className="flex flex-wrap gap-2" aria-label="Active participant">
-              {participants.map((person) => (
-                <span key={person} className="inline-flex items-center gap-1">
-                  <button
-                    className="min-h-11 rounded-full border px-4 data-[active=true]:bg-primary data-[active=true]:text-primary-foreground"
-                    data-active={active === person}
-                    aria-pressed={active === person}
-                    onClick={() => setActive(person)}
-                    type="button"
-                  >
-                    {person}
-                  </button>
-                  <button
-                    type="button"
-                    aria-label={`Remove ${person}`}
-                    className="grid size-11 place-items-center rounded-full text-muted-foreground"
-                    onClick={() => removePerson(person)}
-                  >
-                    <X size={16} aria-hidden="true" />
-                  </button>
-                </span>
-              ))}
-            </div>
-          </div>
-          <div className="grid gap-3 sm:grid-cols-3">
-            <label className={FIELD}>
-              Payer
-              <select
-                aria-label="Paid by"
-                className={CONTROL}
-                value={paidBy}
-                onChange={(e) => setPaidBy(e.target.value)}
-              >
-                {participants.map((p) => (
-                  <option key={p}>{p}</option>
-                ))}
-              </select>
-            </label>
-            <label className={FIELD}>
-              Group
-              <input
-                aria-label="Group"
-                className={CONTROL}
-                value={group}
-                onChange={(e) => setGroup(e.target.value)}
-              />
-            </label>
-            <label className={FIELD}>
-              Category
-              <select
-                aria-label="Category"
-                className={CONTROL}
-                value={category}
-                onChange={(e) => setCategory(e.target.value)}
-              >
-                <option value="dining">dining</option>
-                <option value="meal">meal</option>
-              </select>
-            </label>
-          </div>
+          <ReceiptDetails
+            merchant={merchant}
+            onMerchant={setMerchant}
+            currency={currency}
+            onCurrency={setPickedCurrency}
+            tax={tax}
+            onTax={setTax}
+            tip={tip}
+            onTip={setTip}
+            totalText={format(itemized.roundedTotal, currency)}
+            convertedTotal={
+              currency !== preferredCurrency
+                ? convertAndFormat(itemized.roundedTotal, currency)
+                : null
+            }
+          />
+          <PeoplePicker
+            participants={participants}
+            active={active}
+            onActive={setActive}
+            onAdd={addPerson}
+            onRemove={removePerson}
+          />
+          <BillMeta
+            participants={participants}
+            paidBy={paidBy}
+            onPayer={setPaidBy}
+            group={group}
+            onGroup={setGroup}
+            category={category}
+            onCategory={setCategory}
+          />
           <div className="space-y-2" aria-label="Receipt items" role="group">
             {noItemsYet && (
               <p className="text-muted-foreground">Add the first item from your receipt.</p>
             )}
             {draftItems.map((item, index) => (
-              <div key={item.id} className="flex flex-wrap items-center gap-2">
-                <input
-                  aria-label={`Item ${index + 1} name`}
-                  placeholder="Item"
-                  autoFocus={item.id === focusItemId}
-                  className="min-h-11 min-w-0 basis-full rounded-xl border px-3 sm:flex-1 sm:basis-auto"
-                  value={item.name}
-                  onChange={(e) => updateItem(item.id, { name: e.target.value })}
-                />
-                <input
-                  aria-label={`Item ${index + 1} amount`}
-                  placeholder="0.00"
-                  type="number"
-                  inputMode="decimal"
-                  min="0"
-                  step="any"
-                  className="min-h-11 w-28 rounded-xl border px-3"
-                  value={item.amount}
-                  onChange={(e) => updateItem(item.id, { amount: e.target.value })}
-                />
-                {draftItems.length > 1 && (
-                  <button
-                    type="button"
-                    aria-label={`Remove ${itemLabel(item, index)}`}
-                    onClick={() => removeItem(item.id)}
-                    className="grid size-11 place-items-center rounded-full border"
-                  >
-                    <X size={18} aria-hidden="true" />
-                  </button>
-                )}
-                <button
-                  className="flex min-h-14 w-full items-center justify-between rounded-2xl border p-3 text-left"
-                  aria-label={`Toggle ${itemLabel(item, index)} assignment`}
-                  aria-pressed={(assignments[item.id] ?? []).includes(active)}
-                  onClick={() => toggle(item.id)}
-                  type="button"
-                >
-                  <span>
-                    <strong>{item.name.trim() || `Item ${index + 1}`}</strong>
-                    <small className="block">
-                      {(assignments[item.id] ?? []).join(", ") || "Unassigned"}
-                    </small>
-                  </span>
-                  <span className="text-right">
-                    <AmountText>{format(Number(item.amount) || 0, currency)}</AmountText>
-                    {currency !== preferredCurrency && (
-                      <small className="block">
-                        {convertAndFormat(Number(item.amount) || 0, currency)}
-                      </small>
-                    )}
-                  </span>
-                </button>
-              </div>
+              <ItemRow
+                key={item.id}
+                item={item}
+                index={index}
+                canRemove={draftItems.length > 1}
+                justAdded={item.id === focusItemId}
+                assigned={assignments[item.id] ?? []}
+                active={active}
+                formatAmount={(n) => format(n, currency)}
+                convertAmount={
+                  currency !== preferredCurrency ? (n) => convertAndFormat(n, currency) : null
+                }
+                onUpdate={updateItem}
+                onRemove={removeItem}
+                onToggle={toggle}
+              />
             ))}
             <button
               type="button"
@@ -430,18 +276,13 @@ export function ScanPage() {
               Add item
             </button>
           </div>
-          <div aria-label="Your share" className="flex justify-between rounded-2xl bg-muted p-4">
-            <strong>Your share</strong>
-            <AmountText>{format(yourShare, currency)}</AmountText>
-          </div>
-          <div aria-label="Per-person shares" className="space-y-2">
-            {itemized.splits.map((split) => (
-              <div className="flex justify-between" key={split.participant}>
-                <span>{split.participant}</span>
-                <AmountText>{format(split.amount, currency)}</AmountText>
-              </div>
-            ))}
-          </div>
+          <ShareSummary
+            yourShare={format(yourShare, currency)}
+            splits={itemized.splits.map((split) => ({
+              participant: split.participant,
+              amount: format(split.amount, currency),
+            }))}
+          />
           {error && (
             <p role="alert" className="text-destructive">
               {error}
@@ -464,5 +305,322 @@ export function ScanPage() {
         </section>
       </form>
     </main>
+  );
+}
+
+function itemLabel(item: DraftItem, index: number) {
+  return item.name.trim() || `item ${index + 1}`;
+}
+
+function ReceiptDetails({
+  merchant,
+  onMerchant,
+  currency,
+  onCurrency,
+  tax,
+  onTax,
+  tip,
+  onTip,
+  totalText,
+  convertedTotal,
+}: {
+  merchant: string;
+  onMerchant: (value: string) => void;
+  currency: SupportedCurrencyCode;
+  onCurrency: (code: SupportedCurrencyCode) => void;
+  tax: number;
+  onTax: (value: number) => void;
+  tip: number;
+  onTip: (value: number) => void;
+  totalText: string;
+  convertedTotal: string | null;
+}) {
+  return (
+    <>
+      <div className="grid gap-3 sm:grid-cols-3">
+        <label className={`${FIELD} sm:col-span-3`}>
+          Merchant
+          <input
+            aria-label="Merchant"
+            className={CONTROL}
+            placeholder="Restaurant or shop"
+            value={merchant}
+            onChange={(e) => onMerchant(e.target.value)}
+          />
+        </label>
+        <label className={FIELD}>
+          Currency
+          <select
+            aria-label="Currency"
+            className={CONTROL}
+            value={currency}
+            onChange={(e) => onCurrency(e.target.value as SupportedCurrencyCode)}
+          >
+            {CURRENCY_CODES.map((code) => (
+              <option key={code}>{code}</option>
+            ))}
+          </select>
+        </label>
+        <label className={FIELD}>
+          Tax
+          <input
+            aria-label="Tax"
+            className={CONTROL}
+            type="number"
+            inputMode="decimal"
+            min="0"
+            step="any"
+            value={tax}
+            onChange={(e) => onTax(Number(e.target.value) || 0)}
+          />
+        </label>
+        <label className={FIELD}>
+          Tip
+          <input
+            aria-label="Tip"
+            className={CONTROL}
+            type="number"
+            inputMode="decimal"
+            min="0"
+            step="any"
+            value={tip}
+            onChange={(e) => onTip(Number(e.target.value) || 0)}
+          />
+        </label>
+      </div>
+      <div className="flex flex-wrap items-baseline justify-between gap-2 border-y py-3">
+        <span className="font-semibold">Receipt total</span>
+        <span className="text-right">
+          <AmountText className="block text-2xl font-black">{totalText}</AmountText>
+          {convertedTotal !== null && (
+            <small className="text-muted-foreground">{convertedTotal}</small>
+          )}
+        </span>
+      </div>
+    </>
+  );
+}
+
+function PeoplePicker({
+  participants,
+  active,
+  onActive,
+  onAdd,
+  onRemove,
+}: {
+  participants: string[];
+  active: string;
+  onActive: (person: string) => void;
+  onAdd: (input: HTMLInputElement | null) => void;
+  onRemove: (person: string) => void;
+}) {
+  return (
+    <div className="space-y-3">
+      <div className="flex gap-2">
+        <input
+          aria-label="Add participant"
+          className={CONTROL}
+          placeholder="Add a person"
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+              e.preventDefault();
+              onAdd(e.currentTarget);
+            }
+          }}
+        />
+        <button
+          type="button"
+          className="min-h-11 rounded-full border px-4 font-bold"
+          onClick={() =>
+            onAdd(document.querySelector<HTMLInputElement>('[aria-label="Add participant"]'))
+          }
+        >
+          Add
+        </button>
+      </div>
+      <div role="group" className="flex flex-wrap gap-2" aria-label="Active participant">
+        {participants.map((person) => (
+          <span key={person} className="inline-flex items-center gap-1">
+            <button
+              className="min-h-11 rounded-full border px-4 data-[active=true]:bg-primary data-[active=true]:text-primary-foreground"
+              data-active={active === person}
+              aria-pressed={active === person}
+              onClick={() => onActive(person)}
+              type="button"
+            >
+              {person}
+            </button>
+            <button
+              type="button"
+              aria-label={`Remove ${person}`}
+              className="grid size-11 place-items-center rounded-full text-muted-foreground"
+              onClick={() => onRemove(person)}
+            >
+              <X size={16} aria-hidden="true" />
+            </button>
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function BillMeta({
+  participants,
+  paidBy,
+  onPayer,
+  group,
+  onGroup,
+  category,
+  onCategory,
+}: {
+  participants: string[];
+  paidBy: string;
+  onPayer: (name: string) => void;
+  group: string;
+  onGroup: (value: string) => void;
+  category: string;
+  onCategory: (value: string) => void;
+}) {
+  return (
+    <div className="grid gap-3 sm:grid-cols-3">
+      <label className={FIELD}>
+        Payer
+        <select
+          aria-label="Paid by"
+          className={CONTROL}
+          value={paidBy}
+          onChange={(e) => onPayer(e.target.value)}
+        >
+          {participants.map((p) => (
+            <option key={p}>{p}</option>
+          ))}
+        </select>
+      </label>
+      <label className={FIELD}>
+        Group
+        <input
+          aria-label="Group"
+          className={CONTROL}
+          value={group}
+          onChange={(e) => onGroup(e.target.value)}
+        />
+      </label>
+      <label className={FIELD}>
+        Category
+        <select
+          aria-label="Category"
+          className={CONTROL}
+          value={category}
+          onChange={(e) => onCategory(e.target.value)}
+        >
+          <option value="dining">dining</option>
+          <option value="meal">meal</option>
+        </select>
+      </label>
+    </div>
+  );
+}
+
+function ItemRow({
+  item,
+  index,
+  canRemove,
+  justAdded,
+  assigned,
+  active,
+  formatAmount,
+  convertAmount,
+  onUpdate,
+  onRemove,
+  onToggle,
+}: {
+  item: DraftItem;
+  index: number;
+  canRemove: boolean;
+  justAdded: boolean;
+  assigned: string[];
+  active: string;
+  formatAmount: (amount: number) => string;
+  convertAmount: ((amount: number) => string) | null;
+  onUpdate: (id: string, change: Partial<DraftItem>) => void;
+  onRemove: (id: string) => void;
+  onToggle: (id: string) => void;
+}) {
+  const amount = Number(item.amount) || 0;
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <input
+        aria-label={`Item ${index + 1} name`}
+        placeholder="Item"
+        // Only the row the user just added grabs focus, so they can type its name straight away.
+        autoFocus={justAdded}
+        className="min-h-11 min-w-0 basis-full rounded-xl border px-3 sm:flex-1 sm:basis-auto"
+        value={item.name}
+        onChange={(e) => onUpdate(item.id, { name: e.target.value })}
+      />
+      <input
+        aria-label={`Item ${index + 1} amount`}
+        placeholder="0.00"
+        type="number"
+        inputMode="decimal"
+        min="0"
+        step="any"
+        className="min-h-11 w-28 rounded-xl border px-3"
+        value={item.amount}
+        onChange={(e) => onUpdate(item.id, { amount: e.target.value })}
+      />
+      {canRemove && (
+        <button
+          type="button"
+          aria-label={`Remove ${itemLabel(item, index)}`}
+          onClick={() => onRemove(item.id)}
+          className="grid size-11 place-items-center rounded-full border"
+        >
+          <X size={18} aria-hidden="true" />
+        </button>
+      )}
+      <button
+        className="flex min-h-14 w-full items-center justify-between rounded-2xl border p-3 text-left"
+        aria-label={`Toggle ${itemLabel(item, index)} assignment`}
+        aria-pressed={assigned.includes(active)}
+        onClick={() => onToggle(item.id)}
+        type="button"
+      >
+        <span>
+          <strong>{item.name.trim() || `Item ${index + 1}`}</strong>
+          <small className="block">{assigned.join(", ") || "Unassigned"}</small>
+        </span>
+        <span className="text-right">
+          <AmountText>{formatAmount(amount)}</AmountText>
+          {convertAmount && <small className="block">{convertAmount(amount)}</small>}
+        </span>
+      </button>
+    </div>
+  );
+}
+
+function ShareSummary({
+  yourShare,
+  splits,
+}: {
+  yourShare: string;
+  splits: { participant: string; amount: string }[];
+}) {
+  return (
+    <>
+      <div aria-label="Your share" className="flex justify-between rounded-2xl bg-muted p-4">
+        <strong>Your share</strong>
+        <AmountText>{yourShare}</AmountText>
+      </div>
+      <div aria-label="Per-person shares" className="space-y-2">
+        {splits.map((split) => (
+          <div className="flex justify-between" key={split.participant}>
+            <span>{split.participant}</span>
+            <AmountText>{split.amount}</AmountText>
+          </div>
+        ))}
+      </div>
+    </>
   );
 }

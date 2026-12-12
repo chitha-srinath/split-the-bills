@@ -83,17 +83,15 @@ export function SplitPage({
   const total = roundToCurrency(Number(amount) || 0, currency);
   const exactSum = participants.reduce((s, p) => s + (Number(exact[p]) || 0), 0);
   const percentSum = participants.reduce((s, p) => s + (Number(percent[p]) || 0), 0);
-  const formError = !participants.length
-    ? "Add at least one participant."
-    : !participants.includes(paidBy)
-      ? "Choose a payer."
-      : total <= 0
-        ? "Amount must be greater than zero."
-        : mode === "exact" && Math.round(exactSum * 100) !== Math.round(total * 100)
-          ? `Exact amounts must total ${format(total, currency)}.`
-          : mode === "percentage" && Math.abs(percentSum - 100) > 0.01
-            ? `Percentages must total 100% (currently ${percentSum || 0}%).`
-            : "";
+  const formError = splitFormError({
+    participants,
+    paidBy,
+    total,
+    mode,
+    exactSum,
+    percentSum,
+    formatAmount: (n) => format(n, currency),
+  });
   const splits = useMemo(
     () =>
       computeBillSplits({
@@ -119,32 +117,20 @@ export function SplitPage({
     const typed = Number((mode === "exact" ? exact : percent)[p]) || 0;
     return mode === "exact" ? typed : roundToCurrency((total * typed) / 100, currency);
   };
-  // Carry typed shares across Amount <-> Percent so the user doesn't retype them.
   const switchTo = (next: "exact" | "percentage") => {
     if (next === mode) return;
     setError("");
     setMode(next);
     const toPct = next === "percentage";
-    const source = toPct ? exact : percent;
-    const filled = participants.filter(
-      (p) => source[p]?.trim() && Number.isFinite(Number(source[p])),
-    );
-    if (total <= 0 || !filled.length) return;
-    const round = (n: number) => (toPct ? Math.round(n * 100) / 100 : roundToCurrency(n, currency));
-    const target = toPct ? 100 : total;
-    const converted = Object.fromEntries(
-      filled.map((p) => [
-        p,
-        round(toPct ? (Number(source[p]) / total) * 100 : (total * Number(source[p])) / 100),
-      ]),
-    );
-    // Rounding can leave a remainder; if the source split was complete, give it to the last member.
-    if (!formError) {
-      const last = filled[filled.length - 1];
-      converted[last] = round(target - filled.slice(0, -1).reduce((s, p) => s + converted[p], 0));
-    }
-    const strings = Object.fromEntries(Object.entries(converted).map(([k, v]) => [k, String(v)]));
-    (toPct ? setPercent : setExact)(strings);
+    const converted = convertShares({
+      toPct,
+      source: toPct ? exact : percent,
+      participants,
+      total,
+      currency,
+      complete: !formError,
+    });
+    if (converted) (toPct ? setPercent : setExact)(converted);
   };
   const add = () => {
     const n = draft.trim();
@@ -162,6 +148,21 @@ export function SplitPage({
       Object.fromEntries(Object.entries(x).filter(([key]) => key !== name));
     setExact(drop);
     setPercent(drop);
+  };
+  const pickGroup = (name: string) => {
+    setGroup(name);
+    const selected = ownGroups.find((item) => item.name === name);
+    if (selected) {
+      const next = groupParticipants(selected.members);
+      setParticipants(next);
+      setPaidBy(next[0]);
+      setExact({});
+      setPercent({});
+    }
+  };
+  const setShare = (name: string, value: string) => {
+    setError("");
+    (mode === "exact" ? setExact : setPercent)((x) => ({ ...x, [name]: value }));
   };
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -195,238 +196,54 @@ export function SplitPage({
       setPending(false);
     }
   };
+  const symbol = SUPPORTED_CURRENCIES[currency].symbol;
+  const saving = createBill.isPending || pending;
   return (
     <main className="split-page">
       <form noValidate onSubmit={submit}>
-        <header className="split-header">
-          <button type="button" aria-label="Back" onClick={() => void navigate({ to: "/" })}>
-            <ArrowLeft size={20} />
-          </button>
-          <div>
-            <h1>
-              <span className="md:hidden">New expense</span>
-              <span className="max-md:hidden">Add bill &amp; split</span>
-            </h1>
-            <p>
-              <span className="md:hidden">Split a bill</span>
-              <span className="max-md:hidden lg:hidden">
-                Split equally or unequally by percentage (%) or amount ($)
-              </span>
-              <span className="max-lg:hidden">
-                Select who paid and split equally or unequally with % and $ beside each member
-              </span>
-            </p>
-          </div>
-        </header>
-        <section className="split-card amount-card">
-          <div className="split-label-row">
-            <span>Amount</span>
-            <label className="currency-pill">
-              <RefreshCw size={15} />
-              <select
-                aria-label="Currency"
-                value={currency}
-                onChange={(e) => setCurrency(e.target.value as SupportedCurrencyCode)}
-              >
-                {Object.keys(SUPPORTED_CURRENCIES).map((code) => (
-                  <option key={code}>{code}</option>
-                ))}
-              </select>
-            </label>
-          </div>
-          <label className="amount-input">
-            <span>{SUPPORTED_CURRENCIES[currency].symbol}</span>
-            <input
-              aria-label="Amount"
-              inputMode="decimal"
-              placeholder="0.00"
-              value={amount}
-              onChange={(e) => setAmount(e.target.value)}
-            />
-          </label>
-          <label className="split-field">
-            <span>Description</span>
-            <input
-              aria-label="Description"
-              placeholder="What was it for?"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-            />
-          </label>
-          <div className="split-grid">
-            <label className="split-field">
-              <span>Group (optional)</span>
-              <div className="select-wrap">
-                <select
-                  aria-label="Squad selector"
-                  value={group}
-                  onChange={(e) => {
-                    setGroup(e.target.value);
-                    const selected = ownGroups.find((item) => item.name === e.target.value);
-                    if (selected) {
-                      const next = groupParticipants(selected.members);
-                      setParticipants(next);
-                      setPaidBy(next[0]);
-                      setExact({});
-                      setPercent({});
-                    }
-                  }}
-                >
-                  <option value="">No group</option>
-                  {ownGroups.map((item) => (
-                    <option key={item.id} value={item.name}>
-                      {item.name}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown size={16} />
-              </div>
-            </label>
-            <label className="split-field">
-              <span>Category</span>
-              <div className="select-wrap">
-                <select
-                  aria-label="Category"
-                  value={category}
-                  onChange={(e) => {
-                    const p = billCategorySchema.safeParse(e.target.value);
-                    if (p.success) setCategory(p.data);
-                  }}
-                >
-                  {BILL_CATEGORIES.map((c) => (
-                    <option key={c} value={c}>
-                      {c[0].toUpperCase() + c.slice(1)}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown size={16} />
-              </div>
-            </label>
-          </div>
-        </section>
-        <section className="split-card mode-card">
-          <div className="split-label-row">
-            <h2>Who paid</h2>
-            <span className="payer-pill">Paid by {paidBy}</span>
-          </div>
-          <div className="payer-chips">
-            {participants.map((name) => (
-              <button
-                type="button"
-                aria-pressed={name === paidBy}
-                onClick={() => setPaidBy(name)}
-                key={name}
-              >
-                {name}
-              </button>
-            ))}
-          </div>
-          <div className="split-label-row">
-            <h2>Split type</h2>
-            <span>
-              {formError ? format(total, currency) : `Matches ${format(total, currency)} · 100%`}
-            </span>
-          </div>
-          <div className="mode-tabs">
-            {(["Equal", "Unequal"] as const).map((v) => {
-              const on = (v === "Equal") === (mode === "equal");
-              return (
-                <button
-                  type="button"
-                  aria-pressed={on}
-                  className={on ? "active" : ""}
-                  key={v}
-                  onClick={() => !on && setMode(v === "Equal" ? "equal" : "exact")}
-                >
-                  {v}
-                </button>
-              );
-            })}
-          </div>
-          {mode !== "equal" && (
-            <div className="mode-tabs" role="group" aria-label="Split by">
-              {(["percentage", "exact"] as const).map((v) => (
-                <button
-                  type="button"
-                  aria-pressed={mode === v}
-                  className={mode === v ? "active" : ""}
-                  key={v}
-                  onClick={() => switchTo(v)}
-                >
-                  {v === "exact"
-                    ? `Amount (${SUPPORTED_CURRENCIES[currency].symbol})`
-                    : "Percentage (%)"}
-                </button>
-              ))}
-            </div>
+        <SplitHeader onBack={() => void navigate({ to: "/" })} />
+        <BillDetailsCard
+          currency={currency}
+          onCurrency={setCurrency}
+          amount={amount}
+          onAmount={setAmount}
+          title={title}
+          onTitle={setTitle}
+          group={group}
+          onGroup={pickGroup}
+          groups={ownGroups}
+          category={category}
+          onCategory={setCategory}
+        />
+        <PayerModeCard
+          participants={participants}
+          paidBy={paidBy}
+          onPayer={setPaidBy}
+          totalText={
+            formError ? format(total, currency) : `Matches ${format(total, currency)} · 100%`
+          }
+          mode={mode}
+          onMode={setMode}
+          onSplitBy={switchTo}
+          symbol={symbol}
+        />
+        <ParticipantsSection
+          participants={participants}
+          paidBy={paidBy}
+          mode={mode}
+          remainingText={remainingText(mode, total, exactSum, percentSum, (n) =>
+            format(n, currency),
           )}
-        </section>
-        <section className="participants-section">
-          <div className="participants-heading">
-            <h2>Members ({participants.length})</h2>
-            <span>
-              {mode === "equal"
-                ? "Auto-calculated equally"
-                : mode === "exact"
-                  ? `${format(total - exactSum, currency)} left`
-                  : `${Math.round((100 - percentSum) * 100) / 100}% left`}
-            </span>
-          </div>
-          <div className="add-participant">
-            <input
-              aria-label="Add participant"
-              value={draft}
-              placeholder="Member name"
-              onChange={(e) => setDraft(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.nativeEvent.isComposing) {
-                  e.preventDefault();
-                  add();
-                }
-              }}
-            />
-            <button type="button" onClick={add}>
-              <UserRoundPlus size={16} /> Add
-            </button>
-          </div>
-          {participants.map((p, i) => (
-            <div className="participant-row" key={p}>
-              <div className={`avatar avatar-${i}`}>
-                {p
-                  .split(" ")
-                  .map((x) => x[0])
-                  .join("")}
-              </div>
-              <div className="participant-name">
-                <strong>{p}</strong>
-                <span>{p === paidBy ? "Paid" : "Owes"}</span>
-              </div>
-              {mode !== "equal" && (
-                <input
-                  aria-label={`${p} ${mode === "exact" ? "amount" : "percentage"}`}
-                  value={mode === "exact" ? (exact[p] ?? "") : (percent[p] ?? "")}
-                  onChange={(e) =>
-                    (setError(""), mode === "exact")
-                      ? setExact((x) => ({ ...x, [p]: e.target.value }))
-                      : setPercent((x) => ({ ...x, [p]: e.target.value }))
-                  }
-                />
-              )}
-              <span className="member-share">
-                {total ? Math.round((shareOf(p) / total) * 1000) / 10 : 0}%
-              </span>
-              <span className="participant-amount">{format(shareOf(p), currency)}</span>
-              <button
-                type="button"
-                aria-label={`Remove ${p}`}
-                className="grid size-11 place-items-center rounded-full text-muted-foreground"
-                onClick={() => remove(p)}
-              >
-                <X size={16} aria-hidden="true" />
-              </button>
-            </div>
-          ))}
-        </section>
+          draft={draft}
+          onDraft={setDraft}
+          onAdd={add}
+          values={mode === "exact" ? exact : percent}
+          onShare={setShare}
+          shareOf={shareOf}
+          total={total}
+          formatAmount={(n) => format(n, currency)}
+          onRemove={remove}
+        />
         <div className="sr-only">
           <label>
             Paid by
@@ -445,41 +262,449 @@ export function SplitPage({
             ))}
           </section>
         </div>
-        {(formError || error) && (
-          <p
-            className="split-error"
-            role={error || (mode !== "equal" && formError) ? "alert" : undefined}
-          >
-            {error || formError}
-          </p>
-        )}
-        {savedBill && (
-          <div className="flex flex-wrap items-center gap-3">
-            <p role="status">Split saved.</p>
-            <ShareBillSheet bill={savedBill} />
-          </div>
-        )}
-        <footer className="split-dock">
-          <div>
-            <p>
-              {mode === "equal"
-                ? "Equal split"
-                : mode === "exact"
-                  ? `Unequal · Amount (${SUPPORTED_CURRENCIES[currency].symbol})`
-                  : "Unequal · Percentage (%)"}{" "}
-              · {participants.length} {participants.length === 1 ? "member" : "members"}
-            </p>
-            <strong>
-              {mode === "equal"
-                ? `${format(total / participants.length, currency)} each (${Math.round(1000 / participants.length) / 10}%)`
-                : `${format(total, currency)} total`}
-            </strong>
-          </div>
-          <button disabled={createBill.isPending || pending || Boolean(formError)} type="submit">
-            {createBill.isPending || pending ? "Saving…" : "Save bill"}
-          </button>
-        </footer>
+        <SplitStatus error={error} formError={formError} mode={mode} savedBill={savedBill} />
+        <SplitDock
+          mode={mode}
+          symbol={symbol}
+          count={participants.length}
+          total={total}
+          formatAmount={(n) => format(n, currency)}
+          saving={saving}
+          disabled={saving || Boolean(formError)}
+        />
       </form>
     </main>
+  );
+}
+
+type FormatAmount = (amount: number) => string;
+
+function splitFormError(input: {
+  participants: string[];
+  paidBy: string;
+  total: number;
+  mode: SplitMode;
+  exactSum: number;
+  percentSum: number;
+  formatAmount: FormatAmount;
+}): string {
+  const { participants, paidBy, total, mode, exactSum, percentSum } = input;
+  if (!participants.length) return "Add at least one participant.";
+  if (!participants.includes(paidBy)) return "Choose a payer.";
+  if (total <= 0) return "Amount must be greater than zero.";
+  if (mode === "exact" && Math.round(exactSum * 100) !== Math.round(total * 100))
+    return `Exact amounts must total ${input.formatAmount(total)}.`;
+  if (mode === "percentage" && Math.abs(percentSum - 100) > 0.01)
+    return `Percentages must total 100% (currently ${percentSum || 0}%).`;
+  return "";
+}
+
+// Carry typed shares across Amount <-> Percent so the user doesn't retype them.
+function convertShares(input: {
+  toPct: boolean;
+  source: Record<string, string>;
+  participants: string[];
+  total: number;
+  currency: SupportedCurrencyCode;
+  /** The source split added up, so any rounding remainder can go to the last member. */
+  complete: boolean;
+}): Record<string, string> | null {
+  const { toPct, source, total, currency } = input;
+  const filled = input.participants.filter(
+    (p) => source[p]?.trim() && Number.isFinite(Number(source[p])),
+  );
+  if (total <= 0 || !filled.length) return null;
+  const round = (n: number) => (toPct ? Math.round(n * 100) / 100 : roundToCurrency(n, currency));
+  const target = toPct ? 100 : total;
+  const converted = Object.fromEntries(
+    filled.map((p) => [
+      p,
+      round(toPct ? (Number(source[p]) / total) * 100 : (total * Number(source[p])) / 100),
+    ]),
+  );
+  if (input.complete) {
+    const last = filled[filled.length - 1];
+    converted[last] = round(target - filled.slice(0, -1).reduce((s, p) => s + converted[p], 0));
+  }
+  return Object.fromEntries(Object.entries(converted).map(([k, v]) => [k, String(v)]));
+}
+
+function remainingText(
+  mode: SplitMode,
+  total: number,
+  exactSum: number,
+  percentSum: number,
+  formatAmount: FormatAmount,
+): string {
+  if (mode === "equal") return "Auto-calculated equally";
+  if (mode === "exact") return `${formatAmount(total - exactSum)} left`;
+  return `${Math.round((100 - percentSum) * 100) / 100}% left`;
+}
+
+function SplitHeader({ onBack }: { onBack: () => void }) {
+  return (
+    <header className="split-header">
+      <button type="button" aria-label="Back" onClick={onBack}>
+        <ArrowLeft size={20} />
+      </button>
+      <div>
+        <h1>
+          <span className="md:hidden">New expense</span>
+          <span className="max-md:hidden">Add bill &amp; split</span>
+        </h1>
+        <p>
+          <span className="md:hidden">Split a bill</span>
+          <span className="max-md:hidden lg:hidden">
+            Split equally or unequally by percentage (%) or amount ($)
+          </span>
+          <span className="max-lg:hidden">
+            Select who paid and split equally or unequally with % and $ beside each member
+          </span>
+        </p>
+      </div>
+    </header>
+  );
+}
+
+function BillDetailsCard({
+  currency,
+  onCurrency,
+  amount,
+  onAmount,
+  title,
+  onTitle,
+  group,
+  onGroup,
+  groups,
+  category,
+  onCategory,
+}: {
+  currency: SupportedCurrencyCode;
+  onCurrency: (code: SupportedCurrencyCode) => void;
+  amount: string;
+  onAmount: (value: string) => void;
+  title: string;
+  onTitle: (value: string) => void;
+  group: string;
+  onGroup: (name: string) => void;
+  groups: GroupSummary[];
+  category: BillCategory;
+  onCategory: (category: BillCategory) => void;
+}) {
+  return (
+    <section className="split-card amount-card">
+      <div className="split-label-row">
+        <span>Amount</span>
+        <label className="currency-pill">
+          <RefreshCw size={15} />
+          <select
+            aria-label="Currency"
+            value={currency}
+            onChange={(e) => onCurrency(e.target.value as SupportedCurrencyCode)}
+          >
+            {Object.keys(SUPPORTED_CURRENCIES).map((code) => (
+              <option key={code}>{code}</option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <label className="amount-input">
+        <span>{SUPPORTED_CURRENCIES[currency].symbol}</span>
+        <input
+          aria-label="Amount"
+          inputMode="decimal"
+          placeholder="0.00"
+          value={amount}
+          onChange={(e) => onAmount(e.target.value)}
+        />
+      </label>
+      <label className="split-field">
+        <span>Description</span>
+        <input
+          aria-label="Description"
+          placeholder="What was it for?"
+          value={title}
+          onChange={(e) => onTitle(e.target.value)}
+        />
+      </label>
+      <div className="split-grid">
+        <label className="split-field">
+          <span>Group (optional)</span>
+          <div className="select-wrap">
+            <select
+              aria-label="Squad selector"
+              value={group}
+              onChange={(e) => onGroup(e.target.value)}
+            >
+              <option value="">No group</option>
+              {groups.map((item) => (
+                <option key={item.id} value={item.name}>
+                  {item.name}
+                </option>
+              ))}
+            </select>
+            <ChevronDown size={16} />
+          </div>
+        </label>
+        <label className="split-field">
+          <span>Category</span>
+          <div className="select-wrap">
+            <select
+              aria-label="Category"
+              value={category}
+              onChange={(e) => {
+                const p = billCategorySchema.safeParse(e.target.value);
+                if (p.success) onCategory(p.data);
+              }}
+            >
+              {BILL_CATEGORIES.map((c) => (
+                <option key={c} value={c}>
+                  {c[0].toUpperCase() + c.slice(1)}
+                </option>
+              ))}
+            </select>
+            <ChevronDown size={16} />
+          </div>
+        </label>
+      </div>
+    </section>
+  );
+}
+
+function PayerModeCard({
+  participants,
+  paidBy,
+  onPayer,
+  totalText,
+  mode,
+  onMode,
+  onSplitBy,
+  symbol,
+}: {
+  participants: string[];
+  paidBy: string;
+  onPayer: (name: string) => void;
+  totalText: string;
+  mode: SplitMode;
+  onMode: (mode: SplitMode) => void;
+  onSplitBy: (mode: "exact" | "percentage") => void;
+  symbol: string;
+}) {
+  return (
+    <section className="split-card mode-card">
+      <div className="split-label-row">
+        <h2>Who paid</h2>
+        <span className="payer-pill">Paid by {paidBy}</span>
+      </div>
+      <div className="payer-chips">
+        {participants.map((name) => (
+          <button
+            type="button"
+            aria-pressed={name === paidBy}
+            onClick={() => onPayer(name)}
+            key={name}
+          >
+            {name}
+          </button>
+        ))}
+      </div>
+      <div className="split-label-row">
+        <h2>Split type</h2>
+        <span>{totalText}</span>
+      </div>
+      <div className="mode-tabs">
+        {(["Equal", "Unequal"] as const).map((v) => {
+          const on = (v === "Equal") === (mode === "equal");
+          return (
+            <button
+              type="button"
+              aria-pressed={on}
+              className={on ? "active" : ""}
+              key={v}
+              onClick={() => !on && onMode(v === "Equal" ? "equal" : "exact")}
+            >
+              {v}
+            </button>
+          );
+        })}
+      </div>
+      {mode !== "equal" && (
+        <div className="mode-tabs" role="group" aria-label="Split by">
+          {(["percentage", "exact"] as const).map((v) => (
+            <button
+              type="button"
+              aria-pressed={mode === v}
+              className={mode === v ? "active" : ""}
+              key={v}
+              onClick={() => onSplitBy(v)}
+            >
+              {v === "exact" ? `Amount (${symbol})` : "Percentage (%)"}
+            </button>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function ParticipantsSection({
+  participants,
+  paidBy,
+  mode,
+  remainingText,
+  draft,
+  onDraft,
+  onAdd,
+  values,
+  onShare,
+  shareOf,
+  total,
+  formatAmount,
+  onRemove,
+}: {
+  participants: string[];
+  paidBy: string;
+  mode: SplitMode;
+  remainingText: string;
+  draft: string;
+  onDraft: (value: string) => void;
+  onAdd: () => void;
+  values: Record<string, string>;
+  onShare: (name: string, value: string) => void;
+  shareOf: (name: string) => number;
+  total: number;
+  formatAmount: FormatAmount;
+  onRemove: (name: string) => void;
+}) {
+  return (
+    <section className="participants-section">
+      <div className="participants-heading">
+        <h2>Members ({participants.length})</h2>
+        <span>{remainingText}</span>
+      </div>
+      <div className="add-participant">
+        <input
+          aria-label="Add participant"
+          value={draft}
+          placeholder="Member name"
+          onChange={(e) => onDraft(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+              e.preventDefault();
+              onAdd();
+            }
+          }}
+        />
+        <button type="button" onClick={onAdd}>
+          <UserRoundPlus size={16} /> Add
+        </button>
+      </div>
+      {participants.map((p, i) => (
+        <div className="participant-row" key={p}>
+          <div className={`avatar avatar-${i}`}>
+            {p
+              .split(" ")
+              .map((x) => x[0])
+              .join("")}
+          </div>
+          <div className="participant-name">
+            <strong>{p}</strong>
+            <span>{p === paidBy ? "Paid" : "Owes"}</span>
+          </div>
+          {mode !== "equal" && (
+            <input
+              aria-label={`${p} ${mode === "exact" ? "amount" : "percentage"}`}
+              value={values[p] ?? ""}
+              onChange={(e) => onShare(p, e.target.value)}
+            />
+          )}
+          <span className="member-share">
+            {total ? Math.round((shareOf(p) / total) * 1000) / 10 : 0}%
+          </span>
+          <span className="participant-amount">{formatAmount(shareOf(p))}</span>
+          <button
+            type="button"
+            aria-label={`Remove ${p}`}
+            className="grid size-11 place-items-center rounded-full text-muted-foreground"
+            onClick={() => onRemove(p)}
+          >
+            <X size={16} aria-hidden="true" />
+          </button>
+        </div>
+      ))}
+    </section>
+  );
+}
+
+function SplitStatus({
+  error,
+  formError,
+  mode,
+  savedBill,
+}: {
+  error: string;
+  formError: string;
+  mode: SplitMode;
+  savedBill: Bill | null;
+}) {
+  return (
+    <>
+      {(formError || error) && (
+        <p
+          className="split-error"
+          role={error || (mode !== "equal" && formError) ? "alert" : undefined}
+        >
+          {error || formError}
+        </p>
+      )}
+      {savedBill && (
+        <div className="flex flex-wrap items-center gap-3">
+          <p role="status">Split saved.</p>
+          <ShareBillSheet bill={savedBill} />
+        </div>
+      )}
+    </>
+  );
+}
+
+function SplitDock({
+  mode,
+  symbol,
+  count,
+  total,
+  formatAmount,
+  saving,
+  disabled,
+}: {
+  mode: SplitMode;
+  symbol: string;
+  count: number;
+  total: number;
+  formatAmount: FormatAmount;
+  saving: boolean;
+  disabled: boolean;
+}) {
+  const modeLabel =
+    mode === "equal"
+      ? "Equal split"
+      : mode === "exact"
+        ? `Unequal · Amount (${symbol})`
+        : "Unequal · Percentage (%)";
+  return (
+    <footer className="split-dock">
+      <div>
+        <p>
+          {modeLabel} · {count} {count === 1 ? "member" : "members"}
+        </p>
+        <strong>
+          {mode === "equal"
+            ? `${formatAmount(total / count)} each (${Math.round(1000 / count) / 10}%)`
+            : `${formatAmount(total)} total`}
+        </strong>
+      </div>
+      <button disabled={disabled} type="submit">
+        {saving ? "Saving…" : "Save bill"}
+      </button>
+    </footer>
   );
 }
