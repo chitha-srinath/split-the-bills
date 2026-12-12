@@ -66,7 +66,7 @@ export function SplitPage({
   const [participants, setParticipants] = useState<string[]>(() =>
     initialGroup ? groupParticipants(initialGroup.members) : [creatorName || "You", "Friend"],
   );
-  const [paidBy, setPaidBy] = useState(creatorName || "You");
+  const [pickedPayer, setPaidBy] = useState(creatorName || "You");
   const [draft, setDraft] = useState("");
   const [exact, setExact] = useState<Record<string, string>>({});
   const [percent, setPercent] = useState<Record<string, string>>({});
@@ -76,9 +76,10 @@ export function SplitPage({
   useEffect(() => {
     setParticipants((p) => p.map((x, i) => (i === 0 && x === "You" ? creatorName : x)));
   }, [creatorName]);
-  useEffect(() => {
-    setPaidBy((p) => (participants.includes(p) ? p : (participants.find(isSelf) ?? creatorName)));
-  }, [creatorName, participants, isSelf]);
+  // A removed payer falls back to you (or the creator) without an effect round-trip.
+  const paidBy = participants.includes(pickedPayer)
+    ? pickedPayer
+    : (participants.find(isSelf) ?? creatorName);
   const total = roundToCurrency(Number(amount) || 0, currency);
   const exactSum = participants.reduce((s, p) => s + (Number(exact[p]) || 0), 0);
   const percentSum = participants.reduce((s, p) => s + (Number(percent[p]) || 0), 0);
@@ -154,7 +155,6 @@ export function SplitPage({
     else setParticipants((p) => [...p, n]);
     setDraft("");
   };
-  // paidBy falls back to the creator through the effect above when the payer is removed.
   const remove = (name: string) => {
     setError("");
     setParticipants((p) => p.filter((x) => x !== name));
