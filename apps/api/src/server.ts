@@ -58,6 +58,8 @@ async function runProduction(): Promise<void> {
 
   await database.connectToDatabase();
   await app.listen({ port: env.PORT, host: env.HOST });
+  // Render sends SIGTERM on deploy; close() lets in-flight requests finish and runs onClose.
+  for (const signal of ["SIGTERM", "SIGINT"] as const) process.once(signal, () => void app.close());
   app.log.info(`Backend running at http://${env.HOST}:${env.PORT}`);
 }
 

@@ -78,6 +78,31 @@ describe.skipIf(!uri)("MongooseBillRepository against a real MongoDB", () => {
     ]);
   });
 
+  it("settles a legacy bill whose splits are null without looping", async () => {
+    const { insertedId } = await BillModel.collection.insertOne({
+      userId: "u1",
+      title: "Null splits",
+      totalAmount: 20,
+      participants: ["You", "Bob"],
+      splitAmount: 10,
+      splits: null,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+
+    const bill = await repo.toggleSettle(insertedId.toString(), "u1", {
+      participant: "Bob",
+      settled: true,
+    });
+
+    expect(bill?.splits?.find((s) => s.participant === "Bob")?.settled).toBe(true);
+    const raw = await BillModel.collection.findOne({ _id: insertedId });
+    expect(raw?.splits).toEqual([
+      { participant: "You", amount: 10, settled: false },
+      { participant: "Bob", amount: 10, settled: true },
+    ]);
+  });
+
   it("lists several groups' bills in one call, each only from its own owner", async () => {
     const add = (userId: string, title: string, group: string) =>
       repo.create(userId, { ...dinner, title, group });

@@ -282,7 +282,7 @@ describe("ST-004 — API data layer & BillRepository", () => {
       expect(findOneAndUpdate.mock.calls[1]?.[0]).toEqual({
         _id: VALID_ID,
         userId: "user-1",
-        $or: [{ splits: { $exists: false } }, { splits: { $size: 0 } }],
+        splits: { $in: [null, []] },
       });
       expect(updated?.splits?.find((s) => s.participant === "Bob")?.settled).toBe(true);
       expect(updated?.splits?.find((s) => s.participant === "Alice")?.settled).toBe(false);

@@ -251,7 +251,8 @@ export class MongooseBillRepository implements BillRepository {
     // Legacy bill with no stored splits: store the computed ones, but only while still missing.
     const migrated = await this.billModel
       .findOneAndUpdate(
-        { _id: id, userId, $or: [{ splits: { $exists: false } }, { splits: { $size: 0 } }] },
+        // null also matches a missing field; leaving it out made `splits: null` recurse forever.
+        { _id: id, userId, splits: { $in: [null, []] } },
         { $set: { splits } },
         { returnDocument: "after" },
       )
