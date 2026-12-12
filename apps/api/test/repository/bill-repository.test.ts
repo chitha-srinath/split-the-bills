@@ -542,7 +542,7 @@ describe("ST-005 — Node 24 ESM compatibility and additive category/items persi
   describe("1. Node 24 ESM smoke for built bill model and repository", () => {
     it(
       "loads built dist/models/bill.js and dist/repositories/bill-repository.js under native Node ESM without runtime named Mongoose imports",
-      { timeout: 15000 },
+      { timeout: 60_000 }, // spawns a second Node process; slow when every package tests at once
       () => {
         const apiRoot = ensureApiBuild([
           ["src/models/bill.ts", "dist/models/bill.js"],

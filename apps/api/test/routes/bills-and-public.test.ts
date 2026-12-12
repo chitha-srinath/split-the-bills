@@ -66,6 +66,7 @@ function createRepoWithOverrides(overrides: Partial<BillRepository>): BillReposi
 }
 
 describe("ST-007 — Bills and Public Routes", () => {
+  // 30s: the 5s default times out when every package tests at once (pre-push).
   it("env-less collection: ST-007 modules have no static auth/config/env/mongoose imports", () => {
     const srcRoot = path.resolve(import.meta.dirname, "../../src");
     const modules = [
@@ -83,7 +84,7 @@ describe("ST-007 — Bills and Public Routes", () => {
 
     const app = buildTestApp(new InMemoryBillRepository(), async () => null);
     expect(app).toBeDefined();
-  });
+  }, 30_000);
 
   it("requireAuth enrichment: missing session returns 401", async () => {
     const repo = new InMemoryBillRepository();

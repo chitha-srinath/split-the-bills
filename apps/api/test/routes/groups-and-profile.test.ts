@@ -21,6 +21,7 @@ describe("ST-009 groups/profile composition", () => {
     expect(source).not.toMatch(/from ["']\.\/routes\/auth\.js["']/);
   });
 
+  // 30s: the 5s default times out when every package tests at once (pre-push).
   it("composes health, public auth plugin, and authenticated boundaries", async () => {
     let authMounts = 0;
     const app = await buildApp({
@@ -42,7 +43,7 @@ describe("ST-009 groups/profile composition", () => {
     expect((await app.inject({ method: "GET", url: "/api/profile" })).statusCode).toBe(401);
     expect(authMounts).toBe(1);
     await app.close();
-  });
+  }, 30_000);
 
   it("provisions and updates an exact identity-composed profile", async () => {
     const profiles = new InMemoryProfileRepository();

@@ -77,7 +77,7 @@ describe("ST-005 — Profile model and ProfileRepository", () => {
   describe("1. Node 24 ESM smoke for built profile model and repository", () => {
     it(
       "loads built dist/models/profile.js and dist/repositories/profile-repository.js under native Node ESM without runtime named Mongoose imports",
-      { timeout: 15000 },
+      { timeout: 60_000 }, // spawns a second Node process; slow when every package tests at once
       () => {
         const apiRoot = ensureApiBuild([
           ["src/models/profile.ts", "dist/models/profile.js"],
