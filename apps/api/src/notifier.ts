@@ -1,4 +1,5 @@
 import { APP_NAME, type NotificationData, type NotificationType } from "@bill-splitter/core";
+import { renderEmail } from "./emails/tabby-email.js";
 import type { NotificationRepository } from "./repositories/notification-repository.js";
 import type { ProfileRepository } from "./repositories/profile-repository.js";
 import type { UserDirectory } from "./repositories/user-directory.js";
@@ -44,39 +45,32 @@ export function createBrevoMailer(apiKey: string | undefined, from: string, log:
   };
 }
 
-const escape = (text: string) => text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-
-function emailHtml(line: string, action: string, url: string, footer: string) {
-  return `<div style="font-family:system-ui,sans-serif;max-width:560px;margin:auto;padding:24px;color:#1c1b19">
-<p style="font-size:20px;font-weight:700;color:#C2410C">${APP_NAME}</p>
-<p style="font-size:16px;line-height:1.5">${line}</p>
-<p><a href="${url}" style="display:inline-block;background:#C2410C;color:#fff;padding:12px 24px;border-radius:999px;text-decoration:none;font-weight:600">${action}</a></p>
-<p style="font-size:12px;color:#6b6b6b">${footer}</p></div>`;
-}
-
 /** The email for a notification type; bill_added stays in-app only so busy groups don't flood inboxes. */
 function emailFor(type: NotificationType, data: NotificationData, appUrl: string) {
-  const from = escape(data.fromName);
-  const group = escape(data.groupName ?? "");
+  const actor = data.fromName;
   switch (type) {
     case "friend_request":
       return {
         subject: `${data.fromName} sent you a friend request`,
-        line: `<b>${from}</b> wants to be friends on ${APP_NAME}.`,
+        actor,
+        message: `wants to be friends on ${APP_NAME}.`,
         action: "View request",
         url: `${appUrl}/friends`,
       };
     case "friend_accepted":
       return {
         subject: `${data.fromName} accepted your friend request`,
-        line: `<b>${from}</b> is now your friend on ${APP_NAME}. You can add them to groups.`,
+        actor,
+        message: `is now your friend on ${APP_NAME}. You can add them to groups.`,
         action: "View friends",
         url: `${appUrl}/friends`,
       };
     case "added_to_group":
       return {
         subject: `${data.fromName} added you to ${data.groupName}`,
-        line: `<b>${from}</b> added you to the group <b>${group}</b>. You can now see its bills and balances.`,
+        actor,
+        message: "added you to a shared group so you can view bills and track balances.",
+        group: data.groupName,
         action: "View group",
         url: `${appUrl}/groups/${encodeURIComponent(data.groupId ?? "")}`,
       };
@@ -92,12 +86,13 @@ export function createVerificationSender(sendEmail: SendEmail, log: Log) {
       await sendEmail({
         to: user.email,
         subject: `Confirm your email for ${APP_NAME}`,
-        html: emailHtml(
-          `Confirm this address so you can invite friends to ${APP_NAME} by email.`,
-          "Confirm email",
+        html: await renderEmail({
+          preview: `Confirm your email for ${APP_NAME}`,
+          message: `Confirm this address so you can invite friends to ${APP_NAME} by email.`,
+          action: "Confirm email",
           url,
-          "If you didn't sign up, you can ignore this email.",
-        ),
+          footer: "If you didn't sign up, you can ignore this email.",
+        }),
       });
     } catch (error) {
       log.error(error, "verification email failed");
@@ -134,20 +129,23 @@ export function createNotifier(deps: {
           profileRepository.emailOptOuts(userIds),
           userDirectory.describe(userIds),
         ]);
-        const html = emailHtml(
-          email.line,
-          email.action,
-          email.url,
-          `You get this because email notifications are on. Turn them off in ${APP_NAME} → Profile.`,
-        );
         await Promise.all(
           userIds.map(async (userId) => {
-            const to = optOuts.has(userId) ? null : people.get(userId)?.email;
+            const person = people.get(userId);
+            const to = optOuts.has(userId) ? null : person?.email;
             if (!to) return;
             // Each send fails alone, so one bad address never blocks the others.
-            await sendEmail({ to, subject: email.subject, html }).catch((error: unknown) =>
-              log.error(error, `notify ${type} email to ${userId} failed`),
-            );
+            await renderEmail({
+              ...email,
+              preview: email.subject,
+              name: person?.name,
+              footer: "You get this because email notifications are on.",
+              footerLink: { label: "Turn off email notifications", url: `${appUrl}/profile` },
+            })
+              .then((html) => sendEmail({ to, subject: email.subject, html }))
+              .catch((error: unknown) =>
+                log.error(error, `notify ${type} email to ${userId} failed`),
+              );
           }),
         );
       } catch (error) {
@@ -159,12 +157,14 @@ export function createNotifier(deps: {
         await sendEmail({
           to: email,
           subject: `${fromName} invited you to ${APP_NAME}`,
-          html: emailHtml(
-            `<b>${escape(fromName)}</b> invited you to split bills together on ${APP_NAME}.`,
-            "Join and connect",
-            `${appUrl}/friends?invite=${encodeURIComponent(token)}`,
-            "If you weren't expecting this, you can ignore it.",
-          ),
+          html: await renderEmail({
+            preview: `${fromName} invited you to ${APP_NAME}`,
+            actor: fromName,
+            message: `invited you to split bills together on ${APP_NAME}.`,
+            action: "Join and connect",
+            url: `${appUrl}/friends?invite=${encodeURIComponent(token)}`,
+            footer: "If you weren't expecting this, you can ignore it.",
+          }),
         });
       } catch (error) {
         log.error(error, "invite email failed");

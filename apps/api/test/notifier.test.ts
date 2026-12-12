@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { renderEmail } from "../src/emails/tabby-email.js";
 import {
   createNotifier,
   createVerificationSender,
@@ -59,7 +60,7 @@ describe("verification email", () => {
     await createVerificationSender(async (message) => void sent.push(message), log)({ user, url });
     expect(sent).toHaveLength(1);
     expect(sent[0]!.to).toBe("maya@example.com");
-    expect(sent[0]!.html).toContain(`href="${url}"`);
+    expect(sent[0]!.html).toContain(`href="${url.replaceAll("&", "&amp;")}"`);
   });
 
   it("never fails sign-up when the email cannot be sent", async () => {
@@ -79,5 +80,25 @@ describe("parseSender", () => {
     });
     expect(parseSender("<a@b.co>")).toEqual({ email: "a@b.co" });
     expect(parseSender(" a@b.co ")).toEqual({ email: "a@b.co" });
+  });
+});
+
+describe("renderEmail", () => {
+  it("greets by first name, shows the group card, and escapes user-supplied text", async () => {
+    const html = await renderEmail({
+      preview: "p",
+      name: "Alex Kim",
+      actor: "<script>x</script>",
+      message: "added you to a shared group.",
+      group: "Goa Trip",
+      action: "View group",
+      url: "https://app.example.com/groups/1",
+      footer: "f",
+    });
+    expect(html).toContain("Hi <!-- -->Alex<!-- -->,");
+    expect(html).toContain("Goa Trip");
+    expect(html).toContain(">GT<");
+    expect(html).not.toContain("<script>x");
+    expect(html).toContain("&lt;script&gt;x");
   });
 });
