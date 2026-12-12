@@ -6,6 +6,7 @@ import {
   type BillLineItem,
   type SupportedCurrencyCode,
 } from "@bill-splitter/core";
+import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { Plus, X } from "lucide-react";
 import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
@@ -13,7 +14,8 @@ import { AmountText } from "../components/amount-text";
 import { ShareBillSheet } from "../components/share-bill-sheet";
 import { useCurrency } from "../hooks/use-currency";
 import { useSelfAliases } from "../hooks/use-self-aliases";
-import { useCreateBill } from "../lib/api-client";
+import { profileQueryOptions, useCreateBill } from "../lib/api-client";
+import { authClient } from "../lib/auth-client";
 
 export const Route = createFileRoute("/scan")({ component: ScanPage });
 
@@ -38,6 +40,10 @@ export function ScanPage() {
   const { creatorName, isSelf } = useSelfAliases();
   const { currency: preferredCurrency, convertAndFormat, format } = useCurrency();
   const createBill = useCreateBill();
+  const { data: session } = authClient.useSession();
+  const { data: profile } = useQuery(profileQueryOptions(session?.user?.id));
+  // Same default as the stored profile: proportional until the user turns it off.
+  const proportionalTaxTip = profile?.autoSplitTaxTip ?? true;
   const [merchant, setMerchant] = useState("");
   // Follow the user's app currency (it can load after first render) until they pick one here.
   const [pickedCurrency, setPickedCurrency] = useState<SupportedCurrencyCode | null>(null);
@@ -84,8 +90,10 @@ export function ScanPage() {
     participants: (assignments[item.id] ?? []).filter((name) => participantSet.has(name)),
   }));
   const itemized = useMemo(() => {
+    const itemsTotal = items.reduce((sum, item) => sum + item.amount, 0);
     const calculated = computeItemizedSplits({
-      totalAmount: items.reduce((sum, item) => sum + item.amount, 0) + tax + tip,
+      totalAmount: proportionalTaxTip ? itemsTotal + tax + tip : itemsTotal,
+      equalExtra: proportionalTaxTip ? 0 : tax + tip,
       currency,
       items,
     });
@@ -99,7 +107,7 @@ export function ScanPage() {
           .map((participant) => ({ participant, amount: 0, settled: false })),
       ],
     };
-  }, [items, participants, currency, tax, tip]);
+  }, [items, participants, currency, tax, tip, proportionalTaxTip]);
   const yourShare = itemized.splits
     .filter((split) => isSelf(split.participant))
     .reduce((sum, split) => sum + split.amount, 0);

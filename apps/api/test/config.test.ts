@@ -1,0 +1,35 @@
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+
+// config.ts parses process.env on import, so give it a valid environment first.
+const base = {
+  MONGODB_URI: "mongodb://localhost:27017/test",
+  BETTER_AUTH_SECRET: "x".repeat(32),
+  GOOGLE_CLIENT_ID: "id",
+  GOOGLE_CLIENT_SECRET: "secret",
+};
+
+let envSchema: typeof import("../src/config.js").envSchema;
+
+beforeAll(async () => {
+  for (const [key, value] of Object.entries(base)) vi.stubEnv(key, value);
+  ({ envSchema } = await import("../src/config.js"));
+});
+afterAll(() => vi.unstubAllEnvs());
+
+describe("EMAIL_FROM", () => {
+  it("is required once BREVO_API_KEY is set, so emails never fail silently", () => {
+    const result = envSchema.safeParse({ ...base, BREVO_API_KEY: "key" });
+    expect(result.success).toBe(false);
+    expect(result.error?.issues[0]?.path).toEqual(["EMAIL_FROM"]);
+    expect(
+      envSchema.safeParse({ ...base, BREVO_API_KEY: "key", EMAIL_FROM: "Tabby" }).success,
+    ).toBe(false);
+  });
+
+  it("is accepted with a sender address, and optional without BREVO_API_KEY", () => {
+    expect(
+      envSchema.safeParse({ ...base, BREVO_API_KEY: "key", EMAIL_FROM: "Tabby <a@b.co>" }).success,
+    ).toBe(true);
+    expect(envSchema.safeParse(base).success).toBe(true);
+  });
+});

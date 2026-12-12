@@ -61,6 +61,8 @@ export interface ComputeItemizedSplitsParams {
   totalAmount: number;
   currency?: string;
   items: readonly BillLineItem[];
+  /** Added on top of totalAmount and split equally among everyone with an item (e.g. tax and tip). */
+  equalExtra?: number;
 }
 
 export interface ComputeItemizedSplitsResult {
@@ -73,6 +75,25 @@ export function computeItemizedSplits(
 ): ComputeItemizedSplitsResult {
   const currency = params.currency || DEFAULT_CURRENCY;
   const factor = 10 ** getCurrencyDecimals(currency);
+  if (params.equalExtra) {
+    const result = computeItemizedSplits({ ...params, equalExtra: undefined });
+    const count = result.splits.length;
+    // Nobody has an item, so nobody can carry the extra; it stays out of the total.
+    if (count === 0) return result;
+    const extraMinor = Math.max(
+      0,
+      Math.round(roundToCurrency(params.equalExtra, currency) * factor),
+    );
+    const base = Math.floor(extraMinor / count);
+    let remainder = extraMinor - base * count;
+    return {
+      roundedTotal: (Math.round(result.roundedTotal * factor) + extraMinor) / factor,
+      splits: result.splits.map((split) => ({
+        ...split,
+        amount: (Math.round(split.amount * factor) + base + (remainder-- > 0 ? 1 : 0)) / factor,
+      })),
+    };
+  }
   const roundedTotal = roundToCurrency(params.totalAmount, currency);
   const totalMinor = Math.max(0, Math.round(roundedTotal * factor));
   const order: string[] = [];

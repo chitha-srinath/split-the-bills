@@ -16,40 +16,48 @@ dotenvx.config({
   quiet: true,
 });
 
-export const envSchema = z.object({
-  NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
-  PORT: z.coerce.number().int().positive().default(4000),
-  HOST: z.string().default("0.0.0.0"),
-  MONGODB_URI: z.string().min(1, "MONGODB_URI is required"),
-  BETTER_AUTH_SECRET: z.string().min(32, "BETTER_AUTH_SECRET must contain at least 32 characters"),
-  BETTER_AUTH_URL: z
-    .string()
-    .url("BETTER_AUTH_URL must be a valid URL")
-    .default("http://localhost:4000"),
-  CLIENT_ORIGIN: z
-    .string()
-    .url("CLIENT_ORIGIN must be a valid URL")
-    .default("http://localhost:3000"),
-  CLIENT_ORIGINS: z
-    .string()
-    .optional()
-    .refine(
-      (value) =>
-        value === undefined ||
-        value
-          .split(",")
-          .map((origin) => origin.trim())
-          .filter(Boolean)
-          .every((origin) => URL.canParse(origin)),
-      "CLIENT_ORIGINS must be a comma-separated list of valid URLs",
-    ),
-  GOOGLE_CLIENT_ID: z.string().min(1, "GOOGLE_CLIENT_ID is required"),
-  GOOGLE_CLIENT_SECRET: z.string().min(1, "GOOGLE_CLIENT_SECRET is required"),
-  // Optional: without it, notification emails are logged instead of sent.
-  BREVO_API_KEY: z.string().min(1).optional(),
-  // Must be a sender verified in Brevo.
-  EMAIL_FROM: z.string().min(3).default("Tabby <no-reply@example.com>"),
-});
+export const envSchema = z
+  .object({
+    NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+    PORT: z.coerce.number().int().positive().default(4000),
+    HOST: z.string().default("0.0.0.0"),
+    MONGODB_URI: z.string().min(1, "MONGODB_URI is required"),
+    BETTER_AUTH_SECRET: z
+      .string()
+      .min(32, "BETTER_AUTH_SECRET must contain at least 32 characters"),
+    BETTER_AUTH_URL: z
+      .string()
+      .url("BETTER_AUTH_URL must be a valid URL")
+      .default("http://localhost:4000"),
+    CLIENT_ORIGIN: z
+      .string()
+      .url("CLIENT_ORIGIN must be a valid URL")
+      .default("http://localhost:3000"),
+    CLIENT_ORIGINS: z
+      .string()
+      .optional()
+      .refine(
+        (value) =>
+          value === undefined ||
+          value
+            .split(",")
+            .map((origin) => origin.trim())
+            .filter(Boolean)
+            .every((origin) => URL.canParse(origin)),
+        "CLIENT_ORIGINS must be a comma-separated list of valid URLs",
+      ),
+    GOOGLE_CLIENT_ID: z.string().min(1, "GOOGLE_CLIENT_ID is required"),
+    GOOGLE_CLIENT_SECRET: z.string().min(1, "GOOGLE_CLIENT_SECRET is required"),
+    // Optional: without it, notification emails are logged instead of sent.
+    BREVO_API_KEY: z.string().min(1).optional(),
+    // Must be a sender verified in Brevo; required with BREVO_API_KEY (refine below).
+    EMAIL_FROM: z.string().trim().optional(),
+  })
+  // Brevo rejects unverified senders, and a rejected send is only logged, so fail at boot instead.
+  .refine((env) => !env.BREVO_API_KEY || env.EMAIL_FROM?.includes("@"), {
+    path: ["EMAIL_FROM"],
+    message: 'EMAIL_FROM is required with BREVO_API_KEY, e.g. "Tabby <you@your-domain.com>"',
+  });
 
 export type Env = z.infer<typeof envSchema>;
 export type Config = Env;

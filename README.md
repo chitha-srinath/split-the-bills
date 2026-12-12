@@ -54,7 +54,7 @@ For Google sign-in, create a Web OAuth client and set `GOOGLE_CLIENT_ID` and
 `GOOGLE_CLIENT_SECRET`. Register `http://localhost:4000/api/auth/callback/google`
 as an authorized redirect URI for local development.
 Friend requests and group invites are emailed through [Brevo](https://www.brevo.com) when
-`BREVO_API_KEY` is set (sender: `EMAIL_FROM`, a verified Brevo sender; links point at `CLIENT_ORIGIN`); without it the
+`BREVO_API_KEY` is set (sender: `EMAIL_FROM`, a verified Brevo sender and required with the key; links point at `CLIENT_ORIGIN`); without it the
 API logs each email instead of sending it.
 
 ### Development

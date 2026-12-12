@@ -24,8 +24,13 @@ export function parseSender(from: string): { name?: string; email: string } {
 }
 
 /** Sends through Brevo's transactional email API; without an API key it only logs, so dev and tests need none. */
-export function createBrevoMailer(apiKey: string | undefined, from: string, log: Log): SendEmail {
-  const sender = parseSender(from);
+export function createBrevoMailer(
+  apiKey: string | undefined,
+  from: string | undefined,
+  log: Log,
+): SendEmail {
+  // config requires `from` whenever `apiKey` is set; without a key no email is sent.
+  const sender = parseSender(from ?? "");
   return async ({ to, subject, html }) => {
     if (!apiKey) {
       log.info(`email (not sent, BREVO_API_KEY unset) to=${to} subject=${subject}`);

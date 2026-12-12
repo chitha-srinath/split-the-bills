@@ -27,6 +27,21 @@ describe("ST-002 itemized split engine", () => {
     expect(result.splits.reduce((sum, split) => sum + split.amount, 0)).toBe(10);
   });
 
+  it("splits equalExtra evenly on top of proportional item shares, in exact minor units", () => {
+    const result = computeItemizedSplits({
+      totalAmount: 10,
+      currency: "USD",
+      equalExtra: 1,
+      items: [
+        { id: "1", name: "Steak", amount: 8, participants: ["Maya"] },
+        { id: "2", name: "Salad", amount: 2, participants: ["Lee", "Ana"] },
+      ],
+    });
+    expect(result.roundedTotal).toBe(11);
+    expect(result.splits.map((split) => split.amount)).toEqual([8.34, 1.33, 1.33]);
+    expect(Math.round(result.splits.reduce((sum, s) => sum + s.amount, 0) * 100)).toBe(1100);
+  });
+
   it("distributes shared item remainders deterministically in encounter order", () => {
     const result = computeItemizedSplits({
       totalAmount: 10,
