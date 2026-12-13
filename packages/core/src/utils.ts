@@ -238,20 +238,18 @@ const exactSplits: SplitCalculator = (params, totalMinor, factor) => {
 
 const percentageSplits: SplitCalculator = (params, totalMinor, factor) => {
   const count = params.participants.length;
-  const allocations = params.participants.map((participant, idx) => {
+  const inputs = params.participants.map((participant) => {
     const inputSplit = params.splits?.find((s) => s.participant === participant);
     const pct = params.customPercentages?.[participant] ?? inputSplit?.percentage ?? 100 / count;
-    const exactMinor = (totalMinor * pct) / 100;
+    return { participant, pct, settled: Boolean(inputSplit?.settled) };
+  });
+  // Divide by the real sum, not 100: the schema lets percentages miss 100 by 0.01, and the
+  // shares must still add up to the total, so the leftover below is always under one per person.
+  const pctSum = inputs.reduce((sum, input) => sum + input.pct, 0) || 100;
+  const allocations = inputs.map(({ participant, pct, settled }, idx) => {
+    const exactMinor = (totalMinor * pct) / pctSum;
     const floorMinor = Math.floor(exactMinor);
-    const fraction = exactMinor - floorMinor;
-    return {
-      participant,
-      idx,
-      pct,
-      floorMinor,
-      fraction,
-      settled: Boolean(inputSplit?.settled),
-    };
+    return { participant, idx, pct, floorMinor, fraction: exactMinor - floorMinor, settled };
   });
 
   const sumFloor = allocations.reduce((acc, a) => acc + a.floorMinor, 0);
@@ -268,21 +266,9 @@ const percentageSplits: SplitCalculator = (params, totalMinor, factor) => {
     minorMap.set(a.participant, a.floorMinor);
   }
 
-  if (remainder > 0) {
-    for (let i = 0; i < remainder && i < sortedByFraction.length; i++) {
-      const p = sortedByFraction[i].participant;
-      minorMap.set(p, (minorMap.get(p) ?? 0) + 1);
-    }
-  } else if (remainder < 0) {
-    let deficit = Math.abs(remainder);
-    for (let i = sortedByFraction.length - 1; i >= 0 && deficit > 0; i--) {
-      const p = sortedByFraction[i].participant;
-      const cur = minorMap.get(p) ?? 0;
-      if (cur > 0) {
-        minorMap.set(p, cur - 1);
-        deficit--;
-      }
-    }
+  for (let i = 0; i < remainder && i < sortedByFraction.length; i++) {
+    const p = sortedByFraction[i].participant;
+    minorMap.set(p, (minorMap.get(p) ?? 0) + 1);
   }
 
   return allocations.map((a) => ({

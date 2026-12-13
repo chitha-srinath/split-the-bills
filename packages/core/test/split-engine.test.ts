@@ -379,6 +379,31 @@ describe("ST-002 Split Engine & Utilities", () => {
       expect(jpySplits.reduce((sum, s) => sum + s.amount, 0)).toBe(1000);
     });
 
+    it("keeps percentage shares equal to the total when the percentages are off 100 by the allowed 0.01", () => {
+      const cents = (splits: { amount: number }[]) =>
+        splits.reduce((sum, s) => sum + Math.round(s.amount * 100), 0);
+      const under = computeBillSplits({
+        totalAmount: 10000,
+        currency: "USD",
+        participants: ["A", "B", "C"],
+        paidBy: "A",
+        splitMode: "percentage",
+        customPercentages: { A: 33.333, B: 33.333, C: 33.333 },
+      });
+      expect(cents(under)).toBe(1_000_000);
+      expect(under.map((s) => s.percentage)).toEqual([33.333, 33.333, 33.333]);
+
+      const over = computeBillSplits({
+        totalAmount: 250000,
+        currency: "USD",
+        participants: ["A", "B"],
+        paidBy: "A",
+        splitMode: "percentage",
+        customPercentages: { A: 50.004, B: 49.999 },
+      });
+      expect(cents(over)).toBe(25_000_000);
+    });
+
     it("returns empty array when participants are empty", () => {
       const splits = computeBillSplits({
         totalAmount: 100,
