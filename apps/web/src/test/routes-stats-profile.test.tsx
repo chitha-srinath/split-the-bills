@@ -40,6 +40,7 @@ vi.mock("../lib/auth-client", () => ({
   authClient: {
     useSession: () => mockUseSession(),
     signOut: () => mockSignOut(),
+    listSessions: async () => ({ data: [], error: null }),
     sendVerificationEmail: (input: unknown) => mockSendVerificationEmail(input),
   },
   useAuthSetupPending: () => false,
@@ -248,6 +249,7 @@ describe("ST-012 Stitch analytics, profile, and public-share routes", () => {
     mockUseParams.mockReset().mockReturnValue({});
     mockUseSession.mockReset().mockReturnValue({
       data: {
+        session: { token: "token-1" },
         user: {
           id: "user-1",
           name: "Maya Chen",
@@ -490,6 +492,7 @@ describe("ST-012 Stitch analytics, profile, and public-share routes", () => {
   it("5. loads ProfileResponse identity and enforces splitly_currency precedence rules", async () => {
     mockUseSession.mockReturnValue({
       data: {
+        session: { token: "token-1" },
         user: {
           id: "user-1",
           name: "Session Alias Should Not Overwrite",
@@ -682,6 +685,7 @@ describe("ST-012 Stitch analytics, profile, and public-share routes", () => {
     const user = userEvent.setup();
     mockUseSession.mockReturnValue({
       data: {
+        session: { token: "token-1" },
         user: { id: "user-1", name: "Maya Chen", email: "maya@example.com", emailVerified: false },
       },
       isPending: false,

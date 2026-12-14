@@ -8,6 +8,7 @@ import {
   type ProfileResponse,
   type SupportedCurrencyCode,
 } from "@bill-splitter/core";
+import { ActiveSessions } from "../components/active-sessions";
 import { initials } from "../lib/initials";
 import { isSupportedCurrency, useCurrency } from "../hooks/use-currency";
 import { profileQueryOptions, useUpdateProfile } from "../lib/api-client";
@@ -142,6 +143,7 @@ export function ProfilePage() {
           }
         />
         <div className="space-y-6 lg:col-start-2 lg:row-span-2 lg:space-y-4">
+          <ActiveSessions currentToken={session.session.token} />
           <PayoutRails />
           <section className="grid gap-3 lg:gap-2" aria-label="Preferences">
             <h2 className="font-display text-base font-semibold">Preferences</h2>
@@ -162,7 +164,7 @@ export function ProfilePage() {
               />
               <SettingToggle
                 title="Email notifications"
-                description="Friend requests and groups you're added to"
+                description="Friend requests, groups, bills, and reminders"
                 checked={emailNotifications}
                 disabled={updateProfile.isPending}
                 onChange={(next) => {

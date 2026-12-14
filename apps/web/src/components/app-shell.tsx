@@ -130,7 +130,7 @@ function Navigation({ region }: { region: "mobile" | "tablet" | "desktop" }) {
               <span className="truncate text-xs font-medium">{who}</span>
             </Link>
           )}
-          <NotificationBell />
+          <NotificationBell variant={region === "desktop" ? "dropdown" : "link"} />
           <ModeToggle />
         </div>
       )}
@@ -163,7 +163,7 @@ export function AppShell() {
             <BrandMark showName />
           </div>
           <CurrencyPill />
-          <NotificationBell />
+          <NotificationBell variant="link" />
           <ModeToggle />
           <Link to="/profile" aria-label="Profile">
             <InitialsAvatar

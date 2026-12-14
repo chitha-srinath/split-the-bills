@@ -1,5 +1,5 @@
-import type { FriendEntry, FriendsResponse } from "@bill-splitter/core";
-import type { FastifyInstance, FastifyPluginOptions, FastifyRequest } from "fastify";
+import type { FriendEntry, FriendLookup, FriendsResponse } from "@bill-splitter/core";
+import type { FastifyInstance, FastifyPluginOptions, FastifyReply, FastifyRequest } from "fastify";
 import type { RequireAuth } from "../plugins/require-auth.js";
 import { z } from "zod";
 import type { Notifier } from "../notifier.js";
@@ -64,16 +64,52 @@ export async function friendsRoute(app: FastifyInstance, options: FriendsRouteOp
     return result;
   });
 
-  app.post<{ Body: unknown }>("/friends", async (request, reply) => {
+  /** Spends one of the user's hourly lookups; false (and a 429 sent) when none are left. */
+  function spendLookup(request: FastifyRequest, reply: FastifyReply) {
     const now = Date.now();
     const recent = (recentAdds.get(request.userId) ?? []).filter((at) => now - at < HOUR);
     if (recent.length >= ADD_FRIEND_LIMIT) {
       reply.header("Retry-After", String(Math.ceil((recent[0]! + HOUR - now) / 1000)));
-      return reply.status(429).send({ error: "Too many friend requests. Try again in a while." });
+      void reply.status(429).send({ error: "Too many friend lookups. Try again in a while." });
+      return false;
     }
+    recentAdds.set(request.userId, [...recent, now]);
+    return true;
+  }
+
+  /** What adding `query` would do, for the Add-a-friend preview. Never reveals emails. */
+  app.get<{ Querystring: { q?: string } }>(
+    "/friends/lookup",
+    async (request, reply): Promise<FriendLookup | FastifyReply> => {
+      const parsed = addFriendInput.safeParse({ query: request.query.q ?? "" });
+      if (!parsed.success)
+        return reply.status(400).send({ error: "Enter an @handle or an email." });
+      if (!spendLookup(request, reply)) return reply;
+      const { query } = parsed.data;
+      const email = isEmail(query) ? query.toLowerCase() : null;
+      const target = email
+        ? await userDirectory.findByEmail(email)
+        : await userDirectory.findByHandle(query);
+      if (!target) return email ? { status: "not_on_app" } : { status: "not_found" };
+      if (target.userId === request.userId) return { status: "self" };
+      const person = { userId: target.userId, name: target.name, handle: target.handle };
+      const existing = await friendRepository.between(request.userId, target.userId);
+      const status =
+        existing?.status === "accepted"
+          ? "friends"
+          : existing
+            ? existing.requesterId === request.userId
+              ? "requested"
+              : "incoming"
+            : "found";
+      return { status, person };
+    },
+  );
+
+  app.post<{ Body: unknown }>("/friends", async (request, reply) => {
     const parsed = addFriendInput.safeParse(request.body);
     if (!parsed.success) return reply.status(400).send({ error: "Enter an @handle or an email." });
-    recentAdds.set(request.userId, [...recent, now]);
+    if (!spendLookup(request, reply)) return reply;
     const { query } = parsed.data;
     const email = isEmail(query) ? query.toLowerCase() : null;
     const target = email

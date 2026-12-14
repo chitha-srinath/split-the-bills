@@ -1,5 +1,10 @@
-import { APP_NAME, type NotificationData, type NotificationType } from "@bill-splitter/core";
-import { renderEmail } from "./emails/tabby-email.js";
+import {
+  APP_NAME,
+  formatCurrency,
+  type NotificationData,
+  type NotificationType,
+} from "@bill-splitter/core";
+import { renderEmail, type TabbyEmailProps } from "./emails/tabby-email.js";
 import type { NotificationRepository } from "./repositories/notification-repository.js";
 import type { ProfileRepository } from "./repositories/profile-repository.js";
 import type { UserDirectory } from "./repositories/user-directory.js";
@@ -50,9 +55,17 @@ export function createBrevoMailer(
   };
 }
 
-/** The email for a notification type; bill_added stays in-app only so busy groups don't flood inboxes. */
-function emailFor(type: NotificationType, data: NotificationData, appUrl: string) {
+type NotificationEmail = Omit<TabbyEmailProps, "preview" | "name" | "footer"> & { subject: string };
+
+/** The email for a notification type, from the Stitch "Email: …" designs. */
+function emailFor(
+  type: NotificationType,
+  data: NotificationData,
+  appUrl: string,
+): NotificationEmail {
   const actor = data.fromName;
+  const groupUrl = `${appUrl}/groups/${encodeURIComponent(data.groupId ?? "")}`;
+  const share = data.amount === undefined ? undefined : formatCurrency(data.amount, data.currency);
   switch (type) {
     case "friend_request":
       return {
@@ -77,10 +90,52 @@ function emailFor(type: NotificationType, data: NotificationData, appUrl: string
         message: "added you to a shared group so you can view bills and track balances.",
         group: data.groupName,
         action: "View group",
-        url: `${appUrl}/groups/${encodeURIComponent(data.groupId ?? "")}`,
+        url: groupUrl,
       };
     case "bill_added":
-      return null;
+      return {
+        subject: `New bill: ${data.billTitle}${share ? ` (${share} your share)` : ""}`,
+        actor,
+        message: `added a new bill${share ? " under your name" : ""} in ${data.groupName}.`,
+        card: {
+          title: data.billTitle ?? "New bill",
+          subtitle: `Paid by ${data.fromName}`,
+          amount: share,
+          tone: "negative",
+        },
+        action: "View bill in group",
+        url: groupUrl,
+      };
+    case "bill_settled":
+      return {
+        subject: `${data.fromName} settled ${share ?? data.billTitle} with you`,
+        heading: "You're all settled up",
+        actor,
+        message: `recorded a payment to clear your share of ${data.billTitle} in ${data.groupName}.`,
+        card: {
+          title: data.billTitle ?? "Bill",
+          subtitle: `${data.groupName} · Settled`,
+          mark: "✓",
+          amount: share,
+          tone: "positive",
+        },
+        action: "View group balance",
+        url: groupUrl,
+      };
+    case "payment_reminder":
+      return {
+        subject: `Reminder: ${share ?? "your share"} owed to ${data.fromName} in ${data.groupName}`,
+        actor,
+        message: `sent a friendly reminder to settle your share of ${data.billTitle} in ${data.groupName}.`,
+        card: {
+          title: data.billTitle ?? "Bill",
+          subtitle: `You owe ${data.fromName}`,
+          amount: share,
+          tone: "negative",
+        },
+        action: "Settle up now",
+        url: groupUrl,
+      };
   }
 }
 
@@ -129,7 +184,6 @@ export function createNotifier(deps: {
         // A fixed number of queries however many recipients: one write, then two batched reads.
         await notificationRepository.create(userIds, type, data);
         const email = emailFor(type, data, appUrl);
-        if (!email) return;
         const [optOuts, people] = await Promise.all([
           profileRepository.emailOptOuts(userIds),
           userDirectory.describe(userIds),

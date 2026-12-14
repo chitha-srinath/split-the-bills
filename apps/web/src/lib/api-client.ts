@@ -10,6 +10,7 @@ import type {
   CreateBillInput,
   CreateGroupInput,
   FriendPerson,
+  FriendLookup,
   FriendsResponse,
   GroupDetail,
   MemberLink,
@@ -323,5 +324,30 @@ export function useMarkNotificationsRead() {
     mutationFn: (body: { ids?: string[]; before?: string }) =>
       requestNoContent("/api/notifications/read", { method: "POST", body: JSON.stringify(body) }),
     onSuccess: () => client.invalidateQueries({ queryKey: ["notifications"] }),
+  });
+}
+
+/** What adding an @handle or email would do; each lookup spends one of the hourly friend lookups. */
+export function friendLookupQueryOptions(query: string) {
+  const q = query.trim();
+  return queryOptions({
+    queryKey: ["friend-lookup", q] as const,
+    queryFn:
+      q.length >= 2
+        ? () => requestJson<FriendLookup>(`/api/friends/lookup?q=${encodeURIComponent(q)}`)
+        : skipToken,
+    retry: false,
+    staleTime: 60_000,
+  });
+}
+
+/** Notifies a linked participant who still owes on one of your bills. */
+export function useRemindBill() {
+  return useMutation({
+    mutationFn: ({ billId, participant }: { billId: string; participant: string }) =>
+      requestJson<{ status: string }>(`/api/bills/${encodeURIComponent(billId)}/remind`, {
+        method: "POST",
+        body: JSON.stringify({ participant }),
+      }),
   });
 }

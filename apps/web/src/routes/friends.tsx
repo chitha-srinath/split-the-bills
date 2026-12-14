@@ -1,9 +1,10 @@
 import type { FriendEntry } from "@bill-splitter/core";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
-import { Mail, UserPlus, X } from "lucide-react";
-import { useState, type FormEvent, type ReactNode } from "react";
+import { Mail, X } from "lucide-react";
+import { useState, type ReactNode } from "react";
 import { PENDING_INVITE_KEY } from "../lib/pending-invite";
+import { AddFriendSheet } from "../components/add-friend-sheet";
 import { InitialsAvatar } from "../components/initials-avatar";
 import {
   friendsQueryOptions,
@@ -24,30 +25,9 @@ function FriendsPage() {
   const { data: session } = authClient.useSession();
   const friends = useQuery(friendsQueryOptions(session?.user?.id));
   const add = useAddFriend();
+  const [message, setMessage] = useState("");
   const accept = useAcceptFriend();
   const remove = useRemoveFriend();
-  const [query, setQuery] = useState("");
-  const [message, setMessage] = useState("");
-
-  function submit(event: FormEvent) {
-    event.preventDefault();
-    const value = query.trim();
-    if (!value || add.isPending) return;
-    setMessage("");
-    add.mutate(value, {
-      onSuccess: (result) => {
-        setQuery("");
-        setMessage(
-          result.status === "invited"
-            ? `${value} isn't on Tabby yet. We emailed them an invite.`
-            : result.status === "accepted"
-              ? `You're now friends with ${result.friend.name}.`
-              : `Friend request sent to ${result.friend.name}.`,
-        );
-      },
-    });
-  }
-
   if (friends.isPending) return <p role="status">Loading your friends…</p>;
   if (friends.isError)
     return (
@@ -60,47 +40,24 @@ function FriendsPage() {
 
   return (
     <main className="mx-auto max-w-3xl space-y-6 pb-24 lg:space-y-4">
-      <header>
-        <h1 className="font-display text-2xl font-bold tracking-tight md:text-4xl lg:text-2xl">
-          Friends
-        </h1>
-        <p className="text-sm text-muted-foreground">
-          Friends you add to a group can see its bills and get notified.
-        </p>
+      <header className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="font-display text-2xl font-bold tracking-tight md:text-4xl lg:text-2xl">
+            Friends
+          </h1>
+          <p className="text-sm text-muted-foreground">
+            Friends you add to a group can see its bills and get notified.
+          </p>
+        </div>
+        <AddFriendSheet />
       </header>
+      {(message || add.error) && (
+        <p role="status" className={`text-sm ${add.error ? "text-destructive" : "text-success"}`}>
+          {add.error?.message ?? message}
+        </p>
+      )}
 
       <PendingInvite />
-
-      <form
-        onSubmit={submit}
-        className="flex flex-wrap gap-2 rounded-3xl border border-border/45 bg-card p-4 shadow-card-elevated"
-      >
-        <label className="min-w-0 flex-1 basis-56">
-          <span className="sr-only">Friend's @handle or email</span>
-          <input
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder="@handle or email"
-            maxLength={254}
-            className="min-h-11 w-full rounded-2xl border border-border/45 bg-surface-container-low px-4 text-sm"
-          />
-        </label>
-        <button
-          disabled={!query.trim() || add.isPending}
-          className="inline-flex min-h-11 items-center gap-2 rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-card-rest disabled:opacity-50"
-        >
-          <UserPlus size={16} aria-hidden="true" />
-          {add.isPending ? "Adding…" : "Add friend"}
-        </button>
-        {(message || add.error) && (
-          <p
-            role="status"
-            className={`w-full text-sm ${add.error ? "text-destructive" : "text-success"}`}
-          >
-            {add.error?.message ?? message}
-          </p>
-        )}
-      </form>
 
       {incoming.length > 0 && (
         <Section title={`Requests (${incoming.length})`}>

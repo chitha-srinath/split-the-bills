@@ -1,4 +1,10 @@
-import { createBillSchema, settleBillSchema, shareBillSchema } from "@bill-splitter/core";
+import {
+  type Bill,
+  type NotificationType,
+  createBillSchema,
+  settleBillSchema,
+  shareBillSchema,
+} from "@bill-splitter/core";
 import type { FastifyInstance, FastifyPluginOptions, FastifyReply } from "fastify";
 import type { RequireAuth } from "../plugins/require-auth.js";
 import type {} from "../types/fastify.js";
@@ -6,6 +12,9 @@ import { type BillRepository, RepositoryValidationError } from "../repositories/
 import type { GroupRepository } from "../repositories/group-repository.js";
 import type { Notifier } from "../notifier.js";
 import { sharedGroupId } from "./groups.js";
+import { z } from "zod";
+
+const remindInput = z.strictObject({ participant: z.string().trim().min(1) });
 
 export interface BillsRouteOptions extends FastifyPluginOptions {
   billRepository: BillRepository;
@@ -40,6 +49,35 @@ function handleRepositoryError(reply: FastifyReply, error: unknown) {
 export async function billsRoute(app: FastifyInstance, options: BillsRouteOptions) {
   const { billRepository, groupRepository, notifier, requireAuth } = options;
 
+  /**
+   * Notifies the group members linked to a bill, each with their own share.
+   * `only` limits it to one participant (settle, remind); returns how many were notified.
+   */
+  async function notifyMembers(
+    userId: string,
+    fromName: string | null | undefined,
+    bill: Bill,
+    type: NotificationType,
+    only?: string,
+  ) {
+    const group = bill.group ? await groupRepository.findOwned(userId, bill.group) : null;
+    if (!group) return 0;
+    const links = group.memberLinks.filter((link) => !only || link.name === only);
+    await Promise.all(
+      links.map((link) =>
+        notifier.notify([link.userId], type, {
+          fromName: fromName ?? "A friend",
+          groupName: group.name,
+          groupId: sharedGroupId(group.id),
+          billTitle: bill.title,
+          amount: bill.splits?.find((split) => split.participant === link.name)?.amount,
+          currency: bill.currency,
+        }),
+      ),
+    );
+    return links.length;
+  }
+
   app.addHook("preHandler", requireAuth);
 
   app.get("/bills", async (request) => ({
@@ -62,18 +100,7 @@ export async function billsRoute(app: FastifyInstance, options: BillsRouteOption
 
     try {
       const bill = await billRepository.create(request.userId, result.data);
-      const group = bill.group ? await groupRepository.findOwned(request.userId, bill.group) : null;
-      if (group)
-        await notifier.notify(
-          group.memberLinks.map((link) => link.userId),
-          "bill_added",
-          {
-            fromName: request.userName ?? "A friend",
-            groupName: group.name,
-            groupId: sharedGroupId(group.id),
-            billTitle: bill.title,
-          },
-        );
+      await notifyMembers(request.userId, request.userName, bill, "bill_added");
       return reply.status(201).send(bill);
     } catch (error) {
       return handleRepositoryError(reply, error);
@@ -97,10 +124,47 @@ export async function billsRoute(app: FastifyInstance, options: BillsRouteOption
         if (!bill) {
           return reply.status(404).send({ error: "Bill not found" });
         }
+        if (result.data.settled)
+          await notifyMembers(
+            request.userId,
+            request.userName,
+            bill,
+            "bill_settled",
+            result.data.participant.trim(),
+          );
         return bill;
       } catch (error) {
         return handleRepositoryError(reply, error);
       }
+    },
+  );
+
+  // Emails/notifies one participant who still owes on the bill.
+  app.post<{ Params: { id: string }; Body: unknown }>(
+    "/bills/:id/remind",
+    async (request, reply) => {
+      const parsed = remindInput.safeParse(request.body);
+      if (!parsed.success) return sendInvalidBillData(reply, parsed.error.issues);
+      const bill = await billRepository.findOwnedById(request.params.id, request.userId);
+      if (!bill) return reply.status(404).send({ error: "Bill not found" });
+      const { participant } = parsed.data;
+      const split = bill.splits?.find((s) => s.participant === participant);
+      if (!split || split.settled || split.amount <= 0)
+        return reply
+          .status(400)
+          .send({ error: `${participant} doesn't owe anything on this bill.` });
+      const sent = await notifyMembers(
+        request.userId,
+        request.userName,
+        bill,
+        "payment_reminder",
+        participant,
+      );
+      if (!sent)
+        return reply.status(409).send({
+          error: `${participant} isn't linked to a friend's account, so there's no one to remind.`,
+        });
+      return { status: "reminded" };
     },
   );
 

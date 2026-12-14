@@ -1,4 +1,4 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { type FormEvent, useEffect, useState } from "react";
 import { useUpdateProfile } from "../lib/api-client";
 import { authClient, beginAuthSetup, endAuthSetup } from "../lib/auth-client";
@@ -10,19 +10,26 @@ import {
   CircleUserRound,
   Eye,
   EyeOff,
+  MailCheck,
   Moon,
   ReceiptText,
   Sun,
 } from "lucide-react";
 import { useThemeStore } from "../stores/theme-store";
 
-export const Route = createFileRoute("/auth")({ component: AuthPage });
+export const Route = createFileRoute("/auth")({
+  // reset-password sends people back here with ?reset=done.
+  validateSearch: (search: Record<string, unknown>): { reset?: "done" } =>
+    search.reset === "done" ? { reset: "done" } : {},
+  component: AuthPage,
+});
 export function AuthPageExport() {
   return <AuthPage />;
 }
 
 function AuthPage() {
   const navigate = useNavigate();
+  const { reset } = Route.useSearch();
   const { theme, setTheme } = useThemeStore();
   const { currency, setCurrency, supportedCurrencies } = useCurrency();
   const { mutateAsync: updateProfile } = useUpdateProfile();
@@ -209,7 +216,14 @@ function AuthPage() {
                 <input name="email" type="email" className={fieldClass} />
               </label>
               <div className={labelClass}>
-                <label htmlFor="auth-password">Password</label>
+                <span className="flex items-center justify-between">
+                  <label htmlFor="auth-password">Password</label>
+                  {mode === "sign-in" && (
+                    <Link to="/forgot-password" className="font-semibold text-primary">
+                      Forgot password?
+                    </Link>
+                  )}
+                </span>
                 <span className="relative mt-1 block">
                   <input
                     id="auth-password"
@@ -254,6 +268,11 @@ function AuthPage() {
                   </div>
                 </fieldset>
               )}
+              {reset && !error && (
+                <p role="status" className="text-sm font-semibold text-success">
+                  Password updated. Log in with your new password.
+                </p>
+              )}
               {error && (
                 <p role="alert" className="text-sm font-semibold text-destructive">
                   {error}
@@ -274,6 +293,13 @@ function AuthPage() {
                 {!pending && <ArrowRight aria-hidden="true" size={18} />}
               </button>
             </form>
+            <Link
+              to="/sign-in-code"
+              className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full border border-border/40 bg-surface-container-low text-xs font-semibold"
+            >
+              <MailCheck aria-hidden="true" size={16} />
+              Sign in with Email OTP
+            </Link>
             <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"

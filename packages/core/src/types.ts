@@ -196,11 +196,18 @@ export interface FriendsResponse {
   invited: { id: string; email: string }[];
 }
 
+/** GET /friends/lookup: what adding an @handle or email would do. */
+export type FriendLookup =
+  | { status: "not_found" | "not_on_app" | "self" }
+  | { status: "found" | "friends" | "requested" | "incoming"; person: FriendPerson };
+
 export const NOTIFICATION_TYPES = [
   "friend_request",
   "friend_accepted",
   "added_to_group",
   "bill_added",
+  "bill_settled",
+  "payment_reminder",
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
@@ -210,6 +217,9 @@ export interface NotificationData {
   groupId?: string;
   billTitle?: string;
   friendshipId?: string;
+  /** The recipient's share of the bill, in `currency`. */
+  amount?: number;
+  currency?: string;
 }
 
 export interface AppNotification {

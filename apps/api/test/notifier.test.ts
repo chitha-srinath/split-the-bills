@@ -95,7 +95,7 @@ describe("renderEmail", () => {
       url: "https://app.example.com/groups/1",
       footer: "f",
     });
-    expect(html).toContain("Hi <!-- -->Alex<!-- -->,");
+    expect(html).toContain("Hi Alex,");
     expect(html).toContain("Goa Trip");
     expect(html).toContain(">GT<");
     expect(html).not.toContain("<script>x");

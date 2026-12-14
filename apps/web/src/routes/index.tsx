@@ -25,6 +25,7 @@ import {
   billsQueryOptions,
   groupsQueryOptions,
   profileQueryOptions,
+  useRemindBill,
   useSettleBill,
 } from "../lib/api-client";
 import { authClient } from "../lib/auth-client";
@@ -320,6 +321,9 @@ function OpenBills({
                   {convertAndFormat(split.amount, bill.currency ?? currency)}
                 </AmountText>
                 <ShareBillSheet bill={bill} variant="icon" />
+                {owed && bill.group && (
+                  <RemindButton billId={bill.id} participant={split.participant} />
+                )}
                 <button
                   type="button"
                   aria-label={
@@ -386,5 +390,34 @@ function DashboardSkeleton({ label }: { label: string }) {
         </div>
       </section>
     </LoadingState>
+  );
+}
+
+/** Emails a linked friend about their unsettled share; group bills only, since links live on groups. */
+function RemindButton({ billId, participant }: { billId: string; participant: string }) {
+  const remind = useRemindBill();
+  if (remind.isSuccess)
+    return (
+      <span role="status" className="text-xs font-semibold text-success">
+        Reminded
+      </span>
+    );
+  return (
+    <>
+      {remind.isError && (
+        <span role="alert" className="max-w-48 text-right text-xs text-destructive">
+          {remind.error.message}
+        </span>
+      )}
+      <button
+        type="button"
+        aria-label={`Remind ${participant}`}
+        disabled={remind.isPending}
+        onClick={() => remind.mutate({ billId, participant })}
+        className="min-h-11 rounded-full bg-surface-container-high px-4 text-sm font-semibold disabled:opacity-60"
+      >
+        Remind
+      </button>
+    </>
   );
 }

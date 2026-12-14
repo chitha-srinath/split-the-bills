@@ -7,6 +7,7 @@ import {
   computeNetBalanceSummary,
   computeSpendAnalytics,
   convertCurrency,
+  describeUserAgent,
   isSelfParticipant,
   resolveSelfAliases,
   selfOpenShares,
@@ -585,5 +586,20 @@ describe("ST-004 computeSpendAnalytics", () => {
       name: "Alice",
       billCount: 2,
     });
+  });
+});
+
+describe("describeUserAgent", () => {
+  it("names browser and OS, checking look-alike browsers first", () => {
+    const chrome =
+      "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36";
+    expect(describeUserAgent(chrome)).toBe("Chrome on Windows");
+    expect(describeUserAgent(`${chrome} Edg/131.0`)).toBe("Edge on Windows");
+    expect(
+      describeUserAgent(
+        "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1",
+      ),
+    ).toBe("Safari on iOS");
+    expect(describeUserAgent(undefined)).toBe("Unknown device");
   });
 });

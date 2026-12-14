@@ -43,6 +43,7 @@ vi.mock("@tanstack/react-router", async (importOriginal) => {
     ...actual,
     createFileRoute: (_path: string) => (routeConfig: { component: unknown }) => ({
       ...routeConfig,
+      useSearch: () => ({}),
     }),
     useNavigate: () => vi.fn(),
     Link: ({

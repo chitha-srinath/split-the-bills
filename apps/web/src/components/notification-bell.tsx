@@ -1,101 +1,101 @@
 import { Button } from "@bill-splitter/ui/components/button";
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuTrigger,
-} from "@bill-splitter/ui/components/dropdown-menu";
+  Popover,
+  PopoverContent,
+  PopoverTitle,
+  PopoverTrigger,
+} from "@bill-splitter/ui/components/popover";
 import { useQuery } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
+import { Link } from "@tanstack/react-router";
 import { Bell } from "lucide-react";
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { notificationsQueryOptions, useMarkNotificationsRead } from "../lib/api-client";
 import { authClient } from "../lib/auth-client";
-import { notificationText } from "../lib/notification-text";
+import { NotificationList } from "./notification-list";
 
-const timeAgo = (iso: string) => {
-  const minutes = Math.round((Date.now() - new Date(iso).getTime()) / 60_000);
-  if (minutes < 1) return "now";
-  if (minutes < 60) return `${minutes}m`;
-  if (minutes < 60 * 24) return `${Math.round(minutes / 60)}h`;
-  return new Date(iso).toLocaleDateString();
-};
-
-export function NotificationBell({ className = "" }: { className?: string }) {
+/**
+ * Stitch: phones and tablets open the Notifications page; wide screens get a dropdown.
+ * `variant` picks one, since the shell renders the bell in both its mobile header and side rail.
+ */
+export function NotificationBell({
+  className = "",
+  variant = "dropdown",
+}: {
+  className?: string;
+  variant?: "dropdown" | "link";
+}) {
   const { data: session } = authClient.useSession();
   const query = useQuery(notificationsQueryOptions(session?.user?.id));
   const markRead = useMarkNotificationsRead();
-  const navigate = useNavigate();
+  const [open, setOpen] = useState(false);
   const seenUpTo = useRef<string | undefined>(undefined);
   const unread = query.data?.unreadCount ?? 0;
   const items = query.data?.notifications ?? [];
   const label = unread > 0 ? `Notifications, ${unread} unread` : "Notifications";
+  const triggerClass = `relative rounded-full border border-border/40 shadow-card-rest ${className}`;
+  const badge = (
+    <>
+      <Bell className="size-5" aria-hidden="true" />
+      {unread > 0 && (
+        <span
+          aria-hidden="true"
+          className="absolute -top-0.5 -right-0.5 grid min-w-5 place-items-center rounded-full bg-primary px-1 text-[10px] font-bold text-primary-foreground"
+        >
+          {unread > 9 ? "9+" : unread}
+        </span>
+      )}
+    </>
+  );
+
+  if (variant === "link")
+    return (
+      <Button
+        variant="tonal"
+        size="icon-touch"
+        aria-label={label}
+        className={triggerClass}
+        render={<Link to="/notifications" />}
+      >
+        {badge}
+      </Button>
+    );
 
   return (
-    <DropdownMenu
-      onOpenChange={(open) => {
+    <Popover
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
         // Opening the list counts as reading it, up to the newest item shown when it opened:
         // anything a poll adds while open stays unread.
-        if (open) seenUpTo.current = items[0]?.createdAt;
+        if (next) seenUpTo.current = items[0]?.createdAt;
         else if (unread > 0 && seenUpTo.current) markRead.mutate({ before: seenUpTo.current });
       }}
     >
-      <DropdownMenuTrigger
+      <PopoverTrigger
         render={
-          <Button
-            variant="tonal"
-            size="icon-touch"
-            aria-label={label}
-            className={`relative rounded-full border border-border/40 shadow-card-rest ${className}`}
-          />
+          <Button variant="tonal" size="icon-touch" aria-label={label} className={triggerClass} />
         }
       >
-        <Bell className="size-5" aria-hidden="true" />
-        {unread > 0 && (
-          <span
-            aria-hidden="true"
-            className="absolute -top-0.5 -right-0.5 grid min-w-5 place-items-center rounded-full bg-primary px-1 text-[10px] font-bold text-primary-foreground"
-          >
-            {unread > 9 ? "9+" : unread}
-          </span>
-        )}
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="max-h-96 w-80 overflow-y-auto">
-        {/* Base UI requires a menu label to sit inside a group. */}
-        <DropdownMenuGroup>
-          <DropdownMenuLabel>Notifications</DropdownMenuLabel>
-          {items.length === 0 && (
-            <p className="px-2 py-4 text-sm text-muted-foreground">You're all caught up.</p>
+        {badge}
+      </PopoverTrigger>
+      <PopoverContent side="right" align="end" className="w-96 p-3">
+        <div className="mb-3 flex items-center justify-between px-1">
+          <PopoverTitle className="font-display text-base font-bold">Notifications</PopoverTitle>
+          {unread > 0 && (
+            <span className="text-xs font-semibold text-primary">{unread} unread</span>
           )}
-          {items.map((item) => (
-            <DropdownMenuItem
-              key={item.id}
-              className={`min-h-11 items-start gap-2 ${item.read ? "text-muted-foreground" : "bg-primary/5"}`}
-              onClick={() =>
-                void navigate(
-                  item.data.groupId
-                    ? { to: "/groups/$groupId", params: { groupId: item.data.groupId } }
-                    : { to: "/friends" },
-                )
-              }
-            >
-              {!item.read && (
-                <span
-                  aria-hidden="true"
-                  className="mt-1.5 size-2 shrink-0 rounded-full bg-primary"
-                />
-              )}
-              <span className="flex-1 text-sm">
-                {notificationText(item)}
-                {!item.read && <span className="sr-only"> (unread)</span>}
-              </span>
-              <span className="text-xs text-muted-foreground">{timeAgo(item.createdAt)}</span>
-            </DropdownMenuItem>
-          ))}
-        </DropdownMenuGroup>
-      </DropdownMenuContent>
-    </DropdownMenu>
+        </div>
+        <NotificationList items={items} onOpen={() => setOpen(false)} />
+        {unread > 0 && (
+          <button
+            type="button"
+            onClick={() => markRead.mutate({})}
+            className="mt-3 w-full rounded-full py-2 text-xs font-semibold text-primary hover:bg-surface-container"
+          >
+            Mark all as read
+          </button>
+        )}
+      </PopoverContent>
+    </Popover>
   );
 }

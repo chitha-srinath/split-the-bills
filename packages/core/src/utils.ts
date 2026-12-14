@@ -510,3 +510,33 @@ export function calculateNetBalances(bills: readonly Bill[]): NetTransfer[] {
 
   return transfers;
 }
+
+/** "Chrome on Windows" from a User-Agent header; used for session lists and sign-in alerts. */
+export function describeUserAgent(userAgent?: string | null): string {
+  const ua = userAgent ?? "";
+  // Order matters: Edge and Opera also say "Chrome", and Chrome also says "Safari".
+  const browser = /Edg\//.test(ua)
+    ? "Edge"
+    : /OPR\//.test(ua)
+      ? "Opera"
+      : /Firefox\//.test(ua)
+        ? "Firefox"
+        : /Chrome\//.test(ua)
+          ? "Chrome"
+          : /Safari\//.test(ua)
+            ? "Safari"
+            : null;
+  const os = /iPhone|iPad|iPod/.test(ua)
+    ? "iOS"
+    : /Android/.test(ua)
+      ? "Android"
+      : /Windows/.test(ua)
+        ? "Windows"
+        : /Mac OS X|Macintosh/.test(ua)
+          ? "macOS"
+          : /Linux/.test(ua)
+            ? "Linux"
+            : null;
+  if (browser && os) return `${browser} on ${os}`;
+  return browser ?? os ?? "Unknown device";
+}

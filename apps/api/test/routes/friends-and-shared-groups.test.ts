@@ -182,6 +182,23 @@ describe("friends", () => {
   });
 });
 
+describe("friend lookup", () => {
+  it("previews what adding someone would do, without revealing emails", async () => {
+    const { as, befriend } = await setup();
+    const lookup = async (q: string) =>
+      (await as("alice").get(`/api/friends/lookup?q=${encodeURIComponent(q)}`)).json();
+    expect(await lookup("@bob")).toEqual({
+      status: "found",
+      person: { userId: "u-bob", name: "Bob", handle: "@bob" },
+    });
+    expect(await lookup("stranger@example.com")).toEqual({ status: "not_on_app" });
+    expect(await lookup("@nobody")).toEqual({ status: "not_found" });
+    expect(await lookup("@alice")).toEqual({ status: "self" });
+    await befriend("alice", "bob");
+    expect((await lookup("bob@example.com")).status).toBe("friends");
+  });
+});
+
 describe("shared groups", () => {
   const trip = {
     name: "Goa Trip",
@@ -277,9 +294,44 @@ describe("shared groups", () => {
 
     const bobNotes = (await notificationsOf(as("bob"))).notifications.map((n) => n.type);
     expect(bobNotes.slice(0, 2)).toEqual(["bill_added", "added_to_group"]);
-    // bill_added stays in-app; added_to_group is emailed.
-    expect(social.emails.map((e) => e.subject)).toContain("Alice added you to Goa Trip");
-    expect(social.emails.some((e) => e.subject.includes("Dinner"))).toBe(false);
+    // Both are emailed; the bill email carries Bob's own share.
+    expect(social.emails.map((e) => e.subject)).toEqual(
+      expect.arrayContaining([
+        "Alice added you to Goa Trip",
+        "New bill: Dinner ($30.00 your share)",
+      ]),
+    );
+  });
+
+  it("reminds and confirms settling with linked members only", async () => {
+    const { as, befriend, social } = await setup();
+    await befriend("alice", "bob");
+    await as("alice").post("/api/groups", trip);
+    const bill = (await as("alice").post("/api/bills", dinner)).json<{ id: string }>();
+    const remind = (participant: string) =>
+      as("alice").post(`/api/bills/${bill.id}/remind`, { participant });
+
+    expect((await remind("Bob")).statusCode).toBe(200);
+    expect(social.emails.at(-1)).toMatchObject({
+      to: "bob@example.com",
+      subject: "Reminder: $30.00 owed to Alice in Goa Trip",
+    });
+    // Cy is only a name in the group, with no account to reach.
+    expect((await remind("Cy")).statusCode).toBe(409);
+    // Only the owner can remind.
+    expect(
+      (await as("bob").post(`/api/bills/${bill.id}/remind`, { participant: "Alice" })).statusCode,
+    ).toBe(404);
+
+    await as("alice").patch(`/api/bills/${bill.id}/settle`, { participant: "Bob", settled: true });
+    expect(social.emails.at(-1)).toMatchObject({
+      to: "bob@example.com",
+      subject: "Alice settled $30.00 with you",
+    });
+    const types = (await notificationsOf(as("bob"))).notifications.map((n) => n.type);
+    expect(types.slice(0, 2)).toEqual(["bill_settled", "payment_reminder"]);
+    // Settled shares owe nothing, so there is nothing to remind about.
+    expect((await remind("Bob")).statusCode).toBe(400);
   });
 
   it("owner links a friend to an existing bill-only group, and can unlink them", async () => {

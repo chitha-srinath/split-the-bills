@@ -31,7 +31,7 @@ const RESPONSE: NotificationsResponse = {
     {
       id: "n3",
       type: "friend_request",
-      data: { fromName: "Cy" },
+      data: { fromName: "Cy", friendshipId: "f-1" },
       read: true,
       createdAt: minutesAgo(3000),
     },
@@ -50,7 +50,15 @@ describe("NotificationBell", () => {
         posts.push(await request.json());
         return new Response(null, { status: 204 });
       }
-      return new Response(JSON.stringify(RESPONSE), {
+      const body = request.url.includes("/api/friends")
+        ? {
+            friends: [],
+            incoming: [{ id: "f-1", userId: "u-cy", name: "Cy", handle: null }],
+            outgoing: [],
+            invited: [],
+          }
+        : RESPONSE;
+      return new Response(JSON.stringify(body), {
         headers: { "Content-Type": "application/json" },
       });
     });
@@ -65,10 +73,13 @@ describe("NotificationBell", () => {
     const bell = await screen.findByRole("button", { name: "Notifications, 2 unread" });
     await user.click(bell);
     expect(
-      await screen.findByRole("menuitem", { name: /New bill in Goa Trip: Dinner/ }),
+      await screen.findByRole("button", { name: /New bill in Goa Trip: Dinner/ }),
     ).toBeVisible();
-    expect(screen.getByRole("menuitem", { name: /Alice added you to Goa Trip/ })).toBeVisible();
-    expect(screen.getByRole("menuitem", { name: /Cy sent you a friend request/ })).toBeVisible();
+    expect(screen.getByRole("button", { name: /Alice added you to Goa Trip/ })).toBeVisible();
+    expect(screen.getByRole("button", { name: /Cy sent you a friend request/ })).toBeVisible();
+    // A still-pending request can be answered right from the list.
+    expect(await screen.findByRole("button", { name: "Accept" })).toBeVisible();
+    expect(screen.getByText("2 unread")).toBeVisible();
 
     await user.keyboard("{Escape}");
     await vi.waitFor(() =>
