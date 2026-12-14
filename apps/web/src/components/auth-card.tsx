@@ -57,3 +57,8 @@ export const authFieldClass =
 export const authLabelClass = "block text-xs font-medium text-muted-foreground";
 export const authSubmitClass =
   "inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-primary font-semibold text-primary-foreground shadow-card-rest disabled:opacity-60";
+
+/** Auth client calls reject (instead of returning `error`) when the request never reaches the server. */
+export const offlineAuthError = () => ({
+  error: { message: "Couldn't reach Tabby. Check your connection and try again." },
+});

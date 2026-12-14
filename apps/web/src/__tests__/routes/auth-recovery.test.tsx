@@ -93,3 +93,18 @@ describe("sign in with an email code", () => {
     expect(mocks.navigate).toHaveBeenCalledWith({ to: "/" });
   });
 });
+
+describe("when the server can't be reached", () => {
+  it("shows a connection error and re-enables the button", async () => {
+    mocks.sendOtp.mockRejectedValue(new TypeError("Failed to fetch"));
+    const user = userEvent.setup();
+    const Page = await page("../../routes/sign-in-code");
+    render(<Page />);
+
+    await user.type(screen.getByLabelText("Email address"), "alex@campus.edu");
+    const send = screen.getAllByRole("button", { name: "Send code" })[0]!;
+    await user.click(send);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Couldn't reach Tabby");
+    expect(send).toBeEnabled();
+  });
+});

@@ -1,7 +1,13 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { RotateCcwKey, Send } from "lucide-react";
 import { type FormEvent, useState } from "react";
-import { AuthCard, authFieldClass, authLabelClass, authSubmitClass } from "../components/auth-card";
+import {
+  AuthCard,
+  authFieldClass,
+  authLabelClass,
+  authSubmitClass,
+  offlineAuthError,
+} from "../components/auth-card";
 import { authClient } from "../lib/auth-client";
 
 export const Route = createFileRoute("/forgot-password")({ component: ForgotPasswordPage });
@@ -19,6 +25,7 @@ function ForgotPasswordPage() {
     setError("");
     const result = await authClient
       .requestPasswordReset({ email, redirectTo: `${window.location.origin}/reset-password` })
+      .catch(offlineAuthError)
       .finally(() => setPending(false));
     if (result.error) return setError(result.error.message ?? "Couldn't send the link.");
     setSentTo(email);

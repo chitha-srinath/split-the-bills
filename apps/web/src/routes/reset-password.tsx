@@ -1,7 +1,13 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Check, CircleCheck, Circle, KeyRound } from "lucide-react";
 import { type FormEvent, useState } from "react";
-import { AuthCard, authFieldClass, authLabelClass, authSubmitClass } from "../components/auth-card";
+import {
+  AuthCard,
+  authFieldClass,
+  authLabelClass,
+  authSubmitClass,
+  offlineAuthError,
+} from "../components/auth-card";
 import { authClient } from "../lib/auth-client";
 
 export const Route = createFileRoute("/reset-password")({
@@ -36,6 +42,7 @@ function ResetPasswordPage() {
     setError("");
     const result = await authClient
       .resetPassword({ newPassword: password, token: token! })
+      .catch(offlineAuthError)
       .finally(() => setPending(false));
     if (result.error) return setError(result.error.message ?? "Couldn't update the password.");
     setDone(true);

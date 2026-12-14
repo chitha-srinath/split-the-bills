@@ -92,6 +92,8 @@ function AuthPage() {
       }
       setCurrency(selectedCurrency);
       await updateProfile({ handle, defaultCurrency: selectedCurrency });
+      // Stays true on failure on purpose: the retry must skip creating the account again.
+      // oxlint-disable-next-line react-doctor/no-loading-flag-reset-outside-finally
       setPendingProfileRetry(false);
       endAuthSetup();
       await navigate({ to: "/" });

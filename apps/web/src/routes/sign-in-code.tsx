@@ -1,7 +1,13 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { ArrowRight, MailCheck } from "lucide-react";
 import { type FormEvent, useEffect, useState } from "react";
-import { AuthCard, authFieldClass, authLabelClass, authSubmitClass } from "../components/auth-card";
+import {
+  AuthCard,
+  authFieldClass,
+  authLabelClass,
+  authSubmitClass,
+  offlineAuthError,
+} from "../components/auth-card";
 import { authClient } from "../lib/auth-client";
 
 export const Route = createFileRoute("/sign-in-code")({ component: SignInCodePage });
@@ -31,6 +37,7 @@ function SignInCodePage() {
     setError("");
     const result = await authClient.emailOtp
       .sendVerificationOtp({ email: address, type: "sign-in" })
+      .catch(offlineAuthError)
       .finally(() => setPending(false));
     if (result.error) return setError(result.error.message ?? "Couldn't send the code.");
     setSentTo(address);
@@ -45,6 +52,7 @@ function SignInCodePage() {
     setError("");
     const result = await authClient.signIn
       .emailOtp({ email: sentTo, otp: code })
+      .catch(offlineAuthError)
       .finally(() => setPending(false));
     if (result.error) return setError(result.error.message ?? "That code didn't work.");
     await navigate({ to: "/" });
