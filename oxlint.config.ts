@@ -22,5 +22,7 @@ export default defineConfig({
     // Both caught real bugs in the React Doctor audit (2026-12).
     "react-doctor/no-enter-submit-without-ime-composition-guard": "error",
     "react-doctor/no-transition-all": "warn",
+    // Pure noise here: every untyped button in a <form> is that form's submit button.
+    "react-doctor/button-has-type": "off",
   },
 });

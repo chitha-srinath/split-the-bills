@@ -141,6 +141,15 @@ if (!args.includes("--all")) {
       "react-doctor/rendering-hydration-mismatch-time",
       "react-doctor/rendering-hydration-no-flicker",
     ]);
+  // shortcut: regex-reads `"react-doctor/x": "off"` from the root oxlint config, misses overrides/spread; import the config if that grows.
+  const lintConfig = ["oxlint.config.ts", ".oxlintrc.json"].find((f) => existsSync(f));
+  if (lintConfig)
+    skip(
+      `turned off in ${lintConfig}`,
+      [...readFileSync(lintConfig, "utf8").matchAll(/"(react-doctor\/[\w-]+)"\s*:\s*"off"/g)].map(
+        (m) => m[1],
+      ),
+    );
   if (compiler)
     skip("React Compiler memoizes props", [
       "react-doctor/jsx-no-new-function-as-prop",
