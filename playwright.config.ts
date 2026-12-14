@@ -10,6 +10,8 @@ const basePort = new URL(baseURL).port || (baseURL.startsWith("https") ? "443" :
 export default defineConfig({
   testDir: "./e2e",
   fullyParallel: true,
+  // A deployed API rate-limits sign-in; every test logs in, so remote runs go one at a time.
+  workers: process.env.PLAYWRIGHT_BASE_URL ? 1 : undefined,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
   reporter: "list",
