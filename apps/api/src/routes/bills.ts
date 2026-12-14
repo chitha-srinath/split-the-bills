@@ -42,24 +42,16 @@ export async function billsRoute(app: FastifyInstance, options: BillsRouteOption
 
   app.addHook("preHandler", requireAuth);
 
-  app.get("/bills", async (request, reply) => {
-    try {
-      return { bills: await billRepository.listByUser(request.userId) };
-    } catch (error) {
-      return handleRepositoryError(reply, error);
-    }
-  });
+  app.get("/bills", async (request) => ({
+    bills: await billRepository.listByUser(request.userId),
+  }));
 
   app.get<{ Params: { id: string } }>("/bills/:id", async (request, reply) => {
-    try {
-      const bill = await billRepository.findOwnedById(request.params.id, request.userId);
-      if (!bill) {
-        return reply.status(404).send({ error: "Bill not found" });
-      }
-      return bill;
-    } catch (error) {
-      return handleRepositoryError(reply, error);
+    const bill = await billRepository.findOwnedById(request.params.id, request.userId);
+    if (!bill) {
+      return reply.status(404).send({ error: "Bill not found" });
     }
+    return bill;
   });
 
   app.post<{ Body: unknown }>("/bills", async (request, reply) => {
@@ -120,31 +112,23 @@ export async function billsRoute(app: FastifyInstance, options: BillsRouteOption
         return sendInvalidBillData(reply, result.error.issues);
       }
 
-      try {
-        const bill = await billRepository.setShareToken(
-          request.params.id,
-          request.userId,
-          result.data,
-        );
-        if (!bill) {
-          return reply.status(404).send({ error: "Bill not found" });
-        }
-        return bill;
-      } catch (error) {
-        return handleRepositoryError(reply, error);
+      const bill = await billRepository.setShareToken(
+        request.params.id,
+        request.userId,
+        result.data,
+      );
+      if (!bill) {
+        return reply.status(404).send({ error: "Bill not found" });
       }
+      return bill;
     },
   );
 
   app.delete<{ Params: { id: string } }>("/bills/:id", async (request, reply) => {
-    try {
-      const deleted = await billRepository.deleteOwned(request.params.id, request.userId);
-      if (!deleted) {
-        return reply.status(404).send({ error: "Bill not found" });
-      }
-      return { success: true };
-    } catch (error) {
-      return handleRepositoryError(reply, error);
+    const deleted = await billRepository.deleteOwned(request.params.id, request.userId);
+    if (!deleted) {
+      return reply.status(404).send({ error: "Bill not found" });
     }
+    return { success: true };
   });
 }

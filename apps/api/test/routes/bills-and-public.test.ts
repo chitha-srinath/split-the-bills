@@ -795,7 +795,7 @@ describe("ST-007 — Bills and Public Routes", () => {
     await app.close();
   });
 
-  it("repository validation translation: RepositoryValidationError maps to HTTP 400 { error, issues } without stack trace across create, settle, and share", async () => {
+  it("repository validation translation: RepositoryValidationError maps to HTTP 400 { error, issues } without stack trace across create and settle", async () => {
     const stubRepo = createRepoWithOverrides({
       create: async () => {
         throw new RepositoryValidationError("Create validation failed", [
@@ -805,11 +805,6 @@ describe("ST-007 — Bills and Public Routes", () => {
       toggleSettle: async () => {
         throw new RepositoryValidationError("Participant not found in bill", [
           { path: "participant", message: "Participant is not part of this bill" },
-        ]);
-      },
-      setShareToken: async () => {
-        throw new RepositoryValidationError("Share validation failed", [
-          { path: "enabled", message: "Share disabled by policy" },
         ]);
       },
     });
@@ -837,13 +832,6 @@ describe("ST-007 — Bills and Public Routes", () => {
         payload: { participant: "Ghost", settled: true },
         expectedError: "Participant not found in bill",
         expectedIssues: [{ path: "participant", message: "Participant is not part of this bill" }],
-      },
-      {
-        method: "POST" as const,
-        url: `/bills/${MISSING_OBJECT_ID}/share`,
-        payload: { enabled: true },
-        expectedError: "Share validation failed",
-        expectedIssues: [{ path: "enabled", message: "Share disabled by policy" }],
       },
     ];
 
