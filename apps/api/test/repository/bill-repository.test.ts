@@ -24,28 +24,29 @@ describe("ST-004 — API data layer & BillRepository", () => {
     it("has additive schema paths with expected defaults and constraints", () => {
       const currencyPath = billSchema.path("currency");
       expect(currencyPath).toBeDefined();
-      expect((currencyPath as any).defaultValue).toBe("USD");
+      expect(currencyPath.options.default).toBe("USD");
 
       const paidByPath = billSchema.path("paidBy");
       expect(paidByPath).toBeDefined();
 
       const splitModePath = billSchema.path("splitMode");
       expect(splitModePath).toBeDefined();
-      expect((splitModePath as any).defaultValue).toBe("equal");
+      expect(splitModePath.options.default).toBe("equal");
 
       const splitsPath = billSchema.path("splits");
       expect(splitsPath).toBeDefined();
 
       const groupPath = billSchema.path("group");
       expect(groupPath).toBeDefined();
-      expect((groupPath as any).defaultValue).toBe(null);
+      expect(groupPath.options.default).toBe(null);
 
       const shareTokenPath = billSchema.path("shareToken");
       expect(shareTokenPath).toBeDefined();
-      expect((shareTokenPath as any).defaultValue).toBe(null);
+      expect(shareTokenPath.options.default).toBe(null);
 
       // Verify shareToken does NOT have unique/index at field level
-      expect((shareTokenPath as any)._index).toBeFalsy();
+      expect(shareTokenPath.options.index).toBeFalsy();
+      expect(shareTokenPath.options.unique).toBeFalsy();
     });
 
     it("registers the 3 required compound and partial-unique indexes", () => {
@@ -112,7 +113,7 @@ describe("ST-004 — API data layer & BillRepository", () => {
         createdAt: new Date("2026-01-15T12:00:00.000Z"),
       };
 
-      const bill = toBill(legacyDoc as any);
+      const bill = toBill(legacyDoc as unknown as Parameters<typeof toBill>[0]);
       expect(bill.id).toBe(VALID_ID);
       expect(bill.title).toBe("Team Lunch");
       expect(bill.totalAmount).toBe(90);
@@ -162,8 +163,8 @@ describe("ST-004 — API data layer & BillRepository", () => {
       expect(summary.createdAt).toBe("2026-01-15T12:00:00.000Z");
       expect(summary.splits).toHaveLength(3);
 
-      expect((summary as any).userId).toBeUndefined();
-      expect((summary as any).shareToken).toBeUndefined();
+      expect(summary).not.toHaveProperty("userId");
+      expect(summary).not.toHaveProperty("shareToken");
     });
   });
 
@@ -368,9 +369,8 @@ describe("ST-004 — API data layer & BillRepository", () => {
     });
 
     it("findByShareToken validates token format and returns public summary", async () => {
-      const mockModel = {
-        findOne: vi.fn(),
-      } as unknown as Model<BillDocument>;
+      const findOne = vi.fn();
+      const mockModel = { findOne } as unknown as Model<BillDocument>;
 
       const repo = new MongooseBillRepository(mockModel);
 
@@ -400,7 +400,7 @@ describe("ST-004 — API data layer & BillRepository", () => {
         createdAt: new Date(),
       };
 
-      (mockModel.findOne as any).mockReturnValue({
+      findOne.mockReturnValue({
         lean: vi.fn().mockResolvedValue(mockDoc),
       });
 
@@ -411,8 +411,8 @@ describe("ST-004 — API data layer & BillRepository", () => {
       });
       expect(summary).toBeDefined();
       expect(summary?.title).toBe("Shared Bill");
-      expect((summary as any)?.userId).toBeUndefined();
-      expect((summary as any)?.shareToken).toBeUndefined();
+      expect(summary).not.toHaveProperty("userId");
+      expect(summary).not.toHaveProperty("shareToken");
     });
 
     it("deleteOwned removes doc and returns boolean", async () => {
