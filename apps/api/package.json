@@ -9,7 +9,7 @@
     "start": "node dist/server.js",
     "demo:seed": "tsx scripts/seed-demo.ts",
     "demo:clear": "tsx scripts/seed-demo.ts --clear",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc -p tsconfig.test.json",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
     "lint": "oxlint --tsconfig ./tsconfig.json .",

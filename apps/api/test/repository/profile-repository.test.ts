@@ -183,7 +183,7 @@ describe("ST-005 — Profile model and ProfileRepository", () => {
         _id: "507f1f77bcf86cd799439011",
         name: "Maya",
         email: "maya@example.com",
-      } satisfies ProfileDocument & Record<string, unknown>;
+      } satisfies Partial<ProfileDocument> & Record<string, unknown>;
       const mapped = toUserProfilePreferences(rawDoc);
 
       expect(mapped).toEqual({

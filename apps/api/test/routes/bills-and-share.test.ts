@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { IncomingHttpHeaders } from "node:http";
+import { createBillSchema } from "@bill-splitter/core";
 import {
   InMemoryBillRepository,
   InMemoryGroupRepository,
@@ -396,18 +397,24 @@ describe("GET /api/bills", () => {
   });
 
   it("isolates bills per userId", async () => {
-    await billRepo.create("user-1", {
-      title: "User 1 Bill",
-      totalAmount: 100,
-      participants: ["Alice"],
-      paidBy: "Alice",
-    });
-    await billRepo.create("user-2", {
-      title: "User 2 Bill",
-      totalAmount: 200,
-      participants: ["Bob"],
-      paidBy: "Bob",
-    });
+    await billRepo.create(
+      "user-1",
+      createBillSchema.parse({
+        title: "User 1 Bill",
+        totalAmount: 100,
+        participants: ["Alice"],
+        paidBy: "Alice",
+      }),
+    );
+    await billRepo.create(
+      "user-2",
+      createBillSchema.parse({
+        title: "User 2 Bill",
+        totalAmount: 200,
+        participants: ["Bob"],
+        paidBy: "Bob",
+      }),
+    );
 
     const response = await app.inject({
       method: "GET",
@@ -471,12 +478,15 @@ describe("GET /api/bills/:id", () => {
   });
 
   it("returns 200 for owned valid ObjectId", async () => {
-    const bill = await billRepo.create("user-1", {
-      title: "My Bill",
-      totalAmount: 100,
-      participants: ["Alice"],
-      paidBy: "Alice",
-    });
+    const bill = await billRepo.create(
+      "user-1",
+      createBillSchema.parse({
+        title: "My Bill",
+        totalAmount: 100,
+        participants: ["Alice"],
+        paidBy: "Alice",
+      }),
+    );
 
     const response = await app.inject({
       method: "GET",
@@ -501,12 +511,15 @@ describe("GET /api/bills/:id", () => {
   });
 
   it("returns 404 for valid ObjectId owned by another user", async () => {
-    const bill = await billRepo.create("user-2", {
-      title: "Other User Bill",
-      totalAmount: 100,
-      participants: ["Bob"],
-      paidBy: "Bob",
-    });
+    const bill = await billRepo.create(
+      "user-2",
+      createBillSchema.parse({
+        title: "Other User Bill",
+        totalAmount: 100,
+        participants: ["Bob"],
+        paidBy: "Bob",
+      }),
+    );
 
     const response = await app.inject({
       method: "GET",
@@ -539,12 +552,15 @@ describe("PATCH /api/bills/:id/settle", () => {
   });
 
   it("toggles settled to true returning 200", async () => {
-    const bill = await billRepo.create("user-1", {
-      title: "Dinner",
-      totalAmount: 100,
-      participants: ["Alice", "Bob"],
-      paidBy: "Alice",
-    });
+    const bill = await billRepo.create(
+      "user-1",
+      createBillSchema.parse({
+        title: "Dinner",
+        totalAmount: 100,
+        participants: ["Alice", "Bob"],
+        paidBy: "Alice",
+      }),
+    );
 
     const response = await app.inject({
       method: "PATCH",
@@ -563,16 +579,19 @@ describe("PATCH /api/bills/:id/settle", () => {
   });
 
   it("toggles settled to false returning 200", async () => {
-    const bill = await billRepo.create("user-1", {
-      title: "Dinner",
-      totalAmount: 100,
-      participants: ["Alice", "Bob"],
-      paidBy: "Alice",
-      splits: [
-        { participant: "Alice", amount: 50, settled: true },
-        { participant: "Bob", amount: 50, settled: true },
-      ],
-    });
+    const bill = await billRepo.create(
+      "user-1",
+      createBillSchema.parse({
+        title: "Dinner",
+        totalAmount: 100,
+        participants: ["Alice", "Bob"],
+        paidBy: "Alice",
+        splits: [
+          { participant: "Alice", amount: 50, settled: true },
+          { participant: "Bob", amount: 50, settled: true },
+        ],
+      }),
+    );
 
     const response = await app.inject({
       method: "PATCH",
@@ -621,12 +640,15 @@ describe("PATCH /api/bills/:id/settle", () => {
   });
 
   it("returns 400 when participant is not in the bill", async () => {
-    const bill = await billRepo.create("user-1", {
-      title: "Dinner",
-      totalAmount: 100,
-      participants: ["Alice", "Bob"],
-      paidBy: "Alice",
-    });
+    const bill = await billRepo.create(
+      "user-1",
+      createBillSchema.parse({
+        title: "Dinner",
+        totalAmount: 100,
+        participants: ["Alice", "Bob"],
+        paidBy: "Alice",
+      }),
+    );
 
     const response = await app.inject({
       method: "PATCH",
@@ -644,12 +666,15 @@ describe("PATCH /api/bills/:id/settle", () => {
   });
 
   it("returns 400 when body fails settleBillSchema", async () => {
-    const bill = await billRepo.create("user-1", {
-      title: "Dinner",
-      totalAmount: 100,
-      participants: ["Alice"],
-      paidBy: "Alice",
-    });
+    const bill = await billRepo.create(
+      "user-1",
+      createBillSchema.parse({
+        title: "Dinner",
+        totalAmount: 100,
+        participants: ["Alice"],
+        paidBy: "Alice",
+      }),
+    );
 
     const response = await app.inject({
       method: "PATCH",
@@ -700,12 +725,15 @@ describe("POST /api/bills/:id/share", () => {
   });
 
   it("mints non-null shareToken matching pattern when enabled:true", async () => {
-    const bill = await billRepo.create("user-1", {
-      title: "Dinner",
-      totalAmount: 100,
-      participants: ["Alice"],
-      paidBy: "Alice",
-    });
+    const bill = await billRepo.create(
+      "user-1",
+      createBillSchema.parse({
+        title: "Dinner",
+        totalAmount: 100,
+        participants: ["Alice"],
+        paidBy: "Alice",
+      }),
+    );
 
     const response = await app.inject({
       method: "POST",
@@ -720,12 +748,15 @@ describe("POST /api/bills/:id/share", () => {
   });
 
   it("is idempotent when enabled:true without rotate:true", async () => {
-    const bill = await billRepo.create("user-1", {
-      title: "Dinner",
-      totalAmount: 100,
-      participants: ["Alice"],
-      paidBy: "Alice",
-    });
+    const bill = await billRepo.create(
+      "user-1",
+      createBillSchema.parse({
+        title: "Dinner",
+        totalAmount: 100,
+        participants: ["Alice"],
+        paidBy: "Alice",
+      }),
+    );
 
     const firstResponse = await app.inject({
       method: "POST",
@@ -748,12 +779,15 @@ describe("POST /api/bills/:id/share", () => {
   });
 
   it("generates new shareToken when enabled:true with rotate:true", async () => {
-    const bill = await billRepo.create("user-1", {
-      title: "Dinner",
-      totalAmount: 100,
-      participants: ["Alice"],
-      paidBy: "Alice",
-    });
+    const bill = await billRepo.create(
+      "user-1",
+      createBillSchema.parse({
+        title: "Dinner",
+        totalAmount: 100,
+        participants: ["Alice"],
+        paidBy: "Alice",
+      }),
+    );
 
     const firstResponse = await app.inject({
       method: "POST",
@@ -777,12 +811,15 @@ describe("POST /api/bills/:id/share", () => {
   });
 
   it("revokes shareToken when enabled:false", async () => {
-    const bill = await billRepo.create("user-1", {
-      title: "Dinner",
-      totalAmount: 100,
-      participants: ["Alice"],
-      paidBy: "Alice",
-    });
+    const bill = await billRepo.create(
+      "user-1",
+      createBillSchema.parse({
+        title: "Dinner",
+        totalAmount: 100,
+        participants: ["Alice"],
+        paidBy: "Alice",
+      }),
+    );
 
     await app.inject({
       method: "POST",
@@ -804,12 +841,15 @@ describe("POST /api/bills/:id/share", () => {
   });
 
   it("returns 400 on invalid body", async () => {
-    const bill = await billRepo.create("user-1", {
-      title: "Dinner",
-      totalAmount: 100,
-      participants: ["Alice"],
-      paidBy: "Alice",
-    });
+    const bill = await billRepo.create(
+      "user-1",
+      createBillSchema.parse({
+        title: "Dinner",
+        totalAmount: 100,
+        participants: ["Alice"],
+        paidBy: "Alice",
+      }),
+    );
 
     const response = await app.inject({
       method: "POST",
@@ -854,12 +894,15 @@ describe("DELETE /api/bills/:id", () => {
   });
 
   it("deletes owned bill returning 200 with success:true", async () => {
-    const bill = await billRepo.create("user-1", {
-      title: "To Delete",
-      totalAmount: 100,
-      participants: ["Alice"],
-      paidBy: "Alice",
-    });
+    const bill = await billRepo.create(
+      "user-1",
+      createBillSchema.parse({
+        title: "To Delete",
+        totalAmount: 100,
+        participants: ["Alice"],
+        paidBy: "Alice",
+      }),
+    );
 
     const deleteResponse = await app.inject({
       method: "DELETE",
@@ -911,14 +954,17 @@ describe("GET /api/shared/:token (public endpoint)", () => {
   });
 
   it("returns 200 with PublicBillSummary and Cache-Control:no-store for active token", async () => {
-    const bill = await billRepo.create("user-1", {
-      title: "Shared Dinner",
-      totalAmount: 120,
-      currency: "EUR",
-      participants: ["Alice", "Bob"],
-      paidBy: "Alice",
-      group: "Friends",
-    });
+    const bill = await billRepo.create(
+      "user-1",
+      createBillSchema.parse({
+        title: "Shared Dinner",
+        totalAmount: 120,
+        currency: "EUR",
+        participants: ["Alice", "Bob"],
+        paidBy: "Alice",
+        group: "Friends",
+      }),
+    );
 
     const shareResponse = await app.inject({
       method: "POST",
@@ -951,12 +997,15 @@ describe("GET /api/shared/:token (public endpoint)", () => {
   });
 
   it("returns 404 with Cache-Control:no-store after token revocation", async () => {
-    const bill = await billRepo.create("user-1", {
-      title: "Dinner",
-      totalAmount: 100,
-      participants: ["Alice"],
-      paidBy: "Alice",
-    });
+    const bill = await billRepo.create(
+      "user-1",
+      createBillSchema.parse({
+        title: "Dinner",
+        totalAmount: 100,
+        participants: ["Alice"],
+        paidBy: "Alice",
+      }),
+    );
 
     const shareResponse = await app.inject({
       method: "POST",
@@ -984,12 +1033,15 @@ describe("GET /api/shared/:token (public endpoint)", () => {
   });
 
   it("returns 404 with Cache-Control:no-store after token rotation", async () => {
-    const bill = await billRepo.create("user-1", {
-      title: "Dinner",
-      totalAmount: 100,
-      participants: ["Alice"],
-      paidBy: "Alice",
-    });
+    const bill = await billRepo.create(
+      "user-1",
+      createBillSchema.parse({
+        title: "Dinner",
+        totalAmount: 100,
+        participants: ["Alice"],
+        paidBy: "Alice",
+      }),
+    );
 
     const firstResponse = await app.inject({
       method: "POST",

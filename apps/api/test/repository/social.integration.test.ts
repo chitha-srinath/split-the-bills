@@ -34,7 +34,7 @@ describe.skipIf(!uri)("social repositories against a real MongoDB", () => {
   });
 
   it("requests, accepts, lists and removes a friendship", async () => {
-    const row = await friends.request("a", "b");
+    const row = (await friends.request("a", "b"))!;
     expect(await friends.request("a", "b")).toBeNull(); // double click
     expect(await friends.request("b", "a")).toBeNull(); // both asked at once
     expect(await friends.accept(row.id, "a")).toBeNull(); // only the addressee accepts
