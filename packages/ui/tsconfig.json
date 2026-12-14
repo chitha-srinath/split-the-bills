@@ -3,7 +3,7 @@
   "compilerOptions": {
     "jsx": "react-jsx",
     "noEmit": true,
-    "rootDir": "./src",
+    "rootDir": ".",
     "paths": {
       "#components/*": ["./src/components/*"],
       "#lib/*": ["./src/lib/*"],
@@ -11,6 +11,6 @@
       "#pages/*": ["./src/pages/*"]
     }
   },
-  "include": ["src"],
+  "include": ["src", "test", "vitest.config.ts"],
   "exclude": ["node_modules", "dist"]
 }

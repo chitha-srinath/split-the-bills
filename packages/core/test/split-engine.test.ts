@@ -432,7 +432,7 @@ describe("ST-002 Split Engine & Utilities", () => {
       expect(bill.splitMode).toBe("equal");
       expect(bill.splitAmount).toBe(33.33);
       expect(bill.splits).toHaveLength(3);
-      expect(bill.splits[0]).toEqual({
+      expect(bill.splits?.[0]).toEqual({
         participant: "Alice",
         amount: 33.34,
         settled: false,

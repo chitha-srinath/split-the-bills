@@ -264,6 +264,7 @@ describe("ST-002 expanded currency, schema, and DTO contract", () => {
       handle: null,
       defaultCurrency: "KRW",
       autoSplitTaxTip: true,
+      emailNotifications: true,
       updatedAt: "2026-12-05T00:00:00Z",
     } satisfies UserProfilePreferences;
     expect("name" in preferences).toBe(false);
