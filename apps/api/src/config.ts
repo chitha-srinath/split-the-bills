@@ -66,7 +66,6 @@ export const envSchema = z
   });
 
 export type Env = z.infer<typeof envSchema>;
-export type Config = Env;
 
 const result = envSchema.safeParse(process.env);
 
@@ -81,10 +80,7 @@ if (!result.success) {
 }
 
 export const env: Env = result.data;
-export const config: Config = result.data;
 export const clientOrigins = (env.CLIENT_ORIGINS ?? env.CLIENT_ORIGIN)
   .split(",")
   .map((origin) => origin.trim().replace(/\/$/, ""))
   .filter(Boolean);
-
-export default config;
