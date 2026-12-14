@@ -1,7 +1,7 @@
 import { MAX_BILL_PHOTOS } from "@bill-splitter/core";
 import { useQuery } from "@tanstack/react-query";
 import { ImagePlus, X } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { fetchBillPhoto } from "../lib/api-client";
 import { imageFileToDataUrl } from "../lib/image";
 
@@ -25,8 +25,18 @@ export function BillPhoto({
     queryFn: () => fetchBillPhoto(billId, photoId),
     staleTime: Infinity,
   });
-  const url = useMemo(() => (photo.data ? URL.createObjectURL(photo.data) : null), [photo.data]);
-  useEffect(() => () => void (url && URL.revokeObjectURL(url)), [url]);
+  // The effect that revokes the object URL also creates it, so React re-running effects
+  // (StrictMode, remounts) never leaves the <img> pointing at a revoked URL.
+  const [url, setUrl] = useState<string | null>(null);
+  useEffect(() => {
+    if (!photo.data) return;
+    const next = URL.createObjectURL(photo.data);
+    setUrl(next);
+    return () => {
+      URL.revokeObjectURL(next);
+      setUrl(null);
+    };
+  }, [photo.data]);
   const box = `${className} shrink-0 overflow-hidden rounded-2xl border border-border/40 bg-surface-container`;
   if (!url)
     return (
