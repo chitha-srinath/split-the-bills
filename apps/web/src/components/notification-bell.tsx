@@ -54,6 +54,8 @@ export function NotificationBell({
         size="icon-touch"
         aria-label={label}
         className={triggerClass}
+        // Renders an <a>, so Base UI must not expect (and warn about) a native <button>.
+        nativeButton={false}
         render={<Link to="/notifications" />}
       >
         {badge}
