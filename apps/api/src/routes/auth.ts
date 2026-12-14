@@ -2,10 +2,16 @@ import type { FastifyInstance, FastifyPluginOptions } from "fastify";
 
 export interface AuthRouteOptions extends FastifyPluginOptions {
   authHandler: (request: Request) => Promise<Response>;
+  /** The account email for an @handle, so password sign-in accepts either. */
+  resolveHandleEmail?: (handle: string) => Promise<string | null>;
 }
 
+const HANDLE = /^@?[A-Za-z0-9_]{2,30}$/;
+// RFC 2606 reserves .invalid: an unknown handle fails exactly like a wrong password.
+const NO_ACCOUNT = "no-account@handle.invalid";
+
 export async function authRoute(app: FastifyInstance, options: AuthRouteOptions) {
-  const { authHandler } = options;
+  const { authHandler, resolveHandleEmail } = options;
 
   app.route({
     method: ["GET", "POST"],
@@ -26,9 +32,24 @@ export async function authRoute(app: FastifyInstance, options: AuthRouteOptions)
         }
       }
 
+      let payload = request.body;
+      const identifier = (payload as { email?: unknown } | null)?.email;
+      if (
+        resolveHandleEmail &&
+        request.method === "POST" &&
+        url.pathname.endsWith("/sign-in/email") &&
+        typeof identifier === "string" &&
+        HANDLE.test(identifier.trim())
+      ) {
+        // Resolved here so the browser never learns which email a handle belongs to.
+        const email = (await resolveHandleEmail(identifier.trim())) ?? NO_ACCOUNT;
+        payload = { ...(payload as object), email };
+        headers.delete("content-length");
+      }
+
       let body: string | null = null;
-      if (request.method !== "GET" && request.method !== "HEAD" && request.body !== undefined) {
-        body = typeof request.body === "string" ? request.body : JSON.stringify(request.body);
+      if (request.method !== "GET" && request.method !== "HEAD" && payload !== undefined) {
+        body = typeof payload === "string" ? payload : JSON.stringify(payload);
       }
 
       const authRequest = new Request(url, {

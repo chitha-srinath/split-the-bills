@@ -3,6 +3,7 @@ import mongoose, { type Model } from "mongoose";
 import {
   BILL_CATEGORIES,
   DEFAULT_CURRENCY,
+  MAX_BILL_PHOTOS,
   computeBillSplits,
   normalizeLegacyBill,
   roundToCurrency,
@@ -16,6 +17,7 @@ import {
   type ShareBillInput,
 } from "@bill-splitter/core";
 import { BillModel, type BillDocument } from "../models/bill.js";
+import { BillPhotoModel, type BillPhotoDocument } from "../models/bill-photo.js";
 
 const { isValidObjectId } = mongoose;
 
@@ -96,6 +98,7 @@ export function toBill(document: BillDocument & { _id: unknown; id?: string }): 
     shareToken: document.shareToken,
     ...(category !== undefined ? { category } : {}),
     ...(rawItems !== undefined ? { items: rawItems } : {}),
+    ...(Array.isArray(document.photos) ? { photos: document.photos.map(String) } : {}),
     createdAt:
       document.createdAt instanceof Date
         ? document.createdAt.toISOString()
@@ -121,6 +124,19 @@ export function toPublicBillSummary(bill: Bill): PublicBillSummary {
   };
 }
 
+/** Splits for an edited bill: a share stays settled only if its person and amount are unchanged. */
+export function carrySettled(before: readonly BillSplit[], after: BillSplit[]): BillSplit[] {
+  return after.map((split) => {
+    const old = before.find((s) => s.participant === split.participant);
+    return { ...split, settled: Boolean(old?.settled && old.amount === split.amount) };
+  });
+}
+
+export interface BillPhoto {
+  mime: string;
+  data: Buffer;
+}
+
 export interface BillRepository {
   listByUser(userId: string): Promise<Bill[]>;
   /** Each group's bills (only its owner's), newest first: one list per input, in input order. */
@@ -131,6 +147,18 @@ export interface BillRepository {
   groupNames(userId: string): Promise<string[]>;
   findOwnedById(id: string, userId: string): Promise<Bill | null>;
   create(userId: string, input: CreateBillInput): Promise<Bill>;
+  /** Replaces the bill's details; returns the bill before and after, or null if not the owner's. */
+  update(
+    id: string,
+    userId: string,
+    input: CreateBillInput,
+  ): Promise<{ before: Bill; after: Bill } | null>;
+  /** Any user's bill, with its owner: for checking a group member's read access. */
+  findWithOwner(id: string): Promise<{ bill: Bill; ownerId: string } | null>;
+  /** Adds a photo to the owner's bill; null when the bill isn't theirs or already has the most. */
+  addPhoto(id: string, userId: string, photo: BillPhoto): Promise<Bill | null>;
+  findPhoto(billId: string, photoId: string): Promise<BillPhoto | null>;
+  removePhoto(id: string, userId: string, photoId: string): Promise<Bill | null>;
   toggleSettle(id: string, userId: string, input: SettleBillInput): Promise<Bill | null>;
   setShareToken(id: string, userId: string, input: ShareBillInput): Promise<Bill | null>;
   deleteOwned(id: string, userId: string): Promise<boolean>;
@@ -138,7 +166,10 @@ export interface BillRepository {
 }
 
 export class MongooseBillRepository implements BillRepository {
-  constructor(private readonly billModel: Model<BillDocument> = BillModel) {}
+  constructor(
+    private readonly billModel: Model<BillDocument> = BillModel,
+    private readonly photoModel: Model<BillPhotoDocument> = BillPhotoModel,
+  ) {}
 
   async listByUser(userId: string): Promise<Bill[]> {
     const documents = await this.billModel.find({ userId }).sort({ createdAt: -1 }).lean();
@@ -217,6 +248,97 @@ export class MongooseBillRepository implements BillRepository {
     return toBill(doc as unknown as BillDocument & { _id: unknown });
   }
 
+  async update(
+    id: string,
+    userId: string,
+    input: CreateBillInput,
+  ): Promise<{ before: Bill; after: Bill } | null> {
+    const before = await this.findOwnedById(id, userId);
+    if (!before) return null;
+    const currency = input.currency ?? DEFAULT_CURRENCY;
+    const splitMode = input.splitMode ?? "equal";
+    const splits = carrySettled(
+      before.splits ?? [],
+      computeBillSplits({ ...input, currency, splitMode }),
+    );
+    const category = assertValidOptionalCategory(input.category);
+    const doc = await this.billModel
+      .findOneAndUpdate(
+        { _id: id, userId },
+        {
+          $set: {
+            title: input.title,
+            totalAmount: input.totalAmount,
+            participants: [...input.participants],
+            splitAmount: roundToCurrency(
+              input.totalAmount / Math.max(input.participants.length, 1),
+              currency,
+            ),
+            currency,
+            paidBy: input.paidBy,
+            splitMode,
+            splits,
+            group: input.group ?? null,
+            ...(category !== undefined ? { category } : {}),
+            ...(input.items !== undefined ? { items: cloneLineItems(input.items) } : {}),
+          },
+          ...(category === undefined ? { $unset: { category: 1 } } : {}),
+        },
+        { returnDocument: "after", runValidators: true },
+      )
+      .lean();
+    return doc
+      ? { before, after: toBill(doc as unknown as BillDocument & { _id: unknown }) }
+      : null;
+  }
+
+  async findWithOwner(id: string): Promise<{ bill: Bill; ownerId: string } | null> {
+    if (!isValidObjectId(id)) return null;
+    const doc = await this.billModel.findById(id).lean();
+    return doc
+      ? { bill: toBill(doc as unknown as BillDocument & { _id: unknown }), ownerId: doc.userId }
+      : null;
+  }
+
+  async addPhoto(id: string, userId: string, photo: BillPhoto): Promise<Bill | null> {
+    if (!isValidObjectId(id) || !(await this.billModel.exists({ _id: id, userId }))) return null;
+    const stored = await this.photoModel.create({ billId: id, ...photo });
+    const photoId = String(stored._id);
+    // The size check and the push are one write, so two uploads at once can't pass the limit.
+    const doc = await this.billModel
+      .findOneAndUpdate(
+        { _id: id, userId, [`photos.${MAX_BILL_PHOTOS - 1}`]: { $exists: false } },
+        { $push: { photos: photoId } },
+        { returnDocument: "after" },
+      )
+      .lean();
+    if (!doc) await this.photoModel.deleteOne({ _id: stored._id });
+    return doc ? toBill(doc as unknown as BillDocument & { _id: unknown }) : null;
+  }
+
+  async findPhoto(billId: string, photoId: string): Promise<BillPhoto | null> {
+    if (!isValidObjectId(photoId)) return null;
+    const doc = await this.photoModel.findOne({ _id: photoId, billId }).lean();
+    if (!doc) return null;
+    // lean() returns BSON Binary rather than a Buffer.
+    const raw = doc.data as unknown as Uint8Array | { buffer: Uint8Array };
+    return { mime: doc.mime, data: Buffer.from(raw instanceof Uint8Array ? raw : raw.buffer) };
+  }
+
+  async removePhoto(id: string, userId: string, photoId: string): Promise<Bill | null> {
+    if (!isValidObjectId(id)) return null;
+    const doc = await this.billModel
+      .findOneAndUpdate(
+        { _id: id, userId },
+        { $pull: { photos: photoId } },
+        { returnDocument: "after" },
+      )
+      .lean();
+    if (!doc) return null;
+    await this.photoModel.deleteOne({ _id: photoId, billId: id });
+    return toBill(doc as unknown as BillDocument & { _id: unknown });
+  }
+
   async toggleSettle(id: string, userId: string, input: SettleBillInput): Promise<Bill | null> {
     if (!isValidObjectId(id)) {
       return null;
@@ -288,6 +410,7 @@ export class MongooseBillRepository implements BillRepository {
       return false;
     }
     const deleted = await this.billModel.findOneAndDelete({ _id: id, userId });
+    if (deleted) await this.photoModel.deleteMany({ billId: id });
     return Boolean(deleted);
   }
 

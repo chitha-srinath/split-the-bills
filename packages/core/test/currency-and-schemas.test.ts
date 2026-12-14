@@ -172,6 +172,16 @@ describe("ST-002 expanded currency, schema, and DTO contract", () => {
     expect(updateProfileSchema.safeParse({ handle: null }).success).toBe(true);
     expect(updateProfileSchema.safeParse({ autoSplitTaxTip: false }).success).toBe(true);
     expect(updateProfileSchema.safeParse({ defaultCurrency: "KRW" }).success).toBe(true);
+    expect(
+      updateProfileSchema.safeParse({ avatar: "data:image/jpeg;base64,/9j/4AAQSkZJRg==" }).success,
+    ).toBe(true);
+    expect(updateProfileSchema.safeParse({ avatar: null }).success).toBe(true);
+    expect(
+      updateProfileSchema.safeParse({ avatar: "data:image/svg+xml;base64,PHN2Zz4=" }).success,
+    ).toBe(false);
+    expect(updateProfileSchema.safeParse({ avatar: "https://example.com/a.png" }).success).toBe(
+      false,
+    );
     const trimmedHandle = updateProfileSchema.safeParse({ handle: "  @maya  " });
     expect(trimmedHandle.success).toBe(true);
     if (trimmedHandle.success) {
@@ -205,7 +215,7 @@ describe("ST-002 expanded currency, schema, and DTO contract", () => {
     expect(createBillSchema.safeParse(body).success).toBe(true);
 
     // Negative createBillSchema checks for invalid category and items
-    expect(createBillSchema.safeParse({ ...body, category: "groceries" }).success).toBe(false);
+    expect(createBillSchema.safeParse({ ...body, category: "gadgets" }).success).toBe(false);
     expect(
       createBillSchema.safeParse({
         ...body,
@@ -265,6 +275,7 @@ describe("ST-002 expanded currency, schema, and DTO contract", () => {
       defaultCurrency: "KRW",
       autoSplitTaxTip: true,
       emailNotifications: true,
+      avatar: null,
       updatedAt: "2026-12-05T00:00:00Z",
     } satisfies UserProfilePreferences;
     expect("name" in preferences).toBe(false);

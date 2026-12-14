@@ -46,7 +46,11 @@ async function runProduction(): Promise<void> {
     getSession: (headers: Record<string, unknown>) =>
       auth.api.getSession({ headers: fromNodeHeaders(headers as IncomingHttpHeaders) }),
     authPlugin: async (instance) => {
-      await authRoute(instance, { authHandler: (request) => auth.handler(request) });
+      await authRoute(instance, {
+        authHandler: (request) => auth.handler(request),
+        resolveHandleEmail: async (handle) =>
+          (await userDirectory.findByHandle(handle))?.email ?? null,
+      });
     },
     logger: true,
   });

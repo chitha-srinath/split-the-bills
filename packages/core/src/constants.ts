@@ -33,6 +33,10 @@ export const REFERENCE_FX_RATES = {
   KRW: 1380,
 } as const satisfies Record<SupportedCurrencyCode, number>;
 
+/** Receipt photos one bill can hold, and the largest photo the API stores (after decoding). */
+export const MAX_BILL_PHOTOS = 6;
+export const MAX_BILL_PHOTO_BYTES = 3 * 1024 * 1024;
+
 /** Group types offered when creating a group. */
 export const GROUP_CATEGORIES = ["Home", "Dining", "Groceries", "Friends"] as const;
 
@@ -43,5 +47,6 @@ export const BILL_CATEGORIES = [
   "transit",
   "stays",
   "utilities",
+  "groceries",
   "other",
 ] as const;

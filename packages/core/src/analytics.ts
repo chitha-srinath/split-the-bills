@@ -17,7 +17,7 @@ export interface ResolveSelfAliasesInput {
 }
 
 /** Supported calendar timeframes for spend analytics aggregation. */
-export type AnalyticsRange = "month" | "quarter" | "all";
+export type AnalyticsRange = "month" | "quarter" | "year" | "all";
 
 const FNV1A_OFFSET_BASIS = 0x811c9dc5;
 const FNV1A_PRIME = 0x01000193;
@@ -139,6 +139,9 @@ function matchesAnalyticsRange(createdAt: string, range: AnalyticsRange, now: Da
     (now.getFullYear() - parsed.getFullYear()) * 12 + (now.getMonth() - parsed.getMonth());
   if (range === "month") {
     return monthDiff === 0;
+  }
+  if (range === "year") {
+    return parsed.getFullYear() === now.getFullYear() && monthDiff >= 0;
   }
   return monthDiff >= 0 && monthDiff < 3;
 }
@@ -420,6 +423,11 @@ export function summarizeGroups(
       totalSpendDisplay: roundToCurrency(totalSpendRaw, targetCurrency),
       netBalanceDisplay: netAmount,
       transfers: calculateNetBalances(groupBills),
+      // ISO strings sort by time.
+      lastActivityAt: groupBills
+        .map((bill) => bill.createdAt)
+        .sort()
+        .at(-1),
     });
   }
 
@@ -445,7 +453,11 @@ export function computeSpendAnalytics(
   const categoryTotals = new Map<BillCategory, number>(
     BILL_CATEGORIES.map((category) => [category, 0]),
   );
-  const partnerCounts = new Map<string, { name: string; billCount: number }>();
+  const partnerCounts = new Map<
+    string,
+    { name: string; billCount: number; owed: number; settled: number }
+  >();
+  const groups = new Set<string>();
 
   let totalRaw = 0;
   let yourShareRaw = 0;
@@ -453,6 +465,8 @@ export function computeSpendAnalytics(
   for (const bill of filteredBills) {
     const billCurrency = normalizeCurrencyCode(bill.currency);
     currencies.add(billCurrency);
+    if (bill.group) groups.add(bill.group.trim().toLowerCase());
+    const youPaid = typeof bill.paidBy === "string" && matchesAliasSet(bill.paidBy, aliasSet);
 
     const convertedTotal =
       Number.isFinite(bill.totalAmount) && bill.totalAmount > 0
@@ -480,11 +494,22 @@ export function computeSpendAnalytics(
       }
       seenInBill.add(key);
 
-      const existing = partnerCounts.get(key);
-      if (existing) {
-        existing.billCount += 1;
-      } else {
-        partnerCounts.set(key, { name: trimmed, billCount: 1 });
+      const partner = partnerCounts.get(key) ?? {
+        name: trimmed,
+        billCount: 0,
+        owed: 0,
+        settled: 0,
+      };
+      partner.billCount += 1;
+      partnerCounts.set(key, partner);
+      // What this partner owed you on a bill you paid, and how much of it they settled.
+      const split = youPaid
+        ? bill.splits?.find((s) => s.participant.trim().toLowerCase() === key)
+        : undefined;
+      if (split && split.amount > 0) {
+        const owed = convertCurrency(split.amount, billCurrency, targetCurrency);
+        partner.owed += owed;
+        if (split.settled) partner.settled += owed;
       }
     }
   }
@@ -498,13 +523,21 @@ export function computeSpendAnalytics(
     (a, b) => b.billCount - a.billCount || a.name.localeCompare(b.name),
   );
 
+  const top = sortedPartners[0];
   return {
     billCount: filteredBills.length,
     currencyCount: currencies.size,
+    groupCount: groups.size,
     totalSplit,
     yourShare,
     sharePercentage,
     categories,
-    topPartner: sortedPartners[0] ?? null,
+    topPartner: top
+      ? {
+          name: top.name,
+          billCount: top.billCount,
+          settledPercentage: top.owed > 0 ? Math.round((top.settled / top.owed) * 100) : null,
+        }
+      : null,
   };
 }

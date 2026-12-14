@@ -20,11 +20,12 @@ export const Route = createFileRoute("/stats")({ component: StatsPage });
 const RANGE_LABELS = {
   month: "This month",
   quarter: "3 months",
+  year: "", // the current year, e.g. "2026"
   all: "All time",
 } as const satisfies Record<AnalyticsRange, string>;
 
-export function analyticsRangeLabel(range: AnalyticsRange): string {
-  return RANGE_LABELS[range];
+export function analyticsRangeLabel(range: AnalyticsRange, now = new Date()): string {
+  return range === "year" ? String(now.getFullYear()) : RANGE_LABELS[range];
 }
 
 export function buildCategoryTotals(categories: SpendAnalyticsSummary["categories"]): {
@@ -123,7 +124,7 @@ export function StatsPage() {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <div role="group" aria-label="Analytics timeframe" className="flex flex-wrap gap-2">
-            {(["month", "quarter", "all"] as const).map((value) => (
+            {(["month", "quarter", "year"] as const).map((value) => (
               <button
                 key={value}
                 type="button"
@@ -164,8 +165,8 @@ export function StatsPage() {
               {format(summary.totalSplit)}
             </p>
             <p className="mt-1 text-xs font-semibold text-success">
-              <span>{summary.billCount}</span> bills · <span>{summary.currencyCount}</span>{" "}
-              currencies
+              <span>{summary.billCount}</span> {summary.billCount === 1 ? "bill" : "bills"} ·{" "}
+              <span>{summary.groupCount}</span> {summary.groupCount === 1 ? "group" : "groups"}
             </p>
           </article>
 
@@ -200,19 +201,19 @@ export function StatsPage() {
             </summary>
             <dl className="mt-3 grid gap-2 text-sm">
               <div className="flex items-center justify-between rounded-xl bg-card px-3 py-2">
-                <dt className="font-semibold">Dining</dt>
+                <dt className="font-semibold">Dining &amp; Boba</dt>
                 <dd>
                   <AmountText>{format(categories.dining)}</AmountText>
                 </dd>
               </div>
               <div className="flex items-center justify-between rounded-xl bg-card px-3 py-2">
-                <dt className="font-semibold">Transit</dt>
+                <dt className="font-semibold">Transit &amp; Rail</dt>
                 <dd>
                   <AmountText>{format(categories.transit)}</AmountText>
                 </dd>
               </div>
               <div className="flex items-center justify-between rounded-xl bg-card px-3 py-2">
-                <dt className="font-semibold">Stays/Other</dt>
+                <dt className="font-semibold">Stays &amp; Bills</dt>
                 <dd>
                   <AmountText>{format(categories.staysOther)}</AmountText>
                 </dd>
@@ -244,6 +245,9 @@ function PartnerBody({ partner }: { partner: SpendAnalyticsSummary["topPartner"]
         <p className="font-display text-lg font-semibold">
           {`${partner.name} · ${partner.billCount} ${partner.billCount === 1 ? "bill" : "bills"}`}
         </p>
+        {partner.settledPercentage !== null && (
+          <p className="text-xs font-semibold text-success">{partner.settledPercentage}% settled</p>
+        )}
       </div>
     </>
   );

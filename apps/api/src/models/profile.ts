@@ -15,6 +15,7 @@ export interface ProfileDocument {
   defaultCurrency: SupportedCurrencyCode;
   autoSplitTaxTip: boolean;
   emailNotifications: boolean;
+  avatar: string | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -55,6 +56,7 @@ export const profileSchema = new Schema<ProfileDocument>(
       default: true,
     },
     emailNotifications: { type: Boolean, default: true },
+    avatar: { type: String, default: null },
   },
   { timestamps: true },
 );

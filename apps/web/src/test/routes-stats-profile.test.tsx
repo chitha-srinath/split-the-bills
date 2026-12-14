@@ -89,6 +89,7 @@ const MOCK_PROFILE = {
   defaultCurrency: "EUR",
   autoSplitTaxTip: true,
   emailNotifications: true,
+  avatar: null,
   updatedAt: "2026-12-01T10:00:00.000Z",
   name: "Maya Chen",
   email: "maya@example.com",
@@ -299,10 +300,10 @@ describe("ST-012 Stitch analytics, profile, and public-share routes", () => {
 
     const monthBtn = screen.getByRole("button", { name: "This month" });
     const quarterBtn = screen.getByRole("button", { name: "3 months" });
-    const allBtn = screen.getByRole("button", { name: "All time" });
+    const yearBtn = screen.getByRole("button", { name: analyticsRangeLabel("year") });
     expect(monthBtn).toHaveAttribute("aria-pressed", "true");
     expect(quarterBtn).toHaveAttribute("aria-pressed", "false");
-    expect(allBtn).toHaveAttribute("aria-pressed", "false");
+    expect(yearBtn).toHaveAttribute("aria-pressed", "false");
 
     const summarySection = screen.getByLabelText("Spend summary");
     expect(within(summarySection).getByText("Total split")).toBeInTheDocument();
@@ -314,10 +315,10 @@ describe("ST-012 Stitch analytics, profile, and public-share routes", () => {
       within(summarySection).getByText(formatCurrency(expected.yourShare, "USD")),
     ).toBeInTheDocument();
     expect(within(summarySection).getByText(String(expected.billCount))).toBeInTheDocument();
-    expect(within(summarySection).getByText(String(expected.currencyCount))).toBeInTheDocument();
-    expect(screen.getAllByText(/Dining:/i).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/Transit:/i).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/Stays\/Other:/i).length).toBeGreaterThan(0);
+    expect(within(summarySection).getByText(String(expected.groupCount))).toBeInTheDocument();
+    expect(screen.getAllByText(/Dining & Boba:/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Transit & Rail:/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Stays & Bills:/i).length).toBeGreaterThan(0);
     expect(screen.getByText(/Alex · 2 bills/i)).toBeInTheDocument();
   });
 
@@ -342,7 +343,7 @@ describe("ST-012 Stitch analytics, profile, and public-share routes", () => {
     });
     const monthExpected = computeSpendAnalytics(MOCK_BILLS, "month", aliases, "USD", FIXED_NOW);
     const quarterExpected = computeSpendAnalytics(MOCK_BILLS, "quarter", aliases, "USD", FIXED_NOW);
-    const allExpected = computeSpendAnalytics(MOCK_BILLS, "all", aliases, "USD", FIXED_NOW);
+    const allExpected = computeSpendAnalytics(MOCK_BILLS, "year", aliases, "USD", FIXED_NOW);
 
     renderWithQueryClient(<StatsPage />);
 
@@ -355,7 +356,7 @@ describe("ST-012 Stitch analytics, profile, and public-share routes", () => {
 
     const monthBtn = screen.getByRole("button", { name: "This month" });
     const quarterBtn = screen.getByRole("button", { name: "3 months" });
-    const allBtn = screen.getByRole("button", { name: "All time" });
+    const allBtn = screen.getByRole("button", { name: String(FIXED_NOW.getFullYear()) });
     const summarySection = screen.getByLabelText("Spend summary");
 
     fireEvent.click(quarterBtn);
@@ -379,7 +380,7 @@ describe("ST-012 Stitch analytics, profile, and public-share routes", () => {
       within(summarySection).getByText(formatCurrency(allExpected.yourShare, "USD")),
     ).toBeInTheDocument();
     expect(within(summarySection).getByText(String(allExpected.billCount))).toBeInTheDocument();
-    expect(within(summarySection).getByText(String(allExpected.currencyCount))).toBeInTheDocument();
+    expect(within(summarySection).getByText(String(allExpected.groupCount))).toBeInTheDocument();
 
     fireEvent.click(monthBtn);
     expect(monthBtn).toHaveAttribute("aria-pressed", "true");
@@ -671,14 +672,15 @@ describe("ST-012 Stitch analytics, profile, and public-share routes", () => {
     expect(localStorage.getItem(LEGACY_THEME_KEY)).toBeNull();
   });
 
-  it("8. leaves sharing to bills: the profile has no share QR", async () => {
+  it("8. shares the profile as a QR code that opens Add friend with the @handle", async () => {
+    const user = userEvent.setup();
     vi.spyOn(globalThis, "fetch").mockResolvedValue(createJsonResponse(MOCK_PROFILE));
 
     renderWithQueryClient(<ProfilePage />);
 
-    await screen.findByRole("button", { name: /save profile/i });
-    expect(screen.queryByRole("button", { name: /share/i })).not.toBeInTheDocument();
-    expect(screen.queryByRole("img", { name: /qr code/i })).not.toBeInTheDocument();
+    await user.click(await screen.findByRole("button", { name: "Share" }));
+    const link = `${window.location.origin}/friends?add=${encodeURIComponent(MOCK_PROFILE.handle!)}`;
+    expect(await screen.findByRole("img", { name: `QR code for ${link}` })).toBeInTheDocument();
   });
 
   it("8b. offers an unverified user a verification link, which email invites need", async () => {

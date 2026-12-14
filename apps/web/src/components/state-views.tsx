@@ -1,5 +1,6 @@
-import { CircleAlert, CloudOff, RefreshCw, X } from "lucide-react";
-import type { ReactNode } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { CircleAlert, CircleCheck, CloudOff, RefreshCw, WifiOff, X } from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
 
 /** One shimmering placeholder block. */
 export function Bone({ className = "" }: { className?: string }) {
@@ -149,4 +150,77 @@ export function ErrorToast({
       </button>
     </div>
   );
+}
+
+/**
+ * Stitch "Offline mode" and "Balances synced" toasts. Offline lasts until the connection returns;
+ * then everything is refetched and a success toast confirms it.
+ */
+export function ConnectionToasts() {
+  const client = useQueryClient();
+  const [offline, setOffline] = useState(() => !navigator.onLine);
+  const [synced, setSynced] = useState<number | null>(null);
+  useEffect(() => {
+    const goOffline = () => {
+      setSynced(null);
+      setOffline(true);
+    };
+    const goOnline = () => {
+      setOffline(false);
+      void client.refetchQueries({ type: "active" }).then(() => {
+        const groups = client.getQueriesData<unknown[]>({ queryKey: ["groups", "list"] });
+        setSynced(
+          Math.max(0, ...groups.map(([, data]) => (Array.isArray(data) ? data.length : 0))),
+        );
+      });
+    };
+    window.addEventListener("offline", goOffline);
+    window.addEventListener("online", goOnline);
+    return () => {
+      window.removeEventListener("offline", goOffline);
+      window.removeEventListener("online", goOnline);
+    };
+  }, [client]);
+  useEffect(() => {
+    if (synced === null) return;
+    const timer = setTimeout(() => setSynced(null), 4000);
+    return () => clearTimeout(timer);
+  }, [synced]);
+  const toast =
+    "fixed inset-x-4 bottom-24 z-40 mx-auto flex max-w-xl items-center gap-3 rounded-2xl bg-foreground py-3 pr-2 pl-4 text-background shadow-card-elevated md:inset-x-auto md:top-6 md:right-6 md:bottom-auto md:w-80 lg:w-96";
+  if (offline)
+    return (
+      <div role="status" className={toast}>
+        <WifiOff size={20} aria-hidden="true" className="shrink-0" />
+        <p className="flex-1 text-sm">Offline mode · changes will sync when you reconnect</p>
+        <button
+          type="button"
+          onClick={() => setOffline(false)}
+          aria-label="Dismiss"
+          className="grid size-9 shrink-0 place-items-center rounded-full opacity-80 hover:opacity-100"
+        >
+          <X size={18} aria-hidden="true" />
+        </button>
+      </div>
+    );
+  if (synced !== null)
+    return (
+      <div role="status" className={`${toast} border-l-4 border-success`}>
+        <CircleCheck size={20} aria-hidden="true" className="shrink-0 text-success" />
+        <p className="flex-1 text-sm">
+          {synced > 0
+            ? `Balances synced across ${synced} ${synced === 1 ? "group" : "groups"}`
+            : "Back online · balances synced"}
+        </p>
+        <button
+          type="button"
+          onClick={() => setSynced(null)}
+          aria-label="Dismiss"
+          className="grid size-9 shrink-0 place-items-center rounded-full opacity-80 hover:opacity-100"
+        >
+          <X size={18} aria-hidden="true" />
+        </button>
+      </div>
+    );
+  return null;
 }

@@ -1,6 +1,9 @@
 import {
   type Bill,
   type NotificationType,
+  IMAGE_DATA_URL,
+  MAX_BILL_PHOTO_BYTES,
+  MAX_BILL_PHOTOS,
   createBillSchema,
   settleBillSchema,
   shareBillSchema,
@@ -15,6 +18,13 @@ import { sharedGroupId } from "./groups.js";
 import { z } from "zod";
 
 const remindInput = z.strictObject({ participant: z.string().trim().min(1) });
+// base64 is 4/3 the size of the bytes; the decoded size is checked again after parsing.
+const photoInput = z.strictObject({
+  dataUrl: z
+    .string()
+    .max(Math.ceil((MAX_BILL_PHOTO_BYTES * 4) / 3) + 64, "Photo is too large")
+    .regex(IMAGE_DATA_URL, "Photo must be a JPEG, PNG or WebP image"),
+});
 /** One reminder per person per bill a day, so the Remind button can't be used to flood an inbox. */
 export const REMIND_COOLDOWN_MS = 24 * 60 * 60 * 1000;
 
@@ -64,6 +74,7 @@ export async function billsRoute(app: FastifyInstance, options: BillsRouteOption
     bill: Bill,
     type: NotificationType,
     only?: string,
+    before?: Bill,
   ) {
     const group = bill.group ? await groupRepository.findOwned(userId, bill.group) : null;
     if (!group) return 0;
@@ -76,6 +87,13 @@ export async function billsRoute(app: FastifyInstance, options: BillsRouteOption
           groupId: sharedGroupId(group.id),
           billTitle: bill.title,
           amount: bill.splits?.find((split) => split.participant === link.name)?.amount,
+          ...(before
+            ? {
+                previousAmount: before.splits?.find((split) => split.participant === link.name)
+                  ?.amount,
+                photoCount: bill.photos?.length ?? 0,
+              }
+            : {}),
           currency: bill.currency,
         }),
       ),
@@ -111,6 +129,87 @@ export async function billsRoute(app: FastifyInstance, options: BillsRouteOption
       return handleRepositoryError(reply, error);
     }
   });
+
+  app.put<{ Params: { id: string }; Body: unknown }>("/bills/:id", async (request, reply) => {
+    const result = createBillSchema.safeParse(request.body);
+    if (!result.success) {
+      return sendInvalidBillData(reply, result.error.issues);
+    }
+    try {
+      const updated = await billRepository.update(request.params.id, request.userId, result.data);
+      if (!updated) return reply.status(404).send({ error: "Bill not found" });
+      await notifyMembers(
+        request.userId,
+        request.userName,
+        updated.after,
+        "bill_updated",
+        undefined,
+        updated.before,
+      );
+      return updated.after;
+    } catch (error) {
+      return handleRepositoryError(reply, error);
+    }
+  });
+
+  app.post<{ Params: { id: string }; Body: unknown }>(
+    "/bills/:id/photos",
+    { bodyLimit: Math.ceil((MAX_BILL_PHOTO_BYTES * 4) / 3) + 1024 },
+    async (request, reply) => {
+      const parsed = photoInput.safeParse(request.body);
+      if (!parsed.success) return sendInvalidBillData(reply, parsed.error.issues);
+      const [, mime, base64] = /^data:(image\/[a-z]+);base64,(.*)$/.exec(parsed.data.dataUrl)!;
+      const data = Buffer.from(base64!, "base64");
+      if (data.length > MAX_BILL_PHOTO_BYTES)
+        return reply.status(413).send({ error: "Photo is too large" });
+      const bill = await billRepository.addPhoto(request.params.id, request.userId, {
+        mime: mime!,
+        data,
+      });
+      if (bill) return reply.status(201).send(bill);
+      const exists = await billRepository.findOwnedById(request.params.id, request.userId);
+      return exists
+        ? reply.status(409).send({ error: `A bill can have up to ${MAX_BILL_PHOTOS} photos.` })
+        : reply.status(404).send({ error: "Bill not found" });
+    },
+  );
+
+  // The owner, or a friend the owner linked to the bill's group, can view its photos.
+  app.get<{ Params: { id: string; photoId: string } }>(
+    "/bills/:id/photos/:photoId",
+    async (request, reply) => {
+      const found = await billRepository.findWithOwner(request.params.id);
+      const allowed =
+        found &&
+        found.bill.photos?.includes(request.params.photoId) &&
+        (found.ownerId === request.userId ||
+          (found.bill.group &&
+            (await groupRepository.findOwned(found.ownerId, found.bill.group))?.memberLinks.some(
+              (link) => link.userId === request.userId,
+            )));
+      const photo = allowed
+        ? await billRepository.findPhoto(request.params.id, request.params.photoId)
+        : null;
+      if (!photo) return reply.status(404).send({ error: "Photo not found" });
+      return reply
+        .header("Content-Type", photo.mime)
+        .header("Cache-Control", "private, max-age=86400, immutable")
+        .header("X-Content-Type-Options", "nosniff")
+        .send(photo.data);
+    },
+  );
+
+  app.delete<{ Params: { id: string; photoId: string } }>(
+    "/bills/:id/photos/:photoId",
+    async (request, reply) => {
+      const bill = await billRepository.removePhoto(
+        request.params.id,
+        request.userId,
+        request.params.photoId,
+      );
+      return bill ?? reply.status(404).send({ error: "Bill not found" });
+    },
+  );
 
   app.patch<{ Params: { id: string }; Body: unknown }>(
     "/bills/:id/settle",

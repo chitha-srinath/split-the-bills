@@ -18,11 +18,18 @@ const row =
 const pill = "shrink-0 rounded-full px-4 py-2 text-xs font-semibold";
 
 /** Stitch "Add a Friend": a dialog on wide screens, a bottom sheet on phones. */
-export function AddFriendSheet() {
-  const [open, setOpen] = useState(false);
-  const [draft, setDraft] = useState("");
+export function AddFriendSheet({
+  triggerClassName = "inline-flex min-h-11 items-center gap-2 rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-card-rest",
+  initialQuery = "",
+}: {
+  triggerClassName?: string;
+  /** Opens the sheet already looking this up, e.g. from a scanned profile QR code. */
+  initialQuery?: string;
+}) {
+  const [open, setOpen] = useState(Boolean(initialQuery));
+  const [draft, setDraft] = useState(initialQuery);
   // Looked up on submit, not per keystroke: each lookup spends the hourly friend-lookup budget.
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(initialQuery);
   const lookup = useQuery({ ...friendLookupQueryOptions(query), enabled: open });
   const add = useAddFriend();
   const [done, setDone] = useState("");
@@ -60,7 +67,7 @@ export function AddFriendSheet() {
         }
       }}
     >
-      <AdaptiveSheetTrigger className="inline-flex min-h-11 items-center gap-2 rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-card-rest">
+      <AdaptiveSheetTrigger className={triggerClassName}>
         <UserPlus aria-hidden="true" size={16} />
         Add friend
       </AdaptiveSheetTrigger>

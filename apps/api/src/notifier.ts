@@ -106,6 +106,32 @@ function emailFor(
         action: "View bill in group",
         url: groupUrl,
       };
+    case "bill_updated": {
+      const was =
+        data.previousAmount === undefined
+          ? undefined
+          : formatCurrency(data.previousAmount, data.currency);
+      const photos = data.photoCount
+        ? ` · ${data.photoCount} receipt ${data.photoCount === 1 ? "photo" : "photos"} attached`
+        : "";
+      return {
+        subject: `Bill updated: ${data.billTitle} in ${data.groupName}`,
+        heading: "Bill updated",
+        actor,
+        message: `updated ${data.billTitle} in ${data.groupName}.`,
+        card: {
+          title: data.billTitle ?? "Bill",
+          subtitle: `${data.groupName}${photos}`,
+          badge: "Updated",
+          amount: share,
+          // Only show the old share when it changed.
+          was: was !== share ? was : undefined,
+          tone: "negative",
+        },
+        action: "Review bill",
+        url: groupUrl,
+      };
+    }
     case "bill_settled":
       return {
         subject: `${data.fromName} settled ${share ?? data.billTitle} with you`,

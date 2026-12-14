@@ -154,6 +154,64 @@ export function useCreateBill() {
   });
 }
 
+export function billQueryOptions(userId: string | null | undefined, billId?: string) {
+  const normalizedUserId = normalizeOptionalString(userId);
+  const id = normalizeOptionalString(billId);
+  return queryOptions({
+    queryKey: ["bills", normalizedUserId, "detail", id] as const,
+    queryFn:
+      normalizedUserId && id
+        ? () => requestJson<Bill>(`/api/bills/${encodeURIComponent(id)}`)
+        : skipToken,
+  });
+}
+
+/** Bill writes change balances everywhere: lists, groups, and the bill itself. */
+function useBillMutation<TVariables>(mutationFn: (variables: TVariables) => Promise<Bill>) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn,
+    onSuccess: () =>
+      Promise.all([
+        client.invalidateQueries({ queryKey: ["bills"] }),
+        client.invalidateQueries({ queryKey: ["groups"] }),
+      ]),
+  });
+}
+
+export const useUpdateBill = () =>
+  useBillMutation(({ billId, input }: { billId: string; input: CreateBillInput }) =>
+    requestJson<Bill>(`/api/bills/${encodeURIComponent(billId)}`, {
+      method: "PUT",
+      body: JSON.stringify(input),
+    }),
+  );
+
+export const useAddBillPhoto = () =>
+  useBillMutation(({ billId, dataUrl }: { billId: string; dataUrl: string }) =>
+    requestJson<Bill>(`/api/bills/${encodeURIComponent(billId)}/photos`, {
+      method: "POST",
+      body: JSON.stringify({ dataUrl }),
+    }),
+  );
+
+export const useRemoveBillPhoto = () =>
+  useBillMutation(({ billId, photoId }: { billId: string; photoId: string }) =>
+    requestJson<Bill>(
+      `/api/bills/${encodeURIComponent(billId)}/photos/${encodeURIComponent(photoId)}`,
+      { method: "DELETE" },
+    ),
+  );
+
+/** A receipt photo's bytes: fetched with the session cookie, which a cross-origin <img> may not send. */
+export async function fetchBillPhoto(billId: string, photoId: string): Promise<Blob> {
+  const response = await http.get<Blob>(
+    `/api/bills/${encodeURIComponent(billId)}/photos/${encodeURIComponent(photoId)}`,
+    { responseType: "blob" },
+  );
+  return response.data;
+}
+
 export interface SettleBillVariables extends SettleBillInput {
   billId: string;
 }

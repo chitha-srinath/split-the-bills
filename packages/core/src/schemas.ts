@@ -20,6 +20,11 @@ const MANY_PARTICIPANTS = `At most ${MAX_PARTICIPANTS} participants`;
 const MAX_AMOUNT = 1_000_000_000;
 const TOO_LARGE = "Amount is too large";
 
+/** A base64 image data URL; the web app resizes photos before sending them. */
+export const IMAGE_DATA_URL = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/;
+// ~150 KB of image: a 256px avatar is far smaller, and it is sent with every profile read.
+const AVATAR_MAX_CHARS = 200_000;
+
 export const billCategorySchema = z.enum(BILL_CATEGORIES);
 export type BillCategoryInput = z.infer<typeof billCategorySchema>;
 
@@ -41,6 +46,12 @@ export const updateProfileSchema = z.object({
   defaultCurrency: z.enum(CURRENCY_CODES).optional(),
   autoSplitTaxTip: z.boolean().optional(),
   emailNotifications: z.boolean().optional(),
+  avatar: z
+    .string()
+    .max(AVATAR_MAX_CHARS, "Photo is too large")
+    .regex(IMAGE_DATA_URL, "Photo must be a JPEG, PNG or WebP image")
+    .nullable()
+    .optional(),
 });
 export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;
 

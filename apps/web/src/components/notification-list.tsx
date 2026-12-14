@@ -4,6 +4,7 @@ import { useNavigate } from "@tanstack/react-router";
 import {
   BellRing,
   CircleCheck,
+  FilePenLine,
   ReceiptText,
   UserCheck,
   UserPlus,
@@ -13,23 +14,16 @@ import {
 import { friendsQueryOptions, useAcceptFriend, useRemoveFriend } from "../lib/api-client";
 import { authClient } from "../lib/auth-client";
 import { notificationText } from "../lib/notification-text";
+import { timeAgo } from "../lib/time";
 
 const ICONS: Record<NotificationType, LucideIcon> = {
   friend_request: UserPlus,
   friend_accepted: UserCheck,
   added_to_group: Users,
   bill_added: ReceiptText,
+  bill_updated: FilePenLine,
   bill_settled: CircleCheck,
   payment_reminder: BellRing,
-};
-
-const timeAgo = (iso: string) => {
-  const minutes = Math.round((Date.now() - new Date(iso).getTime()) / 60_000);
-  if (minutes < 1) return "now";
-  if (minutes < 60) return `${minutes}m`;
-  if (minutes < 60 * 24) return `${Math.round(minutes / 60)}h`;
-  if (minutes < 60 * 48) return "yesterday";
-  return new Date(iso).toLocaleDateString();
 };
 
 /** Rows for the Stitch notifications page and web dropdown, with inline friend-request actions. */

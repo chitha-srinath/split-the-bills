@@ -3,6 +3,7 @@
 import { randomBytes } from "node:crypto";
 import {
   DEFAULT_CURRENCY,
+  MAX_BILL_PHOTOS,
   computeBillSplits,
   roundToCurrency,
   type Bill,
@@ -22,7 +23,9 @@ import type { BillDocument } from "../../src/models/bill.js";
 import { normalizeHandle, type ProfileDocument } from "../../src/models/profile.js";
 import {
   RepositoryValidationError,
+  carrySettled,
   toBill,
+  type BillPhoto,
   toPublicBillSummary,
   type BillRepository,
 } from "../../src/repositories/bill-repository.js";
@@ -53,6 +56,7 @@ const read = (record: StoredBill) => toBill(record as unknown as BillDocument & 
 
 export class InMemoryBillRepository implements BillRepository {
   private readonly storage = new Map<string, StoredBill>();
+  private readonly photos = new Map<string, BillPhoto & { billId: string }>();
 
   private owned(id: string, userId: string): StoredBill | null {
     const record = isObjectId(id) ? this.storage.get(id) : undefined;
@@ -136,6 +140,55 @@ export class InMemoryBillRepository implements BillRepository {
     return read(record);
   }
 
+  async update(id: string, userId: string, input: CreateBillInput) {
+    const record = this.owned(id, userId);
+    if (!record) return null;
+    const before = read(record);
+    const currency = input.currency ?? DEFAULT_CURRENCY;
+    Object.assign(record, {
+      title: input.title,
+      totalAmount: input.totalAmount,
+      participants: [...input.participants],
+      splitAmount: roundToCurrency(input.totalAmount / input.participants.length, currency),
+      currency,
+      paidBy: input.paidBy,
+      splitMode: input.splitMode,
+      splits: carrySettled(before.splits ?? [], computeBillSplits({ ...input, currency })),
+      group: input.group ?? null,
+      category: input.category,
+      ...(input.items !== undefined ? { items: input.items } : {}),
+      updatedAt: new Date(),
+    });
+    return { before, after: read(record) };
+  }
+
+  async findWithOwner(id: string) {
+    const record = isObjectId(id) ? this.storage.get(id) : undefined;
+    return record ? { bill: read(record), ownerId: record.userId } : null;
+  }
+
+  async addPhoto(id: string, userId: string, photo: BillPhoto) {
+    const record = this.owned(id, userId);
+    if (!record || (record.photos?.length ?? 0) >= MAX_BILL_PHOTOS) return null;
+    const photoId = randomBytes(12).toString("hex");
+    this.photos.set(photoId, { ...photo, billId: id });
+    record.photos = [...(record.photos ?? []), photoId];
+    return read(record);
+  }
+
+  async findPhoto(billId: string, photoId: string) {
+    const photo = this.photos.get(photoId);
+    return photo?.billId === billId ? { mime: photo.mime, data: photo.data } : null;
+  }
+
+  async removePhoto(id: string, userId: string, photoId: string) {
+    const record = this.owned(id, userId);
+    if (!record) return null;
+    record.photos = (record.photos ?? []).filter((p) => p !== photoId);
+    this.photos.delete(photoId);
+    return read(record);
+  }
+
   async toggleSettle(id: string, userId: string, input: SettleBillInput): Promise<Bill | null> {
     const record = this.owned(id, userId);
     if (!record) return null;
@@ -195,6 +248,7 @@ export class InMemoryProfileRepository implements ProfileRepository {
     if (input.autoSplitTaxTip !== undefined) record.autoSplitTaxTip = input.autoSplitTaxTip;
     if (input.emailNotifications !== undefined)
       record.emailNotifications = input.emailNotifications;
+    if (input.avatar !== undefined) record.avatar = input.avatar;
     record.updatedAt = new Date();
     return toUserProfilePreferences(record);
   }
@@ -212,6 +266,7 @@ export class InMemoryProfileRepository implements ProfileRepository {
         handle: null,
         defaultCurrency: DEFAULT_CURRENCY,
         autoSplitTaxTip: true,
+        avatar: null,
         emailNotifications: true,
         createdAt: now,
         updatedAt: now,

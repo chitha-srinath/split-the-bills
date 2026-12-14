@@ -11,6 +11,8 @@ export function notificationText({ type, data }: AppNotification): string {
       return `${data.fromName} added you to ${data.groupName}`;
     case "bill_added":
       return `New bill in ${data.groupName}: ${data.billTitle}${share(data)}`;
+    case "bill_updated":
+      return `${data.fromName} updated ${data.billTitle} in ${data.groupName}${share(data)}`;
     case "bill_settled":
       return `${data.fromName} settled your share of ${data.billTitle}${share(data)}`;
     case "payment_reminder":

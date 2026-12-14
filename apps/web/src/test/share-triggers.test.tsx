@@ -129,7 +129,8 @@ describe("Share bill triggers", () => {
       "Maya manages this group",
     );
     expect(screen.getByText(/You owe Maya/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Leave group" })).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: "Group options" }));
+    expect(await screen.findByRole("menuitem", { name: "Leave group" })).toBeVisible();
     expect(screen.queryByRole("button", { name: "Share bill" })).not.toBeInTheDocument();
     expect(screen.queryByText("Add bill")).not.toBeInTheDocument();
     expect(screen.queryByText("Friends with access")).not.toBeInTheDocument();

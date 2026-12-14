@@ -1,7 +1,9 @@
 import { mongodbAdapter } from "@better-auth/mongo-adapter";
 import { betterAuth } from "better-auth/minimal";
 import { emailOTP } from "better-auth/plugins/email-otp";
+import { passkey } from "@better-auth/passkey";
 import { MongoClient } from "mongodb";
+import { APP_NAME } from "@bill-splitter/core";
 import {
   createAuthEmails,
   isNewDevice,
@@ -42,6 +44,12 @@ export const auth = betterAuth({
     sendVerificationEmail: createVerificationSender(sendEmail, log),
   },
   plugins: [
+    // "Log in with Face ID": a WebAuthn passkey, unlocked by Face ID / Touch ID / Windows Hello.
+    passkey({
+      rpID: new URL(clientOrigins[0] ?? env.CLIENT_ORIGIN).hostname,
+      rpName: APP_NAME,
+      origin: clientOrigins,
+    }),
     emailOTP({
       expiresIn: SIGN_IN_CODE_MINUTES * 60,
       storeOTP: "hashed",

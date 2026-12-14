@@ -51,7 +51,7 @@ export class MongoUserDirectory implements UserDirectory {
     const keys = ids.flatMap((id) => (ObjectId.isValid(id) ? [new ObjectId(id), id] : [id]));
     const [users, profiles] = await Promise.all([
       this.users.find({ _id: { $in: keys } }).toArray(),
-      ProfileModel.find({ userId: { $in: ids } }).lean(),
+      ProfileModel.find({ userId: { $in: ids } }, { userId: 1, handle: 1 }).lean(),
     ]);
     const handles = new Map(profiles.map((profile) => [profile.userId, profile.handle ?? null]));
     return new Map(

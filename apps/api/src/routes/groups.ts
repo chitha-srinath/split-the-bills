@@ -188,6 +188,7 @@ export async function groupsRoute(app: FastifyInstance, options: GroupsRouteOpti
         id: sharedGroupId(group.id),
         memberLinks: undefined,
         role: "member",
+        ownerId: group.ownerId,
         ownerName,
         selfName,
       },

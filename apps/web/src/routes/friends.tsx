@@ -1,13 +1,21 @@
 import type { FriendEntry } from "@bill-splitter/core";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
-import { Mail, X } from "lucide-react";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@bill-splitter/ui/components/dropdown-menu";
+import { Mail, MoreHorizontal, UserMinus, Users, X } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { PENDING_INVITE_KEY } from "../lib/pending-invite";
 import { AddFriendSheet } from "../components/add-friend-sheet";
 import { InitialsAvatar } from "../components/initials-avatar";
+import { EmptyState } from "../components/state-views";
 import {
   friendsQueryOptions,
+  groupsQueryOptions,
   inviteQueryOptions,
   useAcceptFriend,
   useAddFriend,
@@ -16,7 +24,14 @@ import {
 } from "../lib/api-client";
 import { authClient } from "../lib/auth-client";
 
-export const Route = createFileRoute("/friends")({ component: FriendsPage });
+export const Route = createFileRoute("/friends")({
+  // ?add=@handle comes from a profile's Share QR code.
+  validateSearch: (search: Record<string, unknown>): { add?: string } =>
+    typeof search.add === "string" && /^@?[A-Za-z0-9_]{2,30}$/.test(search.add)
+      ? { add: search.add }
+      : {},
+  component: FriendsPage,
+});
 
 const card =
   "flex min-w-0 items-center gap-3 rounded-3xl border border-border/40 bg-surface-container-low p-3 shadow-card-rest";
@@ -24,6 +39,15 @@ const card =
 function FriendsPage() {
   const { data: session } = authClient.useSession();
   const friends = useQuery(friendsQueryOptions(session?.user?.id));
+  const groups = useQuery(groupsQueryOptions(session?.user?.id));
+  const { add: addQuery = "" } = Route.useSearch();
+  // Groups you share with a friend: yours they're linked to, plus theirs you're linked to.
+  const groupsWith = (userId: string) =>
+    (groups.data ?? []).filter((group) =>
+      group.role === "member"
+        ? group.ownerId === userId
+        : group.memberLinks?.some((link) => link.userId === userId),
+    ).length;
   const add = useAddFriend();
   const [message, setMessage] = useState("");
   const accept = useAcceptFriend();
@@ -49,7 +73,7 @@ function FriendsPage() {
             Friends you add to a group can see its bills and get notified.
           </p>
         </div>
-        <AddFriendSheet />
+        <AddFriendSheet initialQuery={addQuery} />
       </header>
       {(message || add.error) && (
         <p role="status" className={`text-sm ${add.error ? "text-destructive" : "text-success"}`}>
@@ -82,30 +106,62 @@ function FriendsPage() {
         </Section>
       )}
 
-      <Section title={`Your friends (${accepted.length})`}>
-        {accepted.length === 0 ? (
-          <p className="rounded-3xl border border-border/40 bg-surface-container-low p-6 text-sm">
-            No friends yet. Add someone by their @handle or email to split bills with them.
-          </p>
-        ) : (
-          accepted.map((entry) => (
-            <Person key={entry.id} entry={entry}>
-              <RemoveButton
-                label={`Remove ${entry.name}`}
-                disabled={busy}
-                onClick={() => {
-                  if (
-                    confirm(
-                      `Remove ${entry.name} from your friends? You'll also stop sharing groups with each other.`,
-                    )
-                  )
-                    remove.mutate(entry.id);
-                }}
-              />
-            </Person>
-          ))
-        )}
-      </Section>
+      {accepted.length === 0 && incoming.length === 0 ? (
+        <EmptyState
+          icon={<Users size={32} aria-hidden="true" />}
+          title="Add friends to split bills with them"
+          body="Find people by their @handle or email. Friends you add to a group can see its bills."
+        >
+          <AddFriendSheet triggerClassName="inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-primary px-6 text-sm font-semibold text-primary-foreground shadow-card-rest" />
+        </EmptyState>
+      ) : (
+        <Section title={`Your friends (${accepted.length})`}>
+          {accepted.length === 0 ? (
+            <p className="rounded-3xl border border-border/40 bg-surface-container-low p-6 text-sm">
+              No friends yet. Accept a request above or add someone by @handle or email.
+            </p>
+          ) : (
+            accepted.map((entry) => {
+              const shared = groupsWith(entry.userId);
+              return (
+                <Person
+                  key={entry.id}
+                  entry={entry}
+                  note={
+                    groups.data ? `In ${shared} ${shared === 1 ? "group" : "groups"}` : undefined
+                  }
+                >
+                  <DropdownMenu>
+                    <DropdownMenuTrigger
+                      aria-label={`Options for ${entry.name}`}
+                      className="grid size-10 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-surface-container"
+                    >
+                      <MoreHorizontal size={18} aria-hidden="true" />
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                      <DropdownMenuItem
+                        disabled={busy}
+                        className="min-h-11 gap-2 text-destructive"
+                        onClick={() => {
+                          if (
+                            confirm(
+                              `Remove ${entry.name} from your friends? You'll also stop sharing groups with each other.`,
+                            )
+                          )
+                            remove.mutate(entry.id);
+                        }}
+                      >
+                        <UserMinus size={16} aria-hidden="true" />
+                        Remove friend
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </Person>
+              );
+            })
+          )}
+        </Section>
+      )}
 
       {(outgoing.length > 0 || invited.length > 0) && (
         <Section title="Pending">

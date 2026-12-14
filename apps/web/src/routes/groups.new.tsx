@@ -3,9 +3,10 @@ import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import {
   ArrowLeft,
-  Check,
   House,
+  MoreVertical,
   Plus,
+  X,
   ShoppingBag,
   Users,
   Utensils,
@@ -18,6 +19,9 @@ import { friendsQueryOptions, groupsQueryOptions, useCreateGroup } from "../lib/
 import { useSelfAliases } from "../hooks/use-self-aliases";
 
 export const Route = createFileRoute("/groups/new")({ component: CreateGroupPage });
+
+const omit = (record: Record<string, string>, key: string) =>
+  Object.fromEntries(Object.entries(record).filter(([k]) => k !== key));
 
 // One icon per GroupCategory; `satisfies` fails the build if a category is added without one.
 const categories = {
@@ -46,28 +50,33 @@ function CreateGroupPage() {
   const [category, setCategory] = useState<GroupCategory>("Home");
   const [draft, setDraft] = useState("");
   const [members, setMembers] = useState<string[]>([]);
-  const [custom, setCustom] = useState<string[]>([]);
+  // Typed-in names the user tied to a friend's account ("Link to friend…").
+  const [customLinks, setCustomLinks] = useState<Record<string, string>>({});
+  const [linking, setLinking] = useState<string | null>(null);
   const [entryError, setEntryError] = useState("");
   const selectedSet = new Set([creatorName, ...members]);
   const selected = [...selectedSet];
-  const candidates = [
-    ...new Set([
-      ...selected,
-      ...friendByName.keys(),
-      ...custom,
-      ...(groups.data ?? []).flatMap((group) => group.members),
-    ]),
-  ].filter((member) => member === creatorName || !isSelf(member)); // other self aliases (e.g. "Aarav" for @aarav) are already "You"
-  function addMember() {
-    const member = draft.trim();
+  const linkFor = (member: string) =>
+    customLinks[member] ?? (member === creatorName ? undefined : friendByName.get(member)?.userId);
+  const usedFriendIds = new Set(selected.map(linkFor).filter(Boolean));
+  const friendsToAdd = [...friendByName.entries()].filter(
+    ([member, friend]) => !selectedSet.has(member) && !usedFriendIds.has(friend.userId),
+  );
+  // People from your other groups who aren't friends: quick to re-add, but they get no access.
+  const pastMembers = [...new Set((groups.data ?? []).flatMap((group) => group.members))].filter(
+    (member) => !selectedSet.has(member) && !friendByName.has(member) && !isSelf(member),
+  );
+  function addMember(member: string) {
     if (!member || selectedSet.has(member)) {
-      setEntryError(member ? "This member is already selected." : "Enter a member name.");
+      setEntryError(member ? "This member is already added." : "Enter a member name.");
       return;
     }
     setMembers([...members, member]);
-    setCustom([...new Set([...custom, member])]);
-    setDraft("");
     setEntryError("");
+  }
+  function removeMember(member: string) {
+    setMembers(members.filter((other) => other !== member));
+    setCustomLinks((links) => omit(links, member));
   }
   function submit(event: FormEvent) {
     event.preventDefault();
@@ -77,10 +86,10 @@ function CreateGroupPage() {
         name: name.trim(),
         category,
         members: selected,
-        // Selected friends get read access to the group and a notification.
+        // Linked friends get read access to the group and a notification.
         memberLinks: selected.flatMap((member) => {
-          const friend = member === creatorName ? undefined : friendByName.get(member);
-          return friend ? [{ name: member, userId: friend.userId }] : [];
+          const userId = linkFor(member);
+          return userId ? [{ name: member, userId }] : [];
         }),
       },
       {
@@ -136,7 +145,7 @@ function CreateGroupPage() {
               />
             </label>
             <fieldset>
-              <legend className="mb-1 text-xs font-medium text-muted-foreground">Category</legend>
+              <legend className="mb-1 text-xs font-medium text-muted-foreground">Group type</legend>
               <div className="flex flex-wrap gap-1">
                 {(Object.keys(categories) as GroupCategory[]).map((value) => {
                   const Icon = categories[value];
@@ -156,11 +165,93 @@ function CreateGroupPage() {
               </div>
             </fieldset>
           </section>
-          <section className="space-y-3">
+          <section className="space-y-4 rounded-3xl border border-border/45 bg-card p-6 shadow-card-elevated lg:p-4">
             <div className="flex items-center justify-between gap-3">
-              <h2 className="font-display text-xl font-bold">Add users</h2>
-              <span className="text-xs font-semibold text-success">{selected.length} selected</span>
+              <h2 className="font-display text-xl font-bold">Members</h2>
+              <span className="text-xs font-semibold text-success">{selected.length} added</span>
             </div>
+            <ul className="flex flex-wrap gap-2" aria-label="Members">
+              {selected.map((member) => {
+                const linkedFriend = friendList.find((f) => f.userId === linkFor(member));
+                const custom = member !== creatorName && !friendByName.has(member);
+                return (
+                  <li
+                    key={member}
+                    className="flex min-h-11 items-center gap-2 rounded-full border border-border/40 bg-surface-container-low py-1 pr-1 pl-1"
+                  >
+                    <InitialsAvatar name={member} className="size-8 text-xs" />
+                    <span className="min-w-0">
+                      <span className="block truncate text-sm font-semibold">
+                        {member === creatorName ? "You" : member}
+                      </span>
+                      {custom && linkedFriend && (
+                        <span className="block truncate text-xs text-success">
+                          {linkedFriend.handle ?? linkedFriend.name} · can view
+                        </span>
+                      )}
+                    </span>
+                    {custom && friendList.length > 0 && (
+                      <button
+                        type="button"
+                        aria-label={`Link ${member} to a friend`}
+                        aria-expanded={linking === member}
+                        onClick={() => setLinking(linking === member ? null : member)}
+                        className="grid size-9 place-items-center rounded-full text-muted-foreground hover:bg-surface-container"
+                      >
+                        <MoreVertical size={16} aria-hidden="true" />
+                      </button>
+                    )}
+                    {member !== creatorName && (
+                      <button
+                        type="button"
+                        aria-label={`Remove ${member}`}
+                        onClick={() => removeMember(member)}
+                        className="grid size-9 place-items-center rounded-full text-muted-foreground hover:bg-surface-container"
+                      >
+                        <X size={16} aria-hidden="true" />
+                      </button>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+            {linking && (
+              <div className="flex flex-wrap items-center gap-2 rounded-2xl bg-surface-container-low p-3">
+                <label className="flex min-w-0 flex-1 items-center gap-2 text-xs font-semibold">
+                  Link {linking} to friend…
+                  <select
+                    value={customLinks[linking] ?? ""}
+                    onChange={(e) =>
+                      setCustomLinks((links) =>
+                        e.target.value
+                          ? { ...links, [linking]: e.target.value }
+                          : omit(links, linking),
+                      )
+                    }
+                    className="min-h-11 min-w-0 flex-1 rounded-2xl border border-border/45 bg-card px-3 text-sm font-normal"
+                  >
+                    <option value="">Not linked</option>
+                    {friendList
+                      .filter(
+                        (f) => f.userId === customLinks[linking] || !usedFriendIds.has(f.userId),
+                      )
+                      .map((f) => (
+                        <option key={f.userId} value={f.userId}>
+                          {f.name}
+                          {f.handle ? ` (${f.handle})` : ""}
+                        </option>
+                      ))}
+                  </select>
+                </label>
+                <button
+                  type="button"
+                  onClick={() => setLinking(null)}
+                  className="min-h-11 rounded-full px-4 text-xs font-semibold text-primary"
+                >
+                  Done
+                </button>
+              </div>
+            )}
             <div className="flex gap-1">
               <input
                 aria-label="Member name"
@@ -170,63 +261,85 @@ function CreateGroupPage() {
                 onKeyDown={(e) => {
                   if (e.key === "Enter" && !e.nativeEvent.isComposing) {
                     e.preventDefault();
-                    addMember();
+                    addMember(draft.trim());
+                    if (draft.trim() && !selectedSet.has(draft.trim())) setDraft("");
                   }
                 }}
-                placeholder="Add user name"
-                className="min-h-11 min-w-0 flex-1 rounded-2xl border border-border/45 bg-card px-4 text-sm shadow-card-rest"
+                placeholder="Add a name"
+                className="min-h-11 min-w-0 flex-1 rounded-2xl border border-border/45 bg-surface-container-low px-4 text-sm"
               />
               <button
                 type="button"
-                onClick={addMember}
-                className="flex items-center gap-1 rounded-full border border-border/45 bg-surface-container-high px-4 text-xs font-semibold shadow-card-rest"
+                onClick={() => {
+                  addMember(draft.trim());
+                  if (draft.trim() && !selectedSet.has(draft.trim())) setDraft("");
+                }}
+                className="flex items-center gap-1 rounded-full border border-border/45 bg-surface-container-high px-4 text-xs font-semibold"
               >
-                <Plus size={14} /> Add user
+                <Plus size={14} aria-hidden="true" /> Add
               </button>
             </div>
-            {entryError && <p role="alert">{entryError}</p>}
-            <div className="grid gap-2 md:grid-cols-2">
-              {candidates.map((member) => {
-                const isSelected = selectedSet.has(member);
-                return (
-                  <button
-                    key={member}
-                    type="button"
-                    aria-pressed={isSelected}
-                    disabled={member === creatorName}
-                    onClick={() =>
-                      setMembers(
-                        isSelected
-                          ? members.filter((other) => other !== member)
-                          : [...members, member],
-                      )
-                    }
-                    className="flex min-w-0 items-center gap-3 rounded-3xl border border-border/40 bg-surface-container-low p-3 text-left shadow-card-rest lg:gap-2"
-                  >
-                    <InitialsAvatar name={member} className="size-10 text-xs lg:size-9" />
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate font-display font-semibold">
-                        {member === creatorName ? `You (${member})` : member}
-                      </span>
-                      {member !== creatorName && friendByName.has(member) && (
-                        <span className="block truncate text-xs text-success">
-                          Friend
-                          {friendByName.get(member)!.handle
-                            ? ` · ${friendByName.get(member)!.handle}`
-                            : ""}{" "}
-                          · can view this group
-                        </span>
-                      )}
-                    </span>
-                    <span
-                      className={`grid size-7 shrink-0 place-items-center rounded-full ${isSelected ? "bg-primary text-primary-foreground shadow-card-rest" : "border border-border bg-card"}`}
+            {entryError && (
+              <p role="alert" className="text-sm text-destructive">
+                {entryError}
+              </p>
+            )}
+            <p className="text-xs text-muted-foreground">
+              Friends you add can view this group and get notified.
+            </p>
+            {friendsToAdd.length > 0 && (
+              <div className="space-y-2">
+                <h3 className="text-xs font-medium text-muted-foreground">Friends</h3>
+                <ul className="grid gap-2 md:grid-cols-2">
+                  {friendsToAdd.map(([member, friend]) => (
+                    <li
+                      key={friend.userId}
+                      className="flex min-w-0 items-center gap-3 rounded-3xl border border-border/40 bg-surface-container-low p-3"
                     >
-                      {isSelected && <Check size={16} aria-hidden="true" />}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
+                      <InitialsAvatar name={member} className="size-10 text-xs lg:size-9" />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate font-display font-semibold">
+                          {friend.name}
+                        </span>
+                        {friend.handle && (
+                          <span className="block truncate text-xs text-muted-foreground">
+                            {friend.handle}
+                          </span>
+                        )}
+                      </span>
+                      <button
+                        type="button"
+                        aria-label={`Add ${friend.name}${friend.handle ? ` (${friend.handle})` : ""}`}
+                        onClick={() => addMember(member)}
+                        className="grid size-10 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground"
+                      >
+                        <Plus size={18} aria-hidden="true" />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            {pastMembers.length > 0 && (
+              <div className="space-y-2">
+                <h3 className="text-xs font-medium text-muted-foreground">
+                  From your other groups
+                </h3>
+                <div className="flex flex-wrap gap-2">
+                  {pastMembers.map((member) => (
+                    <button
+                      key={member}
+                      type="button"
+                      onClick={() => addMember(member)}
+                      className="inline-flex min-h-9 items-center gap-1 rounded-full bg-surface-container px-3 text-xs font-semibold"
+                    >
+                      <Plus size={14} aria-hidden="true" />
+                      {member}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
           </section>
         </div>
         <div className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] -mx-4 flex flex-wrap items-center justify-between gap-3 border-t border-border/35 bg-card/95 px-4 py-4 shadow-dock backdrop-blur-md md:hidden">

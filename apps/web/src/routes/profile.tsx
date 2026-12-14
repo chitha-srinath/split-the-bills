@@ -9,6 +9,9 @@ import {
   type SupportedCurrencyCode,
 } from "@bill-splitter/core";
 import { ActiveSessions } from "../components/active-sessions";
+import { Passkeys } from "../components/passkeys";
+import { ProfileAvatar, ProfilePhotoControls } from "../components/profile-photo";
+import { ProfileShareSheet } from "../components/profile-share-sheet";
 import { initials } from "../lib/initials";
 import { isSupportedCurrency, useCurrency } from "../hooks/use-currency";
 import { profileQueryOptions, useUpdateProfile } from "../lib/api-client";
@@ -144,6 +147,7 @@ export function ProfilePage() {
         />
         <div className="space-y-6 lg:col-start-2 lg:row-span-2 lg:space-y-4">
           <ActiveSessions currentToken={session.session.token} />
+          <Passkeys />
           <PayoutRails />
           <section className="grid gap-3 lg:gap-2" aria-label="Preferences">
             <h2 className="font-display text-base font-semibold">Preferences</h2>
@@ -215,14 +219,13 @@ function IdentityCard({
   unverifiedEmail?: string;
 }) {
   return (
-    <section className="flex items-center gap-4 rounded-3xl border border-border/45 bg-card p-6 shadow-card-elevated lg:gap-3 lg:p-4">
-      <span
-        aria-hidden="true"
-        className="grid size-16 shrink-0 place-items-center rounded-full bg-primary/15 font-display text-xl font-semibold text-primary lg:size-12"
-      >
-        {profileInitials(profile)}
-      </span>
-      <div className="min-w-0">
+    <section className="flex flex-wrap items-center gap-4 rounded-3xl border border-border/45 bg-card p-6 shadow-card-elevated lg:gap-3 lg:p-4">
+      <ProfileAvatar
+        avatar={profile.avatar}
+        initials={profileInitials(profile)}
+        className="size-16 text-xl lg:size-12"
+      />
+      <div className="min-w-0 flex-1">
         <h1 className="truncate font-display text-xl font-bold">
           {profile.name ?? profile.handle ?? "Tabby member"}
         </h1>
@@ -233,6 +236,10 @@ function IdentityCard({
           {profile.email ?? "Email unavailable"}
         </p>
         {unverifiedEmail && <VerifyEmail email={unverifiedEmail} />}
+      </div>
+      <ProfileShareSheet handle={profile.handle} />
+      <div className="basis-full">
+        <ProfilePhotoControls hasPhoto={Boolean(profile.avatar)} />
       </div>
     </section>
   );

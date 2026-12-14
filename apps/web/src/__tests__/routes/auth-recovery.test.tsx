@@ -67,7 +67,8 @@ describe("reset password", () => {
     await user.type(screen.getByLabelText("Confirm password"), "Splitly#2026");
     await user.click(submit);
     expect(mocks.resetPassword).toHaveBeenCalledWith({ newPassword: "Splitly#2026", token: "tok" });
-    expect(mocks.navigate).toHaveBeenCalledWith({ to: "/auth", search: { reset: "done" } });
+    expect(await screen.findByRole("heading", { name: "Password updated!" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Log in" })).toHaveAttribute("href", "/auth");
   });
 });
 

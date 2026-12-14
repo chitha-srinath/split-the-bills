@@ -46,9 +46,9 @@ describe("web shared utilities", () => {
   it("exposes all category donut segments accessibly", () => {
     render(<CategoryDonut dining={40} transit={30} staysOther={30} />);
     const chart = screen.getByRole("img", { name: "Category spending breakdown" });
-    expect(within(chart).getAllByText(/Dining: 40\.0%/).length).toBeGreaterThan(0);
-    expect(within(chart).getAllByText(/Transit: 30\.0%/).length).toBeGreaterThan(0);
-    expect(within(chart).getAllByText(/Stays\/Other: 30\.0%/).length).toBeGreaterThan(0);
+    expect(within(chart).getAllByText(/Dining & Boba: 40\.0%/).length).toBeGreaterThan(0);
+    expect(within(chart).getAllByText(/Transit & Rail: 30\.0%/).length).toBeGreaterThan(0);
+    expect(within(chart).getAllByText(/Stays & Bills: 30\.0%/).length).toBeGreaterThan(0);
     // Theme tokens are full oklch() colors; wrapping them in hsl() is invalid CSS and hides the ring.
     const strokes = [...chart.querySelectorAll("circle[stroke-dasharray]")].map((c) =>
       c.getAttribute("stroke"),

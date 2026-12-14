@@ -6,10 +6,23 @@ import {
 } from "@bill-splitter/core";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { BedDouble, Car, Plus, Receipt, Utensils, Zap, type LucideIcon } from "lucide-react";
+import {
+  BedDouble,
+  Car,
+  Pencil,
+  Plus,
+  Receipt,
+  ShoppingBag,
+  Utensils,
+  Zap,
+  type LucideIcon,
+} from "lucide-react";
 import { useState } from "react";
 import { AmountText } from "../components/amount-text";
-import { GroupAccess, SharedGroupBanner } from "../components/group-access";
+import { BillPhotoStrip } from "../components/bill-photos";
+import { GroupAccess, LeaveGroupMenu, SharedGroupBanner } from "../components/group-access";
+import { Bone, ErrorState, LoadingState } from "../components/state-views";
+import { agoLabel, dayLabel } from "../lib/time";
 import { InitialsAvatar } from "../components/initials-avatar";
 import { ShareBillSheet } from "../components/share-bill-sheet";
 import { useCurrency } from "../hooks/use-currency";
@@ -26,6 +39,7 @@ const categoryIcons: Record<string, LucideIcon> = {
   transit: Car,
   stays: BedDouble,
   utilities: Zap,
+  groceries: ShoppingBag,
 };
 
 /** "Zoya owes you", "Kenji & Sora owe you", "You owe Rohan" — the Stitch balance sentence. */
@@ -56,12 +70,26 @@ function GroupLedgerPage() {
   const [filter, setFilter] = useState<Filter>("All");
   if (!groupId) return <p role="alert">Missing group.</p>;
   if (query.isPending)
-    return <div className="grid min-h-72 place-items-center">Loading group ledger…</div>;
+    return (
+      <LoadingState label="Loading group ledger…">
+        <div className="grid items-start gap-6 lg:grid-cols-[2fr_3fr] lg:gap-4">
+          <Bone className="h-56 rounded-3xl" />
+          <div className="space-y-2">
+            <Bone className="h-11 w-64 max-w-full rounded-full" />
+            {[0, 1, 2].map((row) => (
+              <Bone key={row} className="h-20 rounded-3xl" />
+            ))}
+          </div>
+        </div>
+      </LoadingState>
+    );
   if (query.isError)
     return (
-      <p role="alert" className="rounded-2xl bg-destructive/10 p-6 text-destructive">
-        Could not load this group.
-      </p>
+      <ErrorState
+        title="Could not load this group"
+        retrying={query.isFetching}
+        onRetry={() => void query.refetch()}
+      />
     );
   const detail = query.data;
   if (!detail?.group) return <p role="alert">Group not found.</p>;
@@ -123,21 +151,28 @@ function LedgerHeader({
             {group.name}
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            {group.billCount} bill items · Total spend {format(group.totalSpendDisplay)}
+            {readOnly
+              ? `Shared group · ${group.members.length} ${group.members.length === 1 ? "member" : "members"}`
+              : `${group.billCount} bill items · Total spend ${format(group.totalSpendDisplay)}`}
           </p>
         </div>
-        <div className="flex shrink-0 -space-x-1">
-          {group.members.map((member) => (
-            <span key={member} title={member} aria-label={member} role="img">
-              <InitialsAvatar name={member} className="size-8 text-xs lg:size-7" />
-            </span>
-          ))}
+        <div className="flex shrink-0 items-center gap-2">
+          <div className="flex -space-x-1">
+            {group.members.map((member) => (
+              <span key={member} title={member} aria-label={member} role="img">
+                <InitialsAvatar name={member} className="size-8 text-xs lg:size-7" />
+              </span>
+            ))}
+          </div>
+          {readOnly && <LeaveGroupMenu group={group} />}
         </div>
       </div>
       {readOnly && <SharedGroupBanner group={group} />}
       <section className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-border/35 bg-surface-container-low p-3">
         <div className="min-w-0">
-          <h2 className="text-xs font-medium text-muted-foreground">Group balance</h2>
+          <h2 className="text-xs font-medium text-muted-foreground">
+            {readOnly ? "Your balance" : "Group balance"}
+          </h2>
           <p
             className={`font-display font-semibold ${net > 0 ? "text-success" : net < 0 ? "text-primary" : ""}`}
           >
@@ -184,19 +219,23 @@ function LedgerBills({
 }) {
   return (
     <section>
-      <div className="mb-4 flex flex-wrap gap-2" role="group" aria-label="Ledger filters">
-        {(["All", "Owed to you", "You owe"] as const).map((value) => (
-          <button
-            key={value}
-            type="button"
-            onClick={() => onFilter(value)}
-            aria-pressed={filter === value}
-            className={`min-h-11 rounded-full px-4 text-xs font-semibold ${filter === value ? "bg-primary text-primary-foreground shadow-card-rest" : "border border-border/45 bg-card shadow-card-rest"}`}
-          >
-            {value === "All" ? "All items" : value}
-          </button>
-        ))}
-      </div>
+      {readOnly ? (
+        <h2 className="mb-3 font-display text-xl font-bold">Bills ({visible.length})</h2>
+      ) : (
+        <div className="mb-4 flex flex-wrap gap-2" role="group" aria-label="Ledger filters">
+          {(["All", "Owed to you", "You owe"] as const).map((value) => (
+            <button
+              key={value}
+              type="button"
+              onClick={() => onFilter(value)}
+              aria-pressed={filter === value}
+              className={`min-h-11 rounded-full px-4 text-xs font-semibold ${filter === value ? "bg-primary text-primary-foreground shadow-card-rest" : "border border-border/45 bg-card shadow-card-rest"}`}
+            >
+              {value === "All" ? "All items" : value}
+            </button>
+          ))}
+        </div>
+      )}
       {!hasBills ? (
         <p className="rounded-3xl border border-border/40 bg-surface-container-low p-6">
           No expenses in this group yet.
@@ -309,12 +348,30 @@ function BillRow({
             {balance > 0 ? "+" : ""}
             {formatAmount(balance, bill.currency ?? "USD")}
           </AmountText>
-          <span className="text-xs font-medium text-muted-foreground">
-            {new Date(bill.createdAt).toLocaleDateString()}
-          </span>
+          <time dateTime={bill.createdAt} className="text-xs font-medium text-muted-foreground">
+            {readOnly ? agoLabel(bill.createdAt) : dayLabel(bill.createdAt)}
+          </time>
         </div>
-        {!readOnly && <ShareBillSheet bill={bill} />}
+        {!readOnly && (
+          <>
+            <Link
+              to="/split"
+              search={{ billId: bill.id }}
+              aria-label={`Edit ${bill.title}`}
+              title="Edit bill"
+              className="grid size-11 place-items-center rounded-full bg-surface-container-high"
+            >
+              <Pencil size={16} aria-hidden="true" />
+            </Link>
+            <ShareBillSheet bill={bill} />
+          </>
+        )}
       </div>
+      {bill.photos?.length ? (
+        <div className="basis-full">
+          <BillPhotoStrip billId={bill.id} photos={bill.photos} />
+        </div>
+      ) : null}
     </article>
   );
 }

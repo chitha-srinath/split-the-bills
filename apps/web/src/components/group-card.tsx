@@ -1,6 +1,7 @@
 import { toGroupId, type GroupSummary } from "@bill-splitter/core";
 import { Link } from "@tanstack/react-router";
 import { House, ShoppingBag, Users, Utensils } from "lucide-react";
+import { shortAge } from "../lib/time";
 import { AmountText } from "./amount-text";
 import { InitialsAvatar } from "./initials-avatar";
 
@@ -9,12 +10,18 @@ const icons = { Home: House, Dining: Utensils, Groceries: ShoppingBag, Friends: 
 export function GroupCard({
   group,
   format,
+  showAge = false,
 }: {
   group: GroupSummary;
   format: (amount: number) => string;
+  /** Show how long ago the last bill was added ("2h"), as on the All Groups screen. */
+  showAge?: boolean;
 }) {
   const Icon = (group.category && icons[group.category]) || Users;
   const net = group.netBalanceDisplay;
+  const settled = net === 0 && group.billCount > 0;
+  // You owe here: how long the balance has been open, from the newest bill.
+  const due = net < 0 && group.lastActivityAt ? `Due ${shortAge(group.lastActivityAt)}` : null;
   return (
     <Link
       to="/groups/$groupId"
@@ -25,8 +32,10 @@ export function GroupCard({
         <span
           className={`rounded-full px-2 py-1 text-xs font-medium ${net < 0 ? "bg-primary/15 text-primary" : "bg-success/15 text-success"}`}
         >
-          {group.billCount} {group.billCount === 1 ? "item" : "items"}
-          {net === 0 && group.billCount > 0 ? " · Settled" : ""}
+          {due ??
+            (settled
+              ? "Settled"
+              : `${group.billCount} ${group.billCount === 1 ? "item" : "items"}`)}
         </span>
         <Icon size={20} className="text-muted-foreground" aria-hidden="true" />
       </div>
@@ -41,10 +50,20 @@ export function GroupCard({
           {format(net)}
         </AmountText>
       </div>
-      <div className="flex -space-x-1">
-        {(group.members ?? []).slice(0, 4).map((member) => (
-          <InitialsAvatar key={member} name={member} className="size-8 text-xs lg:size-7" />
-        ))}
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex -space-x-1">
+          {(group.members ?? []).slice(0, 4).map((member) => (
+            <InitialsAvatar key={member} name={member} className="size-8 text-xs lg:size-7" />
+          ))}
+        </div>
+        {showAge && group.lastActivityAt && (
+          <time
+            dateTime={group.lastActivityAt}
+            className="text-xs font-medium text-muted-foreground"
+          >
+            {shortAge(group.lastActivityAt)}
+          </time>
+        )}
       </div>
       {group.role === "member" && (
         <p className="truncate text-xs text-muted-foreground">

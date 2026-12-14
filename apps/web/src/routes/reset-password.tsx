@@ -1,4 +1,4 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { Check, CircleCheck, Circle, KeyRound } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { AuthCard, authFieldClass, authLabelClass, authSubmitClass } from "../components/auth-card";
@@ -20,7 +20,7 @@ const passwordChecks = (password: string) => ({
 
 function ResetPasswordPage() {
   const { token, error: linkError } = Route.useSearch();
-  const navigate = useNavigate();
+  const [done, setDone] = useState(false);
   const [password, setPassword] = useState("");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
@@ -37,8 +37,21 @@ function ResetPasswordPage() {
     const result = await authClient.resetPassword({ newPassword: password, token: token! });
     setPending(false);
     if (result.error) return setError(result.error.message ?? "Couldn't update the password.");
-    await navigate({ to: "/auth", search: { reset: "done" } });
+    setDone(true);
   }
+
+  if (done)
+    return (
+      <AuthCard
+        icon={CircleCheck}
+        title="Password updated!"
+        description="You're signed out everywhere else. Log in with your new password."
+      >
+        <Link to="/auth" search={{ reset: "done" }} className={authSubmitClass}>
+          Log in
+        </Link>
+      </AuthCard>
+    );
 
   if (!token || linkError)
     return (

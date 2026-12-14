@@ -432,6 +432,48 @@ describe("ST-004 computeSpendAnalytics", () => {
     const allStats = computeSpendAnalytics(bills, allRange, selfAliases, "USD", now);
     expect(allStats.billCount).toBe(6);
     expect(allStats.totalSplit).toBe(2100);
+
+    // This calendar year so far: feb and jan, not last year's or the future bill.
+    const yearStats = computeSpendAnalytics(bills, "year", selfAliases, "USD", now);
+    expect(yearStats.billCount).toBe(2);
+    expect(yearStats.totalSplit).toBe(300);
+  });
+
+  it("counts distinct groups, ignoring case and ungrouped bills", () => {
+    const bills = [
+      makeBill({ id: "a", group: "Goa Trip" }),
+      makeBill({ id: "b", group: "goa trip" }),
+      makeBill({ id: "c", group: "Flat 4B" }),
+      makeBill({ id: "d", group: null }),
+    ];
+    expect(computeSpendAnalytics(bills, "all", selfAliases, "USD", now).groupCount).toBe(2);
+  });
+
+  it("reports how much of what the top partner owed you they settled", () => {
+    const bills = [
+      makeBill({
+        id: "a",
+        paidBy: "You",
+        splits: [
+          { participant: "You", amount: 50, settled: false },
+          { participant: "Maya", amount: 30, settled: true },
+        ],
+      }),
+      makeBill({
+        id: "b",
+        paidBy: "You",
+        splits: [
+          { participant: "You", amount: 50, settled: false },
+          { participant: "Maya", amount: 10, settled: false },
+        ],
+      }),
+    ];
+    const self = resolveSelfAliases({ userName: "You" });
+    expect(computeSpendAnalytics(bills, "all", self, "USD", now).topPartner).toEqual({
+      name: "Maya",
+      billCount: 2,
+      settledPercentage: 75,
+    });
   });
 
   it("counts a bill in the user's local month, not the UTC month", () => {
@@ -585,6 +627,8 @@ describe("ST-004 computeSpendAnalytics", () => {
     expect(computeSpendAnalytics(tiedBills, "all", selfAliases, "USD", now).topPartner).toEqual({
       name: "Alice",
       billCount: 2,
+      // Alice owed 50 on p4 (You paid) and hasn't settled it.
+      settledPercentage: 0,
     });
   });
 });

@@ -7,6 +7,7 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowRight, ScanLine, UserPlus, Users, Zap } from "lucide-react";
+import { AddFriendSheet } from "../components/add-friend-sheet";
 import { AmountText } from "../components/amount-text";
 import { GroupCard } from "../components/group-card";
 import { InitialsAvatar } from "../components/initials-avatar";
@@ -64,9 +65,16 @@ function DashboardPage() {
     );
   const billRows = bills.data ?? [];
   const summary = computeNetBalanceSummary(billRows, selfAliases, currency);
-  const open = billRows.flatMap((bill) =>
-    selfOpenShares(bill, selfAliases).map(({ split, owedToYou }) => ({ bill, split, owedToYou })),
-  );
+  // "Top amount you owe" first: your debts, largest first, then what friends owe you.
+  const open = billRows
+    .flatMap((bill) =>
+      selfOpenShares(bill, selfAliases).map(({ split, owedToYou }) => ({ bill, split, owedToYou })),
+    )
+    .sort(
+      (a, b) =>
+        Number(a.owedToYou) - Number(b.owedToYou) ||
+        (a.owedToYou ? 0 : b.split.amount - a.split.amount),
+    );
   const brandNew = billRows.length === 0 && (groups.data ?? []).length === 0;
   return (
     <main className="mx-auto max-w-5xl space-y-6 pb-24 lg:space-y-4">
@@ -162,7 +170,7 @@ function BalanceCard({
       <div className="flex min-w-0 flex-col justify-between gap-4 lg:gap-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <label className="flex items-center gap-1 rounded-full bg-black/20 px-3 text-xs font-semibold">
-            Global Wallet ·
+            Local Wallet ·
             <select
               aria-label="Display currency"
               value={currency}
@@ -206,10 +214,7 @@ function BalanceCard({
           <UserPlus size={18} />
           Add group
         </Link>
-        <Link to="/split" className={`${actionClass} bg-black/20`}>
-          <Zap size={18} />
-          Add bill
-        </Link>
+        <AddFriendSheet triggerClassName={`${actionClass} bg-black/20`} />
       </div>
     </section>
   );
@@ -275,10 +280,14 @@ function OpenBills({
     <section>
       <div className="mb-3 flex items-center justify-between gap-4">
         <h2 className="font-display text-xl font-bold">
-          Open bills<span className="max-lg:hidden"> &amp; friend IOUs</span>
+          <span className="lg:hidden">Top amount you owe &amp; IOUs</span>
+          <span className="max-lg:hidden">Open bills &amp; friend IOUs</span>
         </h2>
         <div className="flex items-center gap-3">
-          <span className="text-xs font-semibold text-muted-foreground">{open.length} open</span>
+          <span className="text-xs font-semibold text-muted-foreground">
+            <span className="lg:hidden">Tap to settle</span>
+            <span className="max-lg:hidden">{open.length} open</span>
+          </span>
           <Link
             to="/scan"
             className="inline-flex min-h-9 items-center gap-1 rounded-full bg-surface-container-high px-3 text-xs font-semibold"
@@ -335,7 +344,9 @@ function OpenBills({
                   onClick={() => onSettle(bill.id, split.participant)}
                   className="min-h-11 rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground"
                 >
-                  Settle
+                  {owed
+                    ? "Settle"
+                    : `Pay ${convertAndFormat(split.amount, bill.currency ?? currency)}`}
                 </button>
               </div>
             </article>

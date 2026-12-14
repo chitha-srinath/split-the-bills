@@ -171,16 +171,16 @@ function AllGroupsPage() {
         </p>
       ) : (
         [
-          { title: null, list: visible.filter((group) => group.role !== "member") },
+          { title: "Your groups", list: visible.filter((group) => group.role !== "member") },
           { title: "Shared with you", list: visible.filter((group) => group.role === "member") },
         ].map(
           ({ title, list }) =>
             list.length > 0 && (
-              <section key={title ?? "own"} className="space-y-3">
-                {title && <h2 className="font-display text-xl font-bold">{title}</h2>}
+              <section key={title} className="space-y-3">
+                <h2 className="font-display text-xl font-bold">{title}</h2>
                 <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
                   {list.map((group) => (
-                    <GroupCard key={group.id} group={group} format={format} />
+                    <GroupCard key={group.id} group={group} format={format} showAge />
                   ))}
                 </div>
               </section>

@@ -10,12 +10,14 @@ import {
   CircleUserRound,
   Eye,
   EyeOff,
+  Fingerprint,
   MailCheck,
   Moon,
   ReceiptText,
   Sun,
 } from "lucide-react";
 import { useThemeStore } from "../stores/theme-store";
+import { passkeysSupported } from "../components/passkeys";
 
 export const Route = createFileRoute("/auth")({
   // reset-password sends people back here with ?reset=done.
@@ -50,8 +52,11 @@ function AuthPage() {
     const rawCurrency = String(data.get("currency") ?? currency).toUpperCase();
     const selectedCurrency = isSupportedCurrency(rawCurrency) ? rawCurrency : currency;
     const validEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
-    const validHandle = !handle || /^@?[a-zA-Z0-9_]{2,30}$/.test(handle);
-    if (!validEmail || password.length < 8 || (mode === "sign-up" && (!name || !validHandle))) {
+    const isHandle = (value: string) => /^@?[a-zA-Z0-9_]{2,30}$/.test(value);
+    const validHandle = !handle || isHandle(handle);
+    // Log in takes an email or an @handle; the API looks the handle up.
+    const validLogin = mode === "sign-in" ? validEmail || isHandle(email) : validEmail;
+    if (!validLogin || password.length < 8 || (mode === "sign-up" && (!name || !validHandle))) {
       setError(
         password.length < 8
           ? "Password must be at least 8 characters."
@@ -93,6 +98,20 @@ function AuthPage() {
     } catch (cause) {
       if (mode === "sign-up" && !signUpSucceeded) endAuthSetup();
       setError(cause instanceof Error ? cause.message : "Authentication failed");
+    } finally {
+      setPending(false);
+    }
+  }
+
+  async function faceId() {
+    setPending(true);
+    setError("");
+    try {
+      const result = await authClient.signIn.passkey();
+      if (result.error) throw new Error(result.error.message ?? "Face ID sign-in failed");
+      await navigate({ to: "/" });
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Face ID sign-in failed");
     } finally {
       setPending(false);
     }
@@ -212,12 +231,20 @@ function AuthPage() {
                 </div>
               )}
               <label className={labelClass}>
-                Email
-                <input name="email" type="email" className={fieldClass} />
+                {mode === "sign-in" ? "Email or @handle" : "Email"}
+                <input
+                  name="email"
+                  type={mode === "sign-in" ? "text" : "email"}
+                  autoComplete={mode === "sign-in" ? "username" : "email"}
+                  autoCapitalize="none"
+                  className={fieldClass}
+                />
               </label>
               <div className={labelClass}>
                 <span className="flex items-center justify-between">
-                  <label htmlFor="auth-password">Password</label>
+                  <label htmlFor="auth-password">
+                    {mode === "sign-in" ? "Passcode" : "Password"}
+                  </label>
                   {mode === "sign-in" && (
                     <Link to="/forgot-password" className="font-semibold text-primary">
                       Forgot password?
@@ -288,11 +315,22 @@ function AuthPage() {
                   : mode === "sign-up"
                     ? pendingProfileRetry
                       ? "Retry profile setup"
-                      : "Create account"
+                      : "Start splitting"
                     : "Log in"}
                 {!pending && <ArrowRight aria-hidden="true" size={18} />}
               </button>
             </form>
+            {mode === "sign-in" && passkeysSupported() && (
+              <button
+                type="button"
+                disabled={pending}
+                onClick={() => void faceId()}
+                className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full border border-border/40 bg-surface-container-low text-xs font-semibold"
+              >
+                <Fingerprint aria-hidden="true" size={16} />
+                Log in with Face ID
+              </button>
+            )}
             <Link
               to="/sign-in-code"
               className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full border border-border/40 bg-surface-container-low text-xs font-semibold"

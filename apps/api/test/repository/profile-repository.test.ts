@@ -192,6 +192,7 @@ describe("ST-005 — Profile model and ProfileRepository", () => {
         defaultCurrency: "EUR",
         autoSplitTaxTip: false,
         emailNotifications: true,
+        avatar: null,
         updatedAt: "2026-12-05T12:00:00.000Z",
       });
       expect("name" in mapped).toBe(false);
@@ -251,6 +252,7 @@ describe("ST-005 — Profile model and ProfileRepository", () => {
         defaultCurrency: "USD",
         autoSplitTaxTip: true,
         emailNotifications: true,
+        avatar: null,
         updatedAt: "2026-12-05T12:00:00.000Z",
       });
       expect("name" in first).toBe(false);
@@ -263,6 +265,7 @@ describe("ST-005 — Profile model and ProfileRepository", () => {
         defaultCurrency: "KRW",
         autoSplitTaxTip: false,
         emailNotifications: true,
+        avatar: null,
         updatedAt: "2026-12-05T13:00:00.000Z",
       });
     });
@@ -340,6 +343,7 @@ describe("ST-005 — Profile model and ProfileRepository", () => {
         defaultCurrency: "KRW",
         autoSplitTaxTip: false,
         emailNotifications: true,
+        avatar: null,
         updatedAt: "2026-12-05T14:00:00.000Z",
       });
       expect("name" in result).toBe(false);
@@ -411,6 +415,7 @@ describe("ST-005 — Profile model and ProfileRepository", () => {
         defaultCurrency: "KRW",
         autoSplitTaxTip: true,
         emailNotifications: true,
+        avatar: null,
         updatedAt: "2026-12-05T14:30:00.000Z",
       });
 
@@ -476,6 +481,7 @@ describe("ST-005 — Profile model and ProfileRepository", () => {
         defaultCurrency: DEFAULT_CURRENCY,
         autoSplitTaxTip: true,
         emailNotifications: true,
+        avatar: null,
         updatedAt: "2026-12-05T15:00:00.000Z",
       });
     });
@@ -529,6 +535,7 @@ describe("ST-005 — Profile model and ProfileRepository", () => {
         defaultCurrency: "JPY",
         autoSplitTaxTip: false,
         emailNotifications: true,
+        avatar: null,
         updatedAt: "2026-12-05T16:00:00.000Z",
       });
 
@@ -540,6 +547,7 @@ describe("ST-005 — Profile model and ProfileRepository", () => {
         defaultCurrency: "EUR",
         autoSplitTaxTip: true,
         emailNotifications: true,
+        avatar: null,
         updatedAt: "2026-12-05T16:05:00.000Z",
       });
     });

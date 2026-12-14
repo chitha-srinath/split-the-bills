@@ -5,6 +5,7 @@ import { execFileSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
 import { type Model } from "mongoose";
 import { billSchema, BillModel, type BillDocument } from "../../src/models/bill.js";
+import type { BillPhotoDocument } from "../../src/models/bill-photo.js";
 import {
   RepositoryValidationError,
   toBill,
@@ -419,8 +420,11 @@ describe("ST-004 — API data layer & BillRepository", () => {
       const mockModel = {
         findOneAndDelete: vi.fn().mockResolvedValue({ _id: VALID_ID }),
       } as unknown as Model<BillDocument>;
+      const photoModel = {
+        deleteMany: vi.fn().mockResolvedValue({ deletedCount: 2 }),
+      } as unknown as Model<BillPhotoDocument>;
 
-      const repo = new MongooseBillRepository(mockModel);
+      const repo = new MongooseBillRepository(mockModel, photoModel);
 
       expect(await repo.deleteOwned("invalid-id", "user-1")).toBe(false);
       expect(mockModel.findOneAndDelete).not.toHaveBeenCalled();
@@ -428,6 +432,8 @@ describe("ST-004 — API data layer & BillRepository", () => {
       const deleted = await repo.deleteOwned(VALID_ID, "user-1");
       expect(mockModel.findOneAndDelete).toHaveBeenCalledWith({ _id: VALID_ID, userId: "user-1" });
       expect(deleted).toBe(true);
+      // The bill's receipt photos go with it.
+      expect(photoModel.deleteMany).toHaveBeenCalledWith({ billId: VALID_ID });
     });
 
     it("listByUser queries by userId and normalizes every bill", async () => {
@@ -624,7 +630,7 @@ describe("ST-005 — Node 24 ESM compatibility and additive category/items persi
         totalAmount: 30,
         participants: ["Alice"],
         splitAmount: 30,
-        category: "groceries",
+        category: "gadgets",
       }).validateSync();
       expect(invalidCategory).toBeDefined();
 
@@ -847,7 +853,7 @@ describe("ST-005 — Node 24 ESM compatibility and additive category/items persi
           paidBy: "Alice",
           splitMode: "equal",
           group: null,
-          category: "groceries" as unknown as BillCategory,
+          category: "gadgets" as unknown as BillCategory,
         }),
       ).rejects.toThrow(RepositoryValidationError);
       expect(createMock).not.toHaveBeenCalled();

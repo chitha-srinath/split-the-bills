@@ -9,6 +9,7 @@ import { authClient, useAuthSetupPending } from "../lib/auth-client";
 import { profileQueryOptions } from "../lib/api-client";
 import { useQuery } from "@tanstack/react-query";
 import { PENDING_INVITE_KEY } from "../lib/pending-invite";
+import { ConnectionToasts } from "./state-views";
 
 const destinations = [
   { label: "Groups", wideLabel: "Groups & Bills", to: "/", icon: "grid_view" },
@@ -94,28 +95,31 @@ function Navigation({ region }: { region: "mobile" | "tablet" | "desktop" }) {
           <BrandMark showName={region === "desktop"} />
         </div>
       )}
-      {destinations.map(({ label, wideLabel, to, icon }) => (
-        <Link
-          key={to}
-          to={to}
-          aria-current={isActive(to) ? "page" : undefined}
-          className={`flex items-center justify-center gap-1 rounded-full font-semibold focus-visible:outline-2 ${region === "desktop" ? "min-h-10 justify-start gap-2 px-3 py-2 text-sm" : "min-h-11 flex-col px-2 py-1 text-[11px]"} ${
-            !isActive(to)
-              ? "text-muted-foreground hover:bg-surface-container"
-              : region === "desktop"
-                ? "bg-primary text-primary-foreground"
-                : "text-primary [&_.material-symbols-outlined]:[font-variation-settings:'FILL'_1]"
-          }`}
-        >
-          <span
-            className={`material-symbols-outlined ${region === "desktop" ? "text-[18px]" : "text-[20px]"}`}
-            aria-hidden="true"
+      {/* The phone dock keeps the Stitch four tabs; Scan stays a link on the home screen. */}
+      {destinations
+        .filter(({ to }) => region !== "mobile" || to !== "/scan")
+        .map(({ label, wideLabel, to, icon }) => (
+          <Link
+            key={to}
+            to={to}
+            aria-current={isActive(to) ? "page" : undefined}
+            className={`flex items-center justify-center gap-1 rounded-full font-semibold focus-visible:outline-2 ${region === "desktop" ? "min-h-10 justify-start gap-2 px-3 py-2 text-sm" : "min-h-11 flex-col px-2 py-1 text-[11px]"} ${
+              !isActive(to)
+                ? "text-muted-foreground hover:bg-surface-container"
+                : region === "desktop"
+                  ? "bg-primary text-primary-foreground"
+                  : "text-primary [&_.material-symbols-outlined]:[font-variation-settings:'FILL'_1]"
+            }`}
           >
-            {icon}
-          </span>
-          <span>{region === "desktop" ? wideLabel : label}</span>
-        </Link>
-      ))}
+            <span
+              className={`material-symbols-outlined ${region === "desktop" ? "text-[18px]" : "text-[20px]"}`}
+              aria-hidden="true"
+            >
+              {icon}
+            </span>
+            <span>{region === "desktop" ? wideLabel : label}</span>
+          </Link>
+        ))}
       {region !== "mobile" && (
         <div
           className={`mt-auto flex items-center gap-2 ${region === "desktop" ? "flex-wrap justify-between border-t border-surface-container-high pt-3" : "flex-col"}`}
@@ -166,10 +170,14 @@ export function AppShell() {
           <NotificationBell variant="link" />
           <ModeToggle />
           <Link to="/profile" aria-label="Profile">
-            <InitialsAvatar
-              name={(profile.data?.handle ?? session?.user?.name ?? APP_NAME).replace(/^@/, "")}
-              className="size-11 text-sm"
-            />
+            {profile.data?.avatar ? (
+              <img src={profile.data.avatar} alt="" className="size-11 rounded-full object-cover" />
+            ) : (
+              <InitialsAvatar
+                name={(profile.data?.handle ?? session?.user?.name ?? APP_NAME).replace(/^@/, "")}
+                className="size-11 text-sm"
+              />
+            )}
           </Link>
         </header>
         {/* Each page renders its own <main>; nesting two would duplicate the landmark. */}
@@ -180,6 +188,7 @@ export function AppShell() {
         </div>
       </div>
       <Navigation region="mobile" />
+      <ConnectionToasts />
     </div>
   );
 }

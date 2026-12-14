@@ -52,6 +52,7 @@ export function toUserProfilePreferences(
     defaultCurrency,
     autoSplitTaxTip: document.autoSplitTaxTip ?? true,
     emailNotifications: document.emailNotifications ?? true,
+    avatar: document.avatar ?? null,
     updatedAt,
   };
 }
@@ -111,8 +112,14 @@ export class MongooseProfileRepository implements ProfileRepository {
     const normalizedUserId = requireValidUserId(userId);
 
     const setFields: Partial<
-      Pick<ProfileDocument, "handle" | "defaultCurrency" | "autoSplitTaxTip" | "emailNotifications">
+      Pick<
+        ProfileDocument,
+        "handle" | "defaultCurrency" | "autoSplitTaxTip" | "emailNotifications" | "avatar"
+      >
     > = {};
+    if (input.avatar !== undefined) {
+      setFields.avatar = input.avatar;
+    }
     if (input.handle !== undefined) {
       setFields.handle = normalizeHandle(input.handle);
     }

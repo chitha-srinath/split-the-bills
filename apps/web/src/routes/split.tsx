@@ -13,36 +13,68 @@ import {
 } from "@bill-splitter/core";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { ArrowLeft, ChevronDown, RefreshCw, UserRoundPlus, X } from "lucide-react";
+import { ArrowLeft, ChevronDown, LocateFixed, UserRoundPlus, X } from "lucide-react";
 import { type FormEvent, useEffect, useMemo, useState } from "react";
 import { useSelfAliases } from "../hooks/use-self-aliases";
 import { useCurrency } from "../hooks/use-currency";
 import { authClient } from "../lib/auth-client";
-import { groupsQueryOptions, useCreateBill } from "../lib/api-client";
+import {
+  billQueryOptions,
+  groupsQueryOptions,
+  useAddBillPhoto,
+  useCreateBill,
+  useRemoveBillPhoto,
+  useUpdateBill,
+} from "../lib/api-client";
 import { ShareBillSheet } from "../components/share-bill-sheet";
+import { BillPhotoPicker } from "../components/bill-photos";
 
 export const Route = createFileRoute("/split")({
-  validateSearch: (search: Record<string, unknown>): { groupId?: string } =>
-    typeof search.groupId === "string" ? { groupId: search.groupId } : {},
+  validateSearch: (search: Record<string, unknown>): { groupId?: string; billId?: string } => ({
+    ...(typeof search.groupId === "string" ? { groupId: search.groupId } : {}),
+    ...(typeof search.billId === "string" ? { billId: search.billId } : {}),
+  }),
   component: SplitRoute,
 });
 
 function SplitRoute() {
-  const { groupId } = Route.useSearch();
+  const { groupId, billId } = Route.useSearch();
   const { data: session } = authClient.useSession();
   const groups = useQuery(groupsQueryOptions(session?.user?.id));
+  const bill = useQuery(billQueryOptions(session?.user?.id, billId));
+  if (billId && bill.isPending) return <p role="status">Loading bill…</p>;
+  if (billId && !bill.data) return <p role="alert">Could not load this bill.</p>;
   if (groupId && groups.isLoading) return <p role="status">Loading group…</p>;
   const selected = groups.data?.find((group) => group.id === groupId && group.role !== "member");
   if (groupId && !selected) return <p role="alert">Could not load the selected group.</p>;
-  return <SplitPage key={groupId ?? ""} groups={groups.data} initialGroup={selected} />;
+  return (
+    <SplitPage
+      key={`${groupId ?? ""}:${billId ?? ""}`}
+      groups={groups.data}
+      initialGroup={selected}
+      editing={billId ? bill.data : undefined}
+    />
+  );
+}
+
+/** Typed shares for a stored bill, so editing starts from what was saved. */
+function storedShares(bill: Bill | undefined, key: "amount" | "percentage") {
+  return Object.fromEntries(
+    (bill?.splits ?? []).flatMap((s) =>
+      s[key] === undefined ? [] : [[s.participant, String(s[key])]],
+    ),
+  );
 }
 
 export function SplitPage({
   groups = [],
   initialGroup,
+  editing,
 }: {
   groups?: GroupSummary[];
   initialGroup?: GroupSummary;
+  /** The bill being edited; without it the page adds a new bill. */
+  editing?: Bill;
 }) {
   const navigate = useNavigate();
   // Bills belong to the group's owner; a member's bill would land in a private copy of the group.
@@ -55,27 +87,43 @@ export function SplitPage({
     ...new Set(members.filter((m) => !isSelf(m))),
   ];
   const createBill = useCreateBill();
-  const [title, setTitle] = useState("");
-  const [amount, setAmount] = useState("");
+  const updateBill = useUpdateBill();
+  const addPhoto = useAddBillPhoto();
+  const removePhoto = useRemoveBillPhoto();
+  const [title, setTitle] = useState(editing?.title ?? "");
+  const [amount, setAmount] = useState(editing ? String(editing.totalAmount) : "");
   // Follow the user's app currency (it can load after first render) until they pick one here.
-  const [pickedCurrency, setCurrency] = useState<SupportedCurrencyCode | null>(null);
-  const currency = pickedCurrency ?? preferredCurrency;
-  const [group, setGroup] = useState(initialGroup?.name ?? "");
-  const [category, setCategory] = useState<BillCategory>("dining");
-  const [mode, setMode] = useState<SplitMode>("equal");
-  const [participants, setParticipants] = useState<string[]>(() =>
-    initialGroup ? groupParticipants(initialGroup.members) : [creatorName || "You", "Friend"],
+  const [pickedCurrency, setCurrency] = useState<SupportedCurrencyCode | null>(
+    editing?.currency && editing.currency in SUPPORTED_CURRENCIES
+      ? (editing.currency as SupportedCurrencyCode)
+      : null,
   );
-  const [pickedPayer, setPaidBy] = useState(creatorName || "You");
+  const currency = pickedCurrency ?? preferredCurrency;
+  const [group, setGroup] = useState(editing?.group ?? initialGroup?.name ?? "");
+  const [category, setCategory] = useState<BillCategory>(editing?.category ?? "dining");
+  const [mode, setMode] = useState<SplitMode>(editing?.splitMode ?? "equal");
+  const [participants, setParticipants] = useState<string[]>(() =>
+    editing
+      ? [...editing.participants]
+      : initialGroup
+        ? groupParticipants(initialGroup.members)
+        : [creatorName || "You", "Friend"],
+  );
+  const [pickedPayer, setPaidBy] = useState(editing?.paidBy ?? (creatorName || "You"));
   const [draft, setDraft] = useState("");
-  const [exact, setExact] = useState<Record<string, string>>({});
-  const [percent, setPercent] = useState<Record<string, string>>({});
+  const [exact, setExact] = useState<Record<string, string>>(() => storedShares(editing, "amount"));
+  const [percent, setPercent] = useState<Record<string, string>>(() =>
+    storedShares(editing, "percentage"),
+  );
+  const [storedPhotos, setStoredPhotos] = useState(editing?.photos ?? []);
+  const [newPhotos, setNewPhotos] = useState<string[]>([]);
   const [error, setError] = useState("");
   const [savedBill, setSavedBill] = useState<Bill | null>(null);
   const [pending, setPending] = useState(false);
   useEffect(() => {
-    setParticipants((p) => p.map((x, i) => (i === 0 && x === "You" ? creatorName : x)));
-  }, [creatorName]);
+    if (!editing)
+      setParticipants((p) => p.map((x, i) => (i === 0 && x === "You" ? creatorName : x)));
+  }, [creatorName, editing]);
   // A removed payer falls back to you (or the creator) without an effect round-trip.
   const paidBy = participants.includes(pickedPayer)
     ? pickedPayer
@@ -189,7 +237,25 @@ export function SplitPage({
     try {
       setError("");
       setPending(true);
-      setSavedBill(await createBill.mutateAsync(parsed.data));
+      let bill = editing
+        ? await updateBill.mutateAsync({ billId: editing.id, input: parsed.data })
+        : await createBill.mutateAsync(parsed.data);
+      // Photos go up after the bill exists; a failed one leaves the bill saved and says so.
+      for (const [index, dataUrl] of newPhotos.entries()) {
+        try {
+          bill = await addPhoto.mutateAsync({ billId: bill.id, dataUrl });
+        } catch (c) {
+          setNewPhotos(newPhotos.slice(index));
+          setSavedBill(bill);
+          setError(
+            `Bill saved, but a photo didn't upload: ${c instanceof Error ? c.message : "try again"}.`,
+          );
+          return;
+        }
+      }
+      setNewPhotos([]);
+      setStoredPhotos(bill.photos ?? []);
+      setSavedBill(bill);
     } catch (c) {
       setError(c instanceof Error ? c.message : "Could not save this split.");
     } finally {
@@ -197,11 +263,14 @@ export function SplitPage({
     }
   };
   const symbol = SUPPORTED_CURRENCIES[currency].symbol;
-  const saving = createBill.isPending || pending;
+  const saving = createBill.isPending || updateBill.isPending || pending;
   return (
     <main className="split-page">
       <form noValidate onSubmit={submit}>
-        <SplitHeader onBack={() => void navigate({ to: "/" })} />
+        <SplitHeader
+          editing={Boolean(editing)}
+          onBack={() => void (editing ? window.history.back() : navigate({ to: "/" }))}
+        />
         <BillDetailsCard
           currency={currency}
           onCurrency={setCurrency}
@@ -214,6 +283,23 @@ export function SplitPage({
           groups={ownGroups}
           category={category}
           onCategory={setCategory}
+        />
+        <BillPhotoPicker
+          billId={editing?.id}
+          stored={storedPhotos}
+          onRemoveStored={(photoId) => {
+            if (!editing) return;
+            setError("");
+            removePhoto.mutate(
+              { billId: editing.id, photoId },
+              {
+                onSuccess: (bill) => setStoredPhotos(bill.photos ?? []),
+                onError: (c) => setError(c.message),
+              },
+            );
+          }}
+          added={newPhotos}
+          onAdded={setNewPhotos}
         />
         <PayerModeCard
           participants={participants}
@@ -262,7 +348,13 @@ export function SplitPage({
             ))}
           </section>
         </div>
-        <SplitStatus error={error} formError={formError} mode={mode} savedBill={savedBill} />
+        <SplitStatus
+          error={error}
+          formError={formError}
+          mode={mode}
+          savedBill={savedBill}
+          editing={Boolean(editing)}
+        />
         <SplitDock
           mode={mode}
           symbol={symbol}
@@ -271,6 +363,7 @@ export function SplitPage({
           formatAmount={(n) => format(n, currency)}
           saving={saving}
           disabled={saving || Boolean(formError)}
+          editing={Boolean(editing)}
         />
       </form>
     </main>
@@ -341,7 +434,7 @@ function remainingText(
   return `${Math.round((100 - percentSum) * 100) / 100}% left`;
 }
 
-function SplitHeader({ onBack }: { onBack: () => void }) {
+function SplitHeader({ onBack, editing }: { onBack: () => void; editing: boolean }) {
   return (
     <header className="split-header">
       <button type="button" aria-label="Back" onClick={onBack}>
@@ -349,8 +442,14 @@ function SplitHeader({ onBack }: { onBack: () => void }) {
       </button>
       <div>
         <h1>
-          <span className="md:hidden">New expense</span>
-          <span className="max-md:hidden">Add bill &amp; split</span>
+          {editing ? (
+            "Edit bill"
+          ) : (
+            <>
+              <span className="md:hidden">New expense</span>
+              <span className="max-md:hidden">Add bill &amp; split</span>
+            </>
+          )}
         </h1>
         <p>
           <span className="md:hidden">Split a bill</span>
@@ -396,7 +495,8 @@ function BillDetailsCard({
       <div className="split-label-row">
         <span>Amount</span>
         <label className="currency-pill">
-          <RefreshCw size={15} />
+          <LocateFixed size={15} aria-hidden="true" />
+          <span className="max-sm:sr-only">Local currency</span>
           <select
             aria-label="Currency"
             value={currency}
@@ -641,11 +741,13 @@ function SplitStatus({
   formError,
   mode,
   savedBill,
+  editing,
 }: {
   error: string;
   formError: string;
   mode: SplitMode;
   savedBill: Bill | null;
+  editing: boolean;
 }) {
   return (
     <>
@@ -659,7 +761,7 @@ function SplitStatus({
       )}
       {savedBill && (
         <div className="flex flex-wrap items-center gap-3">
-          <p role="status">Split saved.</p>
+          <p role="status">{editing ? "Bill updated." : "Split saved."}</p>
           <ShareBillSheet bill={savedBill} />
         </div>
       )}
@@ -675,6 +777,7 @@ function SplitDock({
   formatAmount,
   saving,
   disabled,
+  editing,
 }: {
   mode: SplitMode;
   symbol: string;
@@ -683,6 +786,7 @@ function SplitDock({
   formatAmount: FormatAmount;
   saving: boolean;
   disabled: boolean;
+  editing: boolean;
 }) {
   const modeLabel =
     mode === "equal"
@@ -703,7 +807,7 @@ function SplitDock({
         </strong>
       </div>
       <button disabled={disabled} type="submit">
-        {saving ? "Saving…" : "Save bill"}
+        {saving ? "Saving…" : editing ? "Save changes" : "Save bill"}
       </button>
     </footer>
   );

@@ -17,7 +17,7 @@ vi.mock("@tanstack/react-router", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@tanstack/react-router")>();
   return {
     ...actual,
-    createFileRoute: () => (config: object) => config,
+    createFileRoute: () => (config: object) => ({ ...config, useSearch: () => ({}) }),
     Link: ({ children, to }: { children: ReactNode; to: string }) => <a href={to}>{children}</a>,
     useNavigate: () => vi.fn(),
   };
@@ -69,7 +69,7 @@ describe("an opened invite link", () => {
     expect(claimed(calls)).toBe(false);
 
     await userEvent.click(screen.getByRole("button", { name: "Accept" }));
-    expect(await screen.findByText("Your friends (0)")).toBeInTheDocument();
+    expect(await screen.findByText("Add friends to split bills with them")).toBeInTheDocument();
     expect(claimed(calls)).toBe(true);
     expect(screen.queryByRole("region", { name: "Friend invite" })).toBeNull();
     expect(localStorage.getItem(PENDING_INVITE_KEY)).toBeNull();

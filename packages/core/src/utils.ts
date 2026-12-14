@@ -376,6 +376,7 @@ export function normalizeLegacyBill(raw: LegacyBillRecord): Bill {
     ...(raw.items !== undefined
       ? { items: raw.items.map((item) => ({ ...item, participants: [...item.participants] })) }
       : {}),
+    ...(raw.photos?.length ? { photos: [...raw.photos] } : {}),
     createdAt,
   };
 }

@@ -24,6 +24,7 @@ export interface BillDocument {
   shareToken?: string | null;
   category?: BillCategory;
   items?: BillLineItem[];
+  photos?: string[];
   createdAt: Date;
   updatedAt: Date;
 }
@@ -63,6 +64,7 @@ export const billSchema = new Schema<BillDocument>(
     shareToken: { type: String, default: null },
     category: { type: String, enum: [...BILL_CATEGORIES], default: undefined },
     items: { type: [billLineItemSchema], default: undefined },
+    photos: { type: [String], default: undefined },
   },
   { timestamps: true },
 );
