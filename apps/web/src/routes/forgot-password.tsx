@@ -17,11 +17,9 @@ function ForgotPasswordPage() {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return setError("Enter a valid email.");
     setPending(true);
     setError("");
-    const result = await authClient.requestPasswordReset({
-      email,
-      redirectTo: `${window.location.origin}/reset-password`,
-    });
-    setPending(false);
+    const result = await authClient
+      .requestPasswordReset({ email, redirectTo: `${window.location.origin}/reset-password` })
+      .finally(() => setPending(false));
     if (result.error) return setError(result.error.message ?? "Couldn't send the link.");
     setSentTo(email);
   }

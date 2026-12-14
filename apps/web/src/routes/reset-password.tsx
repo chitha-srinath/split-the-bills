@@ -34,8 +34,9 @@ function ResetPasswordPage() {
     if (confirm !== password) return setError("The passwords don't match.");
     setPending(true);
     setError("");
-    const result = await authClient.resetPassword({ newPassword: password, token: token! });
-    setPending(false);
+    const result = await authClient
+      .resetPassword({ newPassword: password, token: token! })
+      .finally(() => setPending(false));
     if (result.error) return setError(result.error.message ?? "Couldn't update the password.");
     setDone(true);
   }

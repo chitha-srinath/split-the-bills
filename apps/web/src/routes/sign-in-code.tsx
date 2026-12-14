@@ -29,11 +29,9 @@ function SignInCodePage() {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address)) return setError("Enter a valid email.");
     setPending(true);
     setError("");
-    const result = await authClient.emailOtp.sendVerificationOtp({
-      email: address,
-      type: "sign-in",
-    });
-    setPending(false);
+    const result = await authClient.emailOtp
+      .sendVerificationOtp({ email: address, type: "sign-in" })
+      .finally(() => setPending(false));
     if (result.error) return setError(result.error.message ?? "Couldn't send the code.");
     setSentTo(address);
     setWait(RESEND_SECONDS);
@@ -45,8 +43,9 @@ function SignInCodePage() {
     if (code.length !== CODE_LENGTH) return setError("Enter the 6-digit code.");
     setPending(true);
     setError("");
-    const result = await authClient.signIn.emailOtp({ email: sentTo, otp: code });
-    setPending(false);
+    const result = await authClient.signIn
+      .emailOtp({ email: sentTo, otp: code })
+      .finally(() => setPending(false));
     if (result.error) return setError(result.error.message ?? "That code didn't work.");
     await navigate({ to: "/" });
   }
