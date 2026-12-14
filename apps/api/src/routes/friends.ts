@@ -19,7 +19,7 @@ export interface FriendsRouteOptions extends FastifyPluginOptions {
 export const ADD_FRIEND_LIMIT = 20;
 const HOUR = 60 * 60 * 1000;
 
-const addFriendInput = z.object({ query: z.string().trim().min(2).max(254) }).strict();
+const addFriendInput = z.strictObject({ query: z.string().trim().min(2).max(254) });
 const isEmail = (value: string) => z.email().safeParse(value).success;
 
 export async function friendsRoute(app: FastifyInstance, options: FriendsRouteOptions) {

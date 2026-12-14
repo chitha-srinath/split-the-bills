@@ -32,18 +32,16 @@ export interface GroupsRouteOptions extends FastifyPluginOptions {
 
 const memberName = z.string().trim().min(1).max(100);
 const userId = z.string().min(1).max(100);
-const groupInput = z
-  .object({
-    name: z.string().trim().min(1).max(100),
-    category: z.enum(GROUP_CATEGORIES),
-    members: z.array(memberName).min(1).max(100),
-    memberLinks: z
-      .array(z.object({ name: memberName, userId }).strict())
-      .max(100)
-      .optional(),
-  })
-  .strict();
-const linkInput = z.object({ userId, name: memberName.optional() }).strict();
+const groupInput = z.strictObject({
+  name: z.string().trim().min(1).max(100),
+  category: z.enum(GROUP_CATEGORIES),
+  members: z.array(memberName).min(1).max(100),
+  memberLinks: z
+    .array(z.strictObject({ name: memberName, userId }))
+    .max(100)
+    .optional(),
+});
+const linkInput = z.strictObject({ userId, name: memberName.optional() });
 
 /** Groups shared with you get their own id space, so they never collide with your group names. */
 const SHARED_ID = /^s-([0-9a-f]{24})$/;

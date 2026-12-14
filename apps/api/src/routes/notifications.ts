@@ -8,12 +8,10 @@ export interface NotificationsRouteOptions extends FastifyPluginOptions {
   requireAuth: RequireAuth;
 }
 
-const readInput = z
-  .object({
-    ids: z.array(z.string()).max(100).optional(),
-    before: z.string().datetime().optional(),
-  })
-  .strict();
+const readInput = z.strictObject({
+  ids: z.array(z.string()).max(100).optional(),
+  before: z.string().datetime().optional(),
+});
 
 export async function notificationsRoute(app: FastifyInstance, options: NotificationsRouteOptions) {
   const { notificationRepository, requireAuth } = options;

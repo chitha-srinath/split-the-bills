@@ -1,5 +1,6 @@
 import { updateProfileSchema } from "@bill-splitter/core";
 import type { FastifyInstance, FastifyPluginOptions } from "fastify";
+import { z } from "zod";
 import type { RequireAuth } from "../plugins/require-auth.js";
 import { HandleTakenError, type ProfileRepository } from "../repositories/profile-repository.js";
 
@@ -8,7 +9,7 @@ export interface ProfileRouteOptions extends FastifyPluginOptions {
   requireAuth: RequireAuth;
 }
 
-const strictUpdateProfileSchema = updateProfileSchema.strict();
+const strictUpdateProfileSchema = z.strictObject(updateProfileSchema.shape);
 
 export async function profileRoute(app: FastifyInstance, options: ProfileRouteOptions) {
   const { profileRepository, requireAuth } = options;
