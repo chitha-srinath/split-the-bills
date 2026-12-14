@@ -12,7 +12,10 @@ import { GroupModel, MongooseGroupRepository } from "../../src/repositories/grou
 import { MongooseNotificationRepository } from "../../src/repositories/notification-repository.js";
 import { MongoUserDirectory } from "../../src/repositories/user-directory.js";
 import { ProfileModel } from "../../src/models/profile.js";
-import { MongooseProfileRepository } from "../../src/repositories/profile-repository.js";
+import {
+  HandleTakenError,
+  MongooseProfileRepository,
+} from "../../src/repositories/profile-repository.js";
 
 const uri = process.env.MONGODB_URI_TEST;
 
@@ -111,6 +114,18 @@ describe.skipIf(!uri)("social repositories against a real MongoDB", () => {
       { userId: "fresh-a", defaultCurrency: "USD", ...defaults },
       { userId: "fresh-b", defaultCurrency: "KRW", ...defaults },
     ]);
+  });
+
+  it("refuses a handle another profile holds in any letter case", async () => {
+    const profiles = new MongooseProfileRepository();
+    await profiles.updateProfile("case-a", { handle: "Sam" });
+    await expect(profiles.updateProfile("case-b", { handle: "@sAM" })).rejects.toBeInstanceOf(
+      HandleTakenError,
+    );
+    // Clearing a handle stores null, which the partial index skips, so many profiles can have none.
+    await profiles.updateProfile("case-b", { handle: null });
+    await profiles.updateProfile("case-c", { handle: null });
+    expect(await ProfileModel.countDocuments({ handle: /^@sam$/i })).toBe(1);
   });
 
   it("batches: one write notifies many, opt-outs come in one read, find checks membership", async () => {
