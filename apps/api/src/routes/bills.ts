@@ -15,6 +15,8 @@ import { sharedGroupId } from "./groups.js";
 import { z } from "zod";
 
 const remindInput = z.strictObject({ participant: z.string().trim().min(1) });
+/** One reminder per person per bill a day, so the Remind button can't be used to flood an inbox. */
+export const REMIND_COOLDOWN_MS = 24 * 60 * 60 * 1000;
 
 export interface BillsRouteOptions extends FastifyPluginOptions {
   billRepository: BillRepository;
@@ -48,6 +50,9 @@ function handleRepositoryError(reply: FastifyReply, error: unknown) {
 
 export async function billsRoute(app: FastifyInstance, options: BillsRouteOptions) {
   const { billRepository, groupRepository, notifier, requireAuth } = options;
+  // shortcut: per-process memory, so cooldowns reset on restart and are per instance; store the
+  // last reminder on the split when the API runs on several instances.
+  const lastReminder = new Map<string, number>();
 
   /**
    * Notifies the group members linked to a bill, each with their own share.
@@ -153,6 +158,14 @@ export async function billsRoute(app: FastifyInstance, options: BillsRouteOption
         return reply
           .status(400)
           .send({ error: `${participant} doesn't owe anything on this bill.` });
+      const key = `${bill.id}:${participant}`;
+      const wait = (lastReminder.get(key) ?? -Infinity) + REMIND_COOLDOWN_MS - Date.now();
+      if (wait > 0) {
+        reply.header("Retry-After", String(Math.ceil(wait / 1000)));
+        return reply
+          .status(429)
+          .send({ error: `You already reminded ${participant} today. Try again tomorrow.` });
+      }
       const sent = await notifyMembers(
         request.userId,
         request.userName,
@@ -164,6 +177,7 @@ export async function billsRoute(app: FastifyInstance, options: BillsRouteOption
         return reply.status(409).send({
           error: `${participant} isn't linked to a friend's account, so there's no one to remind.`,
         });
+      lastReminder.set(key, Date.now());
       return { status: "reminded" };
     },
   );

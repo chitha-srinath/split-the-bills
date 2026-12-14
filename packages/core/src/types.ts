@@ -196,9 +196,12 @@ export interface FriendsResponse {
   invited: { id: string; email: string }[];
 }
 
-/** GET /friends/lookup: what adding an @handle or email would do. */
+/**
+ * GET /friends/lookup: what adding an @handle or email would do. An email only shows a person
+ * you're already connected to; otherwise it is "email", so lookups can't probe who has an account.
+ */
 export type FriendLookup =
-  | { status: "not_found" | "not_on_app" | "self" }
+  | { status: "not_found" | "email" | "self" }
   | { status: "found" | "friends" | "requested" | "incoming"; person: FriendPerson };
 
 export const NOTIFICATION_TYPES = [

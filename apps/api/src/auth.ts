@@ -47,8 +47,13 @@ export const auth = betterAuth({
       storeOTP: "hashed",
       // Codes sign in existing accounts only; new accounts go through sign-up to pick a handle.
       disableSignUp: true,
-      sendVerificationOTP: async ({ email, otp, type }) => {
-        if (type === "sign-in") void emails.signInCode(email, otp);
+      sendVerificationOTP: async ({ email, otp, type }, ctx) => {
+        if (type !== "sign-in") return;
+        // A code sign-in marks the email verified, so an unverified account could be a stranger's
+        // sign-up with this address and their own password: the owner must reset the password
+        // instead, which also signs that stranger out. Same reply either way, so nothing leaks.
+        const found = await ctx?.context.internalAdapter.findUserByEmail(email);
+        if (found?.user.emailVerified) void emails.signInCode(email, otp);
       },
     }),
   ],

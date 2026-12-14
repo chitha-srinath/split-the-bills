@@ -183,7 +183,7 @@ describe("friends", () => {
 });
 
 describe("friend lookup", () => {
-  it("previews what adding someone would do, without revealing emails", async () => {
+  it("previews by handle, but an email only reveals people you're already connected to", async () => {
     const { as, befriend } = await setup();
     const lookup = async (q: string) =>
       (await as("alice").get(`/api/friends/lookup?q=${encodeURIComponent(q)}`)).json();
@@ -191,7 +191,9 @@ describe("friend lookup", () => {
       status: "found",
       person: { userId: "u-bob", name: "Bob", handle: "@bob" },
     });
-    expect(await lookup("stranger@example.com")).toEqual({ status: "not_on_app" });
+    // Same answer for an email with no account and one with an unconnected account.
+    expect(await lookup("stranger@example.com")).toEqual({ status: "email" });
+    expect(await lookup("bob@example.com")).toEqual({ status: "email" });
     expect(await lookup("@nobody")).toEqual({ status: "not_found" });
     expect(await lookup("@alice")).toEqual({ status: "self" });
     await befriend("alice", "bob");
@@ -316,6 +318,11 @@ describe("shared groups", () => {
       to: "bob@example.com",
       subject: "Reminder: $30.00 owed to Alice in Goa Trip",
     });
+    // A second reminder the same day is refused, so the button can't flood Bob's inbox.
+    const again = await remind("Bob");
+    expect(again.statusCode).toBe(429);
+    expect(Number(again.headers["retry-after"])).toBeGreaterThan(0);
+    expect(social.emails.filter((e) => e.subject.startsWith("Reminder")).length).toBe(1);
     // Cy is only a name in the group, with no account to reach.
     expect((await remind("Cy")).statusCode).toBe(409);
     // Only the owner can remind.

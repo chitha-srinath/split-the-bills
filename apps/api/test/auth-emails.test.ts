@@ -29,7 +29,7 @@ describe("auth emails", () => {
 
     expect(sent.map((m) => m.subject)).toEqual([
       "Reset your Tabby password",
-      "482910 is your Tabby sign-in code",
+      "Your Tabby sign-in code",
       "Your Tabby password was updated",
       "New sign-in on Chrome on Windows",
     ]);
@@ -42,6 +42,7 @@ describe("auth emails", () => {
     const { emails, log } = setup(true);
     await expect(emails.signInCode("a@b.co", "123456")).resolves.toBeUndefined();
     expect(log.error).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(log.error.mock.calls[0]![1])).not.toContain("123456");
   });
 });
 

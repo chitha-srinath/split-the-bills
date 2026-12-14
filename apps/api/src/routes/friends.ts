@@ -90,18 +90,17 @@ export async function friendsRoute(app: FastifyInstance, options: FriendsRouteOp
       const target = email
         ? await userDirectory.findByEmail(email)
         : await userDirectory.findByHandle(query);
-      if (!target) return email ? { status: "not_on_app" } : { status: "not_found" };
+      if (!target) return email ? { status: "email" } : { status: "not_found" };
       if (target.userId === request.userId) return { status: "self" };
       const person = { userId: target.userId, name: target.name, handle: target.handle };
       const existing = await friendRepository.between(request.userId, target.userId);
+      if (!existing) return email ? { status: "email" } : { status: "found", person };
       const status =
-        existing?.status === "accepted"
+        existing.status === "accepted"
           ? "friends"
-          : existing
-            ? existing.requesterId === request.userId
-              ? "requested"
-              : "incoming"
-            : "found";
+          : existing.requesterId === request.userId
+            ? "requested"
+            : "incoming";
       return { status, person };
     },
   );

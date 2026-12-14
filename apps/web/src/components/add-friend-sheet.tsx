@@ -156,11 +156,17 @@ function Result({
         return <p className={row}>No one on Tabby has the handle {query}.</p>;
       case "self":
         return <p className={row}>That's you.</p>;
-      case "not_on_app":
+      case "email":
+        // Whether this email has an account only shows after sending: a request or an invite.
         return (
           <div className={row}>
-            <span className="min-w-0 flex-1 break-words">{query} isn't on Tabby yet</span>
-            {action("Send invite")}
+            <span className="min-w-0 flex-1 break-words">
+              {query}
+              <span className="block text-xs text-muted-foreground">
+                We'll send a friend request, or an invite if they're not on Tabby yet.
+              </span>
+            </span>
+            {action("Send")}
           </div>
         );
       default: {

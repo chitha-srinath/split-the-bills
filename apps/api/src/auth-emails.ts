@@ -60,7 +60,8 @@ export function createAuthEmails(sendEmail: SendEmail, log: Log, appUrl: string)
       }),
 
     signInCode: (email: string, otp: string) =>
-      send(email, `${otp} is your ${APP_NAME} sign-in code`, {
+      // The code stays out of the subject: subjects reach logs, provider dashboards and lock screens.
+      send(email, `Your ${APP_NAME} sign-in code`, {
         ...security,
         heading: `Sign in to ${APP_NAME}`,
         message: `Enter this one-time verification code to finish signing in as ${email}.`,
