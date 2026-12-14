@@ -48,10 +48,16 @@ export const envSchema = z
       ),
     GOOGLE_CLIENT_ID: z.string().min(1, "GOOGLE_CLIENT_ID is required"),
     GOOGLE_CLIENT_SECRET: z.string().min(1, "GOOGLE_CLIENT_SECRET is required"),
-    // Optional: without it, notification emails are logged instead of sent.
+    // Optional outside production: without it, emails are logged instead of sent.
     BREVO_API_KEY: z.string().min(1).optional(),
     // Must be a sender verified in Brevo; required with BREVO_API_KEY (refine below).
     EMAIL_FROM: z.string().trim().optional(),
+  })
+  // Logged-only email in production silently breaks sign-up verification and invites.
+  .refine((env) => env.NODE_ENV !== "production" || env.BREVO_API_KEY, {
+    path: ["BREVO_API_KEY"],
+    message:
+      "BREVO_API_KEY is required in production, or no email (sign-up verification included) is sent",
   })
   // Brevo rejects unverified senders, and a rejected send is only logged, so fail at boot instead.
   .refine((env) => !env.BREVO_API_KEY || env.EMAIL_FROM?.includes("@"), {

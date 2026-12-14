@@ -33,3 +33,19 @@ describe("EMAIL_FROM", () => {
     expect(envSchema.safeParse(base).success).toBe(true);
   });
 });
+
+describe("BREVO_API_KEY", () => {
+  it("is required in production, so email is never silently off there", () => {
+    const result = envSchema.safeParse({ ...base, NODE_ENV: "production" });
+    expect(result.success).toBe(false);
+    expect(result.error?.issues[0]?.path).toEqual(["BREVO_API_KEY"]);
+    expect(
+      envSchema.safeParse({
+        ...base,
+        NODE_ENV: "production",
+        BREVO_API_KEY: "key",
+        EMAIL_FROM: "Tabby <a@b.co>",
+      }).success,
+    ).toBe(true);
+  });
+});

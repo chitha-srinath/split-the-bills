@@ -637,7 +637,18 @@ describe("ST-006: Web API Client, Currency Precedence & Intl Formatters", () => 
       emptyHook.result.current.hydrateDefaultCurrency("eur");
     });
     expect(emptyHook.result.current.currency).toBe("EUR");
-    expect(localStorage.getItem(STORAGE_KEY)).toBe("EUR");
+    // A profile default is not the user's pick, so it never blocks a later default.
+    expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
+    expect(emptyHook.result.current.hasExplicitSelection).toBe(false);
+
+    // The default changed on another device: the next load follows it.
+    const laterHook = renderHook(() => useCurrency());
+    expect(laterHook.result.current.currency).toBe("EUR");
+    act(() => {
+      laterHook.result.current.hydrateDefaultCurrency("INR");
+    });
+    expect(laterHook.result.current.currency).toBe("INR");
+    expect(emptyHook.result.current.currency).toBe("INR");
 
     localStorage.setItem(STORAGE_KEY, "JPY");
     const preselectedHook = renderHook(() => useCurrency());

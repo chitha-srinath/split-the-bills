@@ -78,6 +78,7 @@ import { toFetchCall } from "./fetch-call";
 
 const FIXED_NOW = new Date("2026-12-05T12:00:00.000Z");
 const CURRENCY_STORAGE_KEY = "splitly_currency";
+const DEFAULT_CURRENCY_KEY = "splitly_default_currency";
 const THEME_STORAGE_KEY = "splitly-theme";
 const LEGACY_THEME_KEY = "bill-splitter-theme";
 
@@ -513,7 +514,7 @@ describe("ST-012 Stitch analytics, profile, and public-share routes", () => {
     expect(screen.getByText("MC")).toBeInTheDocument();
     expect(screen.getByText("maya@example.com")).toBeInTheDocument();
     expect(screen.queryByText("Session Alias Should Not Overwrite")).not.toBeInTheDocument();
-    expect(localStorage.getItem(CURRENCY_STORAGE_KEY)).toBe("EUR");
+    expect(localStorage.getItem(DEFAULT_CURRENCY_KEY)).toBe("EUR");
     firstRender.unmount();
 
     localStorage.setItem(CURRENCY_STORAGE_KEY, "KRW");
@@ -561,7 +562,7 @@ describe("ST-012 Stitch analytics, profile, and public-share routes", () => {
       (option) => (option as HTMLOptionElement).value,
     );
     expect(optionValues).toEqual(Object.keys(SUPPORTED_CURRENCIES));
-    expect(localStorage.getItem(CURRENCY_STORAGE_KEY)).toBe("EUR");
+    expect(localStorage.getItem(DEFAULT_CURRENCY_KEY)).toBe("EUR");
 
     await user.clear(handleInput);
     await user.type(handleInput, "  new_handle  ");
@@ -577,7 +578,7 @@ describe("ST-012 Stitch analytics, profile, and public-share routes", () => {
       defaultCurrency: "JPY",
       autoSplitTaxTip: false,
     });
-    expect(localStorage.getItem(CURRENCY_STORAGE_KEY)).toBe("EUR");
+    expect(localStorage.getItem(CURRENCY_STORAGE_KEY)).toBeNull(); // only a resolved save picks
 
     currentProfile = {
       ...MOCK_PROFILE,
