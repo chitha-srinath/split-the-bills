@@ -311,8 +311,8 @@ describe("ST-011 SplitPage and ScanPage RTL suite", () => {
       participants: expect.arrayContaining(["Maya Chen"]),
     });
     // The first item was assigned before the name loaded; the creator must still share it.
-    expect(saved?.items?.[0]?.participants).toEqual(["Maya Chen", "Friend"]);
     expect(saved?.splits?.find((s) => s.participant === "Maya Chen")?.amount).toBe(6);
+    expect(saved?.splits?.find((s) => s.participant === "Friend")?.amount).toBe(6);
   });
 
   it("3. enforces pre-submit Exact/Percent validation without silent rounding drift and isolates mode inputs", async () => {
@@ -765,7 +765,8 @@ describe("ST-011 SplitPage and ScanPage RTL suite", () => {
         { participant: "Observer", amount: 0, settled: false },
       ],
     });
-    expect(usdPayload?.items).toHaveLength(2);
+    // Items only drive the split; they are not sent with the bill.
+    expect(usdPayload).not.toHaveProperty("items");
     expect(createBillSchema.safeParse(usdPayload).success).toBe(true);
 
     // Same items in KRW

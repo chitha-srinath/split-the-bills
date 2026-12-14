@@ -1,8 +1,8 @@
 import {
-  calculateNetBalances,
   selfOpenShares,
   type Bill,
   type GroupSummary,
+  type NetTransfer,
 } from "@bill-splitter/core";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
@@ -103,7 +103,7 @@ function GroupLedgerPage() {
     const balance = billBalance(bill, selfAliases);
     return filter === "All" || (filter === "Owed to you" ? balance > 0 : balance < 0);
   });
-  const transfers = calculateNetBalances(groupBills);
+  const transfers = detail.group.transfers;
   return (
     <main className="mx-auto grid max-w-5xl items-start gap-6 pb-24 lg:grid-cols-[2fr_3fr] lg:gap-4">
       <LedgerHeader
@@ -266,7 +266,7 @@ function SimplifiedDebt({
   transfers,
   format,
 }: {
-  transfers: ReturnType<typeof calculateNetBalances>;
+  transfers: readonly NetTransfer[];
   format: Format;
 }) {
   return (

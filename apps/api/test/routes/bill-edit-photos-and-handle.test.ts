@@ -1,5 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
-import { MAX_BILL_PHOTOS, type Bill, type FriendsResponse } from "@bill-splitter/core";
+import {
+  MAX_BILL_PHOTOS,
+  MAX_USER_PHOTOS,
+  type Bill,
+  type FriendsResponse,
+} from "@bill-splitter/core";
 import { buildApp } from "../../src/app.js";
 import { authRoute } from "../../src/routes/auth.js";
 import {
@@ -105,6 +110,39 @@ describe("PUT /bills/:id", () => {
     expect(email?.html).toContain("Review bill");
   });
 
+  it("emails no one for a save that changed nothing, and only the people whose share moved", async () => {
+    const { as, social, bill } = await setup();
+    const updates = () =>
+      social.notificationRepository.items.filter((n) => n.type === "bill_updated");
+    expect(
+      (await as("alice").put(`/api/bills/${bill.id}`, edit({ totalAmount: 100 }))).statusCode,
+    ).toBe(200);
+    expect(updates()).toHaveLength(0);
+    // Same total, different split: only Bob's share moves, so only Bob hears about it.
+    await as("alice").put(
+      `/api/bills/${bill.id}`,
+      edit({
+        totalAmount: 100,
+        splitMode: "exact",
+        splits: [
+          { participant: "Alice", amount: 70 },
+          { participant: "Bob", amount: 30 },
+        ],
+      }),
+    );
+    expect(updates().map((n) => n.userId)).toEqual([people.bob.userId]);
+  });
+
+  it("sends one settled email a day however often the share is toggled", async () => {
+    const { as, social, bill } = await setup();
+    const settle = (settled: boolean) =>
+      as("alice").patch(`/api/bills/${bill.id}/settle`, { participant: "Bob", settled });
+    for (const settled of [true, false, true]) expect((await settle(settled)).statusCode).toBe(200);
+    expect(
+      social.notificationRepository.items.filter((n) => n.type === "bill_settled"),
+    ).toHaveLength(1);
+  });
+
   it("keeps a share settled only when its amount didn't change", async () => {
     const { as, bill } = await setup();
     await as("alice").patch(`/api/bills/${bill.id}/settle`, { participant: "Bob" });
@@ -155,6 +193,17 @@ describe("bill photos", () => {
     for (let i = 0; i < MAX_BILL_PHOTOS; i++)
       expect((await as("alice").post(path, { dataUrl: PNG })).statusCode).toBe(201);
     expect((await as("alice").post(path, { dataUrl: PNG })).statusCode).toBe(409);
+  });
+
+  it("refuses uploads once the account holds the most photos", async () => {
+    const { as, bill } = await setup();
+    const count = vi
+      .spyOn(InMemoryBillRepository.prototype, "countPhotos")
+      .mockResolvedValue(MAX_USER_PHOTOS);
+    const response = await as("alice").post(`/api/bills/${bill.id}/photos`, { dataUrl: PNG });
+    expect(response.statusCode).toBe(409);
+    expect(response.json().error).toContain(String(MAX_USER_PHOTOS));
+    count.mockRestore();
   });
 });
 

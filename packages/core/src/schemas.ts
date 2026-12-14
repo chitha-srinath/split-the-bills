@@ -14,7 +14,6 @@ const CURRENCY_CODES = Object.keys(SUPPORTED_CURRENCIES) as [
 
 // Caps keep one request's split work small; the engines look up each participant in the splits list.
 const MAX_PARTICIPANTS = 100;
-const MAX_ITEMS = 500;
 const MANY_PARTICIPANTS = `At most ${MAX_PARTICIPANTS} participants`;
 // No real bill comes near this; unbounded totals overflow the split engine into NaN shares.
 const MAX_AMOUNT = 1_000_000_000;
@@ -27,14 +26,6 @@ const AVATAR_MAX_CHARS = 200_000;
 
 export const billCategorySchema = z.enum(BILL_CATEGORIES);
 export type BillCategoryInput = z.infer<typeof billCategorySchema>;
-
-export const billLineItemSchema = z.object({
-  id: z.string().trim().min(1, "Item id is required"),
-  name: z.string().trim().min(1, "Item name is required"),
-  amount: z.number().finite().nonnegative().max(MAX_AMOUNT, TOO_LARGE),
-  participants: z.array(z.string().trim().min(1)).min(1).max(MAX_PARTICIPANTS, MANY_PARTICIPANTS),
-});
-export type BillLineItemInput = z.infer<typeof billLineItemSchema>;
 
 export const updateProfileSchema = z.object({
   handle: z
@@ -111,7 +102,6 @@ export const createBillSchema = z
       .transform((v) => (v && v.length > 0 ? v : null)),
     splits: z.array(billSplitInputSchema).max(MAX_PARTICIPANTS, MANY_PARTICIPANTS).optional(),
     category: billCategorySchema.optional(),
-    items: z.array(billLineItemSchema).max(MAX_ITEMS, `At most ${MAX_ITEMS} items`).optional(),
   })
   .superRefine((data, ctx) => {
     // 1. Unique participants check, ignoring case like the balance math does

@@ -4,6 +4,7 @@ import {
   IMAGE_DATA_URL,
   MAX_BILL_PHOTO_BYTES,
   MAX_BILL_PHOTOS,
+  MAX_USER_PHOTOS,
   createBillSchema,
   settleBillSchema,
   shareBillSchema,
@@ -62,23 +63,26 @@ export async function billsRoute(app: FastifyInstance, options: BillsRouteOption
   const { billRepository, groupRepository, notifier, requireAuth } = options;
   // shortcut: per-process memory, so cooldowns reset on restart and are per instance; store the
   // last reminder on the split when the API runs on several instances.
-  const lastReminder = new Map<string, number>();
+  const lastNotified = new Map<string, number>();
+  /** Milliseconds left before `key` may notify again; 0 or less means now. */
+  const coolingDown = (key: string) =>
+    (lastNotified.get(key) ?? -Infinity) + REMIND_COOLDOWN_MS - Date.now();
 
   /**
    * Notifies the group members linked to a bill, each with their own share.
-   * `only` limits it to one participant (settle, remind); returns how many were notified.
+   * `only` picks which member names to notify (default: all); returns how many were notified.
    */
   async function notifyMembers(
     userId: string,
     fromName: string | null | undefined,
     bill: Bill,
     type: NotificationType,
-    only?: string,
+    only?: (name: string) => boolean,
     before?: Bill,
   ) {
     const group = bill.group ? await groupRepository.findOwned(userId, bill.group) : null;
     if (!group) return 0;
-    const links = group.memberLinks.filter((link) => !only || link.name === only);
+    const links = group.memberLinks.filter((link) => !only || only(link.name));
     await Promise.all(
       links.map((link) =>
         notifier.notify([link.userId], type, {
@@ -138,15 +142,25 @@ export async function billsRoute(app: FastifyInstance, options: BillsRouteOption
     try {
       const updated = await billRepository.update(request.params.id, request.userId, result.data);
       if (!updated) return reply.status(404).send({ error: "Bill not found" });
+      const { before, after } = updated;
+      // A change everyone sees emails everyone; otherwise only the people whose share moved,
+      // so a save that changed nothing emails no one.
+      const shareOf = (bill: Bill, name: string) =>
+        bill.splits?.find((split) => split.participant === name)?.amount;
+      const changedForAll =
+        before.title !== after.title ||
+        before.totalAmount !== after.totalAmount ||
+        before.currency !== after.currency ||
+        before.group !== after.group;
       await notifyMembers(
         request.userId,
         request.userName,
-        updated.after,
+        after,
         "bill_updated",
-        undefined,
-        updated.before,
+        changedForAll ? undefined : (name) => shareOf(before, name) !== shareOf(after, name),
+        before,
       );
-      return updated.after;
+      return after;
     } catch (error) {
       return handleRepositoryError(reply, error);
     }
@@ -162,6 +176,11 @@ export async function billsRoute(app: FastifyInstance, options: BillsRouteOption
       const data = Buffer.from(base64!, "base64");
       if (data.length > MAX_BILL_PHOTO_BYTES)
         return reply.status(413).send({ error: "Photo is too large" });
+      // shortcut: count-then-write, so parallel uploads can pass the cap by a few; fine for a soft quota.
+      if ((await billRepository.countPhotos(request.userId)) >= MAX_USER_PHOTOS)
+        return reply.status(409).send({
+          error: `You've stored ${MAX_USER_PHOTOS} receipt photos. Remove some to add more.`,
+        });
       const bill = await billRepository.addPhoto(request.params.id, request.userId, {
         mime: mime!,
         data,
@@ -228,14 +247,19 @@ export async function billsRoute(app: FastifyInstance, options: BillsRouteOption
         if (!bill) {
           return reply.status(404).send({ error: "Bill not found" });
         }
-        if (result.data.settled)
-          await notifyMembers(
+        const participant = result.data.participant.trim();
+        // Same daily limit as reminders, so toggling settled can't flood an inbox.
+        const key = `settled:${bill.id}:${participant}`;
+        if (result.data.settled && coolingDown(key) <= 0) {
+          const sent = await notifyMembers(
             request.userId,
             request.userName,
             bill,
             "bill_settled",
-            result.data.participant.trim(),
+            (name) => name === participant,
           );
+          if (sent) lastNotified.set(key, Date.now());
+        }
         return bill;
       } catch (error) {
         return handleRepositoryError(reply, error);
@@ -258,7 +282,7 @@ export async function billsRoute(app: FastifyInstance, options: BillsRouteOption
           .status(400)
           .send({ error: `${participant} doesn't owe anything on this bill.` });
       const key = `${bill.id}:${participant}`;
-      const wait = (lastReminder.get(key) ?? -Infinity) + REMIND_COOLDOWN_MS - Date.now();
+      const wait = coolingDown(key);
       if (wait > 0) {
         reply.header("Retry-After", String(Math.ceil(wait / 1000)));
         return reply
@@ -270,13 +294,13 @@ export async function billsRoute(app: FastifyInstance, options: BillsRouteOption
         request.userName,
         bill,
         "payment_reminder",
-        participant,
+        (name) => name === participant,
       );
       if (!sent)
         return reply.status(409).send({
           error: `${participant} isn't linked to a friend's account, so there's no one to remind.`,
         });
-      lastReminder.set(key, Date.now());
+      lastNotified.set(key, Date.now());
       return { status: "reminded" };
     },
   );

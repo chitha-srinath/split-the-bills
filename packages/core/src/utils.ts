@@ -331,7 +331,7 @@ export function normalizeLegacyBill(raw: LegacyBillRecord): Bill {
     splits = raw.splits.map((s) => ({
       participant: s.participant,
       amount: roundToCurrency(s.amount, currency),
-      ...(s.percentage !== undefined ? { percentage: s.percentage } : {}),
+      ...(typeof s.percentage === "number" ? { percentage: s.percentage } : {}),
       settled: Boolean(s.settled),
     }));
   } else {
@@ -373,9 +373,6 @@ export function normalizeLegacyBill(raw: LegacyBillRecord): Bill {
     group,
     shareToken,
     ...(raw.category !== undefined ? { category: raw.category } : {}),
-    ...(raw.items !== undefined
-      ? { items: raw.items.map((item) => ({ ...item, participants: [...item.participants] })) }
-      : {}),
     ...(raw.photos?.length ? { photos: [...raw.photos] } : {}),
     createdAt,
   };

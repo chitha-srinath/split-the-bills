@@ -44,7 +44,7 @@ describe("ST-010 Stitch core routes", () => {
     expect(group).toContain("groupQueryOptions(session?.user?.id, groupId, currency)");
     expect(group).toContain("detail.group");
     expect(group).toContain("detail.bills");
-    expect(group).toContain("calculateNetBalances");
+    expect(group).toContain("detail.group.transfers");
     expect(group).toContain("Owed to you");
     expect(group).toContain("You owe");
   });

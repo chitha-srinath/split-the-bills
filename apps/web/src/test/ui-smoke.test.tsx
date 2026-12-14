@@ -220,7 +220,6 @@ describe("ST-006: Web API Client, Currency Precedence & Intl Formatters", () => 
       splitAmount: 3600,
       group: "Tokyo '26",
       category: "dining",
-      items: [{ id: "item_1", name: "Tonkotsu", amount: 7200, participants: ["Asha", "Ravi"] }],
       createdAt: "2026-12-01T12:00:00.000Z",
     };
 
@@ -260,7 +259,6 @@ describe("ST-006: Web API Client, Currency Precedence & Intl Formatters", () => 
       group: "Tokyo '26",
       shareToken: "share_tok_2",
       category: "transit",
-      items: [{ id: "li_1", name: "Nozomi Seat", amount: 28000, participants: ["You", "Maya"] }],
       createdAt: "2026-12-01T08:00:00.000Z",
     } satisfies Bill;
 
@@ -280,7 +278,6 @@ describe("ST-006: Web API Client, Currency Precedence & Intl Formatters", () => 
       group: "Tokyo '26",
       shareToken: null,
       category: "dining",
-      items: [{ id: "li_2", name: "Ramen Set", amount: 9600, participants: ["You", "Maya"] }],
       createdAt: "2026-12-03T19:30:00.000Z",
     } satisfies Bill;
 

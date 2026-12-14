@@ -226,7 +226,8 @@ describe("ST-007 — Bills and Public Routes", () => {
     ]);
     expect(created.group).toBe("Work Squad");
     expect(created.category).toBe("meal");
-    expect(created.items).toEqual(createPayload.items);
+    // Line items in the payload are dropped, not stored or echoed back.
+    expect(created).not.toHaveProperty("items");
     expect(created.shareToken).toBeNull();
 
     const listResponse = await app.inject({ method: "GET", url: "/bills" });
@@ -245,7 +246,6 @@ describe("ST-007 — Bills and Public Routes", () => {
       splits: created.splits,
       group: "Work Squad",
       category: "meal",
-      items: createPayload.items,
     });
 
     const getResponse = await app.inject({ method: "GET", url: `/bills/${created.id}` });
@@ -263,13 +263,12 @@ describe("ST-007 — Bills and Public Routes", () => {
       splits: created.splits,
       group: "Work Squad",
       category: "meal",
-      items: createPayload.items,
     });
 
     await app.close();
   });
 
-  it("POST /bills: returns 400 with deterministic { error, issues } on invalid split modes, payer, participants, totalAmount, category, and items", async () => {
+  it("POST /bills: returns 400 with deterministic { error, issues } on invalid split modes, payer, participants, totalAmount and category", async () => {
     const repo = new InMemoryBillRepository();
     const getSessionStub: GetSession = async () => ({ user: { id: "user123" } });
     const app = buildTestApp(repo, getSessionStub);
@@ -379,20 +378,6 @@ describe("ST-007 — Bills and Public Routes", () => {
         expectedPath: "category",
         expectedMessagePart: "Invalid",
       },
-      {
-        name: "malformed items",
-        payload: {
-          title: "Dinner",
-          totalAmount: 100,
-          currency: "USD",
-          participants: ["Alice"],
-          paidBy: "Alice",
-          splitMode: "equal",
-          items: [{ id: "item-1", name: "", amount: 50, participants: ["Alice"] }],
-        },
-        expectedPath: "items.0.name",
-        expectedMessagePart: "Item name is required",
-      },
     ];
 
     for (const testCase of invalidCases) {
@@ -465,7 +450,7 @@ describe("ST-007 — Bills and Public Routes", () => {
     await app.close();
   });
 
-  it("itemized zero-decimal round-trip: JPY and KRW itemized bills preserve integer splits, category, and items across POST and GET", async () => {
+  it("itemized zero-decimal round-trip: JPY and KRW itemized bills preserve integer splits and category across POST and GET, and drop line items", async () => {
     const repo = new InMemoryBillRepository();
     const getSessionStub: GetSession = async () => ({ user: { id: "user123" } });
     const app = buildTestApp(repo, getSessionStub);
@@ -503,7 +488,7 @@ describe("ST-007 — Bills and Public Routes", () => {
     expect(jpyCreated.splits?.map((s) => s.amount)).toEqual([334, 333, 333]);
     expect(jpyCreated.splitAmount).toBe(333);
     expect(jpyCreated.category).toBe("dining");
-    expect(jpyCreated.items).toEqual(jpyItems);
+    expect(jpyCreated).not.toHaveProperty("items");
 
     const jpyGet = await app.inject({ method: "GET", url: `/bills/${jpyCreated.id}` });
     expect(jpyGet.statusCode).toBe(200);
@@ -513,7 +498,6 @@ describe("ST-007 — Bills and Public Routes", () => {
       splitAmount: 333,
       splits: jpyCreated.splits,
       category: "dining",
-      items: jpyItems,
     });
 
     const krwItems = [
@@ -549,7 +533,7 @@ describe("ST-007 — Bills and Public Routes", () => {
     expect(krwCreated.splits?.map((s) => s.amount)).toEqual([3334, 3333, 3333]);
     expect(krwCreated.splitAmount).toBe(3333);
     expect(krwCreated.category).toBe("meal");
-    expect(krwCreated.items).toEqual(krwItems);
+    expect(krwCreated).not.toHaveProperty("items");
 
     const krwGet = await app.inject({ method: "GET", url: `/bills/${krwCreated.id}` });
     expect(krwGet.statusCode).toBe(200);
@@ -559,7 +543,6 @@ describe("ST-007 — Bills and Public Routes", () => {
       splitAmount: 3333,
       splits: krwCreated.splits,
       category: "meal",
-      items: krwItems,
     });
 
     await app.close();
@@ -864,7 +847,6 @@ describe("ST-007 — Bills and Public Routes", () => {
       splitMode: "equal",
       group: "Weekend Trip",
       category: "stays",
-      items: [{ id: "item-1", name: "Hotel", amount: 100, participants: ["Alice", "Bob"] }],
     });
     const shared = await repo.setShareToken(created.id, "user123", { enabled: true });
     expect(shared?.shareToken).toBeTruthy();
@@ -896,7 +878,6 @@ describe("ST-007 — Bills and Public Routes", () => {
       splitAmount: 50,
       group: "Weekend Trip",
       category: "stays",
-      items: [{ id: "item-1", name: "Hotel", amount: 100, participants: ["Alice", "Bob"] }],
       createdAt: created.createdAt,
     });
     expect("userId" in body).toBe(false);

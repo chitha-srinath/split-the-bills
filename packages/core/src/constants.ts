@@ -36,6 +36,8 @@ export const REFERENCE_FX_RATES = {
 /** Receipt photos one bill can hold, and the largest photo the API stores (after decoding). */
 export const MAX_BILL_PHOTOS = 6;
 export const MAX_BILL_PHOTO_BYTES = 3 * 1024 * 1024;
+/** Receipt photos one account can store in all, so one user can't fill the shared database. */
+export const MAX_USER_PHOTOS = 100;
 
 /** Group types offered when creating a group. */
 export const GROUP_CATEGORIES = ["Home", "Dining", "Groceries", "Friends"] as const;

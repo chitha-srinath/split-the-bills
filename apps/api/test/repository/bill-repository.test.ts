@@ -12,7 +12,7 @@ import {
   toPublicBillSummary,
   MongooseBillRepository,
 } from "../../src/repositories/bill-repository.js";
-import { BILL_CATEGORIES, type BillCategory, type BillLineItem } from "@bill-splitter/core";
+import { BILL_CATEGORIES, type BillCategory } from "@bill-splitter/core";
 
 const VALID_ID = "507f1f77bcf86cd799439011";
 
@@ -544,7 +544,7 @@ function ensureApiBuild(pairs: ReadonlyArray<readonly [string, string]>): string
   return apiRoot;
 }
 
-describe("ST-005 — Node 24 ESM compatibility and additive category/items persistence", () => {
+describe("ST-005 — Node 24 ESM compatibility and additive category persistence", () => {
   describe("1. Node 24 ESM smoke for built bill model and repository", () => {
     it(
       "loads built dist/models/bill.js and dist/repositories/bill-repository.js under native Node ESM without runtime named Mongoose imports",
@@ -588,16 +588,12 @@ describe("ST-005 — Node 24 ESM compatibility and additive category/items persi
     );
   });
 
-  describe("2. billSchema additive category and items paths with preserved indexes", () => {
-    it("defines optional category enum and items paths while keeping shareToken unindexed at field level", () => {
+  describe("2. billSchema additive category path with preserved indexes", () => {
+    it("defines an optional category enum while keeping shareToken unindexed at field level", () => {
       const categoryPath = billSchema.path("category");
       expect(categoryPath).toBeDefined();
       expect(categoryPath.options.default).toBeUndefined();
       expect((categoryPath as { enumValues?: string[] }).enumValues).toEqual([...BILL_CATEGORIES]);
-
-      const itemsPath = billSchema.path("items");
-      expect(itemsPath).toBeDefined();
-      expect(itemsPath.options.default).toBeUndefined();
 
       const shareTokenPath = billSchema.path("shareToken");
       expect(shareTokenPath.options.index).toBeFalsy();
@@ -610,7 +606,6 @@ describe("ST-005 — Node 24 ESM compatibility and additive category/items persi
         splitAmount: 20,
       });
       expect(omittedDoc.category).toBeUndefined();
-      expect(omittedDoc.items).toBeUndefined();
       expect(omittedDoc.validateSync()).toBeUndefined();
 
       const validAdditive = new BillModel({
@@ -620,7 +615,6 @@ describe("ST-005 — Node 24 ESM compatibility and additive category/items persi
         participants: ["Alice", "Bob"],
         splitAmount: 15,
         category: "dining",
-        items: [{ id: "item-1", name: "Tonkotsu", amount: 30, participants: ["Alice", "Bob"] }],
       }).validateSync();
       expect(validAdditive).toBeUndefined();
 
@@ -633,47 +627,11 @@ describe("ST-005 — Node 24 ESM compatibility and additive category/items persi
         category: "gadgets",
       }).validateSync();
       expect(invalidCategory).toBeDefined();
-
-      const negativeItemAmount = new BillModel({
-        userId: "user-1",
-        title: "Bad Amount",
-        totalAmount: 30,
-        participants: ["Alice"],
-        splitAmount: 30,
-        items: [{ id: "item-1", name: "Coffee", amount: -5, participants: ["Alice"] }],
-      }).validateSync();
-      expect(negativeItemAmount).toBeDefined();
-      expect(negativeItemAmount?.errors["items.0.amount"]).toBeDefined();
-
-      const blankItemName = new BillModel({
-        userId: "user-1",
-        title: "Blank Name",
-        totalAmount: 30,
-        participants: ["Alice"],
-        splitAmount: 30,
-        items: [{ id: "item-1", name: "   ", amount: 5, participants: ["Alice"] }],
-      }).validateSync();
-      expect(blankItemName).toBeDefined();
-      expect(blankItemName?.errors["items.0.name"]).toBeDefined();
-
-      const missingItemName = new BillModel({
-        userId: "user-1",
-        title: "Missing Name",
-        totalAmount: 30,
-        participants: ["Alice"],
-        splitAmount: 30,
-        items: [{ id: "item-1", amount: 5, participants: ["Alice"] }] as unknown as BillLineItem[],
-      }).validateSync();
-      expect(missingItemName).toBeDefined();
-      expect(missingItemName?.errors["items.0.name"]).toBeDefined();
     });
   });
 
-  describe("3. toBill() and toPublicBillSummary() additive mapping symmetry", () => {
-    it("preserves optional category and defensive copies of items while omitting secrets", () => {
-      const sourceItems: BillLineItem[] = [
-        { id: "i1", name: "Ramen", amount: 24, participants: ["Alice", "Bob"] },
-      ];
+  describe("3. toBill() and toPublicBillSummary() mapping", () => {
+    it("keeps the category and omits secrets", () => {
       const doc = {
         _id: VALID_ID,
         userId: "user-1",
@@ -682,7 +640,6 @@ describe("ST-005 — Node 24 ESM compatibility and additive category/items persi
         participants: ["Alice", "Bob"],
         splitAmount: 12,
         category: "dining" as const,
-        items: sourceItems,
         shareToken: "secret-share-token-1234567890",
         createdAt: new Date("2026-12-05T00:00:00.000Z"),
         updatedAt: new Date("2026-12-05T00:00:00.000Z"),
@@ -690,32 +647,13 @@ describe("ST-005 — Node 24 ESM compatibility and additive category/items persi
 
       const bill = toBill(doc);
       expect(bill.category).toBe("dining");
-      expect(bill.items).toEqual([
-        { id: "i1", name: "Ramen", amount: 24, participants: ["Alice", "Bob"] },
-      ]);
-
-      // Mutate source document items to verify defensive copy
-      sourceItems[0].name = "Mutated";
-      sourceItems[0].participants.push("Mallory");
-      expect(bill.items?.[0].name).toBe("Ramen");
-      expect(bill.items?.[0].participants).toEqual(["Alice", "Bob"]);
-
       const summary = toPublicBillSummary(bill);
       expect(summary.category).toBe("dining");
-      expect(summary.items).toEqual([
-        { id: "i1", name: "Ramen", amount: 24, participants: ["Alice", "Bob"] },
-      ]);
       expect("userId" in summary).toBe(false);
       expect("shareToken" in summary).toBe(false);
-
-      // Mutating summary items must not mutate bill
-      summary.items![0].name = "Changed";
-      summary.items![0].participants.push("Eve");
-      expect(bill.items?.[0].name).toBe("Ramen");
-      expect(bill.items?.[0].participants).toEqual(["Alice", "Bob"]);
     });
 
-    it("leaves category and items undefined when omitted on legacy records", () => {
+    it("leaves category undefined when omitted on legacy records", () => {
       const bill = toBill({
         _id: VALID_ID,
         userId: "user-1",
@@ -727,19 +665,14 @@ describe("ST-005 — Node 24 ESM compatibility and additive category/items persi
         updatedAt: new Date("2026-12-05T00:00:00.000Z"),
       });
       expect(bill.category).toBeUndefined();
-      expect(bill.items).toBeUndefined();
 
       const summary = toPublicBillSummary(bill);
       expect(summary.category).toBeUndefined();
-      expect(summary.items).toBeUndefined();
     });
   });
 
-  describe("4. MongooseBillRepository additive category and items persistence", () => {
-    it("persists and hydrates category and items across create, listByUser, and findByShareToken", async () => {
-      const inputItems: BillLineItem[] = [
-        { id: "i1", name: "Train", amount: 50, participants: ["Alice", "Bob"] },
-      ];
+  describe("4. MongooseBillRepository category persistence", () => {
+    it("persists and hydrates category across create, listByUser, and findByShareToken", async () => {
       const createdDoc = {
         _id: VALID_ID,
         userId: "user-1",
@@ -757,10 +690,12 @@ describe("ST-005 — Node 24 ESM compatibility and additive category/items persi
         group: "Seoul",
         shareToken: "tok_1234567890abcdef",
         category: "transit" as const,
-        items: [{ id: "i1", name: "Train", amount: 50, participants: ["Alice", "Bob"] }],
         createdAt: new Date("2026-12-05T00:00:00.000Z"),
         updatedAt: new Date("2026-12-05T00:00:00.000Z"),
         save: vi.fn().mockResolvedValue(undefined),
+        toObject() {
+          return this;
+        },
       };
 
       const mockModel = {
@@ -783,33 +718,21 @@ describe("ST-005 — Node 24 ESM compatibility and additive category/items persi
         splitMode: "equal",
         group: "Seoul",
         category: "transit",
-        items: inputItems,
       });
 
       expect(mockModel.create).toHaveBeenCalledWith(
-        expect.objectContaining({
-          category: "transit",
-          items: [{ id: "i1", name: "Train", amount: 50, participants: ["Alice", "Bob"] }],
-        }),
+        expect.objectContaining({ category: "transit" }),
       );
       expect(created.category).toBe("transit");
-      expect(created.items).toEqual([
-        { id: "i1", name: "Train", amount: 50, participants: ["Alice", "Bob"] },
-      ]);
-
       const listed = await repo.listByUser("user-1");
       expect(listed[0]?.category).toBe("transit");
-      expect(listed[0]?.items?.[0]?.id).toBe("i1");
 
-      // findByShareToken returns public summary with category/items and no userId/shareToken
+      // findByShareToken returns a public summary with the category and no userId/shareToken
       (mockModel.findOne as ReturnType<typeof vi.fn>).mockReturnValueOnce({
         lean: vi.fn().mockResolvedValue(createdDoc),
       });
       const shared = await repo.findByShareToken("tok_1234567890abcdef");
       expect(shared?.category).toBe("transit");
-      expect(shared?.items).toEqual([
-        { id: "i1", name: "Train", amount: 50, participants: ["Alice", "Bob"] },
-      ]);
       expect("userId" in (shared ?? {})).toBe(false);
       expect("shareToken" in (shared ?? {})).toBe(false);
     });
@@ -859,10 +782,7 @@ describe("ST-005 — Node 24 ESM compatibility and additive category/items persi
       expect(createMock).not.toHaveBeenCalled();
     });
 
-    it("hydrates and preserves category and defensive copies of items in findOwnedById, toggleSettle, and setShareToken", async () => {
-      const docItems: BillLineItem[] = [
-        { id: "i1", name: "Ramen", amount: 40, participants: ["Alice", "Bob"] },
-      ];
+    it("hydrates the category in findOwnedById, toggleSettle, and setShareToken", async () => {
       const billDoc = {
         _id: VALID_ID,
         userId: "user-1",
@@ -880,7 +800,6 @@ describe("ST-005 — Node 24 ESM compatibility and additive category/items persi
         group: null,
         shareToken: null,
         category: "dining" as const,
-        items: docItems,
         createdAt: new Date("2026-12-05T00:00:00.000Z"),
         updatedAt: new Date("2026-12-05T00:00:00.000Z"),
       };
@@ -893,36 +812,24 @@ describe("ST-005 — Node 24 ESM compatibility and additive category/items persi
 
       const found = await repo.findOwnedById(VALID_ID, "user-1");
       expect(found?.category).toBe("dining");
-      expect(found?.items).toEqual([
-        { id: "i1", name: "Ramen", amount: 40, participants: ["Alice", "Bob"] },
-      ]);
-      found!.items![0].name = "MutatedRead";
-      found!.items![0].participants.push("Eve");
-      expect(billDoc.items[0].name).toBe("Ramen");
-      expect(billDoc.items[0].participants).toEqual(["Alice", "Bob"]);
 
       const settled = await repo.toggleSettle(VALID_ID, "user-1", {
         participant: "Bob",
         settled: true,
       });
       expect(settled?.category).toBe("dining");
-      expect(settled?.items).toEqual([
-        { id: "i1", name: "Ramen", amount: 40, participants: ["Alice", "Bob"] },
-      ]);
-      settled!.items![0].name = "MutatedSettled";
-      settled!.items![0].participants.push("Mallory");
-      expect(billDoc.items[0].name).toBe("Ramen");
-      expect(billDoc.items[0].participants).toEqual(["Alice", "Bob"]);
 
       const shared = await repo.setShareToken(VALID_ID, "user-1", { enabled: true });
       expect(shared?.category).toBe("dining");
-      expect(shared?.items).toEqual([
-        { id: "i1", name: "Ramen", amount: 40, participants: ["Alice", "Bob"] },
-      ]);
-      shared!.items![0].name = "MutatedShared";
-      shared!.items![0].participants.push("Intruder");
-      expect(billDoc.items[0].name).toBe("Ramen");
-      expect(billDoc.items[0].participants).toEqual(["Alice", "Bob"]);
     });
+  });
+});
+
+describe("MongooseBillRepository.removePhoto", () => {
+  it("returns null for a malformed photo id instead of letting Mongoose throw a CastError", async () => {
+    const billModel = { findOneAndUpdate: vi.fn() } as unknown as Model<BillDocument>;
+    const repo = new MongooseBillRepository(billModel);
+    expect(await repo.removePhoto(VALID_ID, "user-1", "not-an-id")).toBeNull();
+    expect(billModel.findOneAndUpdate).not.toHaveBeenCalled();
   });
 });

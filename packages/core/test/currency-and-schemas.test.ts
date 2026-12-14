@@ -12,7 +12,6 @@ import {
   BILL_CATEGORIES,
   convertCurrency,
   billCategorySchema,
-  billLineItemSchema,
   updateProfileSchema,
   normalizeLegacyBill,
   roundToCurrency,
@@ -94,78 +93,12 @@ describe("ST-002 expanded currency, schema, and DTO contract", () => {
     expect(Object.is(convertCurrency(-0, "BAD", "UNKNOWN"), 0)).toBe(true);
   });
 
-  it("validates categories, individual line-item failures, and profile updates", () => {
+  it("validates categories and profile updates", () => {
     for (const category of BILL_CATEGORIES) {
       expect(billCategorySchema.safeParse(category).success).toBe(true);
     }
     expect(billCategorySchema.safeParse("unknown").success).toBe(false);
     expect(billCategorySchema.safeParse("").success).toBe(false);
-
-    const validItem = billLineItemSchema.safeParse({
-      id: "  i1  ",
-      name: "  Ramen  ",
-      amount: 12,
-      participants: ["  Maya  "],
-    });
-    expect(validItem.success).toBe(true);
-    if (validItem.success) {
-      expect(validItem.data).toEqual({
-        id: "i1",
-        name: "Ramen",
-        amount: 12,
-        participants: ["Maya"],
-      });
-    }
-    expect(
-      billLineItemSchema.safeParse({ id: "i0", name: "Free", amount: 0, participants: ["Maya"] })
-        .success,
-    ).toBe(true);
-
-    // Individual billLineItemSchema rejections
-    expect(
-      billLineItemSchema.safeParse({ id: "   ", name: "Ramen", amount: 12, participants: ["Maya"] })
-        .success,
-    ).toBe(false);
-    expect(
-      billLineItemSchema.safeParse({ id: "i1", name: "   ", amount: 12, participants: ["Maya"] })
-        .success,
-    ).toBe(false);
-    expect(
-      billLineItemSchema.safeParse({ id: "i1", name: "Ramen", amount: -1, participants: ["Maya"] })
-        .success,
-    ).toBe(false);
-    expect(
-      billLineItemSchema.safeParse({
-        id: "i1",
-        name: "Ramen",
-        amount: Number.NaN,
-        participants: ["Maya"],
-      }).success,
-    ).toBe(false);
-    expect(
-      billLineItemSchema.safeParse({
-        id: "i1",
-        name: "Ramen",
-        amount: Number.POSITIVE_INFINITY,
-        participants: ["Maya"],
-      }).success,
-    ).toBe(false);
-    expect(
-      billLineItemSchema.safeParse({ id: "i1", name: "Ramen", amount: 12, participants: [] })
-        .success,
-    ).toBe(false);
-    expect(
-      billLineItemSchema.safeParse({ id: "i1", name: "Ramen", amount: 12, participants: ["   "] })
-        .success,
-    ).toBe(false);
-    expect(
-      billLineItemSchema.safeParse({
-        id: "i1",
-        name: "Ramen",
-        amount: 12,
-        participants: ["Maya", ""],
-      }).success,
-    ).toBe(false);
 
     // updateProfileSchema partial, trimmed, and invalid inputs
     expect(updateProfileSchema.safeParse({}).success).toBe(true);
@@ -203,33 +136,19 @@ describe("ST-002 expanded currency, schema, and DTO contract", () => {
   });
 
   it("validates additive create/update bill fields, rejects malformed ones, and preserves legacy normalization", () => {
-    const items = [{ id: "i1", name: "Ramen", amount: 12, participants: ["Maya", "Lee"] }];
     const body = {
       title: "Meal",
       totalAmount: 12,
       participants: ["Maya", "Lee"],
       paidBy: "Maya",
       category: "dining" as const,
-      items,
     };
     expect(createBillSchema.safeParse(body).success).toBe(true);
 
-    // Negative createBillSchema checks for invalid category and items
+    // Negative createBillSchema check for an invalid category
     expect(createBillSchema.safeParse({ ...body, category: "gadgets" }).success).toBe(false);
-    expect(
-      createBillSchema.safeParse({
-        ...body,
-        items: [{ id: " ", name: "Ramen", amount: 12, participants: ["Maya"] }],
-      }).success,
-    ).toBe(false);
-    expect(
-      createBillSchema.safeParse({
-        ...body,
-        items: [{ id: "i1", name: "Ramen", amount: -5, participants: ["Maya"] }],
-      }).success,
-    ).toBe(false);
 
-    // Legacy normalization with supplied category/items and deep-copy immutability
+    // Legacy normalization with a supplied category, copying arrays
     const normalized = normalizeLegacyBill({
       ...body,
       group: "Seoul",
@@ -237,19 +156,13 @@ describe("ST-002 expanded currency, schema, and DTO contract", () => {
       createdAt: "2026-12-05T00:00:00Z",
     });
     expect(normalized.category).toBe("dining");
-    expect(normalized.items).toEqual(items);
     expect(normalized.group).toBe("Seoul");
     expect(normalized.shareToken).toBe("tok-1");
 
     body.participants.push("Mutated");
-    items[0].name = "Changed";
-    items[0].participants.push("Mutated");
     expect(normalized.participants).toEqual(["Maya", "Lee"]);
-    expect(normalized.items).toEqual([
-      { id: "i1", name: "Ramen", amount: 12, participants: ["Maya", "Lee"] },
-    ]);
 
-    // Legacy normalization without optional category/items leaves both undefined
+    // Legacy normalization without a category leaves it undefined
     const legacy = normalizeLegacyBill({
       id: "legacy-1",
       title: "Taxi",
@@ -260,9 +173,7 @@ describe("ST-002 expanded currency, schema, and DTO contract", () => {
       createdAt: "2026-12-05T00:00:00Z",
     });
     expect(legacy.category).toBeUndefined();
-    expect(legacy.items).toBeUndefined();
     expect("category" in legacy).toBe(false);
-    expect("items" in legacy).toBe(false);
     expect(legacy.group).toBe("Seoul");
     expect(legacy.shareToken).toBe("tok-legacy");
     expect(legacy.splits).toHaveLength(2);
@@ -343,7 +254,6 @@ describe("ST-002 expanded currency, schema, and DTO contract", () => {
           ],
           group: "Trip",
           category: "dining",
-          items: [{ id: "i1", name: "Ramen", amount: 20000, participants: ["Maya", "Lee"] }],
           createdAt: "2026-12-04T12:00:00Z",
         },
       ],
@@ -699,12 +609,6 @@ describe("bill amount and name limits", () => {
           { participant: "Bob", amount: 1e307 },
           { participant: "Ann", amount: 0 },
         ],
-      }).success,
-    ).toBe(false);
-    expect(
-      createBillSchema.safeParse({
-        ...base,
-        items: [{ id: "1", name: "Wine", amount: 1e307, participants: ["Bob"] }],
       }).success,
     ).toBe(false);
     expect(createBillSchema.safeParse({ ...base, totalAmount: 1_000_000_000 }).success).toBe(true);

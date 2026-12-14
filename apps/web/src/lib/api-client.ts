@@ -167,7 +167,9 @@ export function billQueryOptions(userId: string | null | undefined, billId?: str
 }
 
 /** Bill writes change balances everywhere: lists, groups, and the bill itself. */
-function useBillMutation<TVariables>(mutationFn: (variables: TVariables) => Promise<Bill>) {
+function useBillMutation<TVariables, TResult = Bill>(
+  mutationFn: (variables: TVariables) => Promise<TResult>,
+) {
   const client = useQueryClient();
   return useMutation({
     mutationFn,
@@ -184,6 +186,13 @@ export const useUpdateBill = () =>
     requestJson<Bill>(`/api/bills/${encodeURIComponent(billId)}`, {
       method: "PUT",
       body: JSON.stringify(input),
+    }),
+  );
+
+export const useDeleteBill = () =>
+  useBillMutation((billId: string) =>
+    requestJson<{ success: boolean }>(`/api/bills/${encodeURIComponent(billId)}`, {
+      method: "DELETE",
     }),
   );
 

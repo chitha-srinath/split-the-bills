@@ -50,7 +50,6 @@ export interface Bill {
   group?: string | null;
   shareToken?: string | null;
   category?: BillCategory;
-  items?: BillLineItem[];
   /** Ids of receipt photos, served by GET /bills/:id/photos/:photoId. */
   photos?: string[];
   createdAt: string;
@@ -69,7 +68,6 @@ export interface PublicBillSummary {
   splitAmount: number;
   group?: string | null;
   category?: BillCategory;
-  items?: BillLineItem[];
   createdAt: string;
 }
 
@@ -101,7 +99,6 @@ export interface LegacyBillRecord {
   group?: string | null;
   shareToken?: string | null;
   category?: BillCategory;
-  items?: BillLineItem[];
   photos?: string[];
   createdAt: string | Date;
 }

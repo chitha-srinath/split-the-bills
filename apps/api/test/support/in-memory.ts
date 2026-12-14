@@ -52,11 +52,11 @@ type LegacyBillSeed = Partial<StoredBill> &
   Pick<StoredBill, "userId" | "title" | "totalAmount" | "participants"> & { id?: string };
 
 const isObjectId = (id: string) => /^[0-9a-fA-F]{24}$/.test(id);
-const read = (record: StoredBill) => toBill(record as unknown as BillDocument & { _id: unknown });
+const read = (record: StoredBill) => toBill(record);
 
 export class InMemoryBillRepository implements BillRepository {
   private readonly storage = new Map<string, StoredBill>();
-  private readonly photos = new Map<string, BillPhoto & { billId: string }>();
+  private readonly photos = new Map<string, BillPhoto & { billId: string; userId: string }>();
 
   private owned(id: string, userId: string): StoredBill | null {
     const record = isObjectId(id) ? this.storage.get(id) : undefined;
@@ -132,7 +132,6 @@ export class InMemoryBillRepository implements BillRepository {
       group: input.group ?? null,
       shareToken: null,
       ...(input.category !== undefined ? { category: input.category } : {}),
-      ...(input.items !== undefined ? { items: input.items } : {}),
       createdAt: now,
       updatedAt: now,
     };
@@ -156,7 +155,6 @@ export class InMemoryBillRepository implements BillRepository {
       splits: carrySettled(before.splits ?? [], computeBillSplits({ ...input, currency })),
       group: input.group ?? null,
       category: input.category,
-      ...(input.items !== undefined ? { items: input.items } : {}),
       updatedAt: new Date(),
     });
     return { before, after: read(record) };
@@ -171,7 +169,7 @@ export class InMemoryBillRepository implements BillRepository {
     const record = this.owned(id, userId);
     if (!record || (record.photos?.length ?? 0) >= MAX_BILL_PHOTOS) return null;
     const photoId = randomBytes(12).toString("hex");
-    this.photos.set(photoId, { ...photo, billId: id });
+    this.photos.set(photoId, { ...photo, billId: id, userId });
     record.photos = [...(record.photos ?? []), photoId];
     return read(record);
   }
@@ -179,6 +177,10 @@ export class InMemoryBillRepository implements BillRepository {
   async findPhoto(billId: string, photoId: string) {
     const photo = this.photos.get(photoId);
     return photo?.billId === billId ? { mime: photo.mime, data: photo.data } : null;
+  }
+
+  async countPhotos(userId: string) {
+    return [...this.photos.values()].filter((photo) => photo.userId === userId).length;
   }
 
   async removePhoto(id: string, userId: string, photoId: string) {

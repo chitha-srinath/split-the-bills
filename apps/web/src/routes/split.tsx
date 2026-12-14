@@ -23,6 +23,7 @@ import {
   groupsQueryOptions,
   useAddBillPhoto,
   useCreateBill,
+  useDeleteBill,
   useRemoveBillPhoto,
   useUpdateBill,
 } from "../lib/api-client";
@@ -90,6 +91,7 @@ export function SplitPage({
   const updateBill = useUpdateBill();
   const addPhoto = useAddBillPhoto();
   const removePhoto = useRemoveBillPhoto();
+  const deleteBill = useDeleteBill();
   const [title, setTitle] = useState(editing?.title ?? "");
   const [amount, setAmount] = useState(editing ? String(editing.totalAmount) : "");
   // Follow the user's app currency (it can load after first render) until they pick one here.
@@ -262,6 +264,14 @@ export function SplitPage({
       setPending(false);
     }
   };
+  const removeBill = () => {
+    if (!editing || !window.confirm(`Delete "${editing.title}"? This can't be undone.`)) return;
+    setError("");
+    deleteBill.mutate(editing.id, {
+      onSuccess: () => window.history.back(),
+      onError: (c) => setError(c.message),
+    });
+  };
   const symbol = SUPPORTED_CURRENCIES[currency].symbol;
   const saving = createBill.isPending || updateBill.isPending || pending;
   return (
@@ -355,6 +365,16 @@ export function SplitPage({
           savedBill={savedBill}
           editing={Boolean(editing)}
         />
+        {editing && (
+          <button
+            type="button"
+            onClick={removeBill}
+            disabled={saving || deleteBill.isPending}
+            className="min-h-11 rounded-full border border-destructive px-4 text-sm font-semibold text-destructive"
+          >
+            {deleteBill.isPending ? "Deletingâ€¦" : "Delete bill"}
+          </button>
+        )}
         <SplitDock
           mode={mode}
           symbol={symbol}
@@ -801,7 +821,7 @@ function SplitDock({
           {modeLabel} · {count} {count === 1 ? "member" : "members"}
         </p>
         <strong>
-          {mode === "equal"
+          {mode === "equal" && count > 0
             ? `${formatAmount(total / count)} each (${Math.round(1000 / count) / 10}%)`
             : `${formatAmount(total)} total`}
         </strong>

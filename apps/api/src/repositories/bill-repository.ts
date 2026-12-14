@@ -9,9 +9,9 @@ import {
   roundToCurrency,
   type Bill,
   type BillCategory,
-  type BillLineItem,
   type BillSplit,
   type CreateBillInput,
+  type LegacyBillRecord,
   type PublicBillSummary,
   type SettleBillInput,
   type ShareBillInput,
@@ -43,17 +43,6 @@ function assertValidOptionalCategory(category: unknown): BillCategory | undefine
   return normalized;
 }
 
-function cloneLineItems(items: readonly BillLineItem[]): BillLineItem[] {
-  return items.map((item) => ({
-    id: String(item.id ?? ""),
-    name: String(item.name ?? ""),
-    amount: Number(item.amount ?? 0),
-    participants: Array.isArray(item.participants)
-      ? item.participants.map((participant) => String(participant))
-      : [],
-  }));
-}
-
 export class RepositoryValidationError extends Error {
   readonly issues?: Array<{ path: string; message: string }>;
 
@@ -64,46 +53,17 @@ export class RepositoryValidationError extends Error {
   }
 }
 
-export function toBill(document: BillDocument & { _id: unknown; id?: string }): Bill {
-  const rawSplits = document.splits
-    ? (Array.isArray(document.splits) ? document.splits : []).map((s: BillSplit) => ({
-        participant: String(s.participant ?? ""),
-        amount: Number(s.amount ?? 0),
-        ...(s.percentage !== undefined && s.percentage !== null
-          ? { percentage: Number(s.percentage) }
-          : {}),
-        settled: Boolean(s.settled),
-      }))
-    : undefined;
+/** A bill document as `.lean()` or `.toObject()` returns it. */
+type StoredBill = Omit<LegacyBillRecord, "id"> & {
+  _id: unknown;
+  userId?: string;
+  updatedAt?: Date;
+};
 
-  const id =
-    document.id ??
-    (document._id !== undefined && document._id !== null ? String(document._id) : "");
-
+export function toBill(document: StoredBill): Bill {
+  // An unknown stored category is dropped rather than shown.
   const category = normalizeCategory(document.category);
-  const rawItems = Array.isArray(document.items) ? cloneLineItems(document.items) : undefined;
-
-  return normalizeLegacyBill({
-    id,
-    _id: document._id,
-    title: document.title,
-    totalAmount: document.totalAmount,
-    participants: document.participants,
-    splitAmount: document.splitAmount,
-    currency: document.currency,
-    paidBy: document.paidBy,
-    splitMode: document.splitMode,
-    splits: rawSplits,
-    group: document.group,
-    shareToken: document.shareToken,
-    ...(category !== undefined ? { category } : {}),
-    ...(rawItems !== undefined ? { items: rawItems } : {}),
-    ...(Array.isArray(document.photos) ? { photos: document.photos.map(String) } : {}),
-    createdAt:
-      document.createdAt instanceof Date
-        ? document.createdAt.toISOString()
-        : (document.createdAt ?? new Date().toISOString()),
-  });
+  return normalizeLegacyBill({ ...document, id: String(document._id), category });
 }
 
 export function toPublicBillSummary(bill: Bill): PublicBillSummary {
@@ -119,7 +79,6 @@ export function toPublicBillSummary(bill: Bill): PublicBillSummary {
     splitAmount: bill.splitAmount,
     group: bill.group ?? null,
     ...(bill.category !== undefined ? { category: bill.category } : {}),
-    ...(bill.items !== undefined ? { items: cloneLineItems(bill.items) } : {}),
     createdAt: bill.createdAt,
   };
 }
@@ -158,6 +117,8 @@ export interface BillRepository {
   /** Adds a photo to the owner's bill; null when the bill isn't theirs or already has the most. */
   addPhoto(id: string, userId: string, photo: BillPhoto): Promise<Bill | null>;
   findPhoto(billId: string, photoId: string): Promise<BillPhoto | null>;
+  /** Photos the user has stored across all their bills. */
+  countPhotos(userId: string): Promise<number>;
   removePhoto(id: string, userId: string, photoId: string): Promise<Bill | null>;
   toggleSettle(id: string, userId: string, input: SettleBillInput): Promise<Bill | null>;
   setShareToken(id: string, userId: string, input: ShareBillInput): Promise<Bill | null>;
@@ -173,7 +134,7 @@ export class MongooseBillRepository implements BillRepository {
 
   async listByUser(userId: string): Promise<Bill[]> {
     const documents = await this.billModel.find({ userId }).sort({ createdAt: -1 }).lean();
-    return documents.map((doc) => toBill(doc as unknown as BillDocument & { _id: unknown }));
+    return documents.map(toBill);
   }
 
   async listGroups(groups: ReadonlyArray<{ ownerId: string; name: string }>): Promise<Bill[][]> {
@@ -184,9 +145,7 @@ export class MongooseBillRepository implements BillRepository {
     const lists = new Map(pairs.map((p) => [key(p.userId, p.group), [] as Bill[]]));
     const documents = await this.billModel.find({ $or: pairs }).sort({ createdAt: -1 }).lean();
     for (const doc of documents) {
-      lists
-        .get(key(doc.userId, doc.group ?? ""))
-        ?.push(toBill(doc as unknown as BillDocument & { _id: unknown }));
+      lists.get(key(doc.userId, doc.group ?? ""))?.push(toBill(doc));
     }
     return pairs.map((p) => lists.get(key(p.userId, p.group))!);
   }
@@ -206,7 +165,7 @@ export class MongooseBillRepository implements BillRepository {
       return null;
     }
     const doc = await this.billModel.findOne({ _id: id, userId }).lean();
-    return doc ? toBill(doc as unknown as BillDocument & { _id: unknown }) : null;
+    return doc ? toBill(doc) : null;
   }
 
   async create(userId: string, input: CreateBillInput): Promise<Bill> {
@@ -227,7 +186,6 @@ export class MongooseBillRepository implements BillRepository {
     const group = input.group ?? null;
     const shareToken = null;
     const category = assertValidOptionalCategory(input.category);
-    const items = input.items !== undefined ? cloneLineItems(input.items) : undefined;
 
     const doc = await this.billModel.create({
       userId,
@@ -242,10 +200,9 @@ export class MongooseBillRepository implements BillRepository {
       group,
       shareToken,
       ...(category !== undefined ? { category } : {}),
-      ...(items !== undefined ? { items } : {}),
     });
 
-    return toBill(doc as unknown as BillDocument & { _id: unknown });
+    return toBill(doc.toObject());
   }
 
   async update(
@@ -280,29 +237,24 @@ export class MongooseBillRepository implements BillRepository {
             splits,
             group: input.group ?? null,
             ...(category !== undefined ? { category } : {}),
-            ...(input.items !== undefined ? { items: cloneLineItems(input.items) } : {}),
           },
           ...(category === undefined ? { $unset: { category: 1 } } : {}),
         },
         { returnDocument: "after", runValidators: true },
       )
       .lean();
-    return doc
-      ? { before, after: toBill(doc as unknown as BillDocument & { _id: unknown }) }
-      : null;
+    return doc ? { before, after: toBill(doc) } : null;
   }
 
   async findWithOwner(id: string): Promise<{ bill: Bill; ownerId: string } | null> {
     if (!isValidObjectId(id)) return null;
     const doc = await this.billModel.findById(id).lean();
-    return doc
-      ? { bill: toBill(doc as unknown as BillDocument & { _id: unknown }), ownerId: doc.userId }
-      : null;
+    return doc ? { bill: toBill(doc), ownerId: doc.userId } : null;
   }
 
   async addPhoto(id: string, userId: string, photo: BillPhoto): Promise<Bill | null> {
     if (!isValidObjectId(id) || !(await this.billModel.exists({ _id: id, userId }))) return null;
-    const stored = await this.photoModel.create({ billId: id, ...photo });
+    const stored = await this.photoModel.create({ billId: id, userId, ...photo });
     const photoId = String(stored._id);
     // The size check and the push are one write, so two uploads at once can't pass the limit.
     const doc = await this.billModel
@@ -313,7 +265,7 @@ export class MongooseBillRepository implements BillRepository {
       )
       .lean();
     if (!doc) await this.photoModel.deleteOne({ _id: stored._id });
-    return doc ? toBill(doc as unknown as BillDocument & { _id: unknown }) : null;
+    return doc ? toBill(doc) : null;
   }
 
   async findPhoto(billId: string, photoId: string): Promise<BillPhoto | null> {
@@ -325,8 +277,12 @@ export class MongooseBillRepository implements BillRepository {
     return { mime: doc.mime, data: Buffer.from(raw instanceof Uint8Array ? raw : raw.buffer) };
   }
 
+  countPhotos(userId: string): Promise<number> {
+    return this.photoModel.countDocuments({ userId }).exec();
+  }
+
   async removePhoto(id: string, userId: string, photoId: string): Promise<Bill | null> {
-    if (!isValidObjectId(id)) return null;
+    if (!isValidObjectId(id) || !isValidObjectId(photoId)) return null;
     const doc = await this.billModel
       .findOneAndUpdate(
         { _id: id, userId },
@@ -336,7 +292,7 @@ export class MongooseBillRepository implements BillRepository {
       .lean();
     if (!doc) return null;
     await this.photoModel.deleteOne({ _id: photoId, billId: id });
-    return toBill(doc as unknown as BillDocument & { _id: unknown });
+    return toBill(doc);
   }
 
   async toggleSettle(id: string, userId: string, input: SettleBillInput): Promise<Bill | null> {
@@ -353,14 +309,14 @@ export class MongooseBillRepository implements BillRepository {
       )
       .lean();
     if (settled) {
-      return toBill(settled as unknown as BillDocument & { _id: unknown });
+      return toBill(settled);
     }
 
     const doc = await this.billModel.findOne({ _id: id, userId }).lean();
     if (!doc) {
       return null;
     }
-    const current = toBill(doc as unknown as BillDocument & { _id: unknown });
+    const current = toBill(doc);
     const splits = (current.splits ?? []).map((s) => ({ ...s }));
     const targetSplit = splits.find((s) => s.participant === participantName);
     if (!targetSplit) {
@@ -380,7 +336,7 @@ export class MongooseBillRepository implements BillRepository {
       )
       .lean();
     if (migrated) {
-      return toBill(migrated as unknown as BillDocument & { _id: unknown });
+      return toBill(migrated);
     }
     // Another request stored the splits first; settle against them atomically.
     return this.toggleSettle(id, userId, input);
@@ -402,7 +358,7 @@ export class MongooseBillRepository implements BillRepository {
           { returnDocument: "after" },
         )
         .lean()) ?? (keepExisting ? await this.billModel.findOne(owned).lean() : null);
-    return doc ? toBill(doc as unknown as BillDocument & { _id: unknown }) : null;
+    return doc ? toBill(doc) : null;
   }
 
   async deleteOwned(id: string, userId: string): Promise<boolean> {
@@ -422,8 +378,6 @@ export class MongooseBillRepository implements BillRepository {
     const doc = await this.billModel
       .findOne({ shareToken: { $eq: token, $type: "string" } })
       .lean();
-    return doc
-      ? toPublicBillSummary(toBill(doc as unknown as BillDocument & { _id: unknown }))
-      : null;
+    return doc ? toPublicBillSummary(toBill(doc)) : null;
   }
 }

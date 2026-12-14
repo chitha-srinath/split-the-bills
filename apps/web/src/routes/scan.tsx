@@ -189,7 +189,6 @@ export function ScanPage() {
       splitMode: "exact",
       splits: itemized.splits,
       category,
-      items,
       group: group.trim() || null,
     });
     if (!parsed.success) {

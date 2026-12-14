@@ -59,7 +59,8 @@ const GROUP = {
   netBalanceDisplay: 20,
   currencies: ["USD"],
   members: ["Maya", "Ravi"],
-  transfers: [],
+  // What the API sends for BILL: Ravi owes Maya his share.
+  transfers: [{ currency: "USD", from: "Ravi", to: "Maya", amount: 20 }],
 };
 
 function mockApi(group: object = GROUP) {
