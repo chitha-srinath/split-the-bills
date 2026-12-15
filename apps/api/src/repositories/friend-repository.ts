@@ -79,10 +79,13 @@ const toFriendship = (doc: Lean): Friendship => ({
   inviteEmail: doc.inviteEmail ?? null,
   status: doc.status,
 });
+/** An invite link stops working this long after it was sent (re-inviting sends a fresh one). */
+export const INVITE_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
 const inviteFilter = (token: string, userId: string) => ({
   // $type repeats the partial index's filter; without it the planner cannot use the index and scans.
   inviteTokenHash: { $eq: hashToken(token), $type: "string" as const },
   requesterId: { $ne: userId },
+  updatedAt: { $gte: new Date(Date.now() - INVITE_MAX_AGE_MS) },
 });
 const mine = (userId: string) => ({ $or: [{ requesterId: userId }, { addresseeId: userId }] });
 

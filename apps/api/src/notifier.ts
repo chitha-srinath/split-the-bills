@@ -187,10 +187,15 @@ export function createVerificationSender(sendEmail: SendEmail, log: Log) {
 }
 
 export interface Notifier {
-  /** Stores the notification for every recipient and emails those who allow it. Never throws. */
+  /**
+   * Stores the notification for every recipient, then emails those who allow it in the
+   * background, so a slow email service never holds up the request. Never throws.
+   */
   notify(userIds: string[], type: NotificationType, data: NotificationData): Promise<void>;
-  /** Emails an invite link to someone without an account. Never throws. */
+  /** Emails an invite link to someone without an account, in the background. Never throws. */
   invite(email: string, fromName: string, token: string): Promise<void>;
+  /** Waits for emails still being sent, so shutdown doesn't drop them. */
+  flush(): Promise<void>;
 }
 
 export function createNotifier(deps: {
@@ -202,7 +207,13 @@ export function createNotifier(deps: {
   log: Log;
 }): Notifier {
   const { notificationRepository, profileRepository, userDirectory, sendEmail, appUrl, log } = deps;
-  // shortcut: emails are sent inline with no retry; move to an outbox + worker when volume or reliability matters.
+  // shortcut: emails are sent in-process with no retry; move to an outbox + worker when volume or reliability matters.
+  const pending = new Set<Promise<void>>();
+  /** Runs `send` after the response; it must log its own errors. */
+  const inBackground = (send: () => Promise<void>) => {
+    const work = send().finally(() => pending.delete(work));
+    pending.add(work);
+  };
   return {
     async notify(userIds, type, data) {
       if (userIds.length === 0) return;
@@ -214,46 +225,53 @@ export function createNotifier(deps: {
           profileRepository.emailOptOuts(userIds),
           userDirectory.describe(userIds),
         ]);
-        await Promise.all(
-          userIds.map(async (userId) => {
-            const person = people.get(userId);
-            const to = optOuts.has(userId) ? null : person?.email;
-            if (!to) return;
-            // Each send fails alone, so one bad address never blocks the others.
-            await renderEmail({
-              ...email,
-              preview: email.subject,
-              name: person?.name,
-              footer: "You get this because email notifications are on.",
-              footerLink: { label: "Turn off email notifications", url: `${appUrl}/profile` },
-            })
-              .then((html) => sendEmail({ to, subject: email.subject, html }))
-              .catch((error: unknown) =>
-                log.error(error, `notify ${type} email to ${userId} failed`),
-              );
-          }),
-        );
+        inBackground(async () => {
+          await Promise.all(
+            userIds.map(async (userId) => {
+              const person = people.get(userId);
+              const to = optOuts.has(userId) ? null : person?.email;
+              if (!to) return;
+              // Each send fails alone, so one bad address never blocks the others.
+              await renderEmail({
+                ...email,
+                preview: email.subject,
+                name: person?.name,
+                footer: "You get this because email notifications are on.",
+                footerLink: { label: "Turn off email notifications", url: `${appUrl}/profile` },
+              })
+                .then((html) => sendEmail({ to, subject: email.subject, html }))
+                .catch((error: unknown) =>
+                  log.error(error, `notify ${type} email to ${userId} failed`),
+                );
+            }),
+          );
+        });
       } catch (error) {
         log.error(error, `notify ${type} to ${userIds.join(",")} failed`);
       }
     },
     async invite(email, fromName, token) {
-      try {
-        await sendEmail({
-          to: email,
-          subject: `${fromName} invited you to ${APP_NAME}`,
-          html: await renderEmail({
-            preview: `${fromName} invited you to ${APP_NAME}`,
-            actor: fromName,
-            message: `invited you to split bills together on ${APP_NAME}.`,
-            action: "Join and connect",
-            url: `${appUrl}/friends?invite=${encodeURIComponent(token)}`,
-            footer: "If you weren't expecting this, you can ignore it.",
-          }),
-        });
-      } catch (error) {
-        log.error(error, "invite email failed");
-      }
+      inBackground(async () => {
+        try {
+          await sendEmail({
+            to: email,
+            subject: `${fromName} invited you to ${APP_NAME}`,
+            html: await renderEmail({
+              preview: `${fromName} invited you to ${APP_NAME}`,
+              actor: fromName,
+              message: `invited you to split bills together on ${APP_NAME}.`,
+              action: "Join and connect",
+              url: `${appUrl}/friends?invite=${encodeURIComponent(token)}`,
+              footer: "If you weren't expecting this, you can ignore it.",
+            }),
+          });
+        } catch (error) {
+          log.error(error, "invite email failed");
+        }
+      });
+    },
+    async flush() {
+      await Promise.all(pending);
     },
   };
 }

@@ -39,6 +39,7 @@ describe("notify many recipients", () => {
       groupName: "Trip",
       groupId: "s-1",
     });
+    await notifier.flush();
 
     expect(notificationRepository.items.map((n) => n.userId).sort()).toEqual([
       "broken",
@@ -47,6 +48,35 @@ describe("notify many recipients", () => {
     ]);
     expect(sent).toEqual(["ok@example.com"]);
     expect(errors).toHaveBeenCalledTimes(1);
+  });
+
+  it("stores the notification without waiting for a slow email, and flush waits for it", async () => {
+    const notificationRepository = new InMemoryNotificationRepository();
+    const userDirectory = new InMemoryUserDirectory();
+    userDirectory.add({ userId: "ok", name: "ok", handle: null, email: "ok@example.com" });
+    let open!: () => void;
+    const gate = new Promise<void>((resolve) => (open = resolve));
+    const sent: string[] = [];
+    const notifier = createNotifier({
+      notificationRepository,
+      profileRepository: new InMemoryProfileRepository(),
+      userDirectory,
+      sendEmail: async ({ to }) => {
+        await gate;
+        sent.push(to);
+      },
+      appUrl: "http://app.test",
+      log: { info: () => {}, error: () => {} },
+    });
+
+    await notifier.notify(["ok"], "friend_accepted", { fromName: "Ana" });
+    await notifier.invite("new@example.com", "Ana", "token");
+    expect(notificationRepository.items).toHaveLength(1);
+    expect(sent).toEqual([]);
+
+    open();
+    await notifier.flush();
+    expect(sent.sort()).toEqual(["new@example.com", "ok@example.com"]);
   });
 });
 

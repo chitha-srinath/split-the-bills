@@ -6,6 +6,7 @@ import mongoose from "mongoose";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   FriendshipModel,
+  INVITE_MAX_AGE_MS,
   MongooseFriendRepository,
 } from "../../src/repositories/friend-repository.js";
 import { GroupModel, MongooseGroupRepository } from "../../src/repositories/group-repository.js";
@@ -67,6 +68,21 @@ describe.skipIf(!uri)("social repositories against a real MongoDB", () => {
     const again = await friends.invite("inviter", "pal2@example.com");
     expect(await friends.claimInvite(again, "pal")).toBeNull();
     expect(await FriendshipModel.countDocuments({ requesterId: "inviter" })).toBe(1);
+  });
+
+  it("stops accepting an invite link once it is older than the limit", async () => {
+    const token = await friends.invite("old-inviter", "late@example.com");
+    const sentAt = new Date(Date.now() - INVITE_MAX_AGE_MS - 60_000);
+    await FriendshipModel.updateOne(
+      { requesterId: "old-inviter" },
+      { $set: { updatedAt: sentAt } },
+      { timestamps: false },
+    );
+    expect(await friends.findInvite(token, "late")).toBeNull();
+    expect(await friends.claimInvite(token, "late")).toBeNull();
+    // Inviting again sends a fresh link that works.
+    const fresh = await friends.invite("old-inviter", "late@example.com");
+    expect(await friends.claimInvite(fresh, "late")).toMatchObject({ status: "accepted" });
   });
 
   it("links friends once, shares by membership, and unlinks", async () => {

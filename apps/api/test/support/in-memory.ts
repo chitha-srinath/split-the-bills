@@ -506,7 +506,7 @@ export function socialDeps(profileRepository: ProfileRepository = new InMemoryPr
   const userDirectory = new InMemoryUserDirectory();
   const notificationRepository = new InMemoryNotificationRepository();
   const emails: EmailMessage[] = [];
-  const notifier = createNotifier({
+  const background = createNotifier({
     notificationRepository,
     profileRepository,
     userDirectory,
@@ -514,6 +514,12 @@ export function socialDeps(profileRepository: ProfileRepository = new InMemoryPr
     appUrl: "http://app.test",
     log: { info: () => {}, error: () => {} },
   });
+  // Tests read `emails` right after a request, so wait for the background sends here.
+  const notifier: typeof background = {
+    ...background,
+    notify: (...args) => background.notify(...args).then(() => background.flush()),
+    invite: (...args) => background.invite(...args).then(() => background.flush()),
+  };
   return {
     friendRepository: new InMemoryFriendRepository(),
     notificationRepository,

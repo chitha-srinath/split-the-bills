@@ -27,6 +27,14 @@ async function runProduction(): Promise<void> {
     info: (message: string) => app.log.info(message),
     error: (error: unknown, message: string) => app.log.error({ err: error }, message),
   };
+  const notifier = createNotifier({
+    notificationRepository,
+    profileRepository,
+    userDirectory,
+    sendEmail: createBrevoMailer(env.BREVO_API_KEY, env.EMAIL_FROM, log),
+    appUrl: clientOrigins[0] ?? env.CLIENT_ORIGIN,
+    log,
+  });
   const app = await buildApp({
     corsOrigin: clientOrigins,
     billRepository: new MongooseBillRepository(),
@@ -35,14 +43,7 @@ async function runProduction(): Promise<void> {
     friendRepository: new MongooseFriendRepository(),
     notificationRepository,
     userDirectory,
-    notifier: createNotifier({
-      notificationRepository,
-      profileRepository,
-      userDirectory,
-      sendEmail: createBrevoMailer(env.BREVO_API_KEY, env.EMAIL_FROM, log),
-      appUrl: clientOrigins[0] ?? env.CLIENT_ORIGIN,
-      log,
-    }),
+    notifier,
     getSession: (headers: Record<string, unknown>) =>
       auth.api.getSession({ headers: fromNodeHeaders(headers as IncomingHttpHeaders) }),
     authPlugin: async (instance) => {
@@ -56,6 +57,7 @@ async function runProduction(): Promise<void> {
   });
 
   app.addHook("onClose", async () => {
+    await notifier.flush();
     await authClient.close();
     await database.disconnectFromDatabase();
   });
