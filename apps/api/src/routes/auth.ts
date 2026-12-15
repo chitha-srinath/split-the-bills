@@ -59,13 +59,24 @@ export async function authRoute(app: FastifyInstance, options: AuthRouteOptions)
       });
 
       const response = await authHandler(authRequest);
-      reply.status(response.status);
+      const text = response.body ? await response.text() : "";
+      // better-auth answers an unexpected throw (e.g. the database refusing a write) with an
+      // empty 500 and logs the cause; give the browser a message it can show instead.
+      const crashed = response.status >= 500 && !text;
+      reply.status(crashed ? 503 : response.status);
 
       response.headers.forEach((value, key) => {
-        reply.header(key, value);
+        if (!crashed || (key !== "content-length" && key !== "content-type"))
+          reply.header(key, value);
       });
 
-      return reply.send(response.body ? await response.text() : null);
+      if (crashed)
+        return reply.send({
+          message:
+            "We couldn't reach our database, so this didn't go through. Please try again in a few minutes.",
+          code: "SERVICE_UNAVAILABLE",
+        });
+      return reply.send(text || null);
     },
   });
 }
