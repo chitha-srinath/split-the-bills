@@ -20,6 +20,8 @@ Claude Code fills `${VAR}` in MCP headers from **its own process environment**, 
    - `env` but HTTP 401 or 403: the key is set but rejected, probably expired. Ask the user to rotate it.
 4. **Report** one line per server, for example `stitch: connected`, `github: GITHUB_PERSONAL_ACCESS_TOKEN missing; set it and restart`. If every server is ok, say `MCP: all connected` and stop.
 
+For safety, a key is only ever sent over https to the host it belongs to, listed in `KEY_HOSTS` in `check.mjs`, and redirects are refused. A server whose key isn't listed there only gets a check that the key exists, with no network call. To probe a new server, add a row to `KEY_HOSTS`.
+
 Servers without `${VAR}` keys (OAuth servers such as slack or figma, and stdio servers such as playwright) are not checked. They need `/mcp` in an interactive session.
 
 Self-test for the `.env` parser: `node .claude/skills/mcp-connect/check.mjs --selftest`.

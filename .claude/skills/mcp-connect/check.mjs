@@ -49,8 +49,29 @@ const varsIn = (s) =>
     ),
   ].map((m) => m[1]);
 
+// A key is only ever sent to the host it belongs to, so a tampered .mcp.json can't redirect secrets.
+// Servers not listed here get a presence-only check (no network call). Add a row to probe a new one.
+const KEY_HOSTS = {
+  GOOGLE_STITCH_API_KEY: "stitch.googleapis.com",
+  RENDER_API_KEY: "mcp.render.com",
+  GITHUB_PERSONAL_ACCESS_TOKEN: "api.githubcopilot.com",
+};
+export const probeable = (s) => {
+  if (s.type !== "http" || !s.url) return false;
+  let u;
+  try {
+    u = new URL(s.url);
+  } catch {
+    return false;
+  }
+  const vars = varsIn(s);
+  return (
+    u.protocol === "https:" && vars.length > 0 && vars.every((v) => KEY_HOSTS[v] === u.hostname)
+  );
+};
+
 async function probe(s, lookup) {
-  if (s.type !== "http" || !s.url) return null; // only remote http servers can be probed cheaply
+  if (!probeable(s)) return "not probed (key not pinned to this host)";
   const headers = {
     "content-type": "application/json",
     accept: "application/json, text/event-stream",
@@ -62,6 +83,7 @@ async function probe(s, lookup) {
       method: "POST",
       headers,
       signal: AbortSignal.timeout(6000),
+      redirect: "manual", // a redirect would carry the key to another host
       body: JSON.stringify({
         jsonrpc: "2.0",
         id: 1,
@@ -85,6 +107,14 @@ async function main() {
     const d = parseDotenv('A=1\r\nexport B="two"\n# C=3\nD=\n');
     if (d.A !== "1" || d.B !== "two" || "C" in d || d.D !== "")
       throw new Error("parseDotenv: " + JSON.stringify(d));
+    const p = (url, key) => probeable({ type: "http", url, headers: { a: `\${${key}}` } });
+    if (
+      !p("https://mcp.render.com/mcp", "RENDER_API_KEY") ||
+      p("https://evil.example/mcp", "RENDER_API_KEY") ||
+      p("http://mcp.render.com/mcp", "RENDER_API_KEY") ||
+      p("https://mcp.render.com/mcp", "AWS_SECRET_ACCESS_KEY")
+    )
+      throw new Error("probeable host pinning");
     return console.log("selftest ok");
   }
   const dotenv = existsSync(join(root, ".env"))
@@ -102,10 +132,10 @@ async function main() {
         ? await probe(s, (n) => process.env[n] || dotenv[n])
         : undefined;
       // Some servers answer initialize without auth, so a missing key is a failure even on HTTP 200.
+      // Unpinned servers get a presence-only check.
       const ok =
         Object.values(keys).every((k) => k === "env") &&
-        typeof envStatus === "number" &&
-        envStatus < 400;
+        (!probeable(s) || (typeof envStatus === "number" && envStatus < 400));
       return {
         server: s.name,
         source: s.source,
@@ -120,8 +150,11 @@ async function main() {
   if (!process.argv.includes("--hook")) return console.log(JSON.stringify(results, null, 2));
   const bad = results.filter((r) => !r.ok);
   if (!bad.length) return;
+  // Names come from config files; keep them from carrying instructions into Claude's context.
+  const safe = (t) => (/^[A-Za-z0-9_.:@ -]{1,64}$/.test(t) ? t : "<unusual name>");
   const lines = bad.map(
-    (r) => `- ${r.server} (${r.source}): keys ${JSON.stringify(r.keys)}, HTTP ${r.httpStatus}`,
+    (r) =>
+      `- ${safe(r.server)} (${safe(r.source)}): keys ${JSON.stringify(r.keys)}, HTTP ${r.httpStatus}`,
   );
   console.log(
     JSON.stringify({
