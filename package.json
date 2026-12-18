@@ -12,15 +12,13 @@
     "demo:seed": "pnpm --filter @bill-splitter/api demo:seed",
     "demo:clear": "pnpm --filter @bill-splitter/api demo:clear",
     "build": "turbo run build",
-    "build:turbo": "turbo run build",
     "build:web": "turbo run build --filter=@bill-splitter/web",
     "build:api": "turbo run build --filter=@bill-splitter/api",
     "lint": "turbo run lint",
     "lint:fix": "oxlint --fix --tsconfig ./tsconfig.base.json .",
     "fmt": "oxfmt .",
-    "fmt:check": "turbo run fmt:check",
+    "fmt:check": "oxfmt --check .",
     "typecheck": "turbo run typecheck",
-    "typecheck:turbo": "turbo run typecheck",
     "test": "turbo run test",
     "test:coverage": "turbo run test:coverage",
     "e2e": "playwright test",
@@ -40,12 +38,13 @@
     "lint-staged": "^17.6.2",
     "oxfmt": "^0.81.0",
     "oxlint": "^1.96.0",
+    "oxlint-plugin-react-doctor": "^0.9.23",
     "turbo": "^2.11.13",
     "typescript": "^7.0.0",
     "vitest": "^5.1.2"
   },
   "lint-staged": {
-    "*.{js,jsx,ts,tsx}": [
+    "*.{js,jsx,mjs,cjs,ts,tsx}": [
       "oxlint --fix --tsconfig ./tsconfig.base.json",
       "oxfmt"
     ],

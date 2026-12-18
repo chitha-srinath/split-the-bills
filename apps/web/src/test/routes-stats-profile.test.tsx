@@ -17,22 +17,31 @@ import {
   type UpdateProfileInput,
 } from "@bill-splitter/core";
 
-const { mockUseSession, mockSignOut, mockNavigate, mockUseParams, registeredRoutePaths } =
-  vi.hoisted(() => {
-    const registeredRoutePaths: string[] = [];
-    return {
-      mockUseSession: vi.fn(),
-      mockSignOut: vi.fn().mockResolvedValue({}),
-      mockNavigate: vi.fn(),
-      mockUseParams: vi.fn<() => Record<string, string | undefined>>(() => ({})),
-      registeredRoutePaths,
-    };
-  });
+const {
+  mockUseSession,
+  mockSignOut,
+  mockSendVerificationEmail,
+  mockNavigate,
+  mockUseParams,
+  registeredRoutePaths,
+} = vi.hoisted(() => {
+  const registeredRoutePaths: string[] = [];
+  return {
+    mockUseSession: vi.fn(),
+    mockSignOut: vi.fn().mockResolvedValue({}),
+    mockSendVerificationEmail: vi.fn().mockResolvedValue({ data: { status: true }, error: null }),
+    mockNavigate: vi.fn(),
+    mockUseParams: vi.fn<() => Record<string, string | undefined>>(() => ({})),
+    registeredRoutePaths,
+  };
+});
 
 vi.mock("../lib/auth-client", () => ({
   authClient: {
     useSession: () => mockUseSession(),
     signOut: () => mockSignOut(),
+    listSessions: async () => ({ data: [], error: null }),
+    sendVerificationEmail: (input: unknown) => mockSendVerificationEmail(input),
   },
   useAuthSetupPending: () => false,
 }));
@@ -66,9 +75,11 @@ import { ProfilePage, profileInitials } from "../routes/profile";
 import { SharedBillPage } from "../routes/shared.$token";
 import { StatsPage, analyticsRangeLabel, buildCategoryTotals } from "../routes/stats";
 import { useThemeStore } from "../stores/theme-store";
+import { toFetchCall } from "./fetch-call";
 
 const FIXED_NOW = new Date("2026-12-05T12:00:00.000Z");
 const CURRENCY_STORAGE_KEY = "splitly_currency";
+const DEFAULT_CURRENCY_KEY = "splitly_default_currency";
 const THEME_STORAGE_KEY = "splitly-theme";
 const LEGACY_THEME_KEY = "bill-splitter-theme";
 
@@ -77,6 +88,8 @@ const MOCK_PROFILE = {
   handle: "@maya",
   defaultCurrency: "EUR",
   autoSplitTaxTip: true,
+  emailNotifications: true,
+  avatar: null,
   updatedAt: "2026-12-01T10:00:00.000Z",
   name: "Maya Chen",
   email: "maya@example.com",
@@ -228,12 +241,6 @@ function source(name: string): string {
   return fs.readFileSync(path.resolve(import.meta.dirname, `../routes/${name}`), "utf8");
 }
 
-function getRequestUrl(input: RequestInfo | URL): string {
-  if (typeof input === "string") return input;
-  if (input instanceof URL) return input.toString();
-  return input.url;
-}
-
 describe("ST-012 Stitch analytics, profile, and public-share routes", () => {
   beforeEach(() => {
     localStorage.clear();
@@ -243,6 +250,7 @@ describe("ST-012 Stitch analytics, profile, and public-share routes", () => {
     mockUseParams.mockReset().mockReturnValue({});
     mockUseSession.mockReset().mockReturnValue({
       data: {
+        session: { token: "token-1" },
         user: {
           id: "user-1",
           name: "Maya Chen",
@@ -265,7 +273,7 @@ describe("ST-012 Stitch analytics, profile, and public-share routes", () => {
     vi.setSystemTime(FIXED_NOW);
 
     vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
-      const url = getRequestUrl(input);
+      const { url } = await toFetchCall(input);
       if (url.endsWith("/api/bills")) {
         return createJsonResponse({ bills: MOCK_BILLS });
       }
@@ -292,10 +300,10 @@ describe("ST-012 Stitch analytics, profile, and public-share routes", () => {
 
     const monthBtn = screen.getByRole("button", { name: "This month" });
     const quarterBtn = screen.getByRole("button", { name: "3 months" });
-    const allBtn = screen.getByRole("button", { name: "All time" });
+    const yearBtn = screen.getByRole("button", { name: analyticsRangeLabel("year") });
     expect(monthBtn).toHaveAttribute("aria-pressed", "true");
     expect(quarterBtn).toHaveAttribute("aria-pressed", "false");
-    expect(allBtn).toHaveAttribute("aria-pressed", "false");
+    expect(yearBtn).toHaveAttribute("aria-pressed", "false");
 
     const summarySection = screen.getByLabelText("Spend summary");
     expect(within(summarySection).getByText("Total split")).toBeInTheDocument();
@@ -307,10 +315,10 @@ describe("ST-012 Stitch analytics, profile, and public-share routes", () => {
       within(summarySection).getByText(formatCurrency(expected.yourShare, "USD")),
     ).toBeInTheDocument();
     expect(within(summarySection).getByText(String(expected.billCount))).toBeInTheDocument();
-    expect(within(summarySection).getByText(String(expected.currencyCount))).toBeInTheDocument();
-    expect(screen.getAllByText(/Dining:/i).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/Transit:/i).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/Stays\/Other:/i).length).toBeGreaterThan(0);
+    expect(within(summarySection).getByText(String(expected.groupCount))).toBeInTheDocument();
+    expect(screen.getAllByText(/Dining & Boba:/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Transit & Rail:/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Stays & Bills:/i).length).toBeGreaterThan(0);
     expect(screen.getByText(/Alex · 2 bills/i)).toBeInTheDocument();
   });
 
@@ -319,7 +327,7 @@ describe("ST-012 Stitch analytics, profile, and public-share routes", () => {
     vi.setSystemTime(FIXED_NOW);
 
     vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
-      const url = getRequestUrl(input);
+      const { url } = await toFetchCall(input);
       if (url.endsWith("/api/bills")) {
         return createJsonResponse({ bills: MOCK_BILLS });
       }
@@ -335,7 +343,7 @@ describe("ST-012 Stitch analytics, profile, and public-share routes", () => {
     });
     const monthExpected = computeSpendAnalytics(MOCK_BILLS, "month", aliases, "USD", FIXED_NOW);
     const quarterExpected = computeSpendAnalytics(MOCK_BILLS, "quarter", aliases, "USD", FIXED_NOW);
-    const allExpected = computeSpendAnalytics(MOCK_BILLS, "all", aliases, "USD", FIXED_NOW);
+    const allExpected = computeSpendAnalytics(MOCK_BILLS, "year", aliases, "USD", FIXED_NOW);
 
     renderWithQueryClient(<StatsPage />);
 
@@ -348,7 +356,7 @@ describe("ST-012 Stitch analytics, profile, and public-share routes", () => {
 
     const monthBtn = screen.getByRole("button", { name: "This month" });
     const quarterBtn = screen.getByRole("button", { name: "3 months" });
-    const allBtn = screen.getByRole("button", { name: "All time" });
+    const allBtn = screen.getByRole("button", { name: String(FIXED_NOW.getFullYear()) });
     const summarySection = screen.getByLabelText("Spend summary");
 
     fireEvent.click(quarterBtn);
@@ -372,7 +380,7 @@ describe("ST-012 Stitch analytics, profile, and public-share routes", () => {
       within(summarySection).getByText(formatCurrency(allExpected.yourShare, "USD")),
     ).toBeInTheDocument();
     expect(within(summarySection).getByText(String(allExpected.billCount))).toBeInTheDocument();
-    expect(within(summarySection).getByText(String(allExpected.currencyCount))).toBeInTheDocument();
+    expect(within(summarySection).getByText(String(allExpected.groupCount))).toBeInTheDocument();
 
     fireEvent.click(monthBtn);
     expect(monthBtn).toHaveAttribute("aria-pressed", "true");
@@ -386,7 +394,7 @@ describe("ST-012 Stitch analytics, profile, and public-share routes", () => {
     vi.setSystemTime(FIXED_NOW);
 
     vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
-      const url = getRequestUrl(input);
+      const { url } = await toFetchCall(input);
       if (url.endsWith("/api/bills")) {
         return createJsonResponse({ bills: MOCK_BILLS });
       }
@@ -440,7 +448,7 @@ describe("ST-012 Stitch analytics, profile, and public-share routes", () => {
   it("4. renders accessible loading, fetch-error, empty-bills, and unauthenticated states on /stats", async () => {
     const billsDeferred = createDeferred<Response>();
     const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
-      const url = getRequestUrl(input);
+      const { url } = await toFetchCall(input);
       if (url.endsWith("/api/profile")) {
         return createJsonResponse(MOCK_PROFILE);
       }
@@ -452,7 +460,7 @@ describe("ST-012 Stitch analytics, profile, and public-share routes", () => {
     firstRender.unmount();
 
     fetchSpy.mockImplementation(async (input) => {
-      const url = getRequestUrl(input);
+      const { url } = await toFetchCall(input);
       if (url.endsWith("/api/profile")) {
         return createJsonResponse(MOCK_PROFILE);
       }
@@ -465,7 +473,7 @@ describe("ST-012 Stitch analytics, profile, and public-share routes", () => {
     errorRender.unmount();
 
     fetchSpy.mockImplementation(async (input) => {
-      const url = getRequestUrl(input);
+      const { url } = await toFetchCall(input);
       if (url.endsWith("/api/profile")) {
         return createJsonResponse(MOCK_PROFILE);
       }
@@ -485,6 +493,7 @@ describe("ST-012 Stitch analytics, profile, and public-share routes", () => {
   it("5. loads ProfileResponse identity and enforces splitly_currency precedence rules", async () => {
     mockUseSession.mockReturnValue({
       data: {
+        session: { token: "token-1" },
         user: {
           id: "user-1",
           name: "Session Alias Should Not Overwrite",
@@ -495,7 +504,7 @@ describe("ST-012 Stitch analytics, profile, and public-share routes", () => {
     });
 
     vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
-      const url = getRequestUrl(input);
+      const { url } = await toFetchCall(input);
       if (url.endsWith("/api/profile")) {
         return createJsonResponse(MOCK_PROFILE);
       }
@@ -507,9 +516,11 @@ describe("ST-012 Stitch analytics, profile, and public-share routes", () => {
       expect(screen.getByRole("heading", { name: "Maya Chen" })).toBeInTheDocument();
     });
     expect(screen.getByText("MC")).toBeInTheDocument();
+    // The identity subtitle is the bare @handle; currency lives in the form below.
+    expect(screen.getByText("@maya")).toBeInTheDocument();
     expect(screen.getByText("maya@example.com")).toBeInTheDocument();
     expect(screen.queryByText("Session Alias Should Not Overwrite")).not.toBeInTheDocument();
-    expect(localStorage.getItem(CURRENCY_STORAGE_KEY)).toBe("EUR");
+    expect(localStorage.getItem(DEFAULT_CURRENCY_KEY)).toBe("EUR");
     firstRender.unmount();
 
     localStorage.setItem(CURRENCY_STORAGE_KEY, "KRW");
@@ -536,12 +547,12 @@ describe("ST-012 Stitch analytics, profile, and public-share routes", () => {
     let currentProfile: ProfileResponse = { ...MOCK_PROFILE, autoSplitTaxTip: false };
 
     vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
-      const url = getRequestUrl(input);
-      if (url.endsWith("/api/profile") && (!init?.method || init.method === "GET")) {
+      const { url, method, body } = await toFetchCall(input, init);
+      if (url.endsWith("/api/profile") && method === "GET") {
         return createJsonResponse(currentProfile);
       }
-      if (url.endsWith("/api/profile") && init?.method === "PATCH") {
-        const parsed = JSON.parse(String(init.body ?? "{}")) as UpdateProfileInput;
+      if (url.endsWith("/api/profile") && method === "PATCH") {
+        const parsed = JSON.parse(body ?? "{}") as UpdateProfileInput;
         patchPayloads.push(parsed);
         return patchDeferred.promise;
       }
@@ -557,7 +568,7 @@ describe("ST-012 Stitch analytics, profile, and public-share routes", () => {
       (option) => (option as HTMLOptionElement).value,
     );
     expect(optionValues).toEqual(Object.keys(SUPPORTED_CURRENCIES));
-    expect(localStorage.getItem(CURRENCY_STORAGE_KEY)).toBe("EUR");
+    expect(localStorage.getItem(DEFAULT_CURRENCY_KEY)).toBe("EUR");
 
     await user.clear(handleInput);
     await user.type(handleInput, "  new_handle  ");
@@ -569,11 +580,11 @@ describe("ST-012 Stitch analytics, profile, and public-share routes", () => {
       expect(patchPayloads).toHaveLength(1);
     });
     expect(patchPayloads[0]).toEqual({
-      handle: "@new_handle",
+      handle: "new_handle", // the API adds the "@"
       defaultCurrency: "JPY",
       autoSplitTaxTip: false,
     });
-    expect(localStorage.getItem(CURRENCY_STORAGE_KEY)).toBe("EUR");
+    expect(localStorage.getItem(CURRENCY_STORAGE_KEY)).toBeNull(); // only a resolved save picks
 
     currentProfile = {
       ...MOCK_PROFILE,
@@ -596,8 +607,8 @@ describe("ST-012 Stitch analytics, profile, and public-share routes", () => {
     expect(localStorage.getItem(CURRENCY_STORAGE_KEY)).toBe("JPY");
 
     vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
-      const url = getRequestUrl(input);
-      if (url.endsWith("/api/profile") && init?.method === "PATCH") {
+      const { url, method } = await toFetchCall(input, init);
+      if (url.endsWith("/api/profile") && method === "PATCH") {
         return createJsonResponse({ error: "Handle already taken" }, 409);
       }
       return createJsonResponse(currentProfile);
@@ -619,9 +630,9 @@ describe("ST-012 Stitch analytics, profile, and public-share routes", () => {
     const patchPayloads: UpdateProfileInput[] = [];
     let failPatch = false;
     vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
-      const url = getRequestUrl(input);
-      if (url.endsWith("/api/profile") && init?.method === "PATCH") {
-        patchPayloads.push(JSON.parse(String(init.body ?? "{}")) as UpdateProfileInput);
+      const { url, method, body } = await toFetchCall(input, init);
+      if (url.endsWith("/api/profile") && method === "PATCH") {
+        patchPayloads.push(JSON.parse(body ?? "{}") as UpdateProfileInput);
         return failPatch
           ? createJsonResponse({ error: "Server down" }, 500)
           : createJsonResponse({ ...MOCK_PROFILE, autoSplitTaxTip: true });
@@ -667,14 +678,42 @@ describe("ST-012 Stitch analytics, profile, and public-share routes", () => {
     expect(localStorage.getItem(LEGACY_THEME_KEY)).toBeNull();
   });
 
-  it("8. leaves sharing to bills: the profile has no share QR", async () => {
+  it("8. shares the profile as a QR code that opens Add friend with the @handle", async () => {
+    const user = userEvent.setup();
     vi.spyOn(globalThis, "fetch").mockResolvedValue(createJsonResponse(MOCK_PROFILE));
 
     renderWithQueryClient(<ProfilePage />);
 
+    await user.click(await screen.findByRole("button", { name: "Share" }));
+    const link = `${window.location.origin}/friends?add=${encodeURIComponent(MOCK_PROFILE.handle!)}`;
+    expect(await screen.findByRole("img", { name: `QR code for ${link}` })).toBeInTheDocument();
+  });
+
+  it("8b. offers an unverified user a verification link, which email invites need", async () => {
+    const user = userEvent.setup();
+    mockUseSession.mockReturnValue({
+      data: {
+        session: { token: "token-1" },
+        user: { id: "user-1", name: "Maya Chen", email: "maya@example.com", emailVerified: false },
+      },
+      isPending: false,
+    });
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(createJsonResponse(MOCK_PROFILE));
+    renderWithQueryClient(<ProfilePage />);
+
+    await user.click(await screen.findByRole("button", { name: /send verification link/i }));
+    expect(mockSendVerificationEmail).toHaveBeenCalledWith({
+      email: "maya@example.com",
+      callbackURL: `${window.location.origin}/profile`,
+    });
+    expect(await screen.findByText(/check your inbox/i)).toBeInTheDocument();
+  });
+
+  it("8c. shows no verification prompt once the email is verified", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(createJsonResponse(MOCK_PROFILE));
+    renderWithQueryClient(<ProfilePage />);
     await screen.findByRole("button", { name: /save profile/i });
-    expect(screen.queryByRole("button", { name: /share/i })).not.toBeInTheDocument();
-    expect(screen.queryByRole("img", { name: /qr code/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /send verification link/i })).toBeNull();
   });
 
   it("9. disables Apple Pay and Wise payout rails as Coming soon and invokes signOut", async () => {
@@ -701,7 +740,7 @@ describe("ST-012 Stitch analytics, profile, and public-share routes", () => {
 
     const requestedUrls: string[] = [];
     vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
-      const url = getRequestUrl(input);
+      const { url } = await toFetchCall(input);
       requestedUrls.push(url);
       if (url.endsWith("/api/shared/share-tok-123456")) {
         return createJsonResponse(MOCK_PUBLIC_BILL);

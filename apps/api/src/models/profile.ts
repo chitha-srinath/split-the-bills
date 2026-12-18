@@ -14,6 +14,8 @@ export interface ProfileDocument {
   handle: string | null;
   defaultCurrency: SupportedCurrencyCode;
   autoSplitTaxTip: boolean;
+  emailNotifications: boolean;
+  avatar: string | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -53,11 +55,25 @@ export const profileSchema = new Schema<ProfileDocument>(
       required: true,
       default: true,
     },
+    emailNotifications: { type: Boolean, default: true },
+    avatar: { type: String, default: null },
   },
   { timestamps: true },
 );
 
 profileSchema.index({ userId: 1 }, { unique: true });
+/** Handles compare case-insensitively: "@Bob" and "@bob" are the same person. */
+export const HANDLE_COLLATION = { locale: "en", strength: 2 } as const;
+profileSchema.index(
+  { handle: 1 },
+  {
+    // Own name: an older plain `handle_1` index may exist, and a same-name clash blocks the build.
+    name: "handle_unique_ci",
+    unique: true,
+    collation: HANDLE_COLLATION,
+    partialFilterExpression: { handle: { $type: "string" } },
+  },
+);
 
 export const ProfileModel: Model<ProfileDocument> =
   (mongoose.models.Profile as Model<ProfileDocument> | undefined) ??

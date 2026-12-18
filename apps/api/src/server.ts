@@ -1,41 +1,13 @@
 import type { IncomingHttpHeaders } from "node:http";
 import { fromNodeHeaders } from "better-auth/node";
 import { buildApp } from "./app.js";
-import { InMemoryBillRepository, MongooseBillRepository } from "./repositories/bill-repository.js";
-import {
-  InMemoryProfileRepository,
-  MongooseProfileRepository,
-} from "./repositories/profile-repository.js";
-
-import {
-  InMemoryGroupRepository,
-  MongooseGroupRepository,
-} from "./repositories/group-repository.js";
-
-async function runSmoke(): Promise<void> {
-  let authMounts = 0;
-  const app = await buildApp({
-    corsOrigin: false,
-    billRepository: new InMemoryBillRepository(),
-    profileRepository: new InMemoryProfileRepository(),
-    groupRepository: new InMemoryGroupRepository(),
-    getSession: async () => null,
-    authPlugin: async (instance) => {
-      authMounts += 1;
-      instance.get("/api/auth/sentinel", async () => ({ ok: true }));
-    },
-  });
-
-  try {
-    await app.ready();
-    const response = await app.inject({ method: "GET", url: "/api/auth/sentinel" });
-    if (authMounts !== 1 || response.statusCode !== 200) {
-      throw new Error("Auth plugin smoke verification failed");
-    }
-  } finally {
-    await app.close();
-  }
-}
+import { MongooseBillRepository } from "./repositories/bill-repository.js";
+import { MongooseProfileRepository } from "./repositories/profile-repository.js";
+import { MongooseGroupRepository } from "./repositories/group-repository.js";
+import { MongooseFriendRepository } from "./repositories/friend-repository.js";
+import { MongooseNotificationRepository } from "./repositories/notification-repository.js";
+import { MongoUserDirectory } from "./repositories/user-directory.js";
+import { createNotifier, createBrevoMailer } from "./notifier.js";
 
 async function runProduction(): Promise<void> {
   const [{ clientOrigins, env }, { auth, authClient }, database, { authRoute }] = await Promise.all(
@@ -47,35 +19,58 @@ async function runProduction(): Promise<void> {
     ],
   );
 
+  const profileRepository = new MongooseProfileRepository();
+  const notificationRepository = new MongooseNotificationRepository();
+  const userDirectory = new MongoUserDirectory(authClient.db());
+  // Fastify's logger exists only after buildApp, so the notifier logs through this forwarder.
+  const log = {
+    info: (message: string) => app.log.info(message),
+    error: (error: unknown, message: string) => app.log.error({ err: error }, message),
+  };
+  const notifier = createNotifier({
+    notificationRepository,
+    profileRepository,
+    userDirectory,
+    sendEmail: createBrevoMailer(env.BREVO_API_KEY, env.EMAIL_FROM, log),
+    appUrl: clientOrigins[0] ?? env.CLIENT_ORIGIN,
+    log,
+  });
   const app = await buildApp({
     corsOrigin: clientOrigins,
     billRepository: new MongooseBillRepository(),
-    profileRepository: new MongooseProfileRepository(),
+    profileRepository,
     groupRepository: new MongooseGroupRepository(),
+    friendRepository: new MongooseFriendRepository(),
+    notificationRepository,
+    userDirectory,
+    notifier,
     getSession: (headers: Record<string, unknown>) =>
       auth.api.getSession({ headers: fromNodeHeaders(headers as IncomingHttpHeaders) }),
     authPlugin: async (instance) => {
-      await authRoute(instance, { authHandler: (request) => auth.handler(request) });
+      await authRoute(instance, {
+        authHandler: (request) => auth.handler(request),
+        resolveHandleEmail: async (handle) =>
+          (await userDirectory.findByHandle(handle))?.email ?? null,
+      });
     },
     logger: true,
   });
 
   app.addHook("onClose", async () => {
+    await notifier.flush();
     await authClient.close();
     await database.disconnectFromDatabase();
   });
 
   await database.connectToDatabase();
   await app.listen({ port: env.PORT, host: env.HOST });
+  // Render sends SIGTERM on deploy; close() lets in-flight requests finish and runs onClose.
+  for (const signal of ["SIGTERM", "SIGINT"] as const) process.once(signal, () => void app.close());
   app.log.info(`Backend running at http://${env.HOST}:${env.PORT}`);
 }
 
 async function start(): Promise<void> {
   try {
-    if (process.argv.includes("--smoke")) {
-      await runSmoke();
-      return;
-    }
     await runProduction();
   } catch (error) {
     process.stderr.write(

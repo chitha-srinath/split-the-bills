@@ -11,23 +11,22 @@
     },
     "typecheck": {
       "dependsOn": ["^build"],
-      "inputs": ["src/**", "test/**", "tests/**", "tsconfig*.json"]
+      "inputs": ["src/**", "test/**", "scripts/**", "tsconfig*.json"]
     },
     "test": {
       "dependsOn": ["build", "^build"],
-      "inputs": ["src/**", "test/**", "tests/**", "tsconfig*.json", "vitest.config.ts"],
+      "env": ["MONGODB_URI_TEST"],
+      "inputs": ["src/**", "test/**", "scripts/**", "tsconfig*.json", "vitest.config.ts"],
       "outputs": ["coverage/**"]
     },
     "test:coverage": {
       "dependsOn": ["build", "^build"],
-      "inputs": ["src/**", "test/**", "tests/**", "tsconfig*.json", "vitest.config.ts"],
+      "env": ["MONGODB_URI_TEST"],
+      "inputs": ["src/**", "test/**", "scripts/**", "tsconfig*.json", "vitest.config.ts"],
       "outputs": ["coverage/**"]
     },
     "lint": {
-      "inputs": ["src/**", "test/**", "tests/**", "oxlint.json", "tsconfig*.json"]
-    },
-    "fmt:check": {
-      "inputs": ["**"]
+      "inputs": ["src/**", "test/**", "scripts/**", "oxlint.json", "tsconfig*.json"]
     },
     "clean": {
       "cache": false

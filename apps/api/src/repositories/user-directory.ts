@@ -1,0 +1,66 @@
+import type { FriendPerson } from "@bill-splitter/core";
+import { ObjectId, type Db } from "mongodb";
+import { HANDLE_COLLATION, normalizeHandle, ProfileModel } from "../models/profile.js";
+
+export type DirectoryUser = FriendPerson & { email: string | null };
+
+/** Looks up accounts. better-auth owns the `user` collection; handles live on profiles. */
+export interface UserDirectory {
+  findByEmail(email: string): Promise<DirectoryUser | null>;
+  findByHandle(handle: string): Promise<DirectoryUser | null>;
+  describe(userIds: string[]): Promise<Map<string, DirectoryUser>>;
+}
+
+interface AuthUser {
+  _id: ObjectId | string;
+  name?: string | null;
+  email?: string | null;
+  emailVerified?: boolean;
+}
+
+export class MongoUserDirectory implements UserDirectory {
+  constructor(private readonly authDb: Db) {}
+
+  private get users() {
+    return this.authDb.collection<AuthUser>("user");
+  }
+
+  async findByEmail(email: string) {
+    // Unverified sign-ups could claim someone else's address; those people get an emailed invite instead.
+    const user = await this.users.findOne({
+      email: email.trim().toLowerCase(),
+      emailVerified: true,
+    });
+    return user ? ((await this.describe([String(user._id)])).get(String(user._id)) ?? null) : null;
+  }
+
+  async findByHandle(handle: string) {
+    const normalized = normalizeHandle(handle);
+    if (!normalized) return null;
+    // Same collation and $type filter as the partial unique index, so the planner can use it
+    // for an exact, case-insensitive match; drop either and the lookup scans every profile.
+    const profile = await ProfileModel.findOne({ handle: { $eq: normalized, $type: "string" } })
+      .collation(HANDLE_COLLATION)
+      .lean();
+    return profile ? ((await this.describe([profile.userId])).get(profile.userId) ?? null) : null;
+  }
+
+  async describe(userIds: string[]) {
+    const ids = [...new Set(userIds)];
+    // better-auth stores ObjectId ids by default; match string ids too in case it is configured not to.
+    const keys = ids.flatMap((id) => (ObjectId.isValid(id) ? [new ObjectId(id), id] : [id]));
+    const [users, profiles] = await Promise.all([
+      this.users.find({ _id: { $in: keys } }).toArray(),
+      ProfileModel.find({ userId: { $in: ids } }, { userId: 1, handle: 1 }).lean(),
+    ]);
+    const handles = new Map(profiles.map((profile) => [profile.userId, profile.handle ?? null]));
+    return new Map(
+      users.map((user) => {
+        const userId = String(user._id);
+        const handle = handles.get(userId) ?? null;
+        const name = user.name?.trim() || handle?.replace(/^@/, "") || "Someone";
+        return [userId, { userId, name, handle, email: user.email ?? null }] as const;
+      }),
+    );
+  }
+}

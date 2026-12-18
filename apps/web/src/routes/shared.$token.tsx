@@ -1,16 +1,14 @@
 import { createFileRoute, useParams } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { CheckCircle2, Circle, ReceiptText } from "lucide-react";
-import { formatCurrency } from "@bill-splitter/core";
+import { formatCurrency, type PublicBillSummary } from "@bill-splitter/core";
 import { AmountText } from "../components/amount-text";
 import { sharedBillQueryOptions } from "../lib/api-client";
 
 export const Route = createFileRoute("/shared/$token")({ component: SharedBillPage });
 
 export function SharedBillPage() {
-  const params = useParams({ strict: false });
-  const rawToken = "token" in params && typeof params.token === "string" ? params.token.trim() : "";
-  const token = /^[A-Za-z0-9_-]{3,128}$/.test(rawToken) ? rawToken : undefined;
+  const token = shareToken(useParams({ strict: false }));
   const query = useQuery({ ...sharedBillQueryOptions(token) });
 
   if (!token) {
@@ -47,20 +45,38 @@ export function SharedBillPage() {
     );
   }
 
-  const bill = query.data;
-  const currency = bill.currency ?? "USD";
-  const splits = bill.splits?.length
+  return <SharedBillView bill={query.data} />;
+}
+
+/** Only well-formed share tokens reach the API; anything else is treated as an invalid link. */
+function shareToken(params: Record<string, unknown>): string | undefined {
+  const raw = typeof params.token === "string" ? params.token.trim() : "";
+  return /^[A-Za-z0-9_-]{3,128}$/.test(raw) ? raw : undefined;
+}
+
+/** Without stored splits, show each participant's equal share. */
+function billSplits(bill: PublicBillSummary) {
+  return bill.splits?.length
     ? bill.splits
     : bill.participants.map((participant) => ({
         participant,
         amount: bill.splitAmount,
         settled: false,
       }));
-  // Viewer's own locale; an absent or invalid date shows nothing.
-  const created = new Date(bill.createdAt);
-  const createdLabel = Number.isNaN(created.getTime())
+}
+
+/** Viewer's own locale; an absent or invalid date shows nothing. */
+function dateLabel(value: string | Date) {
+  const created = new Date(value);
+  return Number.isNaN(created.getTime())
     ? ""
     : created.toLocaleDateString(undefined, { dateStyle: "medium" });
+}
+
+function SharedBillView({ bill }: { bill: PublicBillSummary }) {
+  const currency = bill.currency ?? "USD";
+  const splits = billSplits(bill);
+  const createdLabel = dateLabel(bill.createdAt);
 
   return (
     <main className="mx-auto max-w-xl space-y-6 p-4 py-10">
@@ -96,19 +112,7 @@ export function SharedBillPage() {
               <span className="font-semibold">{split.participant}</span>
               <span className="flex items-center gap-2">
                 <AmountText>{formatCurrency(split.amount, currency)}</AmountText>
-                <span className="inline-flex items-center gap-1 text-xs font-bold">
-                  {split.settled ? (
-                    <>
-                      <CheckCircle2 className="size-3.5 text-primary" aria-hidden="true" />
-                      Settled
-                    </>
-                  ) : (
-                    <>
-                      <Circle className="size-3.5 text-muted-foreground" aria-hidden="true" />
-                      Unsettled
-                    </>
-                  )}
-                </span>
+                <SettledBadge settled={split.settled} />
               </span>
             </li>
           ))}
@@ -119,5 +123,23 @@ export function SharedBillPage() {
         Read-only summary · shared securely with Tabby
       </p>
     </main>
+  );
+}
+
+function SettledBadge({ settled }: { settled: boolean }) {
+  return (
+    <span className="inline-flex items-center gap-1 text-xs font-bold">
+      {settled ? (
+        <>
+          <CheckCircle2 className="size-3.5 text-primary" aria-hidden="true" />
+          Settled
+        </>
+      ) : (
+        <>
+          <Circle className="size-3.5 text-muted-foreground" aria-hidden="true" />
+          Unsettled
+        </>
+      )}
+    </span>
   );
 }

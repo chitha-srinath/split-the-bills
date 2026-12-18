@@ -5,13 +5,16 @@ interface SessionUser {
   id: string;
   name?: string | null;
   email?: string | null;
+  emailVerified?: boolean | null;
 }
 
 interface Session {
   user: SessionUser;
 }
 
-type GetSession = (headers: Record<string, unknown>) => Promise<Session | null>;
+export type GetSession = (headers: Record<string, unknown>) => Promise<Session | null>;
+
+export type RequireAuth = ReturnType<typeof createRequireAuth>;
 
 export function createRequireAuth(getSession: GetSession) {
   return async (request: FastifyRequest, reply: FastifyReply): Promise<unknown> => {
@@ -25,5 +28,6 @@ export function createRequireAuth(getSession: GetSession) {
     request.userId = session.user.id;
     request.userName = session.user.name ?? null;
     request.userEmail = session.user.email ?? null;
+    request.userEmailVerified = session.user.emailVerified === true;
   };
 }

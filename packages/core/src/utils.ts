@@ -61,6 +61,8 @@ export interface ComputeItemizedSplitsParams {
   totalAmount: number;
   currency?: string;
   items: readonly BillLineItem[];
+  /** Added on top of totalAmount and split equally among everyone with an item (e.g. tax and tip). */
+  equalExtra?: number;
 }
 
 export interface ComputeItemizedSplitsResult {
@@ -73,6 +75,25 @@ export function computeItemizedSplits(
 ): ComputeItemizedSplitsResult {
   const currency = params.currency || DEFAULT_CURRENCY;
   const factor = 10 ** getCurrencyDecimals(currency);
+  if (params.equalExtra) {
+    const result = computeItemizedSplits({ ...params, equalExtra: undefined });
+    const count = result.splits.length;
+    // Nobody has an item, so nobody can carry the extra; it stays out of the total.
+    if (count === 0) return result;
+    const extraMinor = Math.max(
+      0,
+      Math.round(roundToCurrency(params.equalExtra, currency) * factor),
+    );
+    const base = Math.floor(extraMinor / count);
+    let remainder = extraMinor - base * count;
+    return {
+      roundedTotal: (Math.round(result.roundedTotal * factor) + extraMinor) / factor,
+      splits: result.splits.map((split) => ({
+        ...split,
+        amount: (Math.round(split.amount * factor) + base + (remainder-- > 0 ? 1 : 0)) / factor,
+      })),
+    };
+  }
   const roundedTotal = roundToCurrency(params.totalAmount, currency);
   const totalMinor = Math.max(0, Math.round(roundedTotal * factor));
   const order: string[] = [];
@@ -161,129 +182,107 @@ export interface ComputeBillSplitsParams {
   customPercentages?: Record<string, number>;
 }
 
-/**
- * Strategy interface for split calculation.
- * Adheres to open-closed design and guard-clause pattern.
- */
-interface SplitStrategy {
-  calculate(params: ComputeBillSplitsParams, totalMinor: number, factor: number): BillSplit[];
-}
+type SplitCalculator = (
+  params: ComputeBillSplitsParams,
+  totalMinor: number,
+  factor: number,
+) => BillSplit[];
 
-class EqualSplitStrategy implements SplitStrategy {
-  calculate(params: ComputeBillSplitsParams, totalMinor: number, factor: number): BillSplit[] {
-    const count = params.participants.length;
-    const baseMinor = Math.floor(totalMinor / count);
-    const remainder = totalMinor - baseMinor * count;
+const equalSplits: SplitCalculator = (params, totalMinor, factor) => {
+  const count = params.participants.length;
+  const baseMinor = Math.floor(totalMinor / count);
+  const remainder = totalMinor - baseMinor * count;
 
-    return params.participants.map((participant, index) => {
-      const minor = baseMinor + (index < remainder ? 1 : 0);
-      const inputSplit = params.splits?.find((s) => s.participant === participant);
-      return {
-        participant,
-        amount: minor / factor,
-        settled: Boolean(inputSplit?.settled),
-      };
-    });
-  }
-}
+  return params.participants.map((participant, index) => {
+    const minor = baseMinor + (index < remainder ? 1 : 0);
+    const inputSplit = params.splits?.find((s) => s.participant === participant);
+    return {
+      participant,
+      amount: minor / factor,
+      settled: Boolean(inputSplit?.settled),
+    };
+  });
+};
 
-class ExactSplitStrategy implements SplitStrategy {
-  calculate(params: ComputeBillSplitsParams, totalMinor: number, factor: number): BillSplit[] {
-    const splits = params.participants.map((participant) => {
-      const inputSplit = params.splits?.find((s) => s.participant === participant);
-      const rawAmount = params.customAmounts?.[participant] ?? inputSplit?.amount ?? 0;
-      const minor = Math.round(rawAmount * factor);
-      return {
-        participant,
-        minor,
-        settled: Boolean(inputSplit?.settled),
-      };
-    });
+const exactSplits: SplitCalculator = (params, totalMinor, factor) => {
+  const splits = params.participants.map((participant) => {
+    const inputSplit = params.splits?.find((s) => s.participant === participant);
+    const rawAmount = params.customAmounts?.[participant] ?? inputSplit?.amount ?? 0;
+    const minor = Math.round(rawAmount * factor);
+    return {
+      participant,
+      minor,
+      settled: Boolean(inputSplit?.settled),
+    };
+  });
 
-    const sumMinor = splits.reduce((acc, s) => acc + s.minor, 0);
-    let diff = totalMinor - sumMinor;
+  const sumMinor = splits.reduce((acc, s) => acc + s.minor, 0);
+  let diff = totalMinor - sumMinor;
 
-    if (diff !== 0) {
-      for (let i = 0; i < splits.length && diff !== 0; i++) {
-        const step = Math.sign(diff);
-        if (splits[i].minor + step >= 0) {
-          splits[i].minor += step;
-          diff -= step;
-        }
+  if (diff !== 0) {
+    for (let i = 0; i < splits.length && diff !== 0; i++) {
+      const step = Math.sign(diff);
+      if (splits[i].minor + step >= 0) {
+        splits[i].minor += step;
+        diff -= step;
       }
     }
-
-    return splits.map((s) => ({
-      participant: s.participant,
-      amount: s.minor / factor,
-      settled: s.settled,
-    }));
   }
-}
 
-class PercentageSplitStrategy implements SplitStrategy {
-  calculate(params: ComputeBillSplitsParams, totalMinor: number, factor: number): BillSplit[] {
-    const count = params.participants.length;
-    const allocations = params.participants.map((participant, idx) => {
-      const inputSplit = params.splits?.find((s) => s.participant === participant);
-      const pct = params.customPercentages?.[participant] ?? inputSplit?.percentage ?? 100 / count;
-      const exactMinor = (totalMinor * pct) / 100;
-      const floorMinor = Math.floor(exactMinor);
-      const fraction = exactMinor - floorMinor;
-      return {
-        participant,
-        idx,
-        pct,
-        floorMinor,
-        fraction,
-        settled: Boolean(inputSplit?.settled),
-      };
-    });
+  return splits.map((s) => ({
+    participant: s.participant,
+    amount: s.minor / factor,
+    settled: s.settled,
+  }));
+};
 
-    const sumFloor = allocations.reduce((acc, a) => acc + a.floorMinor, 0);
-    const remainder = totalMinor - sumFloor;
+const percentageSplits: SplitCalculator = (params, totalMinor, factor) => {
+  const count = params.participants.length;
+  const inputs = params.participants.map((participant) => {
+    const inputSplit = params.splits?.find((s) => s.participant === participant);
+    const pct = params.customPercentages?.[participant] ?? inputSplit?.percentage ?? 100 / count;
+    return { participant, pct, settled: Boolean(inputSplit?.settled) };
+  });
+  // Divide by the real sum, not 100: the schema lets percentages miss 100 by 0.01, and the
+  // shares must still add up to the total, so the leftover below is always under one per person.
+  const pctSum = inputs.reduce((sum, input) => sum + input.pct, 0) || 100;
+  const allocations = inputs.map(({ participant, pct, settled }, idx) => {
+    const exactMinor = (totalMinor * pct) / pctSum;
+    const floorMinor = Math.floor(exactMinor);
+    return { participant, idx, pct, floorMinor, fraction: exactMinor - floorMinor, settled };
+  });
 
-    const sortedByFraction = [...allocations].sort((a, b) => {
-      const diff = b.fraction - a.fraction;
-      if (Math.abs(diff) > 1e-9) return diff;
-      return a.idx - b.idx;
-    });
+  const sumFloor = allocations.reduce((acc, a) => acc + a.floorMinor, 0);
+  const remainder = totalMinor - sumFloor;
 
-    const minorMap = new Map<string, number>();
-    for (const a of allocations) {
-      minorMap.set(a.participant, a.floorMinor);
-    }
+  const sortedByFraction = [...allocations].sort((a, b) => {
+    const diff = b.fraction - a.fraction;
+    if (Math.abs(diff) > 1e-9) return diff;
+    return a.idx - b.idx;
+  });
 
-    if (remainder > 0) {
-      for (let i = 0; i < remainder && i < sortedByFraction.length; i++) {
-        const p = sortedByFraction[i].participant;
-        minorMap.set(p, (minorMap.get(p) ?? 0) + 1);
-      }
-    } else if (remainder < 0) {
-      let deficit = Math.abs(remainder);
-      for (let i = sortedByFraction.length - 1; i >= 0 && deficit > 0; i--) {
-        const p = sortedByFraction[i].participant;
-        const cur = minorMap.get(p) ?? 0;
-        if (cur > 0) {
-          minorMap.set(p, cur - 1);
-          deficit--;
-        }
-      }
-    }
-
-    return allocations.map((a) => ({
-      participant: a.participant,
-      amount: (minorMap.get(a.participant) ?? 0) / factor,
-      percentage: a.pct,
-      settled: a.settled,
-    }));
+  const minorMap = new Map<string, number>();
+  for (const a of allocations) {
+    minorMap.set(a.participant, a.floorMinor);
   }
-}
 
-const splitStrategies: Record<SplitMode, SplitStrategy> = {
-  equal: new EqualSplitStrategy(),
-  exact: new ExactSplitStrategy(),
-  percentage: new PercentageSplitStrategy(),
+  for (let i = 0; i < remainder && i < sortedByFraction.length; i++) {
+    const p = sortedByFraction[i].participant;
+    minorMap.set(p, (minorMap.get(p) ?? 0) + 1);
+  }
+
+  return allocations.map((a) => ({
+    participant: a.participant,
+    amount: (minorMap.get(a.participant) ?? 0) / factor,
+    percentage: a.pct,
+    settled: a.settled,
+  }));
+};
+
+const splitCalculators: Record<SplitMode, SplitCalculator> = {
+  equal: equalSplits,
+  exact: exactSplits,
+  percentage: percentageSplits,
 };
 
 /**
@@ -301,8 +300,7 @@ export function computeBillSplits(params: ComputeBillSplitsParams): BillSplit[] 
   const totalRounded = roundToCurrency(params.totalAmount, currency);
   const totalMinor = Math.round(totalRounded * factor);
 
-  const strategy = splitStrategies[splitMode] ?? splitStrategies.equal;
-  return strategy.calculate(params, totalMinor, factor);
+  return (splitCalculators[splitMode] ?? equalSplits)(params, totalMinor, factor);
 }
 
 /**
@@ -333,7 +331,7 @@ export function normalizeLegacyBill(raw: LegacyBillRecord): Bill {
     splits = raw.splits.map((s) => ({
       participant: s.participant,
       amount: roundToCurrency(s.amount, currency),
-      ...(s.percentage !== undefined ? { percentage: s.percentage } : {}),
+      ...(typeof s.percentage === "number" ? { percentage: s.percentage } : {}),
       settled: Boolean(s.settled),
     }));
   } else {
@@ -375,9 +373,7 @@ export function normalizeLegacyBill(raw: LegacyBillRecord): Bill {
     group,
     shareToken,
     ...(raw.category !== undefined ? { category: raw.category } : {}),
-    ...(raw.items !== undefined
-      ? { items: raw.items.map((item) => ({ ...item, participants: [...item.participants] })) }
-      : {}),
+    ...(raw.photos?.length ? { photos: [...raw.photos] } : {}),
     createdAt,
   };
 }
@@ -428,6 +424,13 @@ export function formatCurrency(
  */
 export function calculateNetBalances(bills: readonly Bill[]): NetTransfer[] {
   const currencyBalances = new Map<string, Map<string, number>>();
+  // Names match ignoring case, like the rest of the analytics; the first spelling seen is shown.
+  const displayNames = new Map<string, string>();
+  const keyOf = (name: string) => {
+    const key = name.trim().toLowerCase();
+    if (!displayNames.has(key)) displayNames.set(key, name.trim());
+    return key;
+  };
 
   for (const bill of bills) {
     const currency = bill.currency || DEFAULT_CURRENCY;
@@ -440,17 +443,18 @@ export function calculateNetBalances(bills: readonly Bill[]): NetTransfer[] {
       currencyBalances.set(currency, balanceMap);
     }
 
-    const paidBy = bill.paidBy ?? bill.participants?.[0] ?? "Unknown";
+    const paidBy = keyOf(bill.paidBy ?? bill.participants?.[0] ?? "Unknown");
     const splits = bill.splits ?? [];
 
     for (const split of splits) {
       if (split.settled) continue;
-      if (split.participant === paidBy) continue;
+      const participant = keyOf(split.participant);
+      if (participant === paidBy) continue;
       if (split.amount <= 0) continue;
 
       const minor = Math.round(split.amount * factor);
       balanceMap.set(paidBy, (balanceMap.get(paidBy) ?? 0) + minor);
-      balanceMap.set(split.participant, (balanceMap.get(split.participant) ?? 0) - minor);
+      balanceMap.set(participant, (balanceMap.get(participant) ?? 0) - minor);
     }
   }
 
@@ -465,7 +469,8 @@ export function calculateNetBalances(bills: readonly Bill[]): NetTransfer[] {
     const creditors: { name: string; amount: number }[] = [];
     const debtors: { name: string; amount: number }[] = [];
 
-    for (const [name, balance] of balanceMap.entries()) {
+    for (const [key, balance] of balanceMap.entries()) {
+      const name = displayNames.get(key) ?? key;
       if (balance > 0) {
         creditors.push({ name, amount: balance });
       } else if (balance < 0) {
@@ -502,4 +507,34 @@ export function calculateNetBalances(bills: readonly Bill[]): NetTransfer[] {
   }
 
   return transfers;
+}
+
+/** "Chrome on Windows" from a User-Agent header; used for session lists and sign-in alerts. */
+export function describeUserAgent(userAgent?: string | null): string {
+  const ua = userAgent ?? "";
+  // Order matters: Edge and Opera also say "Chrome", and Chrome also says "Safari".
+  const browser = /Edg\//.test(ua)
+    ? "Edge"
+    : /OPR\//.test(ua)
+      ? "Opera"
+      : /Firefox\//.test(ua)
+        ? "Firefox"
+        : /Chrome\//.test(ua)
+          ? "Chrome"
+          : /Safari\//.test(ua)
+            ? "Safari"
+            : null;
+  const os = /iPhone|iPad|iPod/.test(ua)
+    ? "iOS"
+    : /Android/.test(ua)
+      ? "Android"
+      : /Windows/.test(ua)
+        ? "Windows"
+        : /Mac OS X|Macintosh/.test(ua)
+          ? "macOS"
+          : /Linux/.test(ua)
+            ? "Linux"
+            : null;
+  if (browser && os) return `${browser} on ${os}`;
+  return browser ?? os ?? "Unknown device";
 }

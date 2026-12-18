@@ -1,9 +1,12 @@
+import { passkeyClient } from "@better-auth/passkey/client";
+import { emailOTPClient } from "better-auth/client/plugins";
 import { createAuthClient } from "better-auth/react";
 import { useSyncExternalStore } from "react";
 import { getApiBaseUrl } from "./api-base";
 
 export const authClient = createAuthClient({
   baseURL: getApiBaseUrl() || (typeof window !== "undefined" ? window.location.origin : ""),
+  plugins: [emailOTPClient(), passkeyClient()],
 });
 
 let authSetupPending = false;

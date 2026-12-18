@@ -12,19 +12,11 @@ import { Check, Copy, Share2 } from "lucide-react";
 import { useState } from "react";
 import { useShareBill } from "../lib/api-client";
 import { QrCodeSvg } from "../lib/qr";
+import { shareLinkForToken } from "../lib/share-link";
 
 // The light-theme primary. QR modules stay this deep rust in dark mode too, because the
 // dark-theme primary is too pale for a camera to read against the white tile.
 const QR_COLOR = "oklch(0.464628 0.150948 38.35)";
-
-/** Full public link for a bill's share token, or null when the token is missing. */
-export function shareLinkForToken(
-  shareToken: string | null | undefined,
-  origin: string,
-): string | null {
-  const token = shareToken?.trim();
-  return token ? `${origin}/shared/${encodeURIComponent(token)}` : null;
-}
 
 interface ShareBillSheetProps {
   bill: Pick<Bill, "id" | "title" | "shareToken">;

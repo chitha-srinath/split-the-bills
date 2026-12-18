@@ -24,7 +24,28 @@ describe("ST-010 Stitch core routes", () => {
     expect(dashboard).toContain("profileQueryOptions(session?.user?.id)");
     expect(dashboard).toContain("computeNetBalanceSummary");
     expect(dashboard).toContain('to="/scan"');
-    expect(dashboard).toContain('to="/split"');
+    // Stitch swapped the desktop "Add bill item" shortcut for Add group + Add friend.
+    expect(dashboard).toContain('to="/groups/new"');
+    expect(dashboard).toContain("<AddFriendSheet");
+    expect(dashboard).toContain('to="/groups"');
+    expect(dashboard).toContain("Recent groups");
+  });
+
+  it("puts the notification bell in each page header, not the side rail", () => {
+    for (const route of ["index", "friends", "stats", "profile", "groups.index", "groups.$groupId"])
+      expect(read(`routes/${route}.tsx`)).toContain("<PageBell />");
+    expect(read("components/app-shell.tsx")).not.toContain(
+      'variant={region === "desktop" ? "dropdown" : "link"}',
+    );
+  });
+
+  it("lists every group with search, balance filters and sort", () => {
+    const groups = read("routes/groups.index.tsx");
+    expect(groups).toContain('createFileRoute("/groups/")');
+    expect(groups).toContain("groupsQueryOptions(session?.user?.id, currency)");
+    expect(groups).toContain('to="/groups/new"');
+    for (const label of ["Owed to you", "You owe", "Settled", "Highest balance", "Most bill items"])
+      expect(groups).toContain(label);
   });
 
   it("consumes the canonical GroupDetail contract", () => {
@@ -33,7 +54,7 @@ describe("ST-010 Stitch core routes", () => {
     expect(group).toContain("groupQueryOptions(session?.user?.id, groupId, currency)");
     expect(group).toContain("detail.group");
     expect(group).toContain("detail.bills");
-    expect(group).toContain("calculateNetBalances");
+    expect(group).toContain("detail.group.transfers");
     expect(group).toContain("Owed to you");
     expect(group).toContain("You owe");
   });

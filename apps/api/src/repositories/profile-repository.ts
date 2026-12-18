@@ -8,6 +8,7 @@ import {
 } from "@bill-splitter/core";
 import { normalizeHandle, ProfileModel, type ProfileDocument } from "../models/profile.js";
 import { RepositoryValidationError } from "./bill-repository.js";
+import { isDuplicateKey } from "./mongo-errors.js";
 
 export { RepositoryValidationError };
 
@@ -20,14 +21,15 @@ function requireValidUserId(userId: string): string {
   return userId.trim();
 }
 
-function isDuplicateKeyError(error: unknown): boolean {
-  return (
-    typeof error === "object" &&
-    error !== null &&
-    "code" in error &&
-    (error as { code?: unknown }).code === 11000
-  );
+/** Thrown when another profile already uses the handle (any letter case). */
+export class HandleTakenError extends RepositoryValidationError {
+  constructor() {
+    super("That handle is taken", [{ path: "handle", message: "That handle is taken" }]);
+  }
 }
+
+const isHandleConflict = (error: unknown) =>
+  isDuplicateKey(error) && "handle" in ((error as { keyPattern?: object }).keyPattern ?? {});
 
 export function toUserProfilePreferences(
   document: Partial<ProfileDocument> & { userId: string },
@@ -49,6 +51,8 @@ export function toUserProfilePreferences(
     handle: normalizeHandle(document.handle ?? null),
     defaultCurrency,
     autoSplitTaxTip: document.autoSplitTaxTip ?? true,
+    emailNotifications: document.emailNotifications ?? true,
+    avatar: document.avatar ?? null,
     updatedAt,
   };
 }
@@ -57,6 +61,8 @@ export function toUserProfilePreferences(
 export interface ProfileRepository {
   getOrCreateDefault(userId: string): Promise<UserProfilePreferences>;
   updateProfile(userId: string, input: UpdateProfileInput): Promise<UserProfilePreferences>;
+  /** Which of these users turned email notifications off (no profile yet means on). */
+  emailOptOuts(userIds: string[]): Promise<Set<string>>;
 }
 
 export class MongooseProfileRepository implements ProfileRepository {
@@ -68,14 +74,8 @@ export class MongooseProfileRepository implements ProfileRepository {
       const doc = await this.profileModel
         .findOneAndUpdate(
           { userId: normalizedUserId },
-          {
-            $setOnInsert: {
-              userId: normalizedUserId,
-              handle: null,
-              defaultCurrency: DEFAULT_CURRENCY,
-              autoSplitTaxTip: true,
-            },
-          },
+          // setDefaultsOnInsert fills every other field from the schema's defaults.
+          { $setOnInsert: { userId: normalizedUserId } },
           {
             upsert: true,
             returnDocument: "after",
@@ -90,7 +90,7 @@ export class MongooseProfileRepository implements ProfileRepository {
 
       return toUserProfilePreferences(doc as ProfileDocument);
     } catch (error) {
-      if (isDuplicateKeyError(error)) {
+      if (isDuplicateKey(error)) {
         const existing = await this.profileModel.findOne({ userId: normalizedUserId }).lean();
         if (existing) {
           return toUserProfilePreferences(existing as ProfileDocument);
@@ -100,12 +100,26 @@ export class MongooseProfileRepository implements ProfileRepository {
     }
   }
 
+  async emailOptOuts(userIds: string[]): Promise<Set<string>> {
+    if (userIds.length === 0) return new Set();
+    const docs = await this.profileModel
+      .find({ userId: { $in: userIds }, emailNotifications: false }, { userId: 1 })
+      .lean();
+    return new Set(docs.map((doc) => doc.userId));
+  }
+
   async updateProfile(userId: string, input: UpdateProfileInput): Promise<UserProfilePreferences> {
     const normalizedUserId = requireValidUserId(userId);
 
     const setFields: Partial<
-      Pick<ProfileDocument, "handle" | "defaultCurrency" | "autoSplitTaxTip">
+      Pick<
+        ProfileDocument,
+        "handle" | "defaultCurrency" | "autoSplitTaxTip" | "emailNotifications" | "avatar"
+      >
     > = {};
+    if (input.avatar !== undefined) {
+      setFields.avatar = input.avatar;
+    }
     if (input.handle !== undefined) {
       setFields.handle = normalizeHandle(input.handle);
     }
@@ -115,24 +129,14 @@ export class MongooseProfileRepository implements ProfileRepository {
     if (input.autoSplitTaxTip !== undefined) {
       setFields.autoSplitTaxTip = input.autoSplitTaxTip;
     }
-
-    const setOnInsertFields: Partial<ProfileDocument> = {
-      userId: normalizedUserId,
-    };
-    if (!("handle" in setFields)) {
-      setOnInsertFields.handle = null;
-    }
-    if (!("defaultCurrency" in setFields)) {
-      setOnInsertFields.defaultCurrency = DEFAULT_CURRENCY;
-    }
-    if (!("autoSplitTaxTip" in setFields)) {
-      setOnInsertFields.autoSplitTaxTip = true;
+    if (input.emailNotifications !== undefined) {
+      setFields.emailNotifications = input.emailNotifications;
     }
 
+    // Fields not being set come from the schema's defaults (setDefaultsOnInsert).
+    const setOnInsert = { $setOnInsert: { userId: normalizedUserId } };
     const updateDoc =
-      Object.keys(setFields).length > 0
-        ? { $set: setFields, $setOnInsert: setOnInsertFields }
-        : { $setOnInsert: setOnInsertFields };
+      Object.keys(setFields).length > 0 ? { $set: setFields, ...setOnInsert } : setOnInsert;
 
     try {
       const doc = await this.profileModel
@@ -150,7 +154,8 @@ export class MongooseProfileRepository implements ProfileRepository {
 
       return toUserProfilePreferences(doc as ProfileDocument);
     } catch (error) {
-      if (isDuplicateKeyError(error)) {
+      if (isHandleConflict(error)) throw new HandleTakenError();
+      if (isDuplicateKey(error)) {
         const retryDoc =
           Object.keys(setFields).length > 0
             ? await this.profileModel
@@ -167,62 +172,5 @@ export class MongooseProfileRepository implements ProfileRepository {
       }
       throw error;
     }
-  }
-}
-
-interface StoredProfileRecord {
-  userId: string;
-  handle: string | null;
-  defaultCurrency: SupportedCurrencyCode;
-  autoSplitTaxTip: boolean;
-  updatedAt: Date;
-}
-
-export class InMemoryProfileRepository implements ProfileRepository {
-  private readonly storage = new Map<string, StoredProfileRecord>();
-
-  async getOrCreateDefault(userId: string): Promise<UserProfilePreferences> {
-    const normalizedUserId = requireValidUserId(userId);
-    let record = this.storage.get(normalizedUserId);
-    if (!record) {
-      record = {
-        userId: normalizedUserId,
-        handle: null,
-        defaultCurrency: DEFAULT_CURRENCY,
-        autoSplitTaxTip: true,
-        updatedAt: new Date(),
-      };
-      this.storage.set(normalizedUserId, record);
-    }
-    return toUserProfilePreferences(record);
-  }
-
-  async updateProfile(userId: string, input: UpdateProfileInput): Promise<UserProfilePreferences> {
-    const normalizedUserId = requireValidUserId(userId);
-
-    let record = this.storage.get(normalizedUserId);
-    if (!record) {
-      record = {
-        userId: normalizedUserId,
-        handle: null,
-        defaultCurrency: DEFAULT_CURRENCY,
-        autoSplitTaxTip: true,
-        updatedAt: new Date(),
-      };
-      this.storage.set(normalizedUserId, record);
-    }
-
-    if (input.handle !== undefined) {
-      record.handle = normalizeHandle(input.handle);
-    }
-    if (input.defaultCurrency !== undefined) {
-      record.defaultCurrency = input.defaultCurrency;
-    }
-    if (input.autoSplitTaxTip !== undefined) {
-      record.autoSplitTaxTip = input.autoSplitTaxTip;
-    }
-    record.updatedAt = new Date();
-
-    return toUserProfilePreferences(record);
   }
 }

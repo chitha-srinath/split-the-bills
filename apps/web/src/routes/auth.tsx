@@ -1,4 +1,4 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { type FormEvent, useEffect, useState } from "react";
 import { useUpdateProfile } from "../lib/api-client";
 import { authClient, beginAuthSetup, endAuthSetup } from "../lib/auth-client";
@@ -10,19 +10,28 @@ import {
   CircleUserRound,
   Eye,
   EyeOff,
+  Fingerprint,
+  MailCheck,
   Moon,
   ReceiptText,
   Sun,
 } from "lucide-react";
 import { useThemeStore } from "../stores/theme-store";
+import { passkeysSupported } from "../components/passkeys";
 
-export const Route = createFileRoute("/auth")({ component: AuthPage });
+export const Route = createFileRoute("/auth")({
+  // reset-password sends people back here with ?reset=done.
+  validateSearch: (search: Record<string, unknown>): { reset?: "done" } =>
+    search.reset === "done" ? { reset: "done" } : {},
+  component: AuthPage,
+});
 export function AuthPageExport() {
   return <AuthPage />;
 }
 
 function AuthPage() {
   const navigate = useNavigate();
+  const { reset } = Route.useSearch();
   const { theme, setTheme } = useThemeStore();
   const { currency, setCurrency, supportedCurrencies } = useCurrency();
   const { mutateAsync: updateProfile } = useUpdateProfile();
@@ -43,8 +52,11 @@ function AuthPage() {
     const rawCurrency = String(data.get("currency") ?? currency).toUpperCase();
     const selectedCurrency = isSupportedCurrency(rawCurrency) ? rawCurrency : currency;
     const validEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
-    const validHandle = !handle || /^@?[a-zA-Z0-9_]{2,30}$/.test(handle);
-    if (!validEmail || password.length < 8 || (mode === "sign-up" && (!name || !validHandle))) {
+    const isHandle = (value: string) => /^@?[a-zA-Z0-9_]{2,30}$/.test(value);
+    const validHandle = !handle || isHandle(handle);
+    // Log in takes an email or an @handle; the API looks the handle up.
+    const validLogin = mode === "sign-in" ? validEmail || isHandle(email) : validEmail;
+    if (!validLogin || password.length < 8 || (mode === "sign-up" && (!name || !validHandle))) {
       setError(
         password.length < 8
           ? "Password must be at least 8 characters."
@@ -64,7 +76,13 @@ function AuthPage() {
       }
       beginAuthSetup();
       if (!pendingProfileRetry) {
-        const result = await authClient.signUp.email({ name, email, password });
+        // The verification email links back here; without it better-auth sends users to the API's "/".
+        const result = await authClient.signUp.email({
+          name,
+          email,
+          password,
+          callbackURL: `${window.location.origin}/profile`,
+        });
         if (result.error) {
           endAuthSetup();
           throw new Error(result.error.message ?? "Sign up failed");
@@ -74,12 +92,28 @@ function AuthPage() {
       }
       setCurrency(selectedCurrency);
       await updateProfile({ handle, defaultCurrency: selectedCurrency });
+      // Stays true on failure on purpose: the retry must skip creating the account again.
+      // oxlint-disable-next-line react-doctor/no-loading-flag-reset-outside-finally
       setPendingProfileRetry(false);
       endAuthSetup();
       await navigate({ to: "/" });
     } catch (cause) {
       if (mode === "sign-up" && !signUpSucceeded) endAuthSetup();
       setError(cause instanceof Error ? cause.message : "Authentication failed");
+    } finally {
+      setPending(false);
+    }
+  }
+
+  async function faceId() {
+    setPending(true);
+    setError("");
+    try {
+      const result = await authClient.signIn.passkey();
+      if (result.error) throw new Error(result.error.message ?? "Face ID sign-in failed");
+      await navigate({ to: "/" });
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Face ID sign-in failed");
     } finally {
       setPending(false);
     }
@@ -150,10 +184,13 @@ function AuthPage() {
               Split bills, not friendships.
             </h1>
             <p className="text-sm text-muted-foreground">
-              <span className="lg:hidden">Add groups, log bill items, and settle in one tap.</span>
+              <span className="md:hidden">Add groups, log bill items, and settle in one tap.</span>
+              <span className="max-md:hidden lg:hidden">
+                Scan receipts, track group trips, and settle in one tap.
+              </span>
               <span className="max-lg:hidden">
-                Scan receipts in any language, track multi-currency groups, and settle up in one tap
-                across mobile, tablet, and web.
+                Built for Gen Z squads—add groups, split bills equally or by % and amount, and
+                settle up in one tap across mobile, tablet, and web.
               </span>
             </p>
           </div>
@@ -196,13 +233,29 @@ function AuthPage() {
                 </div>
               )}
               <label className={labelClass}>
-                Email
-                <input name="email" type="email" className={fieldClass} />
+                {mode === "sign-in" ? "Email or @handle" : "Email"}
+                <input
+                  name="email"
+                  type={mode === "sign-in" ? "text" : "email"}
+                  autoComplete={mode === "sign-in" ? "username" : "email"}
+                  autoCapitalize="none"
+                  className={fieldClass}
+                />
               </label>
-              <label className={labelClass}>
-                Password
+              <div className={labelClass}>
+                <span className="flex items-center justify-between">
+                  <label htmlFor="auth-password">
+                    {mode === "sign-in" ? "Passcode" : "Password"}
+                  </label>
+                  {mode === "sign-in" && (
+                    <Link to="/forgot-password" className="font-semibold text-primary">
+                      Forgot password?
+                    </Link>
+                  )}
+                </span>
                 <span className="relative mt-1 block">
                   <input
+                    id="auth-password"
                     name="password"
                     type={showPassword ? "text" : "password"}
                     minLength={8}
@@ -221,7 +274,7 @@ function AuthPage() {
                     )}
                   </button>
                 </span>
-              </label>
+              </div>
               {mode === "sign-up" && (
                 <fieldset>
                   <legend className={labelClass}>Home currency</legend>
@@ -244,6 +297,11 @@ function AuthPage() {
                   </div>
                 </fieldset>
               )}
+              {reset && !error && (
+                <p role="status" className="text-sm font-semibold text-success">
+                  Password updated. Log in with your new password.
+                </p>
+              )}
               {error && (
                 <p role="alert" className="text-sm font-semibold text-destructive">
                   {error}
@@ -259,11 +317,29 @@ function AuthPage() {
                   : mode === "sign-up"
                     ? pendingProfileRetry
                       ? "Retry profile setup"
-                      : "Create account"
+                      : "Start splitting"
                     : "Log in"}
                 {!pending && <ArrowRight aria-hidden="true" size={18} />}
               </button>
             </form>
+            {mode === "sign-in" && passkeysSupported() && (
+              <button
+                type="button"
+                disabled={pending}
+                onClick={() => void faceId()}
+                className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full border border-border/40 bg-surface-container-low text-xs font-semibold"
+              >
+                <Fingerprint aria-hidden="true" size={16} />
+                Log in with Face ID
+              </button>
+            )}
+            <Link
+              to="/sign-in-code"
+              className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full border border-border/40 bg-surface-container-low text-xs font-semibold"
+            >
+              <MailCheck aria-hidden="true" size={16} />
+              Sign in with Email OTP
+            </Link>
             <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"

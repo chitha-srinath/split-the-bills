@@ -3,7 +3,8 @@ import { render, screen } from "@testing-library/react";
 import { twMerge } from "cn";
 import fs from "node:fs";
 import path from "node:path";
-import { Button, buttonVariants } from "../src/components/button";
+import { Button } from "../src/components/button";
+import { buttonVariants } from "../src/lib/button-variants";
 import { Sheet, SheetContent, SheetTitle } from "../src/components/sheet";
 
 if (typeof window !== "undefined") {

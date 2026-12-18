@@ -135,6 +135,30 @@
   --shadow-dock: 0 -4px 20px rgb(28 28 24 / 0.06);
 }
 
+/* Loading placeholder: a sweep tinted from currentColor, so it reads on page surfaces and on the primary hero. */
+@utility shimmer {
+  background-image: linear-gradient(
+    90deg,
+    color-mix(in oklab, currentColor 8%, transparent) 25%,
+    color-mix(in oklab, currentColor 16%, transparent) 50%,
+    color-mix(in oklab, currentColor 8%, transparent) 75%
+  );
+  background-size: 200% 100%;
+  animation: shimmer 1.6s ease-in-out infinite;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+@keyframes shimmer {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;

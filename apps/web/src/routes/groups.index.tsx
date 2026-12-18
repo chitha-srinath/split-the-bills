@@ -1,0 +1,196 @@
+import { useQuery } from "@tanstack/react-query";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { ArrowLeft, Search, UserPlus, Users } from "lucide-react";
+import { useState } from "react";
+import { GroupCard } from "../components/group-card";
+import { PageBell } from "../components/notification-bell";
+import {
+  Bone,
+  EmptyState,
+  ErrorState,
+  GroupGridSkeleton,
+  LoadingState,
+} from "../components/state-views";
+import { useCurrency } from "../hooks/use-currency";
+import { groupsQueryOptions } from "../lib/api-client";
+import { authClient } from "../lib/auth-client";
+
+export const Route = createFileRoute("/groups/")({ component: AllGroupsPage });
+
+const filters = ["All", "Owed to you", "You owe", "Settled"] as const;
+const sorts = {
+  // The API lists groups in activity order, so "recent" keeps it as-is.
+  recent: "Recent activity",
+  balance: "Highest balance",
+  name: "Alphabetical (A–Z)",
+  items: "Most bill items",
+} as const;
+
+function AllGroupsPage() {
+  const { data: session } = authClient.useSession();
+  const { currency, format } = useCurrency();
+  const groups = useQuery({ ...groupsQueryOptions(session?.user?.id, currency) });
+  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState<(typeof filters)[number]>("All");
+  const [sort, setSort] = useState<keyof typeof sorts>("recent");
+  if (groups.isPending)
+    return (
+      <LoadingState label="Loading your groups…">
+        <div className="flex items-center gap-3">
+          <Bone className="size-11 shrink-0 rounded-full lg:size-9" />
+          <div className="space-y-1.5">
+            <Bone className="h-7 w-40 rounded-lg" />
+            <Bone className="h-4 w-64 max-w-full rounded-full" />
+          </div>
+        </div>
+        <Bone className="h-20 rounded-3xl" />
+        <GroupGridSkeleton count={6} className="lg:grid-cols-3" />
+      </LoadingState>
+    );
+  if (groups.isError)
+    return (
+      <ErrorState
+        title="Could not load your groups"
+        retrying={groups.isFetching}
+        onRetry={() => void groups.refetch()}
+      />
+    );
+  const all = groups.data ?? [];
+  // Same "settled" rule as GroupCard's badge.
+  const active = all.filter((g) => !(g.netBalanceDisplay === 0 && g.billCount > 0)).length;
+  const needle = query.trim().toLowerCase();
+  const visible = all
+    .filter((group) => !needle || group.name.toLowerCase().includes(needle))
+    .filter(({ netBalanceDisplay: net }) =>
+      filter === "All"
+        ? true
+        : filter === "Owed to you"
+          ? net > 0
+          : filter === "You owe"
+            ? net < 0
+            : net === 0,
+    );
+  if (sort === "balance") visible.sort((a, b) => b.netBalanceDisplay - a.netBalanceDisplay);
+  if (sort === "name") visible.sort((a, b) => a.name.localeCompare(b.name));
+  if (sort === "items") visible.sort((a, b) => b.billCount - a.billCount);
+  const field = "border border-border/40 bg-card shadow-card-rest";
+  return (
+    <main className="mx-auto max-w-5xl space-y-6 pb-24 lg:space-y-4">
+      <header className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex min-w-0 items-center gap-3">
+          <Link
+            to="/"
+            aria-label="Back to groups & bills"
+            className="grid size-11 shrink-0 place-items-center rounded-full bg-surface-container lg:size-9"
+          >
+            <ArrowLeft size={18} />
+          </Link>
+          <div className="min-w-0">
+            <h1 className="font-display text-2xl font-bold tracking-tight md:text-4xl lg:text-2xl">
+              All groups
+            </h1>
+            <p className="text-sm text-muted-foreground">
+              {active} active {active === 1 ? "group" : "groups"} · Filter, sort, or create a new
+              group
+            </p>
+          </div>
+        </div>
+        <div className="flex shrink-0 items-center gap-2">
+          <Link
+            to="/groups/new"
+            className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full bg-primary px-6 text-sm font-semibold text-primary-foreground shadow-card-rest lg:min-h-10 lg:px-4"
+          >
+            <UserPlus size={18} />
+            Create group
+          </Link>
+          <PageBell />
+        </div>
+      </header>
+      <section
+        aria-label="Search, filter and sort groups"
+        className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-border/40 bg-surface-container-low p-4 shadow-card-rest"
+      >
+        <div className="flex min-w-56 flex-1 flex-wrap items-center gap-2">
+          <label className="relative max-w-sm min-w-48 flex-1">
+            <span className="sr-only">Search groups</span>
+            <Search
+              size={18}
+              aria-hidden="true"
+              className="absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground"
+            />
+            <input
+              type="search"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="Search groups…"
+              className={`min-h-11 w-full rounded-full pr-4 pl-9 text-sm lg:min-h-10 ${field}`}
+            />
+          </label>
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Filter groups by balance">
+            {filters.map((value) => (
+              <button
+                key={value}
+                type="button"
+                onClick={() => setFilter(value)}
+                aria-pressed={filter === value}
+                className={`min-h-11 rounded-full px-4 text-xs font-semibold lg:min-h-9 ${filter === value ? "bg-primary text-primary-foreground shadow-card-rest" : field}`}
+              >
+                {value === "All" ? `All (${all.length})` : value}
+              </button>
+            ))}
+          </div>
+        </div>
+        <label className="flex shrink-0 items-center gap-2 text-xs font-medium text-muted-foreground">
+          Sort
+          <select
+            value={sort}
+            onChange={(event) => setSort(event.target.value as keyof typeof sorts)}
+            className={`min-h-11 rounded-full px-4 text-xs font-semibold text-foreground lg:min-h-9 ${field}`}
+          >
+            {Object.entries(sorts).map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </label>
+      </section>
+      {all.length === 0 ? (
+        <EmptyState
+          icon={<Users size={32} aria-hidden="true" />}
+          title="No groups yet"
+          body="Create one to start splitting bills."
+        >
+          <Link
+            to="/groups/new"
+            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-primary px-6 text-sm font-semibold text-primary-foreground shadow-card-rest"
+          >
+            <UserPlus size={18} />
+            Create group
+          </Link>
+        </EmptyState>
+      ) : visible.length === 0 ? (
+        <p className="rounded-3xl border border-border/40 bg-surface-container-low p-6">
+          No groups match your search or filter.
+        </p>
+      ) : (
+        [
+          { title: "Your groups", list: visible.filter((group) => group.role !== "member") },
+          { title: "Shared with you", list: visible.filter((group) => group.role === "member") },
+        ].map(
+          ({ title, list }) =>
+            list.length > 0 && (
+              <section key={title} className="space-y-3">
+                <h2 className="font-display text-xl font-bold">{title}</h2>
+                <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
+                  {list.map((group) => (
+                    <GroupCard key={group.id} group={group} format={format} showAge />
+                  ))}
+                </div>
+              </section>
+            ),
+        )
+      )}
+    </main>
+  );
+}

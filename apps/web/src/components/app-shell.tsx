@@ -1,18 +1,21 @@
 import { APP_NAME } from "@bill-splitter/core";
 import { InitialsAvatar } from "./initials-avatar";
 import { ModeToggle } from "./mode-toggle";
+import { NotificationBell } from "./notification-bell";
 import { useEffect } from "react";
-import { Link, Outlet, useLocation } from "@tanstack/react-router";
+import { Link, Outlet, useLocation, useNavigate } from "@tanstack/react-router";
 import { useCurrency } from "../hooks/use-currency";
 import { authClient, useAuthSetupPending } from "../lib/auth-client";
 import { profileQueryOptions } from "../lib/api-client";
 import { useQuery } from "@tanstack/react-query";
+import { PENDING_INVITE_KEY } from "../lib/pending-invite";
+import { ConnectionToasts } from "./state-views";
 
 const destinations = [
   { label: "Groups", wideLabel: "Groups & Bills", to: "/", icon: "grid_view" },
   { label: "Stats", wideLabel: "Spend Stats", to: "/stats", icon: "bar_chart" },
-  { label: "Split", wideLabel: "Add Bill & Split", to: "/split", icon: "add_circle" },
   { label: "Scan", wideLabel: "Itemized split", to: "/scan", icon: "document_scanner" },
+  { label: "Friends", wideLabel: "Friends", to: "/friends", icon: "group" },
   { label: "Profile", wideLabel: "Profile & Settings", to: "/profile", icon: "person" },
 ] as const;
 
@@ -71,9 +74,11 @@ function Navigation({ region }: { region: "mobile" | "tablet" | "desktop" }) {
   const profile = useQuery(profileQueryOptions(session?.user?.id));
   const who = profile.data?.handle ?? session?.user?.name ?? APP_NAME;
   const { pathname } = useLocation();
-  // Group ledgers and the create-group flow live under the Groups destination.
+  // Group ledgers, the create-group flow and adding a bill live under the Groups destination.
   const isActive = (to: string) =>
-    to === "/" ? pathname === "/" || pathname.startsWith("/groups") : pathname.startsWith(to);
+    to === "/"
+      ? pathname === "/" || pathname.startsWith("/groups") || pathname.startsWith("/split")
+      : pathname.startsWith(to);
   return (
     <nav
       aria-label={`${region} navigation`}
@@ -90,28 +95,31 @@ function Navigation({ region }: { region: "mobile" | "tablet" | "desktop" }) {
           <BrandMark showName={region === "desktop"} />
         </div>
       )}
-      {destinations.map(({ label, wideLabel, to, icon }) => (
-        <Link
-          key={to}
-          to={to}
-          aria-current={isActive(to) ? "page" : undefined}
-          className={`flex items-center justify-center gap-1 rounded-full font-semibold focus-visible:outline-2 ${region === "desktop" ? "min-h-10 justify-start gap-2 px-3 py-2 text-sm" : "min-h-11 flex-col px-2 py-1 text-[11px]"} ${
-            !isActive(to)
-              ? "text-muted-foreground hover:bg-surface-container"
-              : region === "desktop"
-                ? "bg-primary text-primary-foreground"
-                : "text-primary [&_.material-symbols-outlined]:[font-variation-settings:'FILL'_1]"
-          }`}
-        >
-          <span
-            className={`material-symbols-outlined ${region === "desktop" ? "text-[18px]" : "text-[20px]"}`}
-            aria-hidden="true"
+      {/* The phone dock keeps the Stitch four tabs; Scan stays a link on the home screen. */}
+      {destinations
+        .filter(({ to }) => region !== "mobile" || to !== "/scan")
+        .map(({ label, wideLabel, to, icon }) => (
+          <Link
+            key={to}
+            to={to}
+            aria-current={isActive(to) ? "page" : undefined}
+            className={`flex items-center justify-center gap-1 rounded-full font-semibold focus-visible:outline-2 ${region === "desktop" ? "min-h-10 justify-start gap-2 px-3 py-2 text-sm" : "min-h-11 flex-col px-2 py-1 text-[11px]"} ${
+              !isActive(to)
+                ? "text-muted-foreground hover:bg-surface-container"
+                : region === "desktop"
+                  ? "bg-primary text-primary-foreground"
+                  : "text-primary [&_.material-symbols-outlined]:[font-variation-settings:'FILL'_1]"
+            }`}
           >
-            {icon}
-          </span>
-          <span>{region === "desktop" ? wideLabel : label}</span>
-        </Link>
-      ))}
+            <span
+              className={`material-symbols-outlined ${region === "desktop" ? "text-[18px]" : "text-[20px]"}`}
+              aria-hidden="true"
+            >
+              {icon}
+            </span>
+            <span>{region === "desktop" ? wideLabel : label}</span>
+          </Link>
+        ))}
       {region !== "mobile" && (
         <div
           className={`mt-auto flex items-center gap-2 ${region === "desktop" ? "flex-wrap justify-between border-t border-surface-container-high pt-3" : "flex-col"}`}
@@ -126,6 +134,7 @@ function Navigation({ region }: { region: "mobile" | "tablet" | "desktop" }) {
               <span className="truncate text-xs font-medium">{who}</span>
             </Link>
           )}
+          {/* The bell sits in each page header (PageBell) on tablet and desktop. */}
           <ModeToggle />
         </div>
       )}
@@ -138,6 +147,12 @@ export function AppShell() {
   const authSetupPending = useAuthSetupPending();
   const { hydrateDefaultCurrency } = useCurrency();
   const profile = useQuery(profileQueryOptions(session?.user?.id));
+  const navigate = useNavigate();
+  useEffect(() => {
+    // Friends asks before claiming, so opening a link alone never connects anyone.
+    if (session?.user?.id && localStorage.getItem(PENDING_INVITE_KEY))
+      void navigate({ to: "/friends" });
+  }, [session?.user?.id, navigate]);
   useEffect(() => {
     if (!authSetupPending && profile.data?.defaultCurrency)
       hydrateDefaultCurrency(profile.data.defaultCurrency);
@@ -152,21 +167,28 @@ export function AppShell() {
             <BrandMark showName />
           </div>
           <CurrencyPill />
+          <NotificationBell variant="link" />
           <ModeToggle />
           <Link to="/profile" aria-label="Profile">
-            <InitialsAvatar
-              name={(profile.data?.handle ?? session?.user?.name ?? APP_NAME).replace(/^@/, "")}
-              className="size-11 text-sm"
-            />
+            {profile.data?.avatar ? (
+              <img src={profile.data.avatar} alt="" className="size-11 rounded-full object-cover" />
+            ) : (
+              <InitialsAvatar
+                name={(profile.data?.handle ?? session?.user?.name ?? APP_NAME).replace(/^@/, "")}
+                className="size-11 text-sm"
+              />
+            )}
           </Link>
         </header>
-        <main className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-20 md:pb-0">
+        {/* Each page renders its own <main>; nesting two would duplicate the landmark. */}
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-20 md:pb-0">
           <div className="mx-auto w-full max-w-7xl p-4 md:p-6 lg:px-6 lg:py-4">
             <Outlet />
           </div>
-        </main>
+        </div>
       </div>
       <Navigation region="mobile" />
+      <ConnectionToasts />
     </div>
   );
 }

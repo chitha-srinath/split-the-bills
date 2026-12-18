@@ -23,6 +23,7 @@ import {
 } from "@bill-splitter/core";
 import { useCurrency } from "../hooks/use-currency";
 import { getApiBaseUrl } from "../lib/api-base";
+import { fetchCalls } from "./fetch-call";
 import {
   billsQueryOptions,
   groupQueryOptions,
@@ -50,7 +51,7 @@ const WEB_SRC_DIR = path.resolve(import.meta.dirname, "..");
 function createJsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { "Content-Type": "application/json" },
+    headers: { "content-type": "application/json" },
   });
 }
 
@@ -104,7 +105,7 @@ describe("ST-006: Web API Client, Currency Precedence & Intl Formatters", () => 
     expect(getApiBaseUrl()).toBe("http://localhost:4000");
 
     const authClientSource = fs.readFileSync(path.join(WEB_SRC_DIR, "lib/auth-client.ts"), "utf8");
-    const apiClientSource = fs.readFileSync(path.join(WEB_SRC_DIR, "lib/api-client.ts"), "utf8");
+    const apiClientSource = fs.readFileSync(path.join(WEB_SRC_DIR, "lib/http.ts"), "utf8");
     expect(authClientSource).toContain("getApiBaseUrl");
     expect(authClientSource).not.toContain("VITE_API_URL");
     expect(apiClientSource).toContain("getApiBaseUrl");
@@ -119,9 +120,11 @@ describe("ST-006: Web API Client, Currency Precedence & Intl Formatters", () => 
     if (typeof opts.queryFn === "function") {
       await opts.queryFn(createQueryContext(opts.queryKey));
     }
-    expect(fetchSpy).toHaveBeenCalledWith(
-      "http://localhost:4000/api/bills",
-      expect.objectContaining({ credentials: "include" }),
+    expect(await fetchCalls(fetchSpy)).toContainEqual(
+      expect.objectContaining({
+        url: "http://localhost:4000/api/bills",
+        credentials: "include",
+      }),
     );
   });
 
@@ -185,9 +188,11 @@ describe("ST-006: Web API Client, Currency Precedence & Intl Formatters", () => 
       await groupOpts.queryFn(createQueryContext(groupOpts.queryKey));
     }
 
-    expect(fetchSpy).toHaveBeenCalledWith(
-      "/api/groups/tokyo%20trip%2F26~deadbeef?currency=JPY",
-      expect.objectContaining({ credentials: "include" }),
+    expect(await fetchCalls(fetchSpy)).toContainEqual(
+      expect.objectContaining({
+        url: "/api/groups/tokyo%20trip%2F26~deadbeef?currency=JPY",
+        credentials: "include",
+      }),
     );
   });
 
@@ -215,7 +220,6 @@ describe("ST-006: Web API Client, Currency Precedence & Intl Formatters", () => 
       splitAmount: 3600,
       group: "Tokyo '26",
       category: "dining",
-      items: [{ id: "item_1", name: "Tonkotsu", amount: 7200, participants: ["Asha", "Ravi"] }],
       createdAt: "2026-12-01T12:00:00.000Z",
     };
 
@@ -228,9 +232,11 @@ describe("ST-006: Web API Client, Currency Precedence & Intl Formatters", () => 
       expect(result).toEqual(summaryFixture);
     }
 
-    expect(fetchSpy).toHaveBeenCalledWith(
-      "/api/shared/tok%20en%2B1",
-      expect.objectContaining({ credentials: "include" }),
+    expect(await fetchCalls(fetchSpy)).toContainEqual(
+      expect.objectContaining({
+        url: "/api/shared/tok%20en%2B1",
+        credentials: "include",
+      }),
     );
   });
 
@@ -253,7 +259,6 @@ describe("ST-006: Web API Client, Currency Precedence & Intl Formatters", () => 
       group: "Tokyo '26",
       shareToken: "share_tok_2",
       category: "transit",
-      items: [{ id: "li_1", name: "Nozomi Seat", amount: 28000, participants: ["You", "Maya"] }],
       createdAt: "2026-12-01T08:00:00.000Z",
     } satisfies Bill;
 
@@ -273,7 +278,6 @@ describe("ST-006: Web API Client, Currency Precedence & Intl Formatters", () => 
       group: "Tokyo '26",
       shareToken: null,
       category: "dining",
-      items: [{ id: "li_2", name: "Ramen Set", amount: 9600, participants: ["You", "Maya"] }],
       createdAt: "2026-12-03T19:30:00.000Z",
     } satisfies Bill;
 
@@ -298,6 +302,8 @@ describe("ST-006: Web API Client, Currency Precedence & Intl Formatters", () => 
       handle: "@asha",
       defaultCurrency: "INR",
       autoSplitTaxTip: true,
+      emailNotifications: true,
+      avatar: null,
       updatedAt: "2026-12-04T10:00:00.000Z",
       name: null,
       email: "asha@example.com",
@@ -337,25 +343,29 @@ describe("ST-006: Web API Client, Currency Precedence & Intl Formatters", () => 
     expect(groupRes).toEqual(groupDetailFixture);
     expect(profileRes).toEqual(profileFixture);
 
-    expect(fetchSpy).toHaveBeenNthCalledWith(
-      1,
-      "/api/bills",
-      expect.objectContaining({ credentials: "include" }),
+    expect((await fetchCalls(fetchSpy))[0]).toEqual(
+      expect.objectContaining({
+        url: "/api/bills",
+        credentials: "include",
+      }),
     );
-    expect(fetchSpy).toHaveBeenNthCalledWith(
-      2,
-      "/api/groups",
-      expect.objectContaining({ credentials: "include" }),
+    expect((await fetchCalls(fetchSpy))[1]).toEqual(
+      expect.objectContaining({
+        url: "/api/groups",
+        credentials: "include",
+      }),
     );
-    expect(fetchSpy).toHaveBeenNthCalledWith(
-      3,
-      "/api/groups/tokyo-26~a1b2c3d4",
-      expect.objectContaining({ credentials: "include" }),
+    expect((await fetchCalls(fetchSpy))[2]).toEqual(
+      expect.objectContaining({
+        url: "/api/groups/tokyo-26~a1b2c3d4",
+        credentials: "include",
+      }),
     );
-    expect(fetchSpy).toHaveBeenNthCalledWith(
-      4,
-      "/api/profile",
-      expect.objectContaining({ credentials: "include" }),
+    expect((await fetchCalls(fetchSpy))[3]).toEqual(
+      expect.objectContaining({
+        url: "/api/profile",
+        credentials: "include",
+      }),
     );
 
     fetchSpy.mockResolvedValueOnce(createJsonResponse({ error: "Unauthorized" }, 401));
@@ -432,6 +442,8 @@ describe("ST-006: Web API Client, Currency Precedence & Intl Formatters", () => 
       handle: "@ravi",
       defaultCurrency: "KRW",
       autoSplitTaxTip: false,
+      emailNotifications: true,
+      avatar: null,
       updatedAt: "2026-12-05T11:00:00.000Z",
       name: "Ravi",
       email: null,
@@ -495,43 +507,39 @@ describe("ST-006: Web API Client, Currency Precedence & Intl Formatters", () => 
       await result.current.updateProfile.mutateAsync(profilePayload);
     });
 
-    expect(fetchSpy).toHaveBeenNthCalledWith(
-      1,
-      "/api/bills",
+    expect((await fetchCalls(fetchSpy))[0]).toEqual(
       expect.objectContaining({
+        url: "/api/bills",
         method: "POST",
         credentials: "include",
-        headers: expect.objectContaining({ "Content-Type": "application/json" }),
+        headers: expect.objectContaining({ "content-type": "application/json" }),
         body: JSON.stringify(createPayload),
       }),
     );
-    expect(fetchSpy).toHaveBeenNthCalledWith(
-      2,
-      "/api/bills/bill_created/settle",
+    expect((await fetchCalls(fetchSpy))[1]).toEqual(
       expect.objectContaining({
+        url: "/api/bills/bill_created/settle",
         method: "PATCH",
         credentials: "include",
-        headers: expect.objectContaining({ "Content-Type": "application/json" }),
+        headers: expect.objectContaining({ "content-type": "application/json" }),
         body: JSON.stringify(settlePayload),
       }),
     );
-    expect(fetchSpy).toHaveBeenNthCalledWith(
-      3,
-      "/api/bills/bill_created/share",
+    expect((await fetchCalls(fetchSpy))[2]).toEqual(
       expect.objectContaining({
+        url: "/api/bills/bill_created/share",
         method: "POST",
         credentials: "include",
-        headers: expect.objectContaining({ "Content-Type": "application/json" }),
+        headers: expect.objectContaining({ "content-type": "application/json" }),
         body: JSON.stringify(sharePayload),
       }),
     );
-    expect(fetchSpy).toHaveBeenNthCalledWith(
-      4,
-      "/api/profile",
+    expect((await fetchCalls(fetchSpy))[3]).toEqual(
       expect.objectContaining({
+        url: "/api/profile",
         method: "PATCH",
         credentials: "include",
-        headers: expect.objectContaining({ "Content-Type": "application/json" }),
+        headers: expect.objectContaining({ "content-type": "application/json" }),
         body: JSON.stringify(profilePayload),
       }),
     );
@@ -628,7 +636,18 @@ describe("ST-006: Web API Client, Currency Precedence & Intl Formatters", () => 
       emptyHook.result.current.hydrateDefaultCurrency("eur");
     });
     expect(emptyHook.result.current.currency).toBe("EUR");
-    expect(localStorage.getItem(STORAGE_KEY)).toBe("EUR");
+    // A profile default is not the user's pick, so it never blocks a later default.
+    expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
+    expect(emptyHook.result.current.hasExplicitSelection).toBe(false);
+
+    // The default changed on another device: the next load follows it.
+    const laterHook = renderHook(() => useCurrency());
+    expect(laterHook.result.current.currency).toBe("EUR");
+    act(() => {
+      laterHook.result.current.hydrateDefaultCurrency("INR");
+    });
+    expect(laterHook.result.current.currency).toBe("INR");
+    expect(emptyHook.result.current.currency).toBe("INR");
 
     localStorage.setItem(STORAGE_KEY, "JPY");
     const preselectedHook = renderHook(() => useCurrency());

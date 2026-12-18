@@ -43,6 +43,7 @@ vi.mock("@tanstack/react-router", async (importOriginal) => {
     ...actual,
     createFileRoute: (_path: string) => (routeConfig: { component: unknown }) => ({
       ...routeConfig,
+      useSearch: () => ({}),
     }),
     useNavigate: () => vi.fn(),
     Link: ({
@@ -106,7 +107,7 @@ describe("AuthPage — client-side validation", () => {
     const passwordInput = screen.getByLabelText(/^password$/i);
     await user.type(passwordInput, "short");
 
-    const submitBtn = screen.getByRole("button", { name: /create account/i });
+    const submitBtn = screen.getByRole("button", { name: /start splitting/i });
     await user.click(submitBtn);
 
     // Should show a client-side error
@@ -125,7 +126,8 @@ describe("AuthPage — client-side validation", () => {
     const emailInput = screen.getByRole("textbox", { name: /email/i });
     expect(emailInput.className).toContain("min-h-11");
 
-    const passwordInput = screen.getByLabelText(/^password$/i);
+    // Log in calls it a passcode, as in the Stitch design.
+    const passwordInput = screen.getByLabelText(/^passcode$/i);
     expect(passwordInput.className).toContain("min-h-11");
 
     // Check submit button (type=submit)

@@ -6,14 +6,12 @@ import {
   SPLIT_MODES,
   formatCurrency,
   createBillSchema,
-  updateBillSchema,
   settleBillSchema,
   shareBillSchema,
   REFERENCE_FX_RATES,
   BILL_CATEGORIES,
   convertCurrency,
   billCategorySchema,
-  billLineItemSchema,
   updateProfileSchema,
   normalizeLegacyBill,
   roundToCurrency,
@@ -95,84 +93,28 @@ describe("ST-002 expanded currency, schema, and DTO contract", () => {
     expect(Object.is(convertCurrency(-0, "BAD", "UNKNOWN"), 0)).toBe(true);
   });
 
-  it("validates categories, individual line-item failures, and profile updates", () => {
+  it("validates categories and profile updates", () => {
     for (const category of BILL_CATEGORIES) {
       expect(billCategorySchema.safeParse(category).success).toBe(true);
     }
     expect(billCategorySchema.safeParse("unknown").success).toBe(false);
     expect(billCategorySchema.safeParse("").success).toBe(false);
 
-    const validItem = billLineItemSchema.safeParse({
-      id: "  i1  ",
-      name: "  Ramen  ",
-      amount: 12,
-      participants: ["  Maya  "],
-    });
-    expect(validItem.success).toBe(true);
-    if (validItem.success) {
-      expect(validItem.data).toEqual({
-        id: "i1",
-        name: "Ramen",
-        amount: 12,
-        participants: ["Maya"],
-      });
-    }
-    expect(
-      billLineItemSchema.safeParse({ id: "i0", name: "Free", amount: 0, participants: ["Maya"] })
-        .success,
-    ).toBe(true);
-
-    // Individual billLineItemSchema rejections
-    expect(
-      billLineItemSchema.safeParse({ id: "   ", name: "Ramen", amount: 12, participants: ["Maya"] })
-        .success,
-    ).toBe(false);
-    expect(
-      billLineItemSchema.safeParse({ id: "i1", name: "   ", amount: 12, participants: ["Maya"] })
-        .success,
-    ).toBe(false);
-    expect(
-      billLineItemSchema.safeParse({ id: "i1", name: "Ramen", amount: -1, participants: ["Maya"] })
-        .success,
-    ).toBe(false);
-    expect(
-      billLineItemSchema.safeParse({
-        id: "i1",
-        name: "Ramen",
-        amount: Number.NaN,
-        participants: ["Maya"],
-      }).success,
-    ).toBe(false);
-    expect(
-      billLineItemSchema.safeParse({
-        id: "i1",
-        name: "Ramen",
-        amount: Number.POSITIVE_INFINITY,
-        participants: ["Maya"],
-      }).success,
-    ).toBe(false);
-    expect(
-      billLineItemSchema.safeParse({ id: "i1", name: "Ramen", amount: 12, participants: [] })
-        .success,
-    ).toBe(false);
-    expect(
-      billLineItemSchema.safeParse({ id: "i1", name: "Ramen", amount: 12, participants: ["   "] })
-        .success,
-    ).toBe(false);
-    expect(
-      billLineItemSchema.safeParse({
-        id: "i1",
-        name: "Ramen",
-        amount: 12,
-        participants: ["Maya", ""],
-      }).success,
-    ).toBe(false);
-
     // updateProfileSchema partial, trimmed, and invalid inputs
     expect(updateProfileSchema.safeParse({}).success).toBe(true);
     expect(updateProfileSchema.safeParse({ handle: null }).success).toBe(true);
     expect(updateProfileSchema.safeParse({ autoSplitTaxTip: false }).success).toBe(true);
     expect(updateProfileSchema.safeParse({ defaultCurrency: "KRW" }).success).toBe(true);
+    expect(
+      updateProfileSchema.safeParse({ avatar: "data:image/jpeg;base64,/9j/4AAQSkZJRg==" }).success,
+    ).toBe(true);
+    expect(updateProfileSchema.safeParse({ avatar: null }).success).toBe(true);
+    expect(
+      updateProfileSchema.safeParse({ avatar: "data:image/svg+xml;base64,PHN2Zz4=" }).success,
+    ).toBe(false);
+    expect(updateProfileSchema.safeParse({ avatar: "https://example.com/a.png" }).success).toBe(
+      false,
+    );
     const trimmedHandle = updateProfileSchema.safeParse({ handle: "  @maya  " });
     expect(trimmedHandle.success).toBe(true);
     if (trimmedHandle.success) {
@@ -194,45 +136,19 @@ describe("ST-002 expanded currency, schema, and DTO contract", () => {
   });
 
   it("validates additive create/update bill fields, rejects malformed ones, and preserves legacy normalization", () => {
-    const items = [{ id: "i1", name: "Ramen", amount: 12, participants: ["Maya", "Lee"] }];
     const body = {
       title: "Meal",
       totalAmount: 12,
       participants: ["Maya", "Lee"],
       paidBy: "Maya",
       category: "dining" as const,
-      items,
     };
     expect(createBillSchema.safeParse(body).success).toBe(true);
-    expect(updateBillSchema.safeParse({ category: "dining", items }).success).toBe(true);
 
-    // Negative createBillSchema & updateBillSchema checks for invalid category and items
-    expect(createBillSchema.safeParse({ ...body, category: "groceries" }).success).toBe(false);
-    expect(
-      createBillSchema.safeParse({
-        ...body,
-        items: [{ id: " ", name: "Ramen", amount: 12, participants: ["Maya"] }],
-      }).success,
-    ).toBe(false);
-    expect(
-      createBillSchema.safeParse({
-        ...body,
-        items: [{ id: "i1", name: "Ramen", amount: -5, participants: ["Maya"] }],
-      }).success,
-    ).toBe(false);
-    expect(updateBillSchema.safeParse({ category: "groceries" }).success).toBe(false);
-    expect(
-      updateBillSchema.safeParse({
-        items: [{ id: "i1", name: "   ", amount: 12, participants: ["Maya"] }],
-      }).success,
-    ).toBe(false);
-    expect(
-      updateBillSchema.safeParse({
-        items: [{ id: "i1", name: "Ramen", amount: Number.NaN, participants: ["Maya"] }],
-      }).success,
-    ).toBe(false);
+    // Negative createBillSchema check for an invalid category
+    expect(createBillSchema.safeParse({ ...body, category: "gadgets" }).success).toBe(false);
 
-    // Legacy normalization with supplied category/items and deep-copy immutability
+    // Legacy normalization with a supplied category, copying arrays
     const normalized = normalizeLegacyBill({
       ...body,
       group: "Seoul",
@@ -240,19 +156,13 @@ describe("ST-002 expanded currency, schema, and DTO contract", () => {
       createdAt: "2026-12-05T00:00:00Z",
     });
     expect(normalized.category).toBe("dining");
-    expect(normalized.items).toEqual(items);
     expect(normalized.group).toBe("Seoul");
     expect(normalized.shareToken).toBe("tok-1");
 
     body.participants.push("Mutated");
-    items[0].name = "Changed";
-    items[0].participants.push("Mutated");
     expect(normalized.participants).toEqual(["Maya", "Lee"]);
-    expect(normalized.items).toEqual([
-      { id: "i1", name: "Ramen", amount: 12, participants: ["Maya", "Lee"] },
-    ]);
 
-    // Legacy normalization without optional category/items leaves both undefined
+    // Legacy normalization without a category leaves it undefined
     const legacy = normalizeLegacyBill({
       id: "legacy-1",
       title: "Taxi",
@@ -263,9 +173,7 @@ describe("ST-002 expanded currency, schema, and DTO contract", () => {
       createdAt: "2026-12-05T00:00:00Z",
     });
     expect(legacy.category).toBeUndefined();
-    expect(legacy.items).toBeUndefined();
     expect("category" in legacy).toBe(false);
-    expect("items" in legacy).toBe(false);
     expect(legacy.group).toBe("Seoul");
     expect(legacy.shareToken).toBe("tok-legacy");
     expect(legacy.splits).toHaveLength(2);
@@ -277,6 +185,8 @@ describe("ST-002 expanded currency, schema, and DTO contract", () => {
       handle: null,
       defaultCurrency: "KRW",
       autoSplitTaxTip: true,
+      emailNotifications: true,
+      avatar: null,
       updatedAt: "2026-12-05T00:00:00Z",
     } satisfies UserProfilePreferences;
     expect("name" in preferences).toBe(false);
@@ -344,7 +254,6 @@ describe("ST-002 expanded currency, schema, and DTO contract", () => {
           ],
           group: "Trip",
           category: "dining",
-          items: [{ id: "i1", name: "Ramen", amount: 20000, participants: ["Maya", "Lee"] }],
           createdAt: "2026-12-04T12:00:00Z",
         },
       ],
@@ -471,6 +380,12 @@ describe("ST-002 Currency & Schemas", () => {
       if (result.success) {
         expect(result.data.group).toBe("Trip 2026");
       }
+    });
+
+    it("accepts any group name a group can be created with (100 chars), not more", () => {
+      const bill = { title: "Dinner", totalAmount: 60, participants: ["Alex"], paidBy: "Alex" };
+      expect(createBillSchema.safeParse({ ...bill, group: "g".repeat(100) }).success).toBe(true);
+      expect(createBillSchema.safeParse({ ...bill, group: "g".repeat(101) }).success).toBe(false);
     });
 
     it("rejects duplicate participants and missing payer", () => {
@@ -656,72 +571,6 @@ describe("ST-002 Currency & Schemas", () => {
     });
   });
 
-  describe("updateBillSchema", () => {
-    it("validates valid partial updates", () => {
-      expect(updateBillSchema.safeParse({ title: "Updated Title" }).success).toBe(true);
-      expect(updateBillSchema.safeParse({ totalAmount: 50 }).success).toBe(true);
-    });
-
-    it("rejects invalid exact splits on update", () => {
-      const invalid = updateBillSchema.safeParse({
-        splitMode: "exact",
-        totalAmount: 100,
-        participants: ["Alex", "Sam"],
-        splits: [
-          { participant: "Alex", amount: 40 },
-          { participant: "Sam", amount: 40 },
-        ],
-      });
-      expect(invalid.success).toBe(false);
-    });
-
-    it("validates and rejects percentage splits on update", () => {
-      const valid = updateBillSchema.safeParse({
-        splitMode: "percentage",
-        participants: ["Alex", "Sam"],
-        splits: [
-          { participant: "Alex", percentage: 50 },
-          { participant: "Sam", percentage: 50 },
-        ],
-      });
-      expect(valid.success).toBe(true);
-
-      const invalid = updateBillSchema.safeParse({
-        splitMode: "percentage",
-        participants: ["Alex", "Sam"],
-        splits: [
-          { participant: "Alex", percentage: 60 },
-          { participant: "Sam", percentage: 50 },
-        ],
-      });
-      expect(invalid.success).toBe(false);
-    });
-
-    it("rejects mismatched participants or missing splits on update", () => {
-      const missingSplits = updateBillSchema.safeParse({
-        splitMode: "exact",
-      });
-      expect(missingSplits.success).toBe(false);
-
-      const mismatched = updateBillSchema.safeParse({
-        participants: ["Alex", "Sam"],
-        splits: [{ participant: "Charlie", amount: 50 }],
-      });
-      expect(mismatched.success).toBe(false);
-
-      const dupParticipants = updateBillSchema.safeParse({
-        participants: ["Alex", "Alex"],
-      });
-      expect(dupParticipants.success).toBe(false);
-
-      const badPayer = updateBillSchema.safeParse({
-        participants: ["Alex"],
-        paidBy: "Sam",
-      });
-      expect(badPayer.success).toBe(false);
-    });
-  });
-
   describe("settleBillSchema & shareBillSchema", () => {
     it("validates settleBillSchema", () => {
       expect(settleBillSchema.safeParse({ participant: "Sam", settled: true }).success).toBe(true);
@@ -732,5 +581,43 @@ describe("ST-002 Currency & Schemas", () => {
       expect(shareBillSchema.safeParse({ enabled: true, rotate: true }).success).toBe(true);
       expect(shareBillSchema.safeParse({ enabled: false }).success).toBe(true);
     });
+  });
+});
+
+describe("bill currency", () => {
+  const base = { title: "Taxi", totalAmount: 10, participants: ["You"], paidBy: "You" };
+
+  it("rejects currencies the converter cannot convert, so totals stay right", () => {
+    expect(createBillSchema.safeParse({ ...base, currency: "MXN" }).success).toBe(false);
+  });
+
+  it("still accepts supported codes in any case", () => {
+    expect(createBillSchema.parse({ ...base, currency: " eur " }).currency).toBe("EUR");
+  });
+});
+
+describe("bill amount and name limits", () => {
+  const base = { title: "Dinner", totalAmount: 30, participants: ["Bob", "Ann"], paidBy: "Bob" };
+
+  it("rejects totals, split amounts, and item amounts too large to split", () => {
+    expect(createBillSchema.safeParse({ ...base, totalAmount: 1e307 }).success).toBe(false);
+    expect(
+      createBillSchema.safeParse({
+        ...base,
+        splitMode: "exact",
+        splits: [
+          { participant: "Bob", amount: 1e307 },
+          { participant: "Ann", amount: 0 },
+        ],
+      }).success,
+    ).toBe(false);
+    expect(createBillSchema.safeParse({ ...base, totalAmount: 1_000_000_000 }).success).toBe(true);
+  });
+
+  it("treats names that differ only in letter case as the same participant", () => {
+    // Balances match names ignoring case, so "bob" would be read as the payer and owe nothing.
+    expect(
+      createBillSchema.safeParse({ ...base, participants: ["Bob", "bob", "Ann"] }).success,
+    ).toBe(false);
   });
 });

@@ -9,7 +9,12 @@ import type {
   Bill,
   CreateBillInput,
   CreateGroupInput,
+  FriendPerson,
+  FriendLookup,
+  FriendsResponse,
   GroupDetail,
+  MemberLink,
+  NotificationsResponse,
   GroupSummary,
   ProfileResponse,
   PublicBillSummary,
@@ -18,7 +23,9 @@ import type {
   SupportedCurrencyCode,
   UpdateProfileInput,
 } from "@bill-splitter/core";
-import { getApiBaseUrl } from "./api-base";
+import { http } from "./http";
+
+export { ApiError, type ApiValidationIssue } from "./http";
 
 /** Sole production QueryClient singleton consumed by the app root provider and cache mutations. */
 export const queryClient = new QueryClient({
@@ -30,23 +37,6 @@ export const queryClient = new QueryClient({
   },
 });
 
-export interface ApiValidationIssue {
-  path: string;
-  message: string;
-}
-
-export class ApiError extends Error {
-  readonly status: number;
-  readonly issues?: ApiValidationIssue[];
-
-  constructor(message: string, status: number, issues?: ApiValidationIssue[]) {
-    super(message);
-    this.name = "ApiError";
-    this.status = status;
-    this.issues = issues;
-  }
-}
-
 function normalizeOptionalString(value: string | null | undefined): string | null {
   if (typeof value !== "string") {
     return null;
@@ -55,97 +45,21 @@ function normalizeOptionalString(value: string | null | undefined): string | nul
   return trimmed.length > 0 ? trimmed : null;
 }
 
-function isValidationIssue(value: unknown): value is ApiValidationIssue {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    "path" in value &&
-    "message" in value &&
-    typeof value.path === "string" &&
-    typeof value.message === "string"
-  );
-}
+type RequestInit = { method?: string; body?: string };
 
-function extractErrorDetails(data: unknown): {
-  message?: string;
-  issues?: ApiValidationIssue[];
-} {
-  if (typeof data !== "object" || data === null) {
-    return {};
-  }
-  const errorValue = "error" in data ? data.error : undefined;
-  const messageValue = "message" in data ? data.message : undefined;
-  const message =
-    typeof errorValue === "string" && errorValue.trim().length > 0
-      ? errorValue
-      : typeof messageValue === "string" && messageValue.trim().length > 0
-        ? messageValue
-        : undefined;
-  const issuesValue = "issues" in data ? data.issues : undefined;
-  const issues = Array.isArray(issuesValue) ? issuesValue.filter(isValidationIssue) : undefined;
-  return {
-    message,
-    issues: issues && issues.length > 0 ? issues : undefined,
-  };
-}
-
-async function parseErrorResponse(response: Response): Promise<ApiError> {
-  const fallbackMessage = response.statusText
-    ? `Request failed (${response.status} ${response.statusText})`
-    : `Request failed with status ${response.status}`;
-
-  try {
-    const body: unknown = await response.json();
-    const { message, issues } = extractErrorDetails(body);
-    return new ApiError(message ?? fallbackMessage, response.status, issues);
-  } catch {
-    return new ApiError(fallbackMessage, response.status);
-  }
-}
-
-function buildJsonHeaders(initHeaders?: HeadersInit, hasBody = false): Record<string, string> {
-  const result: Record<string, string> = {};
-  if (initHeaders instanceof Headers) {
-    for (const [key, value] of initHeaders.entries()) {
-      result[key] = value;
-    }
-  } else if (Array.isArray(initHeaders)) {
-    for (const [key, value] of initHeaders) {
-      result[key] = value;
-    }
-  } else if (initHeaders) {
-    Object.assign(result, initHeaders);
-  }
-
-  const hasHeader = (target: string) =>
-    Object.keys(result).some((key) => key.toLowerCase() === target.toLowerCase());
-
-  if (!hasHeader("Accept")) {
-    result.Accept = "application/json";
-  }
-  if (hasBody && !hasHeader("Content-Type")) {
-    result["Content-Type"] = "application/json";
-  }
-
-  return result;
-}
-
+/** Callers pass pre-serialized JSON bodies; errors become ApiError in the http response interceptor. */
 async function requestJson<T>(apiPath: string, init: RequestInit = {}): Promise<T> {
-  const url = `${getApiBaseUrl()}${apiPath}`;
-  const headers = buildJsonHeaders(init.headers, init.body !== undefined);
-
-  const response = await fetch(url, {
-    ...init,
-    credentials: "include",
-    headers,
+  const response = await http.request<T>({
+    url: apiPath,
+    method: init.method ?? "GET",
+    data: init.body,
+    headers: init.body !== undefined ? { "Content-Type": "application/json" } : undefined,
   });
+  return response.data;
+}
 
-  if (!response.ok) {
-    throw await parseErrorResponse(response);
-  }
-
-  const payload: T = await response.json();
-  return payload;
+async function requestNoContent(apiPath: string, init: RequestInit): Promise<void> {
+  await requestJson<unknown>(apiPath, init);
 }
 
 export function billsQueryOptions(userId: string | null | undefined) {
@@ -240,6 +154,73 @@ export function useCreateBill() {
   });
 }
 
+export function billQueryOptions(userId: string | null | undefined, billId?: string) {
+  const normalizedUserId = normalizeOptionalString(userId);
+  const id = normalizeOptionalString(billId);
+  return queryOptions({
+    queryKey: ["bills", normalizedUserId, "detail", id] as const,
+    queryFn:
+      normalizedUserId && id
+        ? () => requestJson<Bill>(`/api/bills/${encodeURIComponent(id)}`)
+        : skipToken,
+  });
+}
+
+/** Bill writes change balances everywhere: lists, groups, and the bill itself. */
+function useBillMutation<TVariables, TResult = Bill>(
+  mutationFn: (variables: TVariables) => Promise<TResult>,
+) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn,
+    onSuccess: () =>
+      Promise.all([
+        client.invalidateQueries({ queryKey: ["bills"] }),
+        client.invalidateQueries({ queryKey: ["groups"] }),
+      ]),
+  });
+}
+
+export const useUpdateBill = () =>
+  useBillMutation(({ billId, input }: { billId: string; input: CreateBillInput }) =>
+    requestJson<Bill>(`/api/bills/${encodeURIComponent(billId)}`, {
+      method: "PUT",
+      body: JSON.stringify(input),
+    }),
+  );
+
+export const useDeleteBill = () =>
+  useBillMutation((billId: string) =>
+    requestJson<{ success: boolean }>(`/api/bills/${encodeURIComponent(billId)}`, {
+      method: "DELETE",
+    }),
+  );
+
+export const useAddBillPhoto = () =>
+  useBillMutation(({ billId, dataUrl }: { billId: string; dataUrl: string }) =>
+    requestJson<Bill>(`/api/bills/${encodeURIComponent(billId)}/photos`, {
+      method: "POST",
+      body: JSON.stringify({ dataUrl }),
+    }),
+  );
+
+export const useRemoveBillPhoto = () =>
+  useBillMutation(({ billId, photoId }: { billId: string; photoId: string }) =>
+    requestJson<Bill>(
+      `/api/bills/${encodeURIComponent(billId)}/photos/${encodeURIComponent(photoId)}`,
+      { method: "DELETE" },
+    ),
+  );
+
+/** A receipt photo's bytes: fetched with the session cookie, which a cross-origin <img> may not send. */
+export async function fetchBillPhoto(billId: string, photoId: string): Promise<Blob> {
+  const response = await http.get<Blob>(
+    `/api/bills/${encodeURIComponent(billId)}/photos/${encodeURIComponent(photoId)}`,
+    { responseType: "blob" },
+  );
+  return response.data;
+}
+
 export interface SettleBillVariables extends SettleBillInput {
   billId: string;
 }
@@ -298,5 +279,142 @@ export function useUpdateProfile() {
         client.invalidateQueries({ queryKey: ["groups"] }),
       ]);
     },
+  });
+}
+
+export function friendsQueryOptions(userId: string | null | undefined) {
+  const normalizedUserId = normalizeOptionalString(userId);
+  return queryOptions({
+    queryKey: ["friends", normalizedUserId] as const,
+    queryFn: normalizedUserId ? () => requestJson<FriendsResponse>("/api/friends") : skipToken,
+  });
+}
+
+/** Who sent an invite link, so the user can choose before it is claimed. */
+export function inviteQueryOptions(token: string | null) {
+  return queryOptions({
+    queryKey: ["invite", token] as const,
+    queryFn: token
+      ? () =>
+          requestJson<{ fromName: string; fromHandle: string | null }>(
+            `/api/friends/invites/${encodeURIComponent(token)}`,
+          )
+      : skipToken,
+    retry: false,
+  });
+}
+
+/** Polled: there is no push channel, so new notifications show up within 30 seconds. */
+export function notificationsQueryOptions(userId: string | null | undefined) {
+  const normalizedUserId = normalizeOptionalString(userId);
+  return queryOptions({
+    queryKey: ["notifications", normalizedUserId] as const,
+    queryFn: normalizedUserId
+      ? () => requestJson<NotificationsResponse>("/api/notifications")
+      : skipToken,
+    refetchInterval: 30_000,
+  });
+}
+
+/** Friend changes can also change groups (shared access) and notifications. */
+function useFriendsMutation<TVariables, TResult>(
+  mutationFn: (variables: TVariables) => Promise<TResult>,
+) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn,
+    onSuccess: () =>
+      Promise.all(
+        ["friends", "groups", "notifications"].map((key) =>
+          client.invalidateQueries({ queryKey: [key] }),
+        ),
+      ),
+  });
+}
+
+export type AddFriendResult =
+  | { status: "requested" | "accepted"; friend: FriendPerson }
+  | { status: "invited" };
+
+export const useAddFriend = () =>
+  useFriendsMutation((query: string) =>
+    requestJson<AddFriendResult>("/api/friends", {
+      method: "POST",
+      body: JSON.stringify({ query }),
+    }),
+  );
+
+export const useAcceptFriend = () =>
+  useFriendsMutation((id: string) =>
+    requestJson<{ status: string }>(`/api/friends/${encodeURIComponent(id)}/accept`, {
+      method: "POST",
+      // An empty JSON body: Fastify rejects a POST that declares a type but sends no body.
+      body: "{}",
+    }),
+  );
+
+export const useRemoveFriend = () =>
+  useFriendsMutation((id: string) =>
+    requestNoContent(`/api/friends/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  );
+
+export const useClaimInvite = () =>
+  useFriendsMutation((token: string) =>
+    requestJson<{ status: string }>(`/api/friends/invites/${encodeURIComponent(token)}/claim`, {
+      method: "POST",
+      // An empty JSON body: Fastify rejects a POST that declares a type but sends no body.
+      body: "{}",
+    }),
+  );
+
+export const useLinkGroupMember = () =>
+  useFriendsMutation(({ groupId, ...link }: { groupId: string } & Partial<MemberLink>) =>
+    requestJson<{ memberLinks: MemberLink[] }>(
+      `/api/groups/${encodeURIComponent(groupId)}/members`,
+      { method: "POST", body: JSON.stringify(link) },
+    ),
+  );
+
+/** Owner removes a friend's access; passing your own id leaves a shared group. */
+export const useUnlinkGroupMember = () =>
+  useFriendsMutation(({ groupId, userId }: { groupId: string; userId: string }) =>
+    requestNoContent(
+      `/api/groups/${encodeURIComponent(groupId)}/members/${encodeURIComponent(userId)}`,
+      { method: "DELETE" },
+    ),
+  );
+
+/** `before` (ISO time) limits marking to notifications the user has actually seen. */
+export function useMarkNotificationsRead() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { ids?: string[]; before?: string }) =>
+      requestNoContent("/api/notifications/read", { method: "POST", body: JSON.stringify(body) }),
+    onSuccess: () => client.invalidateQueries({ queryKey: ["notifications"] }),
+  });
+}
+
+/** What adding an @handle or email would do; each lookup spends one of the hourly friend lookups. */
+export function friendLookupQueryOptions(query: string) {
+  const q = query.trim();
+  return queryOptions({
+    queryKey: ["friend-lookup", q] as const,
+    queryFn:
+      q.length >= 2
+        ? () => requestJson<FriendLookup>(`/api/friends/lookup?q=${encodeURIComponent(q)}`)
+        : skipToken,
+    retry: false,
+    staleTime: 60_000,
+  });
+}
+
+/** Notifies a linked participant who still owes on one of your bills. */
+export function useRemindBill() {
+  return useMutation({
+    mutationFn: ({ billId, participant }: { billId: string; participant: string }) =>
+      requestJson<{ status: string }>(`/api/bills/${encodeURIComponent(billId)}/remind`, {
+        method: "POST",
+        body: JSON.stringify({ participant }),
+      }),
   });
 }

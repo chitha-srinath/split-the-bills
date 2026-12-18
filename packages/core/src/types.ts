@@ -50,7 +50,8 @@ export interface Bill {
   group?: string | null;
   shareToken?: string | null;
   category?: BillCategory;
-  items?: BillLineItem[];
+  /** Ids of receipt photos, served by GET /bills/:id/photos/:photoId. */
+  photos?: string[];
   createdAt: string;
 }
 
@@ -67,7 +68,6 @@ export interface PublicBillSummary {
   splitAmount: number;
   group?: string | null;
   category?: BillCategory;
-  items?: BillLineItem[];
   createdAt: string;
 }
 
@@ -99,7 +99,7 @@ export interface LegacyBillRecord {
   group?: string | null;
   shareToken?: string | null;
   category?: BillCategory;
-  items?: BillLineItem[];
+  photos?: string[];
   createdAt: string | Date;
 }
 
@@ -108,6 +108,9 @@ export interface UserProfilePreferences {
   handle: string | null;
   defaultCurrency: SupportedCurrencyCode;
   autoSplitTaxTip: boolean;
+  emailNotifications: boolean;
+  /** Small JPEG/PNG/WebP data URL, or null for initials. */
+  avatar: string | null;
   updatedAt: string;
 }
 
@@ -117,10 +120,17 @@ export type ProfileResponse = UserProfilePreferences & {
 };
 
 export type GroupCategory = (typeof GROUP_CATEGORIES)[number];
+/** A group member name tied to a friend's account, which gives that friend read access. */
+export interface MemberLink {
+  name: string;
+  userId: string;
+}
+
 export interface CreateGroupInput {
   name: string;
   category: GroupCategory;
   members: string[];
+  memberLinks?: MemberLink[];
 }
 
 export interface GroupSummary {
@@ -133,6 +143,16 @@ export interface GroupSummary {
   totalSpendDisplay: number;
   netBalanceDisplay: number;
   transfers: NetTransfer[];
+  memberLinks?: MemberLink[];
+  /** "member" for a group another user owns and shared with you (read-only). */
+  role?: "owner" | "member";
+  /** For a member: the owner's user id. */
+  ownerId?: string;
+  ownerName?: string | null;
+  /** For a member: the member name that is you, so balances read from your side. */
+  selfName?: string;
+  /** When the newest bill was added, or undefined for a group with no bills. */
+  lastActivityAt?: string;
 }
 
 export interface GroupDetail {
@@ -154,12 +174,80 @@ export interface SpendAnalyticsSummary {
   totalSplit: number;
   yourShare: number;
   sharePercentage: number;
+  /** Distinct groups the bills belong to. */
+  groupCount: number;
   categories: Array<{ category: BillCategory; amount: number; percentage: number }>;
-  topPartner: { name: string; billCount: number } | null;
+  /** settledPercentage: share of what they owed you that they settled, null when they owed nothing. */
+  topPartner: { name: string; billCount: number; settledPercentage: number | null } | null;
 }
 
 /** Standard API response wrapper */
 export interface ApiResponse<T> {
   data?: T;
   error?: string;
+}
+
+export interface FriendPerson {
+  userId: string;
+  name: string;
+  handle: string | null;
+}
+
+/** `id` is the friendship id used to accept or remove it. */
+export interface FriendEntry extends FriendPerson {
+  id: string;
+}
+
+export interface FriendsResponse {
+  friends: FriendEntry[];
+  incoming: FriendEntry[];
+  outgoing: FriendEntry[];
+  invited: { id: string; email: string }[];
+}
+
+/**
+ * GET /friends/lookup: what adding an @handle or email would do. An email only shows a person
+ * you're already connected to; otherwise it is "email", so lookups can't probe who has an account.
+ */
+export type FriendLookup =
+  | { status: "not_found" | "email" | "self" }
+  | { status: "found" | "friends" | "requested" | "incoming"; person: FriendPerson };
+
+export const NOTIFICATION_TYPES = [
+  "friend_request",
+  "friend_accepted",
+  "added_to_group",
+  "bill_added",
+  "bill_updated",
+  "bill_settled",
+  "payment_reminder",
+] as const;
+export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
+
+export interface NotificationData {
+  fromName: string;
+  groupName?: string;
+  groupId?: string;
+  billTitle?: string;
+  friendshipId?: string;
+  /** The recipient's share of the bill, in `currency`. */
+  amount?: number;
+  /** bill_updated: the recipient's share before the edit. */
+  previousAmount?: number;
+  /** bill_updated: receipt photos now on the bill. */
+  photoCount?: number;
+  currency?: string;
+}
+
+export interface AppNotification {
+  id: string;
+  type: NotificationType;
+  data: NotificationData;
+  read: boolean;
+  createdAt: string;
+}
+
+export interface NotificationsResponse {
+  notifications: AppNotification[];
+  unreadCount: number;
 }

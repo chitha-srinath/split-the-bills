@@ -21,7 +21,6 @@ import {
   RepositoryValidationError,
   toUserProfilePreferences,
   MongooseProfileRepository,
-  InMemoryProfileRepository,
 } from "../../src/repositories/profile-repository.js";
 
 function ensureApiBuild(pairs: ReadonlyArray<readonly [string, string]>): string {
@@ -78,7 +77,7 @@ describe("ST-005 — Profile model and ProfileRepository", () => {
   describe("1. Node 24 ESM smoke for built profile model and repository", () => {
     it(
       "loads built dist/models/profile.js and dist/repositories/profile-repository.js under native Node ESM without runtime named Mongoose imports",
-      { timeout: 15000 },
+      { timeout: 60_000 }, // spawns a second Node process; slow when every package tests at once
       () => {
         const apiRoot = ensureApiBuild([
           ["src/models/profile.ts", "dist/models/profile.js"],
@@ -104,7 +103,7 @@ describe("ST-005 — Profile model and ProfileRepository", () => {
           `])`,
           `  .then(([modelMod, repoMod]) => {`,
           `    if (!modelMod.ProfileModel || !modelMod.profileSchema || typeof modelMod.normalizeHandle !== "function") process.exit(2);`,
-          `    if (!repoMod.MongooseProfileRepository || !repoMod.InMemoryProfileRepository || typeof repoMod.toUserProfilePreferences !== "function") process.exit(3);`,
+          `    if (!repoMod.MongooseProfileRepository || typeof repoMod.toUserProfilePreferences !== "function") process.exit(3);`,
           `    console.log("OK");`,
           `  })`,
           `  .catch((err) => { console.error(err); process.exit(1); });`,
@@ -184,7 +183,7 @@ describe("ST-005 — Profile model and ProfileRepository", () => {
         _id: "507f1f77bcf86cd799439011",
         name: "Maya",
         email: "maya@example.com",
-      } satisfies ProfileDocument & Record<string, unknown>;
+      } satisfies Partial<ProfileDocument> & Record<string, unknown>;
       const mapped = toUserProfilePreferences(rawDoc);
 
       expect(mapped).toEqual({
@@ -192,6 +191,8 @@ describe("ST-005 — Profile model and ProfileRepository", () => {
         handle: "@maya",
         defaultCurrency: "EUR",
         autoSplitTaxTip: false,
+        emailNotifications: true,
+        avatar: null,
         updatedAt: "2026-12-05T12:00:00.000Z",
       });
       expect("name" in mapped).toBe(false);
@@ -237,9 +238,6 @@ describe("ST-005 — Profile model and ProfileRepository", () => {
         {
           $setOnInsert: {
             userId: "user-1",
-            handle: null,
-            defaultCurrency: DEFAULT_CURRENCY,
-            autoSplitTaxTip: true,
           },
         },
         expect.objectContaining({
@@ -253,6 +251,8 @@ describe("ST-005 — Profile model and ProfileRepository", () => {
         handle: null,
         defaultCurrency: "USD",
         autoSplitTaxTip: true,
+        emailNotifications: true,
+        avatar: null,
         updatedAt: "2026-12-05T12:00:00.000Z",
       });
       expect("name" in first).toBe(false);
@@ -264,6 +264,8 @@ describe("ST-005 — Profile model and ProfileRepository", () => {
         handle: "@maya",
         defaultCurrency: "KRW",
         autoSplitTaxTip: false,
+        emailNotifications: true,
+        avatar: null,
         updatedAt: "2026-12-05T13:00:00.000Z",
       });
     });
@@ -340,6 +342,8 @@ describe("ST-005 — Profile model and ProfileRepository", () => {
         handle: "@maya",
         defaultCurrency: "KRW",
         autoSplitTaxTip: false,
+        emailNotifications: true,
+        avatar: null,
         updatedAt: "2026-12-05T14:00:00.000Z",
       });
       expect("name" in result).toBe(false);
@@ -396,8 +400,6 @@ describe("ST-005 — Profile model and ProfileRepository", () => {
           $set: { defaultCurrency: "KRW" },
           $setOnInsert: {
             userId: "user-1",
-            handle: null,
-            autoSplitTaxTip: true,
           },
         },
         expect.objectContaining({
@@ -412,6 +414,8 @@ describe("ST-005 — Profile model and ProfileRepository", () => {
         handle: "@existing",
         defaultCurrency: "KRW",
         autoSplitTaxTip: true,
+        emailNotifications: true,
+        avatar: null,
         updatedAt: "2026-12-05T14:30:00.000Z",
       });
 
@@ -423,8 +427,6 @@ describe("ST-005 — Profile model and ProfileRepository", () => {
           $set: { handle: "@maya" },
           $setOnInsert: {
             userId: "user-2",
-            defaultCurrency: DEFAULT_CURRENCY,
-            autoSplitTaxTip: true,
           },
         },
         expect.objectContaining({
@@ -462,9 +464,6 @@ describe("ST-005 — Profile model and ProfileRepository", () => {
         {
           $setOnInsert: {
             userId: "user-empty",
-            handle: null,
-            defaultCurrency: DEFAULT_CURRENCY,
-            autoSplitTaxTip: true,
           },
         },
         expect.objectContaining({
@@ -481,6 +480,8 @@ describe("ST-005 — Profile model and ProfileRepository", () => {
         handle: null,
         defaultCurrency: DEFAULT_CURRENCY,
         autoSplitTaxTip: true,
+        emailNotifications: true,
+        avatar: null,
         updatedAt: "2026-12-05T15:00:00.000Z",
       });
     });
@@ -533,6 +534,8 @@ describe("ST-005 — Profile model and ProfileRepository", () => {
         handle: null,
         defaultCurrency: "JPY",
         autoSplitTaxTip: false,
+        emailNotifications: true,
+        avatar: null,
         updatedAt: "2026-12-05T16:00:00.000Z",
       });
 
@@ -543,90 +546,15 @@ describe("ST-005 — Profile model and ProfileRepository", () => {
         handle: "@existing",
         defaultCurrency: "EUR",
         autoSplitTaxTip: true,
+        emailNotifications: true,
+        avatar: null,
         updatedAt: "2026-12-05T16:05:00.000Z",
       });
     });
   });
 
-  describe("4. InMemoryProfileRepository", () => {
-    it("creates defaults lazily, merges updates with handle normalization, and isolates users", async () => {
-      const repo = new InMemoryProfileRepository();
-
-      const defaultsA = await repo.getOrCreateDefault("user-a");
-      expect(defaultsA).toMatchObject({
-        userId: "user-a",
-        handle: null,
-        defaultCurrency: "USD",
-        autoSplitTaxTip: true,
-      });
-      expect(Number.isNaN(Date.parse(defaultsA.updatedAt))).toBe(false);
-      expect("name" in defaultsA).toBe(false);
-      expect("email" in defaultsA).toBe(false);
-
-      const updatedA1 = await repo.updateProfile("user-a", {
-        handle: "  alex_99  ",
-        defaultCurrency: "JPY",
-      });
-      expect(updatedA1.handle).toBe("@alex_99");
-      expect(updatedA1.defaultCurrency).toBe("JPY");
-      expect(updatedA1.autoSplitTaxTip).toBe(true);
-
-      // Partial update preserves previous handle & currency
-      const updatedA2 = await repo.updateProfile("user-a", {
-        autoSplitTaxTip: false,
-      });
-      expect(updatedA2.handle).toBe("@alex_99");
-      expect(updatedA2.defaultCurrency).toBe("JPY");
-      expect(updatedA2.autoSplitTaxTip).toBe(false);
-
-      // Clear handle back to null
-      const clearedA = await repo.updateProfile("user-a", { handle: null });
-      expect(clearedA.handle).toBeNull();
-      expect(clearedA.defaultCurrency).toBe("JPY");
-
-      // User B remains isolated with clean defaults
-      const defaultsB = await repo.getOrCreateDefault("user-b");
-      expect(defaultsB).toMatchObject({
-        userId: "user-b",
-        handle: null,
-        defaultCurrency: "USD",
-        autoSplitTaxTip: true,
-      });
-
-      // Subsequent getOrCreateDefault returns persisted updates for user A
-      const fetchedA = await repo.getOrCreateDefault("user-a");
-      expect(fetchedA.defaultCurrency).toBe("JPY");
-      expect(fetchedA.autoSplitTaxTip).toBe(false);
-    });
-
-    it("keeps stored values on an empty update and returns defensive copies", async () => {
-      const repo = new InMemoryProfileRepository();
-      await repo.updateProfile("user-a", { handle: "maya", defaultCurrency: "EUR" });
-
-      const emptyUpdated = await repo.updateProfile("user-a", {});
-      expect(emptyUpdated.handle).toBe("@maya");
-      expect(emptyUpdated.defaultCurrency).toBe("EUR");
-      expect(emptyUpdated.autoSplitTaxTip).toBe(true);
-
-      const fetched = await repo.getOrCreateDefault("user-a");
-      expect(fetched.defaultCurrency).toBe("EUR");
-      expect(fetched.handle).toBe("@maya");
-
-      // Mutate returned copy
-      fetched.handle = "@mutated";
-      fetched.defaultCurrency = "KRW";
-      fetched.autoSplitTaxTip = false;
-
-      const refetch = await repo.getOrCreateDefault("user-a");
-      expect(refetch.handle).toBe("@maya");
-      expect(refetch.defaultCurrency).toBe("EUR");
-      expect(refetch.autoSplitTaxTip).toBe(true);
-    });
-  });
-
   describe("5. Compile-time ProfileRepository boundary proof", () => {
-    it("binds both implementations to exact UserProfilePreferences signatures without ProfileResponse", async () => {
-      const inMemoryRepo = new InMemoryProfileRepository() satisfies ProfileRepository;
+    it("binds the repository to exact UserProfilePreferences signatures without ProfileResponse", async () => {
       const mongoRepo = new MongooseProfileRepository({
         findOneAndUpdate: vi.fn().mockReturnValue({
           lean: vi.fn().mockResolvedValue({
@@ -639,7 +567,7 @@ describe("ST-005 — Profile model and ProfileRepository", () => {
         }),
       } as unknown as Model<ProfileDocument>) satisfies ProfileRepository;
 
-      const prefs = (await inMemoryRepo.getOrCreateDefault("u1")) satisfies UserProfilePreferences;
+      const prefs = (await mongoRepo.updateProfile("u1", {})) satisfies UserProfilePreferences;
       const updated = (await mongoRepo.updateProfile("u1", {
         defaultCurrency: "KRW",
       })) satisfies UserProfilePreferences;

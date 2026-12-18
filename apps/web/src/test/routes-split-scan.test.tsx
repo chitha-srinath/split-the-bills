@@ -145,11 +145,12 @@ describe("ST-011 SplitPage and ScanPage RTL suite", () => {
     expect(optionValues).toEqual(Object.keys(SUPPORTED_CURRENCIES));
 
     expect(screen.getByRole("button", { name: "Equal" })).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getByRole("button", { name: "Exact" })).toHaveAttribute("aria-pressed", "false");
-    expect(screen.getByRole("button", { name: "Percent" })).toHaveAttribute(
+    expect(screen.getByRole("button", { name: "Unequal" })).toHaveAttribute(
       "aria-pressed",
       "false",
     );
+    // Amount ($) / Percentage (%) only appear once Unequal is chosen
+    expect(screen.queryByRole("button", { name: "Percentage (%)" })).not.toBeInTheDocument();
 
     // JPY zero-decimal rounding
     await user.type(titleInput, "Ramen Night");
@@ -310,8 +311,8 @@ describe("ST-011 SplitPage and ScanPage RTL suite", () => {
       participants: expect.arrayContaining(["Maya Chen"]),
     });
     // The first item was assigned before the name loaded; the creator must still share it.
-    expect(saved?.items?.[0]?.participants).toEqual(["Maya Chen", "Friend"]);
     expect(saved?.splits?.find((s) => s.participant === "Maya Chen")?.amount).toBe(6);
+    expect(saved?.splits?.find((s) => s.participant === "Friend")?.amount).toBe(6);
   });
 
   it("3. enforces pre-submit Exact/Percent validation without silent rounding drift and isolates mode inputs", async () => {
@@ -325,8 +326,11 @@ describe("ST-011 SplitPage and ScanPage RTL suite", () => {
     expect(saveBtn).toBeEnabled();
 
     // Exact mode: 14.99 + 14.99 != 30.00 must NOT silently drift to 15.00 + 15.00
-    await user.click(screen.getByRole("button", { name: "Exact" }));
-    expect(screen.getByRole("button", { name: "Exact" })).toHaveAttribute("aria-pressed", "true");
+    await user.click(screen.getByRole("button", { name: "Unequal" }));
+    expect(screen.getByRole("button", { name: "Amount ($)" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
 
     const mayaExact = screen.getByLabelText("Maya Chen amount");
     const friendExact = screen.getByLabelText("Friend amount");
@@ -334,6 +338,7 @@ describe("ST-011 SplitPage and ScanPage RTL suite", () => {
     await user.type(friendExact, "14.99");
 
     expect(screen.getByRole("alert")).toHaveTextContent(/30\.00/);
+    expect(screen.getByText("$0.02 left")).toBeInTheDocument();
     expect(saveBtn).toBeDisabled();
 
     const liveSummary = screen.getByLabelText(/live split/i);
@@ -351,22 +356,28 @@ describe("ST-011 SplitPage and ScanPage RTL suite", () => {
     await user.type(friendExact, "15.01");
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(saveBtn).toBeEnabled();
+    expect(screen.getByText("Matches $30.00 · 100%")).toBeInTheDocument();
 
-    // Switch to Percent mode -> inputs must start empty (isolated from exact values) and NOT default to 50%
-    await user.click(screen.getByRole("button", { name: "Percent" }));
-    expect(screen.getByRole("button", { name: "Percent" })).toHaveAttribute("aria-pressed", "true");
+    // Switch to Percent mode -> typed amounts carry over as percentages, rounding remainder on the last member
+    await user.click(screen.getByRole("button", { name: "Percentage (%)" }));
+    expect(screen.getByRole("button", { name: "Percentage (%)" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
 
     const mayaPct = screen.getByLabelText("Maya Chen percentage") as HTMLInputElement;
     const friendPct = screen.getByLabelText("Friend percentage") as HTMLInputElement;
-    expect(mayaPct.value).toBe("");
-    expect(friendPct.value).toBe("");
-    expect(saveBtn).toBeDisabled();
-    expect(screen.getByRole("alert")).toHaveTextContent(/100%/);
+    expect(mayaPct.value).toBe("49.97");
+    expect(friendPct.value).toBe("50.03");
+    expect(saveBtn).toBeEnabled();
+    await user.clear(mayaPct);
+    await user.clear(friendPct);
 
     // Invalid sum 40 + 40 = 80
     await user.type(mayaPct, "40");
     await user.type(friendPct, "40");
     expect(screen.getByRole("alert")).toHaveTextContent(/80/);
+    expect(screen.getByText("20% left")).toBeInTheDocument();
     expect(saveBtn).toBeDisabled();
 
     // Malformed non-numeric input
@@ -382,6 +393,14 @@ describe("ST-011 SplitPage and ScanPage RTL suite", () => {
     await user.type(mayaPct, "70");
     await user.clear(friendPct);
     await user.type(friendPct, "30");
+    // Percent -> Amount -> Percent round-trips the typed shares
+    await user.click(screen.getByRole("button", { name: "Amount ($)" }));
+    expect((screen.getByLabelText("Maya Chen amount") as HTMLInputElement).value).toBe("21");
+    expect((screen.getByLabelText("Friend amount") as HTMLInputElement).value).toBe("9");
+    await user.click(screen.getByRole("button", { name: "Percentage (%)" }));
+    expect((screen.getByLabelText("Maya Chen percentage") as HTMLInputElement).value).toBe("70");
+    expect((screen.getByLabelText("Friend percentage") as HTMLInputElement).value).toBe("30");
+
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(saveBtn).toBeEnabled();
     expect(within(liveSummary).getByText("$21.00")).toBeInTheDocument();
@@ -545,6 +564,79 @@ describe("ST-011 SplitPage and ScanPage RTL suite", () => {
     expect(screen.getByRole("button", { name: "Share bill" })).toBeInTheDocument();
   });
 
+  it("6c. /split removes a participant and refuses a name that differs only in case", async () => {
+    const user = userEvent.setup();
+    renderWithQuery(<SplitPage />);
+    await user.type(screen.getByLabelText(/description/i), "Dinner");
+    await user.type(screen.getByLabelText(/^amount$/i), "30");
+    await user.type(screen.getByLabelText(/add participant/i), "Ann{enter}");
+    await user.type(screen.getByLabelText(/add participant/i), "ann{enter}");
+    expect(screen.getByText("Participant already exists.")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Remove Friend" }));
+    await user.click(screen.getByRole("button", { name: /save bill/i }));
+
+    await waitFor(() => expect(mockMutateAsync).toHaveBeenCalledTimes(1));
+    expect(mockMutateAsync.mock.calls[0]?.[0]).toMatchObject({
+      participants: ["Maya Chen", "Ann"],
+      splits: [
+        { participant: "Maya Chen", amount: 15 },
+        { participant: "Ann", amount: 15 },
+      ],
+    });
+  });
+
+  it("6d. /split only offers groups the user owns; shared groups are read-only", () => {
+    const group = (name: string, role: "owner" | "member") => ({
+      id: name,
+      name,
+      members: ["Friend"],
+      currencies: [],
+      billCount: 0,
+      netBalanceDisplay: 0,
+      totalSpendDisplay: 0,
+      transfers: [],
+      role,
+    });
+    renderWithQuery(
+      <SplitPage groups={[group("Flat 4B", "owner"), group("Goa Trip", "member")]} />,
+    );
+    const options = within(screen.getByLabelText(/squad selector/i)).getAllByRole("option");
+    expect(options.map((option) => option.textContent)).toEqual(["No group", "Flat 4B"]);
+  });
+
+  it("6e. /split keeps one self entry when a group lists you under other aliases", async () => {
+    const user = userEvent.setup();
+    const flat = {
+      id: "flat",
+      name: "Flat 4B",
+      members: ["maya", "Rohan", "Maya Chen"],
+      currencies: [],
+      billCount: 0,
+      netBalanceDisplay: 0,
+      totalSpendDisplay: 0,
+      transfers: [],
+      role: "owner" as const,
+    };
+    renderWithQuery(<SplitPage groups={[flat]} />);
+    await user.selectOptions(screen.getByLabelText(/squad selector/i), "Flat 4B");
+    const payer = screen.getByLabelText("Paid by") as HTMLSelectElement;
+    expect([...payer.options].map((option) => option.value)).toEqual(["maya", "Rohan"]);
+    expect(payer.value).toBe("maya");
+  });
+
+  it("6f. /split previews typed unequal shares, percent as money, while they don't add up", async () => {
+    const user = userEvent.setup();
+    renderWithQuery(<SplitPage />);
+    await user.type(screen.getByLabelText("Amount"), "200");
+    await user.click(screen.getByRole("button", { name: "Unequal" }));
+    await user.click(screen.getByRole("button", { name: /Percentage/ }));
+    await user.type(screen.getByLabelText("Friend percentage"), "40");
+    const live = screen.getByRole("region", { name: "Live split" });
+    expect(within(live).getByText(formatCurrency(80, "USD"))).toBeInTheDocument();
+    expect(within(live).getByText(formatCurrency(0, "USD"))).toBeInTheDocument();
+  });
+
   it("7. manages participants, active pill, item assignment toggles, and proportional tax/tip calculation", async () => {
     const user = userEvent.setup();
     localStorage.setItem("splitly_currency", "JPY");
@@ -673,7 +765,8 @@ describe("ST-011 SplitPage and ScanPage RTL suite", () => {
         { participant: "Observer", amount: 0, settled: false },
       ],
     });
-    expect(usdPayload?.items).toHaveLength(2);
+    // Items only drive the split; they are not sent with the bill.
+    expect(usdPayload).not.toHaveProperty("items");
     expect(createBillSchema.safeParse(usdPayload).success).toBe(true);
 
     // Same items in KRW

@@ -1,0 +1,40 @@
+﻿# Render Blueprint. The web site proxies /api/* to the API so auth cookies stay same-origin.
+services:
+  - type: web
+    name: tabby-api
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: free
+    healthCheckPath: /api/health
+    envVars:
+      - key: MONGODB_URI
+        sync: false
+      - key: BETTER_AUTH_SECRET
+        generateValue: true
+      - key: BETTER_AUTH_URL
+        value: https://tabby-web-f2su.onrender.com
+      - key: CLIENT_ORIGIN
+        value: https://tabby-web-f2su.onrender.com
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      # Required in production (config.ts refuses to boot without it).
+      - key: BREVO_API_KEY
+        sync: false
+      - key: EMAIL_FROM
+        sync: false
+
+  - type: web
+    name: tabby-web
+    runtime: static
+    # Render's Node runtime provides pnpm from packageManager; `corepack enable` fails there (read-only /usr/bin).
+    buildCommand: pnpm install --frozen-lockfile && pnpm --filter "@bill-splitter/web..." build
+    staticPublishPath: ./apps/web/dist
+    routes:
+      - type: rewrite
+        source: /api/*
+        destination: https://tabby-api-0653.onrender.com/api/*
+      - type: rewrite
+        source: /*
+        destination: /index.html

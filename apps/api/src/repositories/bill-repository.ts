@@ -3,21 +3,21 @@ import mongoose, { type Model } from "mongoose";
 import {
   BILL_CATEGORIES,
   DEFAULT_CURRENCY,
+  MAX_BILL_PHOTOS,
   computeBillSplits,
   normalizeLegacyBill,
   roundToCurrency,
   type Bill,
   type BillCategory,
-  type BillLineItem,
   type BillSplit,
   type CreateBillInput,
+  type LegacyBillRecord,
   type PublicBillSummary,
   type SettleBillInput,
   type ShareBillInput,
-  type SplitMode,
-  type UpdateBillInput,
 } from "@bill-splitter/core";
 import { BillModel, type BillDocument } from "../models/bill.js";
+import { BillPhotoModel, type BillPhotoDocument } from "../models/bill-photo.js";
 
 const { isValidObjectId } = mongoose;
 
@@ -43,24 +43,6 @@ function assertValidOptionalCategory(category: unknown): BillCategory | undefine
   return normalized;
 }
 
-function cloneLineItems(items: readonly BillLineItem[]): BillLineItem[] {
-  return items.map((item) => ({
-    id: String(item.id ?? ""),
-    name: String(item.name ?? ""),
-    amount: Number(item.amount ?? 0),
-    participants: Array.isArray(item.participants)
-      ? item.participants.map((participant) => String(participant))
-      : [],
-  }));
-}
-
-export interface BillListFilters {
-  q?: string;
-  group?: string;
-  status?: "settled" | "unsettled" | "all";
-  currency?: string;
-}
-
 export class RepositoryValidationError extends Error {
   readonly issues?: Array<{ path: string; message: string }>;
 
@@ -71,45 +53,17 @@ export class RepositoryValidationError extends Error {
   }
 }
 
-export function toBill(document: BillDocument & { _id: unknown; id?: string }): Bill {
-  const rawSplits = document.splits
-    ? (Array.isArray(document.splits) ? document.splits : []).map((s: BillSplit) => ({
-        participant: String(s.participant ?? ""),
-        amount: Number(s.amount ?? 0),
-        ...(s.percentage !== undefined && s.percentage !== null
-          ? { percentage: Number(s.percentage) }
-          : {}),
-        settled: Boolean(s.settled),
-      }))
-    : undefined;
+/** A bill document as `.lean()` or `.toObject()` returns it. */
+type StoredBill = Omit<LegacyBillRecord, "id"> & {
+  _id: unknown;
+  userId?: string;
+  updatedAt?: Date;
+};
 
-  const id =
-    document.id ??
-    (document._id !== undefined && document._id !== null ? String(document._id) : "");
-
+export function toBill(document: StoredBill): Bill {
+  // An unknown stored category is dropped rather than shown.
   const category = normalizeCategory(document.category);
-  const rawItems = Array.isArray(document.items) ? cloneLineItems(document.items) : undefined;
-
-  return normalizeLegacyBill({
-    id,
-    _id: document._id,
-    title: document.title,
-    totalAmount: document.totalAmount,
-    participants: document.participants,
-    splitAmount: document.splitAmount,
-    currency: document.currency,
-    paidBy: document.paidBy,
-    splitMode: document.splitMode,
-    splits: rawSplits,
-    group: document.group,
-    shareToken: document.shareToken,
-    ...(category !== undefined ? { category } : {}),
-    ...(rawItems !== undefined ? { items: rawItems } : {}),
-    createdAt:
-      document.createdAt instanceof Date
-        ? document.createdAt.toISOString()
-        : (document.createdAt ?? new Date().toISOString()),
-  });
+  return normalizeLegacyBill({ ...document, id: String(document._id), category });
 }
 
 export function toPublicBillSummary(bill: Bill): PublicBillSummary {
@@ -125,193 +79,47 @@ export function toPublicBillSummary(bill: Bill): PublicBillSummary {
     splitAmount: bill.splitAmount,
     group: bill.group ?? null,
     ...(bill.category !== undefined ? { category: bill.category } : {}),
-    ...(bill.items !== undefined ? { items: cloneLineItems(bill.items) } : {}),
     createdAt: bill.createdAt,
   };
 }
 
-/** List filters both repositories apply after loading a user's bills. */
-function filterBills(bills: Bill[], filters?: BillListFilters): Bill[] {
-  if (filters?.currency) {
-    const cur = filters.currency.trim().toUpperCase();
-    bills = bills.filter((b) => b.currency?.toUpperCase() === cur);
-  }
-
-  if (filters?.status === "settled") {
-    bills = bills.filter(
-      (b) => b.splits && b.splits.length > 0 && b.splits.every((s) => s.settled),
-    );
-  } else if (filters?.status === "unsettled") {
-    bills = bills.filter(
-      (b) => !b.splits || b.splits.length === 0 || b.splits.some((s) => !s.settled),
-    );
-  }
-
-  if (filters?.q) {
-    const q = filters.q.trim().toLowerCase();
-    if (q.length > 0) {
-      bills = bills.filter((b) => {
-        if (b.title.toLowerCase().includes(q)) return true;
-        if (b.paidBy && b.paidBy.toLowerCase().includes(q)) return true;
-        if (b.group && b.group.toLowerCase().includes(q)) return true;
-        if (b.participants.some((p) => p.toLowerCase().includes(q))) return true;
-        return false;
-      });
-    }
-  }
-
-  return bills;
+/** Splits for an edited bill: a share stays settled only if its person and amount are unchanged. */
+export function carrySettled(before: readonly BillSplit[], after: BillSplit[]): BillSplit[] {
+  return after.map((split) => {
+    const old = before.find((s) => s.participant === split.participant);
+    return { ...split, settled: Boolean(old?.settled && old.amount === split.amount) };
+  });
 }
 
-/**
- * Merges a partial update into the current bill, validates the result, and recomputes splits.
- * Throws RepositoryValidationError when the merged bill is invalid.
- */
-function planBillUpdate(current: Bill, input: UpdateBillInput) {
-  const mergedTitle = input.title ?? current.title;
-  const mergedTotal = input.totalAmount ?? current.totalAmount;
-  const mergedCurrency = input.currency ?? current.currency ?? DEFAULT_CURRENCY;
-  const mergedParticipants = input.participants
-    ? [...input.participants]
-    : [...current.participants];
-  const mergedPaidBy = input.paidBy ?? current.paidBy ?? mergedParticipants[0];
-  const mergedSplitMode = input.splitMode ?? current.splitMode ?? "equal";
-  const mergedGroup = input.group !== undefined ? input.group : (current.group ?? null);
-  const mergedCategory =
-    input.category !== undefined ? assertValidOptionalCategory(input.category) : current.category;
-  const mergedItems =
-    input.items !== undefined
-      ? cloneLineItems(input.items)
-      : current.items !== undefined
-        ? cloneLineItems(current.items)
-        : undefined;
-
-  if (mergedTotal <= 0 || !Number.isFinite(mergedTotal)) {
-    throw new RepositoryValidationError("Total amount must be greater than zero", [
-      { path: "totalAmount", message: "Total amount must be greater than zero" },
-    ]);
-  }
-  if (!mergedParticipants || mergedParticipants.length === 0) {
-    throw new RepositoryValidationError("At least one participant is required", [
-      { path: "participants", message: "At least one participant is required" },
-    ]);
-  }
-  const uniqueParticipants = new Set(mergedParticipants);
-  if (uniqueParticipants.size !== mergedParticipants.length) {
-    throw new RepositoryValidationError("Participants must be unique", [
-      { path: "participants", message: "Participants must be unique" },
-    ]);
-  }
-  if (!uniqueParticipants.has(mergedPaidBy)) {
-    throw new RepositoryValidationError("Payer must be one of the participants", [
-      { path: "paidBy", message: "Payer must be one of the participants" },
-    ]);
-  }
-
-  if (mergedSplitMode === "exact") {
-    const splitsToCheck = input.splits ?? current.splits;
-    if (!splitsToCheck || splitsToCheck.length === 0) {
-      throw new RepositoryValidationError("Splits are required for exact split mode", [
-        { path: "splits", message: "Splits are required for exact split mode" },
-      ]);
-    }
-    const splitParts = new Set(splitsToCheck.map((s) => s.participant));
-    if (
-      splitParts.size !== splitsToCheck.length ||
-      splitParts.size !== mergedParticipants.length ||
-      !mergedParticipants.every((p) => splitParts.has(p))
-    ) {
-      throw new RepositoryValidationError("Splits must cover all participants without duplicates", [
-        { path: "splits", message: "Splits must cover all participants without duplicates" },
-      ]);
-    }
-    const sum = splitsToCheck.reduce((acc, s) => acc + (s.amount ?? 0), 0);
-    if (Math.abs(sum - mergedTotal) > 0.01) {
-      throw new RepositoryValidationError("Sum of exact splits must equal total amount", [
-        { path: "splits", message: "Sum of exact splits must equal total amount" },
-      ]);
-    }
-  }
-
-  if (mergedSplitMode === "percentage") {
-    const splitsToCheck = input.splits ?? current.splits;
-    if (!splitsToCheck || splitsToCheck.length === 0) {
-      throw new RepositoryValidationError("Splits are required for percentage split mode", [
-        { path: "splits", message: "Splits are required for percentage split mode" },
-      ]);
-    }
-    const splitParts = new Set(splitsToCheck.map((s) => s.participant));
-    if (
-      splitParts.size !== splitsToCheck.length ||
-      splitParts.size !== mergedParticipants.length ||
-      !mergedParticipants.every((p) => splitParts.has(p))
-    ) {
-      throw new RepositoryValidationError("Splits must cover all participants without duplicates", [
-        { path: "splits", message: "Splits must cover all participants without duplicates" },
-      ]);
-    }
-    const sumPct = splitsToCheck.reduce((acc, s) => acc + (s.percentage ?? 0), 0);
-    if (Math.abs(sumPct - 100) > 0.01) {
-      throw new RepositoryValidationError("Sum of percentage splits must equal 100%", [
-        { path: "splits", message: "Sum of percentage splits must equal 100%" },
-      ]);
-    }
-  }
-
-  const settledMap = new Map<string, boolean>();
-  for (const s of current.splits ?? []) {
-    settledMap.set(s.participant, s.settled);
-  }
-
-  const splitsInput = (
-    input.splits ?? (mergedSplitMode === current.splitMode ? current.splits : undefined)
-  )?.map((s) => ({
-    participant: s.participant,
-    amount: s.amount,
-    percentage: s.percentage,
-    settled: s.settled !== undefined ? s.settled : (settledMap.get(s.participant) ?? false),
-  }));
-
-  const recomputedSplits = computeBillSplits({
-    totalAmount: mergedTotal,
-    currency: mergedCurrency,
-    participants: mergedParticipants,
-    paidBy: mergedPaidBy,
-    splitMode: mergedSplitMode,
-    splits: splitsInput,
-  });
-
-  for (const split of recomputedSplits) {
-    if (split.settled === undefined) {
-      split.settled = settledMap.get(split.participant) ?? false;
-    }
-  }
-
-  const splitAmount = roundToCurrency(
-    mergedTotal / Math.max(mergedParticipants.length, 1),
-    mergedCurrency,
-  );
-
-  return {
-    title: mergedTitle,
-    totalAmount: mergedTotal,
-    currency: mergedCurrency,
-    participants: mergedParticipants,
-    paidBy: mergedPaidBy,
-    splitMode: mergedSplitMode,
-    splits: recomputedSplits,
-    splitAmount,
-    group: mergedGroup,
-    category: mergedCategory,
-    items: mergedItems,
-  };
+export interface BillPhoto {
+  mime: string;
+  data: Buffer;
 }
 
 export interface BillRepository {
-  listByUser(userId: string, filters?: BillListFilters): Promise<Bill[]>;
+  listByUser(userId: string): Promise<Bill[]>;
+  /** Each group's bills (only its owner's), newest first: one list per input, in input order. */
+  listGroups(groups: ReadonlyArray<{ ownerId: string; name: string }>): Promise<Bill[][]>;
+  /** True when any of the user's bills is filed under this group name. */
+  hasGroup(userId: string, group: string): Promise<boolean>;
+  /** Every distinct group name on the user's bills. */
+  groupNames(userId: string): Promise<string[]>;
   findOwnedById(id: string, userId: string): Promise<Bill | null>;
   create(userId: string, input: CreateBillInput): Promise<Bill>;
-  updateOwned(id: string, userId: string, input: UpdateBillInput): Promise<Bill | null>;
+  /** Replaces the bill's details; returns the bill before and after, or null if not the owner's. */
+  update(
+    id: string,
+    userId: string,
+    input: CreateBillInput,
+  ): Promise<{ before: Bill; after: Bill } | null>;
+  /** Any user's bill, with its owner: for checking a group member's read access. */
+  findWithOwner(id: string): Promise<{ bill: Bill; ownerId: string } | null>;
+  /** Adds a photo to the owner's bill; null when the bill isn't theirs or already has the most. */
+  addPhoto(id: string, userId: string, photo: BillPhoto): Promise<Bill | null>;
+  findPhoto(billId: string, photoId: string): Promise<BillPhoto | null>;
+  /** Photos the user has stored across all their bills. */
+  countPhotos(userId: string): Promise<number>;
+  removePhoto(id: string, userId: string, photoId: string): Promise<Bill | null>;
   toggleSettle(id: string, userId: string, input: SettleBillInput): Promise<Bill | null>;
   setShareToken(id: string, userId: string, input: ShareBillInput): Promise<Bill | null>;
   deleteOwned(id: string, userId: string): Promise<boolean>;
@@ -319,18 +127,37 @@ export interface BillRepository {
 }
 
 export class MongooseBillRepository implements BillRepository {
-  constructor(private readonly billModel: Model<BillDocument> = BillModel) {}
+  constructor(
+    private readonly billModel: Model<BillDocument> = BillModel,
+    private readonly photoModel: Model<BillPhotoDocument> = BillPhotoModel,
+  ) {}
 
-  async listByUser(userId: string, filters?: BillListFilters): Promise<Bill[]> {
-    const query: Record<string, unknown> = { userId };
-    if (filters?.group !== undefined) {
-      query.group = filters.group;
+  async listByUser(userId: string): Promise<Bill[]> {
+    const documents = await this.billModel.find({ userId }).sort({ createdAt: -1 }).lean();
+    return documents.map(toBill);
+  }
+
+  async listGroups(groups: ReadonlyArray<{ ownerId: string; name: string }>): Promise<Bill[][]> {
+    if (groups.length === 0) return [];
+    // One query for every group; each $or branch uses the { userId, group, createdAt } index.
+    const key = (ownerId: string, name: string) => `${ownerId}\u0000${name}`;
+    const pairs = groups.map((g) => ({ userId: g.ownerId, group: g.name.trim() }));
+    const lists = new Map(pairs.map((p) => [key(p.userId, p.group), [] as Bill[]]));
+    const documents = await this.billModel.find({ $or: pairs }).sort({ createdAt: -1 }).lean();
+    for (const doc of documents) {
+      lists.get(key(doc.userId, doc.group ?? ""))?.push(toBill(doc));
     }
+    return pairs.map((p) => lists.get(key(p.userId, p.group))!);
+  }
 
-    const documents = await this.billModel.find(query).sort({ createdAt: -1 }).lean();
-    let bills = documents.map((doc) => toBill(doc as unknown as BillDocument & { _id: unknown }));
+  async hasGroup(userId: string, group: string): Promise<boolean> {
+    // Stored group names are trimmed on write, so an exact match is enough.
+    return (await this.billModel.exists({ userId, group: group.trim() })) !== null;
+  }
 
-    return filterBills(bills, filters);
+  async groupNames(userId: string): Promise<string[]> {
+    const names = await this.billModel.distinct("group", { userId, group: { $type: "string" } });
+    return names.filter((name): name is string => typeof name === "string" && name.length > 0);
   }
 
   async findOwnedById(id: string, userId: string): Promise<Bill | null> {
@@ -338,7 +165,7 @@ export class MongooseBillRepository implements BillRepository {
       return null;
     }
     const doc = await this.billModel.findOne({ _id: id, userId }).lean();
-    return doc ? toBill(doc as unknown as BillDocument & { _id: unknown }) : null;
+    return doc ? toBill(doc) : null;
   }
 
   async create(userId: string, input: CreateBillInput): Promise<Bill> {
@@ -359,7 +186,6 @@ export class MongooseBillRepository implements BillRepository {
     const group = input.group ?? null;
     const shareToken = null;
     const category = assertValidOptionalCategory(input.category);
-    const items = input.items !== undefined ? cloneLineItems(input.items) : undefined;
 
     const doc = await this.billModel.create({
       userId,
@@ -374,41 +200,99 @@ export class MongooseBillRepository implements BillRepository {
       group,
       shareToken,
       ...(category !== undefined ? { category } : {}),
-      ...(items !== undefined ? { items } : {}),
     });
 
-    return toBill(doc as unknown as BillDocument & { _id: unknown });
+    return toBill(doc.toObject());
   }
 
-  async updateOwned(id: string, userId: string, input: UpdateBillInput): Promise<Bill | null> {
-    if (!isValidObjectId(id)) {
-      return null;
-    }
-    const doc = await this.billModel.findOne({ _id: id, userId });
-    if (!doc) {
-      return null;
-    }
+  async update(
+    id: string,
+    userId: string,
+    input: CreateBillInput,
+  ): Promise<{ before: Bill; after: Bill } | null> {
+    const before = await this.findOwnedById(id, userId);
+    if (!before) return null;
+    const currency = input.currency ?? DEFAULT_CURRENCY;
+    const splitMode = input.splitMode ?? "equal";
+    const splits = carrySettled(
+      before.splits ?? [],
+      computeBillSplits({ ...input, currency, splitMode }),
+    );
+    const category = assertValidOptionalCategory(input.category);
+    const doc = await this.billModel
+      .findOneAndUpdate(
+        { _id: id, userId },
+        {
+          $set: {
+            title: input.title,
+            totalAmount: input.totalAmount,
+            participants: [...input.participants],
+            splitAmount: roundToCurrency(
+              input.totalAmount / Math.max(input.participants.length, 1),
+              currency,
+            ),
+            currency,
+            paidBy: input.paidBy,
+            splitMode,
+            splits,
+            group: input.group ?? null,
+            ...(category !== undefined ? { category } : {}),
+          },
+          ...(category === undefined ? { $unset: { category: 1 } } : {}),
+        },
+        { returnDocument: "after", runValidators: true },
+      )
+      .lean();
+    return doc ? { before, after: toBill(doc) } : null;
+  }
 
-    const current = toBill(doc as unknown as BillDocument & { _id: unknown });
-    const plan = planBillUpdate(current, input);
-    doc.title = plan.title;
-    doc.totalAmount = plan.totalAmount;
-    doc.currency = plan.currency;
-    doc.participants = plan.participants;
-    doc.paidBy = plan.paidBy;
-    doc.splitMode = plan.splitMode;
-    doc.splits = plan.splits;
-    doc.splitAmount = plan.splitAmount;
-    doc.group = plan.group;
-    if (plan.category !== undefined) {
-      doc.category = plan.category;
-    }
-    if (plan.items !== undefined) {
-      doc.items = plan.items;
-    }
+  async findWithOwner(id: string): Promise<{ bill: Bill; ownerId: string } | null> {
+    if (!isValidObjectId(id)) return null;
+    const doc = await this.billModel.findById(id).lean();
+    return doc ? { bill: toBill(doc), ownerId: doc.userId } : null;
+  }
 
-    await doc.save();
-    return toBill(doc as unknown as BillDocument & { _id: unknown });
+  async addPhoto(id: string, userId: string, photo: BillPhoto): Promise<Bill | null> {
+    if (!isValidObjectId(id) || !(await this.billModel.exists({ _id: id, userId }))) return null;
+    const stored = await this.photoModel.create({ billId: id, userId, ...photo });
+    const photoId = String(stored._id);
+    // The size check and the push are one write, so two uploads at once can't pass the limit.
+    const doc = await this.billModel
+      .findOneAndUpdate(
+        { _id: id, userId, [`photos.${MAX_BILL_PHOTOS - 1}`]: { $exists: false } },
+        { $push: { photos: photoId } },
+        { returnDocument: "after" },
+      )
+      .lean();
+    if (!doc) await this.photoModel.deleteOne({ _id: stored._id });
+    return doc ? toBill(doc) : null;
+  }
+
+  async findPhoto(billId: string, photoId: string): Promise<BillPhoto | null> {
+    if (!isValidObjectId(photoId)) return null;
+    const doc = await this.photoModel.findOne({ _id: photoId, billId }).lean();
+    if (!doc) return null;
+    // lean() returns BSON Binary rather than a Buffer.
+    const raw = doc.data as unknown as Uint8Array | { buffer: Uint8Array };
+    return { mime: doc.mime, data: Buffer.from(raw instanceof Uint8Array ? raw : raw.buffer) };
+  }
+
+  countPhotos(userId: string): Promise<number> {
+    return this.photoModel.countDocuments({ userId }).exec();
+  }
+
+  async removePhoto(id: string, userId: string, photoId: string): Promise<Bill | null> {
+    if (!isValidObjectId(id) || !isValidObjectId(photoId)) return null;
+    const doc = await this.billModel
+      .findOneAndUpdate(
+        { _id: id, userId },
+        { $pull: { photos: photoId } },
+        { returnDocument: "after" },
+      )
+      .lean();
+    if (!doc) return null;
+    await this.photoModel.deleteOne({ _id: photoId, billId: id });
+    return toBill(doc);
   }
 
   async toggleSettle(id: string, userId: string, input: SettleBillInput): Promise<Bill | null> {
@@ -425,14 +309,14 @@ export class MongooseBillRepository implements BillRepository {
       )
       .lean();
     if (settled) {
-      return toBill(settled as unknown as BillDocument & { _id: unknown });
+      return toBill(settled);
     }
 
     const doc = await this.billModel.findOne({ _id: id, userId }).lean();
     if (!doc) {
       return null;
     }
-    const current = toBill(doc as unknown as BillDocument & { _id: unknown });
+    const current = toBill(doc);
     const splits = (current.splits ?? []).map((s) => ({ ...s }));
     const targetSplit = splits.find((s) => s.participant === participantName);
     if (!targetSplit) {
@@ -445,13 +329,14 @@ export class MongooseBillRepository implements BillRepository {
     // Legacy bill with no stored splits: store the computed ones, but only while still missing.
     const migrated = await this.billModel
       .findOneAndUpdate(
-        { _id: id, userId, $or: [{ splits: { $exists: false } }, { splits: { $size: 0 } }] },
+        // null also matches a missing field; leaving it out made `splits: null` recurse forever.
+        { _id: id, userId, splits: { $in: [null, []] } },
         { $set: { splits } },
         { returnDocument: "after" },
       )
       .lean();
     if (migrated) {
-      return toBill(migrated as unknown as BillDocument & { _id: unknown });
+      return toBill(migrated);
     }
     // Another request stored the splits first; settle against them atomically.
     return this.toggleSettle(id, userId, input);
@@ -473,7 +358,7 @@ export class MongooseBillRepository implements BillRepository {
           { returnDocument: "after" },
         )
         .lean()) ?? (keepExisting ? await this.billModel.findOne(owned).lean() : null);
-    return doc ? toBill(doc as unknown as BillDocument & { _id: unknown }) : null;
+    return doc ? toBill(doc) : null;
   }
 
   async deleteOwned(id: string, userId: string): Promise<boolean> {
@@ -481,6 +366,7 @@ export class MongooseBillRepository implements BillRepository {
       return false;
     }
     const deleted = await this.billModel.findOneAndDelete({ _id: id, userId });
+    if (deleted) await this.photoModel.deleteMany({ billId: id });
     return Boolean(deleted);
   }
 
@@ -488,254 +374,10 @@ export class MongooseBillRepository implements BillRepository {
     if (!/^[A-Za-z0-9_-]{16,64}$/.test(token)) {
       return null;
     }
-    const doc = await this.billModel.findOne({ shareToken: token }).lean();
-    return doc
-      ? toPublicBillSummary(toBill(doc as unknown as BillDocument & { _id: unknown }))
-      : null;
-  }
-}
-
-interface StoredBillRecord {
-  _id: string;
-  userId: string;
-  title: string;
-  totalAmount: number;
-  participants: string[];
-  splitAmount: number;
-  currency?: string;
-  paidBy?: string;
-  splitMode?: SplitMode;
-  splits?: BillSplit[];
-  group?: string | null;
-  shareToken?: string | null;
-  category?: BillCategory;
-  items?: BillLineItem[];
-  createdAt: Date;
-  updatedAt: Date;
-}
-
-export class InMemoryBillRepository implements BillRepository {
-  private readonly storage = new Map<string, StoredBillRecord>();
-
-  private isValidId(id: string): boolean {
-    return /^[0-9a-fA-F]{24}$/.test(id);
-  }
-
-  private cloneBill(bill: Bill): Bill {
-    return {
-      ...bill,
-      participants: [...bill.participants],
-      splits: bill.splits ? bill.splits.map((s) => ({ ...s })) : undefined,
-      ...(bill.items !== undefined ? { items: cloneLineItems(bill.items) } : {}),
-    };
-  }
-
-  seedLegacy(
-    records: Array<
-      Partial<StoredBillRecord> & {
-        id?: string;
-        _id?: unknown;
-        userId: string;
-        title: string;
-        totalAmount: number;
-        participants: string[];
-        splitAmount?: number;
-      }
-    >,
-  ): void {
-    for (const raw of records) {
-      const id = String(raw.id ?? raw._id ?? randomBytes(12).toString("hex"));
-      const record: StoredBillRecord = {
-        _id: id,
-        userId: raw.userId,
-        title: raw.title,
-        totalAmount: raw.totalAmount,
-        participants: [...raw.participants],
-        splitAmount:
-          raw.splitAmount ??
-          roundToCurrency(raw.totalAmount / Math.max(raw.participants.length, 1), "USD"),
-        currency: raw.currency ?? undefined,
-        paidBy: raw.paidBy ?? undefined,
-        splitMode: raw.splitMode ?? undefined,
-        splits: raw.splits ? raw.splits.map((s) => ({ ...s })) : undefined,
-        group: raw.group ?? null,
-        shareToken: raw.shareToken ?? null,
-        category: normalizeCategory(raw.category),
-        items: Array.isArray(raw.items) ? cloneLineItems(raw.items) : undefined,
-        createdAt:
-          raw.createdAt instanceof Date ? raw.createdAt : new Date(raw.createdAt ?? Date.now()),
-        updatedAt:
-          raw.updatedAt instanceof Date ? raw.updatedAt : new Date(raw.updatedAt ?? Date.now()),
-      };
-      this.storage.set(id, record);
-    }
-  }
-
-  async listByUser(userId: string, filters?: BillListFilters): Promise<Bill[]> {
-    let records = Array.from(this.storage.values()).filter((r) => r.userId === userId);
-    if (filters?.group !== undefined) {
-      records = records.filter((r) => (r.group ?? null) === filters.group);
-    }
-    records.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
-
-    let bills = records.map((r) =>
-      this.cloneBill(toBill(r as unknown as BillDocument & { _id: unknown })),
-    );
-
-    return filterBills(bills, filters);
-  }
-
-  async findOwnedById(id: string, userId: string): Promise<Bill | null> {
-    if (!this.isValidId(id)) return null;
-    const record = this.storage.get(id);
-    if (!record || record.userId !== userId) return null;
-    return this.cloneBill(toBill(record as unknown as BillDocument & { _id: unknown }));
-  }
-
-  async create(userId: string, input: CreateBillInput): Promise<Bill> {
-    const id = randomBytes(12).toString("hex");
-    const currency = input.currency ?? DEFAULT_CURRENCY;
-    const splitMode = input.splitMode ?? "equal";
-    const splits = computeBillSplits({
-      totalAmount: input.totalAmount,
-      currency,
-      participants: input.participants,
-      paidBy: input.paidBy,
-      splitMode,
-      splits: input.splits,
-    });
-    const splitAmount = roundToCurrency(
-      input.totalAmount / Math.max(input.participants.length, 1),
-      currency,
-    );
-    const now = new Date();
-    const category = assertValidOptionalCategory(input.category);
-    const items = input.items !== undefined ? cloneLineItems(input.items) : undefined;
-    const record: StoredBillRecord = {
-      _id: id,
-      userId,
-      title: input.title,
-      totalAmount: input.totalAmount,
-      participants: [...input.participants],
-      splitAmount,
-      currency,
-      paidBy: input.paidBy,
-      splitMode,
-      splits,
-      group: input.group ?? null,
-      shareToken: null,
-      ...(category !== undefined ? { category } : {}),
-      ...(items !== undefined ? { items } : {}),
-      createdAt: now,
-      updatedAt: now,
-    };
-    this.storage.set(id, record);
-    return this.cloneBill(toBill(record as unknown as BillDocument & { _id: unknown }));
-  }
-
-  async updateOwned(id: string, userId: string, input: UpdateBillInput): Promise<Bill | null> {
-    if (!this.isValidId(id)) return null;
-    const record = this.storage.get(id);
-    if (!record || record.userId !== userId) return null;
-
-    const current = toBill(record as unknown as BillDocument & { _id: unknown });
-    const plan = planBillUpdate(current, input);
-    record.title = plan.title;
-    record.totalAmount = plan.totalAmount;
-    record.currency = plan.currency;
-    record.participants = plan.participants;
-    record.paidBy = plan.paidBy;
-    record.splitMode = plan.splitMode;
-    record.splits = plan.splits;
-    record.splitAmount = plan.splitAmount;
-    record.group = plan.group;
-    record.category = plan.category;
-    record.items = plan.items;
-    record.updatedAt = new Date();
-
-    return this.cloneBill(toBill(record as unknown as BillDocument & { _id: unknown }));
-  }
-
-  async toggleSettle(id: string, userId: string, input: SettleBillInput): Promise<Bill | null> {
-    if (!this.isValidId(id)) return null;
-    const record = this.storage.get(id);
-    if (!record || record.userId !== userId) return null;
-
-    const current = toBill(record as unknown as BillDocument & { _id: unknown });
-    const participantName = input.participant.trim();
-    const splits = current.splits ? current.splits.map((s) => ({ ...s })) : [];
-    const targetSplit = splits.find((s) => s.participant === participantName);
-
-    if (!targetSplit) {
-      throw new RepositoryValidationError("Participant not found in bill", [
-        { path: "participant", message: "Participant is not part of this bill" },
-      ]);
-    }
-
-    targetSplit.settled = input.settled;
-
-    record.currency = current.currency;
-    record.paidBy = current.paidBy;
-    record.splitMode = current.splitMode;
-    record.splits = splits;
-    record.splitAmount = current.splitAmount;
-    record.group = current.group;
-    record.shareToken = current.shareToken;
-    record.category = current.category;
-    record.items = current.items !== undefined ? cloneLineItems(current.items) : undefined;
-    record.updatedAt = new Date();
-
-    return this.cloneBill(toBill(record as unknown as BillDocument & { _id: unknown }));
-  }
-
-  async setShareToken(id: string, userId: string, input: ShareBillInput): Promise<Bill | null> {
-    if (!this.isValidId(id)) return null;
-    const record = this.storage.get(id);
-    if (!record || record.userId !== userId) return null;
-
-    const current = toBill(record as unknown as BillDocument & { _id: unknown });
-    record.currency = current.currency;
-    record.paidBy = current.paidBy;
-    record.splitMode = current.splitMode;
-    record.splits = current.splits;
-    record.splitAmount = current.splitAmount;
-    record.group = current.group;
-    record.category = current.category;
-    record.items = current.items !== undefined ? cloneLineItems(current.items) : undefined;
-
-    if (input.enabled === false) {
-      record.shareToken = null;
-    } else {
-      if (record.shareToken && input.rotate !== true) {
-        // preserve existing
-      } else {
-        let token: string;
-        do {
-          token = randomBytes(24).toString("base64url");
-        } while (
-          Array.from(this.storage.values()).some((r) => r.shareToken === token && r._id !== id)
-        );
-        record.shareToken = token;
-      }
-    }
-    record.updatedAt = new Date();
-
-    return this.cloneBill(toBill(record as unknown as BillDocument & { _id: unknown }));
-  }
-
-  async deleteOwned(id: string, userId: string): Promise<boolean> {
-    if (!this.isValidId(id)) return false;
-    const record = this.storage.get(id);
-    if (!record || record.userId !== userId) return false;
-    this.storage.delete(id);
-    return true;
-  }
-
-  async findByShareToken(token: string): Promise<PublicBillSummary | null> {
-    if (!/^[A-Za-z0-9_-]{16,64}$/.test(token)) return null;
-    const record = Array.from(this.storage.values()).find((r) => r.shareToken === token);
-    return record
-      ? toPublicBillSummary(toBill(record as unknown as BillDocument & { _id: unknown }))
-      : null;
+    // $type repeats the partial index's filter; without it the planner cannot use the index and scans.
+    const doc = await this.billModel
+      .findOne({ shareToken: { $eq: token, $type: "string" } })
+      .lean();
+    return doc ? toPublicBillSummary(toBill(doc)) : null;
   }
 }

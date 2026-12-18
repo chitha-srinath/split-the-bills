@@ -3,9 +3,12 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { toGroupId } from "@bill-splitter/core";
 import { buildApp } from "../../src/app.js";
-import { InMemoryGroupRepository } from "../../src/repositories/group-repository.js";
-import { InMemoryBillRepository } from "../../src/repositories/bill-repository.js";
-import { InMemoryProfileRepository } from "../../src/repositories/profile-repository.js";
+import {
+  InMemoryBillRepository,
+  InMemoryGroupRepository,
+  socialDeps,
+  InMemoryProfileRepository,
+} from "../support/in-memory.js";
 
 const authenticatedSession = async () => ({
   user: { id: "user-1", name: "Alex Rivera", email: "alex@example.com" },
@@ -18,10 +21,12 @@ describe("ST-009 groups/profile composition", () => {
     expect(source).not.toMatch(/from ["']\.\/routes\/auth\.js["']/);
   });
 
+  // 30s: the 5s default times out when every package tests at once (pre-push).
   it("composes health, public auth plugin, and authenticated boundaries", async () => {
     let authMounts = 0;
     const app = await buildApp({
       groupRepository: new InMemoryGroupRepository(),
+      ...socialDeps(),
       corsOrigin: "http://localhost:5173",
       billRepository: new InMemoryBillRepository(),
       profileRepository: new InMemoryProfileRepository(),
@@ -38,12 +43,13 @@ describe("ST-009 groups/profile composition", () => {
     expect((await app.inject({ method: "GET", url: "/api/profile" })).statusCode).toBe(401);
     expect(authMounts).toBe(1);
     await app.close();
-  });
+  }, 30_000);
 
   it("provisions and updates an exact identity-composed profile", async () => {
     const profiles = new InMemoryProfileRepository();
     const app = await buildApp({
       groupRepository: new InMemoryGroupRepository(),
+      ...socialDeps(),
       corsOrigin: false,
       billRepository: new InMemoryBillRepository(),
       profileRepository: profiles,
@@ -91,6 +97,7 @@ describe("ST-009 groups/profile composition", () => {
     const app = await buildApp({
       profileRepository: new InMemoryProfileRepository(),
       groupRepository: new InMemoryGroupRepository(),
+      ...socialDeps(),
       billRepository: new InMemoryBillRepository(),
       getSession: async () => ({ user: { id: userId, name: "Alex" } }),
     });
@@ -136,6 +143,7 @@ describe("ST-009 groups/profile composition", () => {
     });
     const app = await buildApp({
       groupRepository: new InMemoryGroupRepository(),
+      ...socialDeps(),
       corsOrigin: false,
       billRepository: bills,
       profileRepository: profiles,

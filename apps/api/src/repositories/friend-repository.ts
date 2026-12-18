@@ -1,0 +1,196 @@
+import { createHash, randomBytes } from "node:crypto";
+import mongoose, { type Model } from "mongoose";
+import { isDuplicateKey } from "./mongo-errors.js";
+
+/** One row per pair. An invite has no addressee until someone signs up and claims its token. */
+export interface Friendship {
+  id: string;
+  requesterId: string;
+  addresseeId: string | null;
+  inviteEmail: string | null;
+  status: "pending" | "accepted";
+}
+
+interface FriendshipDocument extends Omit<Friendship, "id"> {
+  inviteTokenHash: string | null;
+  /** Both user ids, sorted: one row per pair whichever side asked. Null on unclaimed invites. */
+  pairKey: string | null;
+}
+
+const schema = new mongoose.Schema<FriendshipDocument>(
+  {
+    requesterId: { type: String, required: true },
+    addresseeId: { type: String, default: null },
+    inviteEmail: { type: String, default: null, lowercase: true, trim: true },
+    inviteTokenHash: { type: String, default: null },
+    pairKey: { type: String, default: null },
+    status: { type: String, enum: ["pending", "accepted"], required: true },
+  },
+  { timestamps: true },
+);
+schema.index(
+  { requesterId: 1, addresseeId: 1 },
+  { unique: true, partialFilterExpression: { addresseeId: { $type: "string" } } },
+);
+schema.index({ addresseeId: 1 });
+// The partial index above skips unclaimed invites, so `requesterId` alone (the $or in `mine`) needs its own.
+schema.index({ requesterId: 1 });
+schema.index(
+  { pairKey: 1 },
+  { unique: true, partialFilterExpression: { pairKey: { $type: "string" } } },
+);
+schema.index(
+  { inviteTokenHash: 1 },
+  { unique: true, partialFilterExpression: { inviteTokenHash: { $type: "string" } } },
+);
+export const FriendshipModel =
+  (mongoose.models.Friendship as Model<FriendshipDocument> | undefined) ??
+  mongoose.model<FriendshipDocument>("Friendship", schema);
+
+export const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
+export const pairKey = (a: string, b: string) => [a, b].sort().join(":");
+
+export interface FriendRepository {
+  /** Every row the user is part of, as requester or addressee. */
+  list(userId: string): Promise<Friendship[]>;
+  /** One row by id, only if the user is part of it. */
+  find(id: string, userId: string): Promise<Friendship | null>;
+  /** The row between two users, in either direction. */
+  between(a: string, b: string): Promise<Friendship | null>;
+  /** Null when the two users already have a row, in either direction. */
+  request(from: string, to: string): Promise<Friendship | null>;
+  /** Creates or refreshes an email invite; returns the new token (only its hash is stored). */
+  invite(from: string, email: string): Promise<string>;
+  /** Only the addressee of a pending request can accept it. */
+  accept(id: string, userId: string): Promise<Friendship | null>;
+  /** Either side can decline, cancel or unfriend. Returns the removed row. */
+  remove(id: string, userId: string): Promise<Friendship | null>;
+  /** The unclaimed invite behind a token, unless `userId` sent it. */
+  findInvite(token: string, userId: string): Promise<Friendship | null>;
+  claimInvite(token: string, userId: string): Promise<Friendship | null>;
+  friendIds(userId: string): Promise<string[]>;
+}
+
+type Lean = FriendshipDocument & { _id: unknown };
+const toFriendship = (doc: Lean): Friendship => ({
+  id: String(doc._id),
+  requesterId: doc.requesterId,
+  addresseeId: doc.addresseeId ?? null,
+  inviteEmail: doc.inviteEmail ?? null,
+  status: doc.status,
+});
+/** An invite link stops working this long after it was sent (re-inviting sends a fresh one). */
+export const INVITE_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
+const inviteFilter = (token: string, userId: string) => ({
+  // $type repeats the partial index's filter; without it the planner cannot use the index and scans.
+  inviteTokenHash: { $eq: hashToken(token), $type: "string" as const },
+  requesterId: { $ne: userId },
+  updatedAt: { $gte: new Date(Date.now() - INVITE_MAX_AGE_MS) },
+});
+const mine = (userId: string) => ({ $or: [{ requesterId: userId }, { addresseeId: userId }] });
+
+export class MongooseFriendRepository implements FriendRepository {
+  async list(userId: string) {
+    return (await FriendshipModel.find(mine(userId)).lean<Lean[]>().exec()).map(toFriendship);
+  }
+  async find(id: string, userId: string) {
+    if (!mongoose.isValidObjectId(id)) return null;
+    const doc = await FriendshipModel.findOne({ _id: id, ...mine(userId) })
+      .lean<Lean>()
+      .exec();
+    return doc ? toFriendship(doc) : null;
+  }
+  async between(a: string, b: string) {
+    const doc = await FriendshipModel.findOne({
+      $or: [
+        { requesterId: a, addresseeId: b },
+        { requesterId: b, addresseeId: a },
+      ],
+    })
+      .lean<Lean>()
+      .exec();
+    return doc ? toFriendship(doc) : null;
+  }
+  async request(from: string, to: string) {
+    try {
+      const doc = await FriendshipModel.create({
+        requesterId: from,
+        addresseeId: to,
+        pairKey: pairKey(from, to),
+        status: "pending",
+      });
+      return toFriendship(doc.toObject() as Lean);
+    } catch (error) {
+      if (isDuplicateKey(error)) return null;
+      throw error;
+    }
+  }
+  async invite(from: string, email: string) {
+    const token = randomBytes(24).toString("base64url");
+    await FriendshipModel.updateOne(
+      { requesterId: from, addresseeId: null, inviteEmail: email.toLowerCase() },
+      { $set: { inviteTokenHash: hashToken(token), status: "pending" } },
+      { upsert: true },
+    ).exec();
+    return token;
+  }
+  async accept(id: string, userId: string) {
+    if (!mongoose.isValidObjectId(id)) return null;
+    const doc = await FriendshipModel.findOneAndUpdate(
+      { _id: id, addresseeId: userId, status: "pending" },
+      { $set: { status: "accepted" } },
+      { returnDocument: "after" },
+    )
+      .lean<Lean>()
+      .exec();
+    return doc ? toFriendship(doc) : null;
+  }
+  async remove(id: string, userId: string) {
+    if (!mongoose.isValidObjectId(id)) return null;
+    const doc = await FriendshipModel.findOneAndDelete({ _id: id, ...mine(userId) })
+      .lean<Lean>()
+      .exec();
+    return doc ? toFriendship(doc) : null;
+  }
+  async findInvite(token: string, userId: string) {
+    const doc = await FriendshipModel.findOne(inviteFilter(token, userId)).lean<Lean>().exec();
+    return doc ? toFriendship(doc) : null;
+  }
+  async claimInvite(token: string, userId: string) {
+    const invite = await this.findInvite(token, userId);
+    if (!invite) return null;
+    // Already connected another way: the invite is spent, keep the existing row.
+    const spend = async () => {
+      await FriendshipModel.deleteOne({ _id: invite.id }).exec();
+      return null;
+    };
+    // Rows from before pairKey existed have none, so check directly; the index covers races.
+    if (await this.between(invite.requesterId, userId)) return spend();
+    try {
+      const doc = await FriendshipModel.findOneAndUpdate(
+        inviteFilter(token, userId),
+        {
+          $set: {
+            addresseeId: userId,
+            pairKey: pairKey(invite.requesterId, userId),
+            status: "accepted",
+            inviteTokenHash: null,
+          },
+        },
+        { returnDocument: "after" },
+      )
+        .lean<Lean>()
+        .exec();
+      return doc ? toFriendship(doc) : null;
+    } catch (error) {
+      if (!isDuplicateKey(error)) throw error;
+      return spend();
+    }
+  }
+  async friendIds(userId: string) {
+    const rows = await FriendshipModel.find({ ...mine(userId), status: "accepted" })
+      .lean<Lean[]>()
+      .exec();
+    return rows.map((row) => (row.requesterId === userId ? row.addresseeId! : row.requesterId));
+  }
+}

@@ -6,6 +6,7 @@ import type { ComponentType, ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Route as GroupRoute } from "../routes/groups.$groupId";
 import { Route as HomeRoute } from "../routes/index";
+import { toFetchCall } from "./fetch-call";
 
 const GROUP_ID = toGroupId("Trip");
 
@@ -58,16 +59,17 @@ const GROUP = {
   netBalanceDisplay: 20,
   currencies: ["USD"],
   members: ["Maya", "Ravi"],
-  transfers: [],
+  // What the API sends for BILL: Ravi owes Maya his share.
+  transfers: [{ currency: "USD", from: "Ravi", to: "Maya", amount: 20 }],
 };
 
-function mockApi() {
+function mockApi(group: object = GROUP) {
   vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
-    const url = String(input);
+    const { url } = await toFetchCall(input);
     const body = url.includes("/api/bills")
       ? { bills: [BILL] }
       : url.includes(`/api/groups/${encodeURIComponent(GROUP_ID)}`)
-        ? { group: GROUP, bills: [BILL] }
+        ? { group, bills: [BILL] }
         : url.includes("/api/groups")
           ? [GROUP]
           : { userId: "user-1", handle: null, defaultCurrency: "USD", autoSplitTaxTip: true };
@@ -112,5 +114,26 @@ describe("Share bill triggers", () => {
     await user.click(await screen.findByRole("button", { name: "Share bill" }));
     const sheet = await screen.findByRole("dialog");
     expect(within(sheet).getByRole("heading", { name: "Ichiran dinner" })).toBeInTheDocument();
+  });
+
+  it("a group shared with you reads from your side and offers no edits", async () => {
+    mockApi({
+      ...GROUP,
+      netBalanceDisplay: -20,
+      role: "member",
+      ownerName: "Maya",
+      selfName: "Ravi",
+    });
+    renderRoute(GroupRoute);
+
+    expect(await screen.findByText(/manages this group/)).toHaveTextContent(
+      "Maya manages this group",
+    );
+    expect(screen.getByText(/You owe Maya/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Group options" }));
+    expect(await screen.findByRole("menuitem", { name: "Leave group" })).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Share bill" })).not.toBeInTheDocument();
+    expect(screen.queryByText("Add bill")).not.toBeInTheDocument();
+    expect(screen.queryByText("Friends with access")).not.toBeInTheDocument();
   });
 });

@@ -1,0 +1,156 @@
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { ArrowRight, MailCheck } from "lucide-react";
+import { type FormEvent, useEffect, useState } from "react";
+import {
+  AuthCard,
+  authFieldClass,
+  authLabelClass,
+  authSubmitClass,
+  offlineAuthError,
+} from "../components/auth-card";
+import { authClient } from "../lib/auth-client";
+
+export const Route = createFileRoute("/sign-in-code")({ component: SignInCodePage });
+
+const RESEND_SECONDS = 60;
+const CODE_LENGTH = 6;
+
+function SignInCodePage() {
+  const navigate = useNavigate();
+  const [email, setEmail] = useState("");
+  const [code, setCode] = useState("");
+  const [sentTo, setSentTo] = useState("");
+  const [wait, setWait] = useState(0);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (wait <= 0) return;
+    const timer = setTimeout(() => setWait(wait - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [wait]);
+
+  async function sendCode() {
+    const address = email.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address)) return setError("Enter a valid email.");
+    setPending(true);
+    setError("");
+    const result = await authClient.emailOtp
+      .sendVerificationOtp({ email: address, type: "sign-in" })
+      .catch(offlineAuthError)
+      .finally(() => setPending(false));
+    if (result.error) return setError(result.error.message ?? "Couldn't send the code.");
+    setSentTo(address);
+    setWait(RESEND_SECONDS);
+  }
+
+  async function verify(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!sentTo) return void sendCode();
+    if (code.length !== CODE_LENGTH) return setError("Enter the 6-digit code.");
+    setPending(true);
+    setError("");
+    const result = await authClient.signIn
+      .emailOtp({ email: sentTo, otp: code })
+      .catch(offlineAuthError)
+      .finally(() => setPending(false));
+    if (result.error) return setError(result.error.message ?? "That code didn't work.");
+    await navigate({ to: "/" });
+  }
+
+  return (
+    <AuthCard
+      icon={MailCheck}
+      title="Sign in with Email OTP"
+      description={
+        sentTo ? (
+          <>
+            Enter the 6-digit code sent to <strong className="text-foreground">{sentTo}</strong>.
+          </>
+        ) : (
+          "We'll email you a 6-digit code. No password needed."
+        )
+      }
+      footer={
+        <>
+          <button
+            type="button"
+            disabled={!sentTo || wait > 0 || pending}
+            onClick={() => void sendCode()}
+            className="text-primary disabled:text-muted-foreground"
+          >
+            {wait > 0
+              ? `Resend code (${Math.floor(wait / 60)}:${String(wait % 60).padStart(2, "0")})`
+              : sentTo
+                ? "Resend code"
+                : ""}
+          </button>
+          <Link to="/auth">Use password</Link>
+        </>
+      }
+    >
+      <form className="space-y-4" noValidate onSubmit={verify}>
+        <div className={authLabelClass}>
+          <label htmlFor="otp-email">Email address</label>
+          <div className="mt-1 flex gap-2">
+            <input
+              id="otp-email"
+              type="email"
+              autoComplete="email"
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+              className={`${authFieldClass} mt-0`}
+            />
+            <button
+              type="button"
+              disabled={pending || wait > 0}
+              onClick={() => void sendCode()}
+              className="min-h-11 shrink-0 rounded-full bg-surface-container px-4 text-xs font-semibold text-primary disabled:opacity-60"
+            >
+              Send code
+            </button>
+          </div>
+        </div>
+        <div className={authLabelClass}>
+          <label htmlFor="otp-code">6-digit verification code</label>
+          <div className="relative mt-1">
+            <input
+              id="otp-code"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              maxLength={CODE_LENGTH}
+              disabled={!sentTo}
+              value={code}
+              onChange={(event) =>
+                setCode(event.target.value.replace(/\D/g, "").slice(0, CODE_LENGTH))
+              }
+              className="peer absolute inset-0 z-10 w-full opacity-0 disabled:cursor-not-allowed"
+            />
+            <div
+              aria-hidden="true"
+              className="grid grid-cols-6 gap-2 peer-disabled:opacity-50 [&>span]:peer-focus-visible:ring-2"
+            >
+              {Array.from({ length: CODE_LENGTH }, (_, index) => (
+                <span
+                  key={index}
+                  className={`grid h-12 place-items-center rounded-2xl border bg-surface-container-low font-mono text-lg text-foreground ring-primary ${index === Math.min(code.length, CODE_LENGTH - 1) ? "border-primary" : "border-border/45"}`}
+                >
+                  {code[index] ?? ""}
+                </span>
+              ))}
+            </div>
+          </div>
+        </div>
+        {error && (
+          <p role="alert" className="text-sm font-semibold text-destructive">
+            {error}
+          </p>
+        )}
+        <button type="submit" disabled={pending} className={authSubmitClass}>
+          {pending ? "Please wait…" : sentTo ? "Verify & sign in" : "Send code"}
+          {!pending && <ArrowRight aria-hidden="true" size={18} />}
+        </button>
+      </form>
+    </AuthCard>
+  );
+}

@@ -50,21 +50,6 @@ export function buildDemoBills(): DemoBill[] {
       createdAt: daysAgo(2),
       settledParticipants: ["Maya", "Rohan"],
       shareToken: "demo-sunday-brunch",
-      items: [
-        {
-          id: "brunch-1",
-          name: "Breakfast platters",
-          amount: 2880,
-          participants: ["Aarav", "Maya", "Rohan", "Zoya"],
-        },
-        {
-          id: "brunch-2",
-          name: "Coffee and juices",
-          amount: 1260,
-          participants: ["Aarav", "Maya", "Rohan", "Zoya"],
-        },
-        { id: "brunch-3", name: "Desserts", amount: 720, participants: ["Maya", "Rohan", "Zoya"] },
-      ],
     },
     {
       title: "Goa villa — three nights",

@@ -12,11 +12,13 @@ function RootLayout() {
   const authSetupPending = useAuthSetupPending();
   const navigate = useNavigate();
   const { pathname } = useLocation();
-  const isPublic = pathname === "/auth" || pathname.startsWith("/shared/");
+  const isPublic =
+    ["/auth", "/forgot-password", "/reset-password", "/sign-in-code"].includes(pathname) ||
+    pathname.startsWith("/shared/");
   useEffect(() => {
     if (sessionPending) return;
     if (!session && !isPublic) void navigate({ to: "/auth", replace: true });
-    else if (session && pathname === "/auth" && !authSetupPending)
+    else if (session && (pathname === "/auth" || pathname === "/sign-in-code") && !authSetupPending)
       void navigate({ to: "/", replace: true });
   }, [authSetupPending, isPublic, navigate, pathname, session, sessionPending]);
   if (sessionPending)
@@ -30,7 +32,7 @@ function RootLayout() {
   return (
     <ThemeProvider>
       {isPublic ? <Outlet /> : <AppShell />}
-      <TanStackRouterDevtools />
+      {import.meta.env.DEV && <TanStackRouterDevtools />}
     </ThemeProvider>
   );
 }

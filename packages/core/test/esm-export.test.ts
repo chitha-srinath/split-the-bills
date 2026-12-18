@@ -17,7 +17,6 @@ describe("ST-002 ESM Export & Package Contract", () => {
     expect(typeof coreModule.calculateNetBalances).toBe("function");
     expect(typeof coreModule.formatCurrency).toBe("function");
     expect(coreModule.createBillSchema).toBeDefined();
-    expect(coreModule.updateBillSchema).toBeDefined();
     expect(coreModule.settleBillSchema).toBeDefined();
     expect(coreModule.shareBillSchema).toBeDefined();
     expect(coreModule.SPLIT_MODES).toEqual(["equal", "exact", "percentage"]);

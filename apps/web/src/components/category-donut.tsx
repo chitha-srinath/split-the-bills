@@ -33,10 +33,10 @@ export function CategoryDonut({ dining, transit, staysOther, className }: Catego
   }
 
   const segments = [
-    { label: "Dining", value: dining, color: "var(--primary)", swatch: "bg-primary" },
-    { label: "Transit", value: transit, color: "var(--success)", swatch: "bg-success" },
+    { label: "Dining & Boba", value: dining, color: "var(--primary)", swatch: "bg-primary" },
+    { label: "Transit & Rail", value: transit, color: "var(--success)", swatch: "bg-success" },
     {
-      label: "Stays/Other",
+      label: "Stays & Bills",
       value: staysOther,
       color: "var(--muted-foreground)",
       swatch: "bg-muted-foreground",

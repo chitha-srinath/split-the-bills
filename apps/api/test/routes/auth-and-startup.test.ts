@@ -1,8 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 import { buildApp } from "../../src/app.js";
 import { authRoute } from "../../src/routes/auth.js";
-import { InMemoryGroupRepository } from "../../src/repositories/group-repository.js";
-import { InMemoryProfileRepository } from "../../src/repositories/profile-repository.js";
+import {
+  InMemoryGroupRepository,
+  InMemoryProfileRepository,
+  socialDeps,
+} from "../support/in-memory.js";
 
 describe("authRoute request/header/body marshaling via buildApp", () => {
   it(
@@ -24,6 +27,7 @@ describe("authRoute request/header/body marshaling via buildApp", () => {
       const app = await buildApp({
         profileRepository: new InMemoryProfileRepository(),
         groupRepository: new InMemoryGroupRepository(),
+        ...socialDeps(),
         billRepository: {} as never,
         getSession: vi.fn(),
         authPlugin: (instance) => authRoute(instance, { authHandler }),
@@ -64,6 +68,7 @@ describe("authRoute request/header/body marshaling via buildApp", () => {
     const app = await buildApp({
       profileRepository: new InMemoryProfileRepository(),
       groupRepository: new InMemoryGroupRepository(),
+      ...socialDeps(),
       billRepository: {} as never,
       getSession: vi.fn(),
       authPlugin: (instance) => authRoute(instance, { authHandler }),
@@ -84,6 +89,40 @@ describe("authRoute request/header/body marshaling via buildApp", () => {
     expect(authHandler).toHaveBeenCalledOnce();
   });
 
+  it("turns better-auth's empty 500 into a readable 503 and passes other errors through", async () => {
+    const authHandler = vi
+      .fn<(request: Request) => Promise<Response>>()
+      .mockResolvedValueOnce(
+        new Response(null, { status: 500, headers: { "content-length": "0" } }),
+      )
+      .mockResolvedValueOnce(
+        Response.json({ message: "Invalid email or password" }, { status: 401 }),
+      );
+    const app = await buildApp({
+      profileRepository: new InMemoryProfileRepository(),
+      groupRepository: new InMemoryGroupRepository(),
+      ...socialDeps(),
+      billRepository: {} as never,
+      getSession: vi.fn(),
+      authPlugin: (instance) => authRoute(instance, { authHandler }),
+      logger: false,
+    });
+    const signIn = () =>
+      app.inject({
+        method: "POST",
+        url: "/api/auth/sign-in/email",
+        payload: { email: "test@example.com", password: "password123" },
+      });
+
+    const crashed = await signIn();
+    expect(crashed.statusCode).toBe(503);
+    expect(crashed.json()).toMatchObject({ code: "SERVICE_UNAVAILABLE", message: /database/ });
+
+    const rejected = await signIn();
+    expect(rejected.statusCode).toBe(401);
+    expect(rejected.json()).toEqual({ message: "Invalid email or password" });
+  });
+
   it("preserves multi-value and set-cookie headers from upstream", async () => {
     const authHandler = vi.fn(async () => {
       const response = new Response("ok", { status: 200 });
@@ -96,6 +135,7 @@ describe("authRoute request/header/body marshaling via buildApp", () => {
     const app = await buildApp({
       profileRepository: new InMemoryProfileRepository(),
       groupRepository: new InMemoryGroupRepository(),
+      ...socialDeps(),
       billRepository: {} as never,
       getSession: vi.fn(),
       authPlugin: (instance) => authRoute(instance, { authHandler }),
@@ -126,6 +166,7 @@ describe("healthRoute & logging hygiene", () => {
     const app = await buildApp({
       profileRepository: new InMemoryProfileRepository(),
       groupRepository: new InMemoryGroupRepository(),
+      ...socialDeps(),
       billRepository: {} as never,
       getSession: vi.fn().mockResolvedValue(null),
       logger: false,

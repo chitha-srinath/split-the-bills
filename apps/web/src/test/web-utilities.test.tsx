@@ -4,10 +4,12 @@ import jsQR from "jsqr";
 import { describe, expect, it, vi } from "vitest";
 import { AmountText } from "../components/amount-text";
 import { CategoryDonut } from "../components/category-donut";
-import { initials } from "../components/initials-avatar";
-import { balanceSentence } from "../routes/groups.$groupId";
+import { initials } from "../lib/initials";
+import { balanceSentence, splitLabel } from "../routes/groups.$groupId";
 import { useSelfAliases } from "../hooks/use-self-aliases";
-import { generateQrMatrix, QrCodeSvg } from "../lib/qr";
+import { QrCodeSvg } from "../lib/qr";
+import { generateQrMatrix } from "../lib/qr-matrix";
+import { fetchCalls } from "./fetch-call";
 
 const { useSessionMock } = vi.hoisted(() => ({ useSessionMock: vi.fn() }));
 
@@ -32,10 +34,7 @@ describe("web shared utilities", () => {
     );
     expect(result.current.isSelf("@ADA")).toBe(true);
     expect(result.current.creatorName).toBe("Ada Lovelace");
-    expect(fetchMock).toHaveBeenCalledWith(
-      expect.stringContaining("/api/profile"),
-      expect.anything(),
-    );
+    expect((await fetchCalls(fetchMock))[0]?.url).toContain("/api/profile");
     fetchMock.mockRestore();
   });
 
@@ -47,9 +46,9 @@ describe("web shared utilities", () => {
   it("exposes all category donut segments accessibly", () => {
     render(<CategoryDonut dining={40} transit={30} staysOther={30} />);
     const chart = screen.getByRole("img", { name: "Category spending breakdown" });
-    expect(within(chart).getAllByText(/Dining: 40\.0%/).length).toBeGreaterThan(0);
-    expect(within(chart).getAllByText(/Transit: 30\.0%/).length).toBeGreaterThan(0);
-    expect(within(chart).getAllByText(/Stays\/Other: 30\.0%/).length).toBeGreaterThan(0);
+    expect(within(chart).getAllByText(/Dining & Boba: 40\.0%/).length).toBeGreaterThan(0);
+    expect(within(chart).getAllByText(/Transit & Rail: 30\.0%/).length).toBeGreaterThan(0);
+    expect(within(chart).getAllByText(/Stays & Bills: 30\.0%/).length).toBeGreaterThan(0);
     // Theme tokens are full oklch() colors; wrapping them in hsl() is invalid CSS and hides the ring.
     const strokes = [...chart.querySelectorAll("circle[stroke-dasharray]")].map((c) =>
       c.getAttribute("stroke"),
@@ -102,6 +101,12 @@ describe("web shared utilities", () => {
         selfAlias,
       ),
     ).toBe("Zoya owes you");
+    expect(splitLabel({ splitMode: "equal", participants: ["A", "B", "C", "D"] })).toBe(
+      "Split 4 ways",
+    );
+    expect(splitLabel({ participants: ["A", "B"] })).toBe("Split 2 ways");
+    expect(splitLabel({ splitMode: "percentage", participants: [] })).toBe("By percent");
+    expect(splitLabel({ splitMode: "exact", participants: [] })).toBe("Exact amounts");
     expect(initials("  maya  lin ")).toBe("ML");
   });
 });

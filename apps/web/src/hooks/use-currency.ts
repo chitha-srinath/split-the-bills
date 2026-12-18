@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   DEFAULT_CURRENCY,
   SUPPORTED_CURRENCIES,
@@ -9,6 +9,9 @@ import {
 } from "@bill-splitter/core";
 
 const STORAGE_KEY = "splitly_currency";
+// The profile's default lives in its own key so it never counts as the user's pick: a pick wins,
+// but a default changed on another device still replaces an older default here.
+const DEFAULT_KEY = "splitly_default_currency";
 const CURRENCY_CHANGE_EVENT = "splitly:currency-changed";
 
 export function isSupportedCurrency(code: string): code is SupportedCurrencyCode {
@@ -23,28 +26,36 @@ function normalizeSupportedCurrency(code: string | null | undefined): SupportedC
   return isSupportedCurrency(upper) ? upper : null;
 }
 
-function readStoredCurrency(): SupportedCurrencyCode | null {
+function readStored(key: string): SupportedCurrencyCode | null {
   if (typeof window === "undefined") {
     return null;
   }
   try {
-    return normalizeSupportedCurrency(localStorage.getItem(STORAGE_KEY));
+    return normalizeSupportedCurrency(localStorage.getItem(key));
   } catch {
     return null;
   }
 }
 
-function writeStoredCurrency(code: SupportedCurrencyCode): boolean {
+function writeStored(key: string, code: SupportedCurrencyCode): void {
   if (typeof window === "undefined") {
-    return false;
+    return;
   }
   try {
-    localStorage.setItem(STORAGE_KEY, code);
+    localStorage.setItem(key, code);
     window.dispatchEvent(new Event(CURRENCY_CHANGE_EVENT));
-    return true;
   } catch {
-    return false;
+    // Storage blocked (private mode): this hook still holds the value in state.
   }
+}
+
+/** The user's pick, else the profile default, else the app default. */
+function currencyFromStorage(): { currency: SupportedCurrencyCode; hasExplicitSelection: boolean } {
+  const picked = readStored(STORAGE_KEY);
+  return {
+    currency: picked ?? readStored(DEFAULT_KEY) ?? DEFAULT_CURRENCY,
+    hasExplicitSelection: picked !== null,
+  };
 }
 
 export interface UseCurrencyReturn {
@@ -60,28 +71,15 @@ export interface UseCurrencyReturn {
 }
 
 export function useCurrency(): UseCurrencyReturn {
-  const [state, setState] = useState<{
-    currency: SupportedCurrencyCode;
-    hasExplicitSelection: boolean;
-  }>(() => {
-    const stored = readStoredCurrency();
-    return {
-      currency: stored ?? DEFAULT_CURRENCY,
-      hasExplicitSelection: stored !== null,
-    };
-  });
-
-  const explicitSelectionRef = useRef<boolean>(state.hasExplicitSelection);
-  const hydratedRef = useRef<boolean>(false);
+  const [state, setState] = useState(currencyFromStorage);
 
   const setCurrency = useCallback((code: string) => {
     const normalized = normalizeSupportedCurrency(code);
     if (!normalized) {
       return;
     }
-    explicitSelectionRef.current = true;
     setState({ currency: normalized, hasExplicitSelection: true });
-    writeStoredCurrency(normalized);
+    writeStored(STORAGE_KEY, normalized);
   }, []);
 
   const hydrateDefaultCurrency = useCallback((defaultCurrency: string | null | undefined) => {
@@ -89,15 +87,12 @@ export function useCurrency(): UseCurrencyReturn {
     if (!normalized) {
       return;
     }
-    if (explicitSelectionRef.current || hydratedRef.current || readStoredCurrency() !== null) {
-      return;
-    }
-    hydratedRef.current = true;
-    const persisted = writeStoredCurrency(normalized);
-    setState({
-      currency: normalized,
-      hasExplicitSelection: persisted,
-    });
+    setState((current) =>
+      current.hasExplicitSelection
+        ? current
+        : { currency: normalized, hasExplicitSelection: false },
+    );
+    if (readStored(DEFAULT_KEY) !== normalized) writeStored(DEFAULT_KEY, normalized);
   }, []);
 
   // Sync state across components and tabs
@@ -105,31 +100,16 @@ export function useCurrency(): UseCurrencyReturn {
     if (typeof window === "undefined") {
       return;
     }
+    const sync = () => setState(currencyFromStorage());
     const handleStorage = (e: StorageEvent) => {
-      if (e.key !== STORAGE_KEY) {
-        return;
-      }
-      const next = normalizeSupportedCurrency(e.newValue);
-      if (!next) {
-        return;
-      }
-      explicitSelectionRef.current = true;
-      setState({ currency: next, hasExplicitSelection: true });
-    };
-
-    const handleCustom = () => {
-      const stored = readStoredCurrency();
-      if (!stored) {
-        return;
-      }
-      setState({ currency: stored, hasExplicitSelection: true });
+      if (e.key === STORAGE_KEY || e.key === DEFAULT_KEY) sync();
     };
 
     window.addEventListener("storage", handleStorage);
-    window.addEventListener(CURRENCY_CHANGE_EVENT, handleCustom);
+    window.addEventListener(CURRENCY_CHANGE_EVENT, sync);
     return () => {
       window.removeEventListener("storage", handleStorage);
-      window.removeEventListener(CURRENCY_CHANGE_EVENT, handleCustom);
+      window.removeEventListener(CURRENCY_CHANGE_EVENT, sync);
     };
   }, []);
 
