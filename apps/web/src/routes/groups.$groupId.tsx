@@ -7,6 +7,7 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import {
+  ArrowLeft,
   BedDouble,
   Car,
   Pencil,
@@ -106,7 +107,7 @@ function GroupLedgerPage() {
   });
   const transfers = detail.group.transfers;
   return (
-    <main className="mx-auto grid max-w-5xl items-start gap-6 pb-24 lg:grid-cols-[2fr_3fr] lg:gap-4">
+    <main className="mx-auto grid max-w-5xl items-start gap-6 pb-24 lg:gap-4">
       <LedgerHeader
         group={detail.group}
         readOnly={readOnly}
@@ -145,9 +146,18 @@ function LedgerHeader({
 }) {
   const net = group.netBalanceDisplay;
   return (
-    <header className="flex flex-col gap-4 rounded-3xl border border-border/40 bg-card p-6 shadow-card-elevated lg:sticky lg:top-0 lg:gap-3 lg:p-4">
+    <header className="flex flex-col gap-4 rounded-3xl border border-border/40 bg-card p-6 shadow-card-elevated lg:gap-4 lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none">
       <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
+        {readOnly && (
+          <Link
+            to="/groups"
+            aria-label="Back to all groups"
+            className="grid size-10 shrink-0 place-items-center rounded-full border border-border/40 bg-surface-container shadow-card-rest"
+          >
+            <ArrowLeft size={18} aria-hidden="true" />
+          </Link>
+        )}
+        <div className="min-w-0 flex-1">
           <h1 className="font-display text-2xl font-bold tracking-tight md:text-4xl lg:text-2xl">
             {group.name}
           </h1>
@@ -166,37 +176,54 @@ function LedgerHeader({
             ))}
           </div>
           {readOnly && <LeaveGroupMenu group={group} />}
+          {!readOnly && <AddBillLink groupId={group.id} className="max-lg:hidden" />}
           <PageBell />
         </div>
       </div>
       {readOnly && <SharedGroupBanner group={group} />}
-      <section className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-border/35 bg-surface-container-low p-3">
+      <section className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-border/35 bg-surface-container-low p-3 lg:rounded-3xl lg:border-border/45 lg:bg-card lg:p-4 lg:shadow-card-elevated">
         <div className="min-w-0">
           <h2 className="text-xs font-medium text-muted-foreground">
             {readOnly ? "Your balance" : "Group balance"}
           </h2>
           <p
-            className={`font-display font-semibold ${net > 0 ? "text-success" : net < 0 ? "text-primary" : ""}`}
+            className={`font-display font-semibold ${net > 0 ? "text-success" : net < 0 ? "text-primary" : ""} ${readOnly ? "lg:text-xl" : "lg:flex lg:flex-col-reverse lg:gap-1"}`}
           >
-            {sentence}{" "}
-            <AmountText className="lg:block lg:font-display lg:text-[32px] lg:leading-9 lg:font-extrabold lg:tracking-tight">
+            <span
+              className={
+                readOnly ? "" : "lg:font-body lg:text-sm lg:font-normal lg:text-muted-foreground"
+              }
+            >
+              {sentence}
+            </span>{" "}
+            <AmountText
+              className={
+                readOnly
+                  ? ""
+                  : "lg:font-display lg:text-[32px] lg:leading-9 lg:font-extrabold lg:tracking-tight"
+              }
+            >
               {format(Math.abs(net))}
             </AmountText>
           </p>
         </div>
-        {!readOnly && (
-          <Link
-            to="/split"
-            search={{ groupId: group.id }}
-            className="inline-flex min-h-11 items-center gap-1 rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-card-rest"
-          >
-            <Plus size={16} />
-            Add bill
-          </Link>
-        )}
+        {!readOnly && <AddBillLink groupId={group.id} className="lg:hidden" />}
       </section>
       {!readOnly && <GroupAccess group={group} />}
     </header>
+  );
+}
+
+function AddBillLink({ groupId, className }: { groupId: string; className: string }) {
+  return (
+    <Link
+      to="/split"
+      search={{ groupId }}
+      className={`inline-flex min-h-11 items-center gap-1 rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-card-rest lg:min-h-10 ${className}`}
+    >
+      <Plus size={16} />
+      Add bill
+    </Link>
   );
 }
 

@@ -156,9 +156,9 @@ export function StatsPage() {
         </div>
       </header>
 
-      <div className="grid items-start gap-4 lg:grid-cols-[5fr_7fr]">
+      <div className="grid items-stretch gap-4 lg:grid-cols-3">
         <section
-          className="grid grid-cols-2 gap-3 lg:col-start-1 lg:row-start-1 lg:grid-cols-1"
+          className="grid grid-cols-2 gap-3 lg:col-span-2 lg:row-start-1 lg:gap-4"
           aria-label="Spend summary"
         >
           <article className="rounded-3xl border border-border/45 bg-card p-4 shadow-card-elevated md:p-6 lg:p-4">
@@ -183,7 +183,7 @@ export function StatsPage() {
           </article>
         </section>
 
-        <section className="space-y-4 rounded-3xl border border-border/40 bg-surface-container-low p-6 shadow-card-rest lg:col-start-2 lg:space-y-3 lg:p-4 lg:row-span-2 lg:row-start-1">
+        <section className="space-y-4 rounded-3xl border border-border/40 bg-surface-container-low p-6 shadow-card-rest lg:col-span-3 lg:row-start-2 lg:space-y-3 lg:p-4">
           <div className="flex items-center justify-between gap-2">
             <h2 className="font-display text-xl font-bold">
               <span className="lg:hidden">By category</span>
@@ -223,7 +223,7 @@ export function StatsPage() {
             </dl>
           </details>
         </section>
-        <section className="flex flex-wrap items-center gap-3 rounded-3xl border border-border/40 bg-surface-container-low p-4 shadow-card-rest lg:col-start-1 lg:row-start-2">
+        <section className="flex flex-wrap items-center gap-3 rounded-3xl border border-border/40 bg-surface-container-low p-4 shadow-card-rest lg:col-start-3 lg:row-start-1">
           <PartnerBody partner={partner} />
         </section>
       </div>

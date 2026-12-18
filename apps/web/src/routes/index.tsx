@@ -6,7 +6,7 @@ import {
 } from "@bill-splitter/core";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowRight, ScanLine, UserPlus, Users } from "lucide-react";
+import { ArrowRight, Plus, ScanLine, UserPlus } from "lucide-react";
 import { AddFriendSheet } from "../components/add-friend-sheet";
 import { AmountText } from "../components/amount-text";
 import { GroupCard } from "../components/group-card";
@@ -82,7 +82,8 @@ function DashboardPage() {
       <header className="flex flex-wrap items-center justify-between gap-4 max-md:sr-only">
         <div>
           <h1 className="font-display text-4xl font-bold tracking-tight lg:text-2xl">
-            Bills &amp; active groups
+            <span className="lg:hidden">Bills &amp; squads</span>
+            <span className="max-lg:hidden">Bills &amp; active squads</span>
           </h1>
           <p className="text-sm text-muted-foreground">
             Real-time balances across your friend groups
@@ -100,16 +101,20 @@ function DashboardPage() {
         </div>
       </header>
       <div className="grid gap-6 lg:gap-4">
-        <BalanceCard
-          summary={summary}
-          currency={currency}
-          onCurrency={setCurrency}
-          supportedCurrencies={supportedCurrencies}
-          format={format}
-        />
+        {brandNew ? (
+          <ZeroBalanceCard format={format} />
+        ) : (
+          <BalanceCard
+            summary={summary}
+            currency={currency}
+            onCurrency={setCurrency}
+            supportedCurrencies={supportedCurrencies}
+            format={format}
+          />
+        )}
         {brandNew ? (
           <EmptyState
-            icon={<Users size={32} aria-hidden="true" />}
+            icon={<UserPlus size={32} aria-hidden="true" />}
             title="No groups or bills yet"
             body="Create your first group to start splitting dinner, rent, or trips with friends."
           >
@@ -117,11 +122,11 @@ function DashboardPage() {
               to="/groups/new"
               className={`${actionClass} bg-primary text-primary-foreground shadow-card-rest`}
             >
-              <UserPlus size={18} />
+              <Plus size={18} />
               Create group
             </Link>
             <Link to="/friends" className={`${actionClass} bg-surface-container`}>
-              <Users size={18} />
+              <UserPlus size={18} />
               Add friends
             </Link>
           </EmptyState>
@@ -217,6 +222,35 @@ function BalanceCard({
         </Link>
         <AddFriendSheet triggerClassName={`${actionClass} bg-black/20`} />
       </div>
+    </section>
+  );
+}
+
+/** Brand-new accounts: a quiet zeroed summary, since the empty state below carries the actions. */
+function ZeroBalanceCard({ format }: { format: CurrencyTools["format"] }) {
+  const zero = format(0);
+  return (
+    <section className="flex flex-col gap-2 rounded-3xl border border-border/40 bg-surface-container-low p-6 lg:flex-row lg:items-center lg:justify-between lg:p-4">
+      <div className="flex flex-col gap-2 lg:gap-1">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="rounded-full bg-surface-container-high px-3 py-1 text-xs font-semibold text-muted-foreground lg:bg-transparent lg:p-0">
+            Net balance
+          </h2>
+          <span className="text-xs font-semibold text-muted-foreground lg:hidden">All settled</span>
+        </div>
+        <p className="font-display text-[32px] leading-9 font-extrabold tracking-tight tabular-nums">
+          {zero}
+        </p>
+        <p className="text-sm text-muted-foreground lg:hidden">No active balances yet</p>
+      </div>
+      <dl className="hidden gap-2 lg:flex">
+        {["Owed to you", "You owe"].map((label) => (
+          <div key={label} className="rounded-2xl border border-border/30 bg-card px-4 py-2">
+            <dt className="text-xs font-medium text-muted-foreground">{label}</dt>
+            <dd className="font-semibold tabular-nums">{zero}</dd>
+          </div>
+        ))}
+      </dl>
     </section>
   );
 }

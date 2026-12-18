@@ -5,7 +5,6 @@ import { authClient, beginAuthSetup, endAuthSetup } from "../lib/auth-client";
 import { isSupportedCurrency, useCurrency } from "../hooks/use-currency";
 import authHero from "../assets/auth-stickers.jpg";
 import {
-  Apple,
   ArrowRight,
   CircleUserRound,
   Eye,
@@ -175,7 +174,7 @@ function AuthPage() {
             />
             <div className="absolute inset-0 flex items-end bg-black/30 p-4 md:p-6 lg:p-4">
               <span className="rounded-full bg-primary-container px-4 py-2 text-xs font-semibold text-primary-foreground md:text-sm lg:px-3 lg:py-1 lg:text-xs">
-                {supportedCurrencies.length} currencies · Zero math
+                Location-based · Zero math
               </span>
             </div>
           </div>
@@ -228,7 +227,7 @@ function AuthPage() {
                   </label>
                   <label className={labelClass}>
                     Claim your @handle
-                    <input name="handle" placeholder="Optional" className={fieldClass} />
+                    <input name="handle" placeholder="@yourname" className={fieldClass} />
                   </label>
                 </div>
               )}
@@ -330,7 +329,8 @@ function AuthPage() {
                 className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full border border-border/40 bg-surface-container-low text-xs font-semibold"
               >
                 <Fingerprint aria-hidden="true" size={16} />
-                Log in with Face ID
+                Log in with <span className="lg:hidden">Face ID</span>
+                <span className="max-lg:hidden">Passkey</span>
               </button>
             )}
             <Link
@@ -340,28 +340,15 @@ function AuthPage() {
               <MailCheck aria-hidden="true" size={16} />
               Sign in with Email OTP
             </Link>
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                disabled
-                aria-label="Apple sign-in · Coming soon"
-                title="Coming soon"
-                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-surface-container text-xs font-semibold opacity-60"
-              >
-                <Apple aria-hidden="true" size={16} />
-                Apple
-              </button>
-              <button
-                type="button"
-                disabled={pending}
-                aria-label="Continue with Google"
-                onClick={() => void google()}
-                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-surface-container text-xs font-semibold"
-              >
-                <CircleUserRound aria-hidden="true" size={16} />
-                Google
-              </button>
-            </div>
+            <button
+              type="button"
+              disabled={pending}
+              onClick={() => void google()}
+              className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-surface-container text-xs font-semibold"
+            >
+              <CircleUserRound aria-hidden="true" size={16} />
+              Continue with Google
+            </button>
           </div>
         </section>
       </div>

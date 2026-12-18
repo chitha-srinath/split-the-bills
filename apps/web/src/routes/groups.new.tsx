@@ -59,8 +59,13 @@ function CreateGroupPage() {
   const linkFor = (member: string) =>
     customLinks[member] ?? (member === creatorName ? undefined : friendByName.get(member)?.userId);
   const usedFriendIds = new Set(selected.map(linkFor).filter(Boolean));
+  // The member field doubles as friend search: typing narrows the suggestions below it.
+  const query = draft.trim().toLowerCase();
   const friendsToAdd = [...friendByName.entries()].filter(
-    ([member, friend]) => !selectedSet.has(member) && !usedFriendIds.has(friend.userId),
+    ([member, friend]) =>
+      !selectedSet.has(member) &&
+      !usedFriendIds.has(friend.userId) &&
+      (!query || `${friend.name} ${friend.handle ?? ""}`.toLowerCase().includes(query)),
   );
   // People from your other groups who aren't friends: quick to re-add, but they get no access.
   const pastMembers = [...new Set((groups.data ?? []).flatMap((group) => group.members))].filter(
@@ -131,7 +136,7 @@ function CreateGroupPage() {
             {submitLabel}
           </button>
         </header>
-        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:gap-4">
+        <div className="grid items-start gap-6 lg:gap-4">
           <section className="space-y-4 rounded-3xl border border-border/45 bg-card p-6 shadow-card-elevated lg:space-y-3 lg:p-4">
             <label className="grid gap-1 text-xs font-medium text-muted-foreground">
               Group name
@@ -140,12 +145,12 @@ function CreateGroupPage() {
                 maxLength={100}
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="e.g. Flat 4B Roomies"
+                placeholder="e.g. Weekend Coffee"
                 className="min-h-12 w-full rounded-2xl border border-border/45 bg-surface-container-low px-4 font-display text-base font-semibold text-foreground"
               />
             </label>
             <fieldset>
-              <legend className="mb-1 text-xs font-medium text-muted-foreground">Group type</legend>
+              <legend className="mb-1 text-xs font-medium text-muted-foreground">Category</legend>
               <div className="flex flex-wrap gap-1">
                 {(Object.keys(categories) as GroupCategory[]).map((value) => {
                   const Icon = categories[value];
@@ -177,7 +182,7 @@ function CreateGroupPage() {
                 return (
                   <li
                     key={member}
-                    className="flex min-h-11 items-center gap-2 rounded-full border border-border/40 bg-surface-container-low py-1 pr-1 pl-1"
+                    className={`flex min-h-11 items-center gap-2 rounded-full border py-1 pr-1 pl-1 ${custom ? "border-dashed border-border bg-surface-container-low" : "border-border/40 bg-surface-container"}`}
                   >
                     <InitialsAvatar name={member} className="size-8 text-xs" />
                     <span className="min-w-0">
@@ -265,7 +270,7 @@ function CreateGroupPage() {
                     if (draft.trim() && !selectedSet.has(draft.trim())) setDraft("");
                   }
                 }}
-                placeholder="Add a name"
+                placeholder="Type a name or search friends..."
                 className="min-h-11 min-w-0 flex-1 rounded-2xl border border-border/45 bg-surface-container-low px-4 text-sm"
               />
               <button

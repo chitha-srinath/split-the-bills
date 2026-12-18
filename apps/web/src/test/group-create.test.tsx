@@ -61,12 +61,45 @@ describe("creating a group", () => {
 
     expect(await screen.findByRole("button", { name: /@akim/ })).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: /@alexk/ }));
-    await userEvent.type(screen.getByPlaceholderText(/flat 4b/i), "Trip");
+    await userEvent.type(screen.getByLabelText("Group name"), "Trip");
     await userEvent.click(screen.getAllByRole("button", { name: "Create group" })[0]!);
 
     await vi.waitFor(() => expect(posted).toHaveLength(1));
     expect(posted[0]).toMatchObject({
       memberLinks: [{ userId: "u-alex-1" }],
     });
+  });
+
+  it("narrows the friend suggestions to what the member field holds", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      const request = input instanceof Request ? input : new Request(String(input), init);
+      const path = new URL(request.url).pathname;
+      if (path === "/api/friends")
+        return json({
+          friends: [
+            { id: "f1", userId: "u-ana", name: "Ananya Rao", handle: "@ananya.r" },
+            { id: "f2", userId: "u-rahul", name: "Rahul Mehta", handle: "@rahul_m" },
+          ],
+          incoming: [],
+          outgoing: [],
+          invited: [],
+        });
+      if (path === "/api/groups") return json([]);
+      return json({ handle: null, defaultCurrency: "USD" });
+    });
+    const Page = (NewGroupRoute as unknown as { component: ComponentType }).component;
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <Page />
+      </QueryClientProvider>,
+    );
+
+    expect(await screen.findByRole("button", { name: /Rahul Mehta/ })).toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText("Member name"), "anan");
+    expect(screen.getByRole("button", { name: /Ananya Rao/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Rahul Mehta/ })).not.toBeInTheDocument();
+    await userEvent.clear(screen.getByLabelText("Member name"));
+    expect(screen.getByRole("button", { name: /Rahul Mehta/ })).toBeInTheDocument();
   });
 });

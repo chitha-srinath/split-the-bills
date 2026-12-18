@@ -137,19 +137,19 @@ export function ProfilePage() {
             <span className="max-md:hidden">Profile &amp; Settings</span>
           </h1>
           <p className="mt-1 hidden text-sm text-muted-foreground lg:block">
-            Manage your @handle, payout rails, and appearance
+            Manage your @handle, sessions, and appearance
           </p>
         </div>
         <PageBell />
       </header>
-      <div className="grid items-start gap-6 lg:grid-cols-[5fr_7fr] lg:grid-rows-[auto_1fr] lg:gap-4">
+      <div className="grid items-start gap-6 lg:gap-4">
         <IdentityCard
           profile={profile}
           unverifiedEmail={
             session.user.emailVerified === false ? (session.user.email ?? undefined) : undefined
           }
         />
-        <div className="space-y-6 lg:col-start-2 lg:row-span-2 lg:space-y-4">
+        <div className="space-y-6 lg:space-y-4">
           <ActiveSessions currentToken={session.session.token} />
           <Passkeys />
           <PayoutRails />
@@ -197,7 +197,7 @@ export function ProfilePage() {
         <button
           type="button"
           onClick={() => void authClient.signOut()}
-          className="order-last inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-destructive/15 px-5 text-sm font-semibold text-destructive lg:col-start-1 lg:row-start-2"
+          className="order-last inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-destructive/15 px-5 text-sm font-semibold text-destructive"
         >
           <LogOut className="size-4" aria-hidden="true" />
           <span>Sign out</span>

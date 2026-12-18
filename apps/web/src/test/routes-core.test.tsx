@@ -13,7 +13,9 @@ describe("ST-010 Stitch core routes", () => {
     expect(auth).toContain("updateProfile({");
     expect(auth).toContain("pendingProfileRetry");
     expect(auth).toContain("Create account");
-    expect(auth).toContain("Coming soon");
+    // Stitch dropped the disabled Apple placeholder for one full-width Google button.
+    expect(auth).toContain("Continue with Google");
+    expect(auth).not.toContain("Apple");
     expect(hero).not.toMatch(/(?:href|src)=["']https?:|<script|data:image/i);
   });
 
