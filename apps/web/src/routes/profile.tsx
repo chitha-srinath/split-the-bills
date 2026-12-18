@@ -10,6 +10,7 @@ import {
 } from "@bill-splitter/core";
 import { ActiveSessions } from "../components/active-sessions";
 import { Passkeys } from "../components/passkeys";
+import { PageBell } from "../components/notification-bell";
 import { ProfileAvatar, ProfilePhotoControls } from "../components/profile-photo";
 import { ProfileShareSheet } from "../components/profile-share-sheet";
 import { initials } from "../lib/initials";
@@ -129,14 +130,17 @@ export function ProfilePage() {
 
   return (
     <main className="mx-auto max-w-5xl space-y-6 lg:space-y-4">
-      <header>
-        <h1 className="font-display text-2xl font-bold tracking-tight md:text-4xl lg:text-2xl">
-          <span className="md:hidden">Profile</span>
-          <span className="max-md:hidden">Profile &amp; Settings</span>
-        </h1>
-        <p className="mt-1 hidden text-sm text-muted-foreground lg:block">
-          Manage your @handle, payout rails, and appearance
-        </p>
+      <header className="flex items-center justify-between gap-3">
+        <div>
+          <h1 className="font-display text-2xl font-bold tracking-tight md:text-4xl lg:text-2xl">
+            <span className="md:hidden">Profile</span>
+            <span className="max-md:hidden">Profile &amp; Settings</span>
+          </h1>
+          <p className="mt-1 hidden text-sm text-muted-foreground lg:block">
+            Manage your @handle, payout rails, and appearance
+          </p>
+        </div>
+        <PageBell />
       </header>
       <div className="grid items-start gap-6 lg:grid-cols-[5fr_7fr] lg:grid-rows-[auto_1fr] lg:gap-4">
         <IdentityCard

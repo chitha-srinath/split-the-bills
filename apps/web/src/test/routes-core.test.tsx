@@ -24,9 +24,19 @@ describe("ST-010 Stitch core routes", () => {
     expect(dashboard).toContain("profileQueryOptions(session?.user?.id)");
     expect(dashboard).toContain("computeNetBalanceSummary");
     expect(dashboard).toContain('to="/scan"');
-    expect(dashboard).toContain('to="/split"');
+    // Stitch swapped the desktop "Add bill item" shortcut for Add group + Add friend.
+    expect(dashboard).toContain('to="/groups/new"');
+    expect(dashboard).toContain("<AddFriendSheet");
     expect(dashboard).toContain('to="/groups"');
     expect(dashboard).toContain("Recent groups");
+  });
+
+  it("puts the notification bell in each page header, not the side rail", () => {
+    for (const route of ["index", "friends", "stats", "profile", "groups.index", "groups.$groupId"])
+      expect(read(`routes/${route}.tsx`)).toContain("<PageBell />");
+    expect(read("components/app-shell.tsx")).not.toContain(
+      'variant={region === "desktop" ? "dropdown" : "link"}',
+    );
   });
 
   it("lists every group with search, balance filters and sort", () => {

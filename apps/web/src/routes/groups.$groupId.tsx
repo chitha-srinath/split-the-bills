@@ -24,6 +24,7 @@ import { GroupAccess, LeaveGroupMenu, SharedGroupBanner } from "../components/gr
 import { Bone, ErrorState, LoadingState } from "../components/state-views";
 import { agoLabel, dayLabel } from "../lib/time";
 import { InitialsAvatar } from "../components/initials-avatar";
+import { PageBell } from "../components/notification-bell";
 import { ShareBillSheet } from "../components/share-bill-sheet";
 import { useCurrency } from "../hooks/use-currency";
 import { useSelfAliases } from "../hooks/use-self-aliases";
@@ -165,6 +166,7 @@ function LedgerHeader({
             ))}
           </div>
           {readOnly && <LeaveGroupMenu group={group} />}
+          <PageBell />
         </div>
       </div>
       {readOnly && <SharedGroupBanner group={group} />}

@@ -15,7 +15,7 @@ import { NotificationList } from "./notification-list";
 
 /**
  * Stitch: phones and tablets open the Notifications page; wide screens get a dropdown.
- * `variant` picks one, since the shell renders the bell in both its mobile header and side rail.
+ * `variant` picks one; PageBell renders the right one per breakpoint in a page header.
  */
 export function NotificationBell({
   className = "",
@@ -39,7 +39,7 @@ export function NotificationBell({
       {unread > 0 && (
         <span
           aria-hidden="true"
-          className="absolute -top-0.5 -right-0.5 grid min-w-5 place-items-center rounded-full bg-primary px-1 text-[10px] font-bold text-primary-foreground"
+          className="absolute -top-0.5 -right-0.5 grid min-w-5 place-items-center rounded-full bg-destructive px-1 text-[10px] font-bold text-destructive-foreground"
         >
           {unread > 9 ? "9+" : unread}
         </span>
@@ -80,24 +80,39 @@ export function NotificationBell({
       >
         {badge}
       </PopoverTrigger>
-      <PopoverContent side="right" align="end" className="w-96 p-3">
-        <div className="mb-3 flex items-center justify-between px-1">
+      <PopoverContent side="bottom" align="end" className="w-96 rounded-3xl p-0">
+        <div className="flex items-center justify-between border-b border-border/30 px-5 py-3">
           <PopoverTitle className="font-display text-base font-bold">Notifications</PopoverTitle>
           {unread > 0 && (
             <span className="text-xs font-semibold text-primary">{unread} unread</span>
           )}
         </div>
-        <NotificationList items={items} onOpen={() => setOpen(false)} />
+        <NotificationList items={items} onOpen={() => setOpen(false)} dense />
         {unread > 0 && (
-          <button
-            type="button"
-            onClick={() => markRead.mutate({})}
-            className="mt-3 w-full rounded-full py-2 text-xs font-semibold text-primary hover:bg-surface-container"
-          >
-            Mark all as read
-          </button>
+          <div className="border-t border-border/30 bg-surface-container-low px-5 py-2 text-center">
+            <button
+              type="button"
+              onClick={() => markRead.mutate({})}
+              className="min-h-9 rounded-full px-3 text-xs font-semibold text-primary hover:bg-surface-container"
+            >
+              Mark all as read
+            </button>
+          </div>
         )}
       </PopoverContent>
     </Popover>
+  );
+}
+
+/**
+ * Stitch moved the bell from the side rail into each page header, beside the page's actions.
+ * Phones keep the bell in the shell's top bar, so this one starts at tablet width.
+ */
+export function PageBell() {
+  return (
+    <>
+      <NotificationBell variant="link" className="max-md:hidden lg:hidden" />
+      <NotificationBell variant="dropdown" className="max-lg:hidden" />
+    </>
   );
 }

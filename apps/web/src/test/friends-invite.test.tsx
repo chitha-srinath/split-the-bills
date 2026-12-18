@@ -93,3 +93,26 @@ describe("an opened invite link", () => {
     ).toBeInTheDocument();
   });
 });
+
+describe("email invites", () => {
+  it("list under Invited with a Pending badge and a Resend action", async () => {
+    localStorage.clear();
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      const request = input instanceof Request ? input : new Request(String(input), init);
+      if (new URL(request.url).pathname === "/api/friends")
+        return json({
+          friends: [],
+          incoming: [],
+          outgoing: [],
+          invited: [{ id: "inv-1", email: "priya@example.com" }],
+        });
+      return json({ error: "unexpected" }, 500);
+    });
+    renderFriends();
+    const heading = await screen.findByRole("heading", { name: "Invited" });
+    const section = heading.closest("section")!;
+    expect(section).toHaveTextContent("priya@example.com");
+    expect(section).toHaveTextContent("Pending");
+    expect(screen.getByRole("button", { name: "Resend" })).toBeInTheDocument();
+  });
+});

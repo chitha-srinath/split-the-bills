@@ -134,7 +134,7 @@ function Navigation({ region }: { region: "mobile" | "tablet" | "desktop" }) {
               <span className="truncate text-xs font-medium">{who}</span>
             </Link>
           )}
-          <NotificationBell variant={region === "desktop" ? "dropdown" : "link"} />
+          {/* The bell sits in each page header (PageBell) on tablet and desktop. */}
           <ModeToggle />
         </div>
       )}

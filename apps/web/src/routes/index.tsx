@@ -6,11 +6,12 @@ import {
 } from "@bill-splitter/core";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowRight, ScanLine, UserPlus, Users, Zap } from "lucide-react";
+import { ArrowRight, ScanLine, UserPlus, Users } from "lucide-react";
 import { AddFriendSheet } from "../components/add-friend-sheet";
 import { AmountText } from "../components/amount-text";
 import { GroupCard } from "../components/group-card";
 import { InitialsAvatar } from "../components/initials-avatar";
+import { PageBell } from "../components/notification-bell";
 import { ShareBillSheet } from "../components/share-bill-sheet";
 import {
   Bone,
@@ -84,18 +85,18 @@ function DashboardPage() {
             Bills &amp; active groups
           </h1>
           <p className="text-sm text-muted-foreground">
-            Real-time multi-currency balances across your friend groups
+            Real-time balances across your friend groups
           </p>
         </div>
-        <div className="hidden gap-2 lg:flex">
-          <Link to="/groups/new" className={`${actionClass} bg-primary text-primary-foreground`}>
-            <UserPlus size={18} />
-            Add group
-          </Link>
-          <Link to="/split" className={`${actionClass} bg-surface-container-high`}>
-            <Zap size={18} />
-            Add bill item
-          </Link>
+        <div className="flex items-center gap-2">
+          <div className="hidden gap-2 lg:flex">
+            <Link to="/groups/new" className={`${actionClass} bg-primary text-primary-foreground`}>
+              <UserPlus size={18} />
+              Add group
+            </Link>
+            <AddFriendSheet triggerClassName={`${actionClass} bg-surface-container-high`} />
+          </div>
+          <PageBell />
         </div>
       </header>
       <div className="grid gap-6 lg:gap-4">
@@ -279,15 +280,9 @@ function OpenBills({
   return (
     <section>
       <div className="mb-3 flex items-center justify-between gap-4">
-        <h2 className="font-display text-xl font-bold">
-          <span className="lg:hidden">Top amount you owe &amp; IOUs</span>
-          <span className="max-lg:hidden">Open bills &amp; friend IOUs</span>
-        </h2>
+        <h2 className="font-display text-xl font-bold">Top amount you owe &amp; IOUs</h2>
         <div className="flex items-center gap-3">
-          <span className="text-xs font-semibold text-muted-foreground">
-            <span className="lg:hidden">Tap to settle</span>
-            <span className="max-lg:hidden">{open.length} open</span>
-          </span>
+          <span className="text-xs font-semibold text-muted-foreground">Tap to settle</span>
           <Link
             to="/scan"
             className="inline-flex min-h-9 items-center gap-1 rounded-full bg-surface-container-high px-3 text-xs font-semibold"

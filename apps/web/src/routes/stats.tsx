@@ -10,6 +10,7 @@ import { useState } from "react";
 import { AmountText } from "../components/amount-text";
 import { CategoryDonut } from "../components/category-donut";
 import { InitialsAvatar } from "../components/initials-avatar";
+import { PageBell } from "../components/notification-bell";
 import { useCurrency } from "../hooks/use-currency";
 import { useSelfAliases } from "../hooks/use-self-aliases";
 import { billsQueryOptions } from "../lib/api-client";
@@ -130,7 +131,7 @@ export function StatsPage() {
                 type="button"
                 aria-pressed={range === value}
                 onClick={() => setRange(value)}
-                className="min-h-11 rounded-full border border-border/45 bg-card px-4 text-xs lg:min-h-9 lg:px-3 font-semibold shadow-card-rest aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-foreground"
+                className="min-h-11 rounded-full bg-surface-container px-4 text-xs font-semibold lg:min-h-9 lg:px-3 aria-pressed:bg-primary aria-pressed:text-primary-foreground"
               >
                 {analyticsRangeLabel(value)}
               </button>
@@ -151,6 +152,7 @@ export function StatsPage() {
               ))}
             </select>
           </label>
+          <PageBell />
         </div>
       </header>
 
@@ -221,7 +223,7 @@ export function StatsPage() {
             </dl>
           </details>
         </section>
-        <section className="flex items-center gap-3 rounded-3xl border border-border/40 bg-surface-container-low p-4 shadow-card-rest lg:col-start-1 lg:row-start-2">
+        <section className="flex flex-wrap items-center gap-3 rounded-3xl border border-border/40 bg-surface-container-low p-4 shadow-card-rest lg:col-start-1 lg:row-start-2">
           <PartnerBody partner={partner} />
         </section>
       </div>
@@ -240,15 +242,17 @@ function PartnerBody({ partner }: { partner: SpendAnalyticsSummary["topPartner"]
   return (
     <>
       <InitialsAvatar name={partner.name} className="size-12 text-sm lg:size-10" />
-      <div className="min-w-0">
+      <div className="min-w-0 flex-1">
         <h2 className="text-xs font-medium text-muted-foreground">Top split partner</h2>
         <p className="font-display text-lg font-semibold">
           {`${partner.name} · ${partner.billCount} ${partner.billCount === 1 ? "bill" : "bills"}`}
         </p>
-        {partner.settledPercentage !== null && (
-          <p className="text-xs font-semibold text-success">{partner.settledPercentage}% settled</p>
-        )}
       </div>
+      {partner.settledPercentage !== null && (
+        <p className="shrink-0 rounded-full bg-success/15 px-2.5 py-1 text-xs font-semibold text-success">
+          {partner.settledPercentage}% settled
+        </p>
+      )}
     </>
   );
 }

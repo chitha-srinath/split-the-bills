@@ -30,10 +30,13 @@ const ICONS: Record<NotificationType, LucideIcon> = {
 export function NotificationList({
   items,
   onOpen,
+  dense = false,
 }: {
   items: AppNotification[];
   /** Called after a row navigates, e.g. to close the dropdown. */
   onOpen?: () => void;
+  /** Divided rows with no card chrome, for the web dropdown. */
+  dense?: boolean;
 }) {
   const navigate = useNavigate();
   const { data: session } = authClient.useSession();
@@ -47,7 +50,7 @@ export function NotificationList({
     return <p className="px-4 py-6 text-sm text-muted-foreground">You're all caught up.</p>;
 
   return (
-    <ul className="grid gap-2">
+    <ul className={dense ? "divide-y divide-border/25" : "grid gap-2"}>
       {items.map((item) => {
         const Icon = ICONS[item.type];
         const requestId =
@@ -67,9 +70,15 @@ export function NotificationList({
         return (
           <li
             key={item.id}
-            className={`flex gap-3 rounded-2xl border p-3 ${item.read ? "border-border/40 bg-surface-container-low" : "border-primary/15 bg-primary/5"}`}
+            className={
+              dense
+                ? `flex gap-3 px-4 py-3 ${item.read ? "" : "bg-surface-container-high/40"}`
+                : `flex gap-3 rounded-2xl border p-3 ${item.read ? "border-border/40 bg-surface-container-low" : "border-primary/15 bg-primary/5"}`
+            }
           >
-            <span className="grid size-10 shrink-0 place-items-center rounded-full bg-card text-primary shadow-card-rest">
+            <span
+              className={`grid shrink-0 place-items-center rounded-full ${dense ? `size-9 ${item.read ? "bg-surface-container text-muted-foreground" : "bg-card text-primary"}` : "size-10 bg-card text-primary shadow-card-rest"}`}
+            >
               <Icon aria-hidden="true" size={18} />
             </span>
             <div className="min-w-0 flex-1">

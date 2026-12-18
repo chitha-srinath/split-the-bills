@@ -3,6 +3,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowLeft, Search, UserPlus, Users } from "lucide-react";
 import { useState } from "react";
 import { GroupCard } from "../components/group-card";
+import { PageBell } from "../components/notification-bell";
 import {
   Bone,
   EmptyState,
@@ -94,13 +95,16 @@ function AllGroupsPage() {
             </p>
           </div>
         </div>
-        <Link
-          to="/groups/new"
-          className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full bg-primary px-6 text-sm font-semibold text-primary-foreground shadow-card-rest lg:min-h-10 lg:px-4"
-        >
-          <UserPlus size={18} />
-          Create group
-        </Link>
+        <div className="flex shrink-0 items-center gap-2">
+          <Link
+            to="/groups/new"
+            className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full bg-primary px-6 text-sm font-semibold text-primary-foreground shadow-card-rest lg:min-h-10 lg:px-4"
+          >
+            <UserPlus size={18} />
+            Create group
+          </Link>
+          <PageBell />
+        </div>
       </header>
       <section
         aria-label="Search, filter and sort groups"

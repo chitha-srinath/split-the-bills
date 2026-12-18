@@ -11,6 +11,7 @@ import { Mail, MoreHorizontal, UserMinus, Users, X } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { PENDING_INVITE_KEY } from "../lib/pending-invite";
 import { AddFriendSheet } from "../components/add-friend-sheet";
+import { PageBell } from "../components/notification-bell";
 import { InitialsAvatar } from "../components/initials-avatar";
 import { EmptyState } from "../components/state-views";
 import {
@@ -33,8 +34,9 @@ export const Route = createFileRoute("/friends")({
   component: FriendsPage,
 });
 
-const card =
-  "flex min-w-0 items-center gap-3 rounded-3xl border border-border/40 bg-surface-container-low p-3 shadow-card-rest";
+const cardBase =
+  "flex min-w-0 items-center gap-3 rounded-3xl border border-border/40 p-3 shadow-card-rest";
+const card = `${cardBase} bg-surface-container-low`;
 
 function FriendsPage() {
   const { data: session } = authClient.useSession();
@@ -63,17 +65,15 @@ function FriendsPage() {
   const busy = accept.isPending || remove.isPending;
 
   return (
-    <main className="mx-auto max-w-3xl space-y-6 pb-24 lg:space-y-4">
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="font-display text-2xl font-bold tracking-tight md:text-4xl lg:text-2xl">
-            Friends
-          </h1>
-          <p className="text-sm text-muted-foreground">
-            Friends you add to a group can see its bills and get notified.
-          </p>
+    <main className="mx-auto max-w-5xl space-y-6 pb-24 lg:space-y-4">
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="font-display text-2xl font-bold tracking-tight md:text-4xl lg:text-2xl">
+          Friends
+        </h1>
+        <div className="flex shrink-0 items-center gap-2">
+          <AddFriendSheet initialQuery={addQuery} />
+          <PageBell />
         </div>
-        <AddFriendSheet initialQuery={addQuery} />
       </header>
       {(message || add.error) && (
         <p role="status" className={`text-sm ${add.error ? "text-destructive" : "text-success"}`}>
@@ -86,7 +86,7 @@ function FriendsPage() {
       {incoming.length > 0 && (
         <Section title={`Requests (${incoming.length})`}>
           {incoming.map((entry) => (
-            <Person key={entry.id} entry={entry}>
+            <Person key={entry.id} entry={entry} raised>
               <button
                 disabled={busy}
                 onClick={() => accept.mutate(entry.id)}
@@ -115,7 +115,7 @@ function FriendsPage() {
           <AddFriendSheet triggerClassName="inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-primary px-6 text-sm font-semibold text-primary-foreground shadow-card-rest" />
         </EmptyState>
       ) : (
-        <Section title={`Your friends (${accepted.length})`}>
+        <Section title={`Your friends (${accepted.length})`} wide>
           {accepted.length === 0 ? (
             <p className="rounded-3xl border border-border/40 bg-surface-container-low p-6 text-sm">
               No friends yet. Accept a request above or add someone by @handle or email.
@@ -164,7 +164,7 @@ function FriendsPage() {
       )}
 
       {(outgoing.length > 0 || invited.length > 0) && (
-        <Section title="Pending">
+        <Section title="Invited" wide>
           {outgoing.map((entry) => (
             <Person key={entry.id} entry={entry} note="Request sent">
               <RemoveButton
@@ -181,7 +181,9 @@ function FriendsPage() {
               </span>
               <span className="min-w-0 flex-1">
                 <span className="block truncate font-display font-semibold">{invite.email}</span>
-                <span className="text-xs text-muted-foreground">Invited · not on Tabby yet</span>
+                <span className="mt-1 inline-block rounded-full bg-surface-container-high px-2 py-0.5 text-xs text-muted-foreground">
+                  Pending
+                </span>
               </span>
               <button
                 disabled={add.isPending}
@@ -256,11 +258,20 @@ function PendingInvite() {
   );
 }
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
+function Section({
+  title,
+  wide = false,
+  children,
+}: {
+  title: string;
+  /** Three columns on desktop, as Stitch lays out friends and invites. */
+  wide?: boolean;
+  children: ReactNode;
+}) {
   return (
     <section className="space-y-2">
       <h2 className="font-display text-lg font-bold">{title}</h2>
-      <div className="grid gap-2 md:grid-cols-2">{children}</div>
+      <div className={`grid gap-2 md:grid-cols-2 ${wide ? "lg:grid-cols-3" : ""}`}>{children}</div>
     </section>
   );
 }
@@ -268,14 +279,17 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 function Person({
   entry,
   note,
+  raised = false,
   children,
 }: {
   entry: FriendEntry;
   note?: string;
+  /** Requests sit a step above the friend list, on the lightest surface. */
+  raised?: boolean;
   children: ReactNode;
 }) {
   return (
-    <div className={card}>
+    <div className={raised ? `${cardBase} bg-card` : card}>
       <InitialsAvatar name={entry.name} className="size-10 text-xs" />
       <span className="min-w-0 flex-1">
         <span className="block truncate font-display font-semibold">{entry.name}</span>
