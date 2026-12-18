@@ -516,6 +516,8 @@ describe("ST-012 Stitch analytics, profile, and public-share routes", () => {
       expect(screen.getByRole("heading", { name: "Maya Chen" })).toBeInTheDocument();
     });
     expect(screen.getByText("MC")).toBeInTheDocument();
+    // The identity subtitle is the bare @handle; currency lives in the form below.
+    expect(screen.getByText("@maya")).toBeInTheDocument();
     expect(screen.getByText("maya@example.com")).toBeInTheDocument();
     expect(screen.queryByText("Session Alias Should Not Overwrite")).not.toBeInTheDocument();
     expect(localStorage.getItem(DEFAULT_CURRENCY_KEY)).toBe("EUR");

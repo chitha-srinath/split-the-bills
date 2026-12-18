@@ -233,9 +233,7 @@ function IdentityCard({
         <h1 className="truncate font-display text-xl font-bold">
           {profile.name ?? profile.handle ?? "Tabby member"}
         </h1>
-        <p className="text-sm text-muted-foreground">
-          {[profile.handle, profile.defaultCurrency].filter(Boolean).join(" · ")}
-        </p>
+        {profile.handle && <p className="text-sm text-muted-foreground">{profile.handle}</p>}
         <p className="truncate text-sm text-muted-foreground">
           {profile.email ?? "Email unavailable"}
         </p>
