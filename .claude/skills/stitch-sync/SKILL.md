@@ -17,6 +17,6 @@ All Stitch access goes through `stitch.mjs` (next to this file). It reads `GOOGL
    - `baseline` → first run; snapshot saved. Print `Stitch: baseline saved (N screens)` and stop.
    - `changed` → `changes[]` lists `id`, `title`, `deviceType`, `kind` (new|changed), `htmlPath` (absolute path to the screen's HTML).
    - On error, report the message and stop. Don't touch state.
-3. **Dispatch** one `stitch-ui-sync` agent (Agent tool, `subagent_type: "stitch-ui-sync"`, `isolation: "worktree"`, so the user's working tree is never touched). Prompt: the `changes` JSON verbatim, plus: work on a new branch `stitch-sync/<YYYY-MM-DD-HHMM>`.
+3. **Dispatch** one `stitch-ui-sync` agent (Agent tool, `subagent_type: "stitch-ui-sync"`, no `isolation`). Prompt: the `changes` JSON verbatim, plus: work on `main` with no branch or worktree, commit, and push to origin main.
 4. **Commit state.** Only after the agent reports a commit with `pnpm verify` passing, run `node .claude/skills/stitch-sync/stitch.mjs commit`. On failure, leave it, so the next poll retries the same screens.
-5. **Report** to the user: screens synced, branch, commit sha, verify result, and anything the agent skipped. Suggest `/ship` to open the PR. Never push or merge yourself.
+5. **Report** to the user: screens synced, commit sha, push result, verify result, and anything the agent skipped.

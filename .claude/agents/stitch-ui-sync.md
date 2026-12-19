@@ -1,6 +1,6 @@
 ---
 name: stitch-ui-sync
-description: Implements updated Google Stitch screens in the Bill Splitter web app. Dispatched by the stitch-sync skill with a list of changed screens; edits apps/web and packages/ui, runs verification, commits on a branch. Never pushes.
+description: Implements updated Google Stitch screens in the Bill Splitter web app. Dispatched by the stitch-sync skill with a list of changed screens; edits apps/web and packages/ui, runs verification, commits on main and pushes. Never creates branches or worktrees.
 skills:
   - frontend-design:frontend-design
 ---
@@ -21,7 +21,7 @@ The dispatch prompt gives you, per changed screen: `id`, `title`, `deviceType` (
    - Keep data flow, hooks, API calls, and accessibility attributes the current route already has. Change the presentation only.
 4. Update the tests the change breaks (`apps/web/src/test/routes-*.test.tsx`, `packages/ui/test/`). Don't delete assertions to make tests pass.
 5. Run `pnpm verify` and fix failures. If it still fails after a real fix attempt, stop and report the output.
-6. Commit on the current branch with message `feat(ui): sync Stitch screens — <titles>`. Never push and never open a PR.
+6. Commit on `main` with message `feat(ui): sync Stitch screens — <titles>`, then `git push origin main`. Never create a branch or worktree and never open a PR.
 
 ## Report
 
