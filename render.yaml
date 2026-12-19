@@ -24,7 +24,7 @@ services:
         sync: false
       - key: EMAIL_FROM
         sync: false
-      # Unset = photos are kept in MongoDB.
+      # Unset = photos are kept in MongoDB. For an S3 server instead, see PHOTO_STORAGE in README.md.
       - key: CLOUDINARY_CLOUD_NAME
         sync: false
       - key: CLOUDINARY_API_KEY

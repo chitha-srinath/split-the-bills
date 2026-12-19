@@ -15,13 +15,13 @@
     },
     "test": {
       "dependsOn": ["build", "^build"],
-      "env": ["MONGODB_URI_TEST"],
+      "env": ["MONGODB_URI_TEST", "S3_ENDPOINT_TEST"],
       "inputs": ["src/**", "test/**", "scripts/**", "tsconfig*.json", "vitest.config.ts"],
       "outputs": ["coverage/**"]
     },
     "test:coverage": {
       "dependsOn": ["build", "^build"],
-      "env": ["MONGODB_URI_TEST"],
+      "env": ["MONGODB_URI_TEST", "S3_ENDPOINT_TEST"],
       "inputs": ["src/**", "test/**", "scripts/**", "tsconfig*.json", "vitest.config.ts"],
       "outputs": ["coverage/**"]
     },

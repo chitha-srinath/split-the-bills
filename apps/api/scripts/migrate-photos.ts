@@ -1,13 +1,14 @@
 /* eslint-disable no-console -- This CLI reports its progress. */
-import { cloudinaryConfig } from "../src/config.js";
+import { clientOrigins, env } from "../src/config.js";
 import { connectToDatabase, disconnectFromDatabase } from "../src/database.js";
-import { createCloudinaryStorage } from "../src/photo-storage.js";
+import { createPhotoStorage } from "../src/create-photo-storage.js";
 import { migratePhotos } from "./photo-migration.js";
 
 async function main() {
-  if (!cloudinaryConfig) throw new Error("Set the CLOUDINARY_* variables first.");
+  const storage = await createPhotoStorage(env, clientOrigins);
+  if (!storage) throw new Error("Configure photo storage first (see README).");
   await connectToDatabase();
-  const { receipts, avatars } = await migratePhotos(createCloudinaryStorage(cloudinaryConfig));
+  const { receipts, avatars } = await migratePhotos(storage);
   console.log(`Moved ${receipts} receipt photo(s) and ${avatars} profile photo(s).`);
 }
 

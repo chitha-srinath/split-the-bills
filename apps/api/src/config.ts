@@ -52,6 +52,13 @@ export const envSchema = z
     BREVO_API_KEY: z.string().min(1).optional(),
     // Must be a sender verified in Brevo; required with BREVO_API_KEY (refine below).
     EMAIL_FROM: z.string().trim().optional(),
+    // Where photos go: Cloudinary, or any S3-compatible server such as VaultS3.
+    PHOTO_STORAGE: z.enum(["cloudinary", "s3"]).default("cloudinary"),
+    S3_ENDPOINT: z.url({ protocol: /^https?$/ }).optional(),
+    S3_BUCKET: z.string().trim().min(1).optional(),
+    S3_REGION: z.string().trim().min(1).default("us-east-1"),
+    S3_ACCESS_KEY: z.string().trim().min(1).optional(),
+    S3_SECRET_KEY: z.string().trim().min(1).optional(),
     // Optional: without them, photos are kept in MongoDB. All three or none (refine below).
     CLOUDINARY_CLOUD_NAME: z.string().trim().min(1).optional(),
     CLOUDINARY_API_KEY: z.string().trim().min(1).optional(),
@@ -68,6 +75,15 @@ export const envSchema = z
     path: ["EMAIL_FROM"],
     message: 'EMAIL_FROM is required with BREVO_API_KEY, e.g. "Tabby <you@your-domain.com>"',
   })
+  .refine(
+    (env) =>
+      env.PHOTO_STORAGE !== "s3" ||
+      (env.S3_ENDPOINT && env.S3_BUCKET && env.S3_ACCESS_KEY && env.S3_SECRET_KEY),
+    {
+      path: ["PHOTO_STORAGE"],
+      message: "PHOTO_STORAGE=s3 needs S3_ENDPOINT, S3_BUCKET, S3_ACCESS_KEY and S3_SECRET_KEY",
+    },
+  )
   // A missing one would silently keep new photos in MongoDB.
   .refine(
     (env) =>
@@ -99,12 +115,3 @@ export const clientOrigins = (env.CLIENT_ORIGINS ?? env.CLIENT_ORIGIN)
   .split(",")
   .map((origin) => origin.trim().replace(/\/$/, ""))
   .filter(Boolean);
-
-export const cloudinaryConfig =
-  env.CLOUDINARY_CLOUD_NAME && env.CLOUDINARY_API_KEY && env.CLOUDINARY_API_SECRET
-    ? {
-        cloudName: env.CLOUDINARY_CLOUD_NAME,
-        apiKey: env.CLOUDINARY_API_KEY,
-        apiSecret: env.CLOUDINARY_API_SECRET,
-      }
-    : undefined;

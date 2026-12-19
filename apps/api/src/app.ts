@@ -47,6 +47,8 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
   await app.register(cors, {
     origin: deps.corsOrigin ?? false,
     credentials: true,
+    // The plugin allows only GET, HEAD and POST by default.
+    methods: ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"],
   });
 
   const requireAuth = createRequireAuth(getSession);

@@ -19,6 +19,8 @@ describe("Cloudinary photo storage", () => {
       public_id: "tabby/receipts/1",
       type: "authenticated",
       allowed_formats: "jpg,png,webp",
+      // Or a checked receipt could be swapped for a larger file while the signature lasts.
+      overwrite: "false",
       signature: expect.stringMatching(/^[0-9a-f]{40}$/),
     });
     expect(JSON.stringify(fields)).not.toContain("s3cret");

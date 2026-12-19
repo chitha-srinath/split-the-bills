@@ -19,8 +19,18 @@ jobs:
         image: mongo:8
         ports:
           - 27017:27017
+      # Real S3 server for apps/api/test/s3-storage.integration.test.ts.
+      vaults3:
+        image: eniz1806/vaults3:5.0.17
+        ports:
+          - 9000:9000
+        env:
+          VAULTS3_ACCESS_KEY: tabby-local
+          VAULTS3_SECRET_KEY: tabby-local-secret
+          VAULTS3_DEFAULT_BUCKETS: tabby-photos
     env:
       MONGODB_URI_TEST: mongodb://127.0.0.1:27017
+      S3_ENDPOINT_TEST: http://127.0.0.1:9000
     steps:
       - name: Check out repository
         uses: actions/checkout@v4

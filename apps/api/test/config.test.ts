@@ -34,6 +34,17 @@ describe("EMAIL_FROM", () => {
   });
 });
 
+describe("PHOTO_STORAGE", () => {
+  it("needs every S3 setting when it is s3", () => {
+    const some = { ...base, PHOTO_STORAGE: "s3", S3_ENDPOINT: "http://localhost:9000" };
+    expect(envSchema.safeParse(some).success).toBe(false);
+    expect(
+      envSchema.safeParse({ ...some, S3_BUCKET: "b", S3_ACCESS_KEY: "a", S3_SECRET_KEY: "s" })
+        .success,
+    ).toBe(true);
+  });
+});
+
 describe("CLOUDINARY_*", () => {
   it("is all or nothing, so photos never silently stay in MongoDB", () => {
     const some = { ...base, CLOUDINARY_CLOUD_NAME: "cloud", CLOUDINARY_API_KEY: "key" };

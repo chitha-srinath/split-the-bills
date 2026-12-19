@@ -7,19 +7,20 @@ import { MongooseGroupRepository } from "./repositories/group-repository.js";
 import { MongooseFriendRepository } from "./repositories/friend-repository.js";
 import { MongooseNotificationRepository } from "./repositories/notification-repository.js";
 import { MongoUserDirectory } from "./repositories/user-directory.js";
-import { createCloudinaryStorage } from "./photo-storage.js";
+import { createPhotoStorage } from "./create-photo-storage.js";
 import { createNotifier, createBrevoMailer } from "./notifier.js";
 
 async function runProduction(): Promise<void> {
-  const [{ clientOrigins, cloudinaryConfig, env }, { auth, authClient }, database, { authRoute }] =
-    await Promise.all([
+  const [{ clientOrigins, env }, { auth, authClient }, database, { authRoute }] = await Promise.all(
+    [
       import("./config.js"),
       import("./auth.js"),
       import("./database.js"),
       import("./routes/auth.js"),
-    ]);
+    ],
+  );
 
-  const photoStorage = cloudinaryConfig ? createCloudinaryStorage(cloudinaryConfig) : undefined;
+  const photoStorage = await createPhotoStorage(env, clientOrigins);
   const profileRepository = new MongooseProfileRepository(undefined, photoStorage);
   const notificationRepository = new MongooseNotificationRepository();
   const userDirectory = new MongoUserDirectory(authClient.db());

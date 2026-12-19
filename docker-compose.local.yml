@@ -1,4 +1,4 @@
-# Local MongoDB for development. Run the apps on the host with `pnpm dev`.
+# Local MongoDB and photo storage for development. Run the apps on the host with `pnpm dev`.
 #   docker compose -f docker-compose.local.yml up -d
 # Port 27018 matches MONGODB_URI in .env.example. The volume keeps its old name so existing
 # local data is reused; on a fresh machine Docker creates it.
@@ -11,6 +11,24 @@ services:
       - mongodb_data:/data/db
     restart: unless-stopped
 
+  # S3-compatible photo storage, used when PHOTO_STORAGE=s3 (the S3_* values in .env.example match).
+  # Dashboard: http://localhost:9000/dashboard/. These keys are for this machine only.
+  vaults3:
+    image: eniz1806/vaults3:5.0.17
+    ports:
+      - "127.0.0.1:9000:9000"
+    environment:
+      VAULTS3_ACCESS_KEY: tabby-local
+      VAULTS3_SECRET_KEY: tabby-local-secret
+      VAULTS3_DEFAULT_BUCKETS: tabby-photos
+    volumes:
+      - vaults3_data:/data
+      - vaults3_metadata:/metadata
+    stop_grace_period: 35s
+    restart: unless-stopped
+
 volumes:
   mongodb_data:
     name: monorepo_mongodb_data
+  vaults3_data:
+  vaults3_metadata:

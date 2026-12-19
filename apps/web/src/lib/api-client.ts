@@ -233,7 +233,8 @@ export const useDeleteBill = () => useBillMutation(deleteBill, "Bill deleted");
 async function uploadPhoto({ url, fields }: PhotoUpload, dataUrl: string): Promise<void> {
   const form = new FormData();
   for (const [name, value] of Object.entries(fields)) form.set(name, value);
-  form.set("file", dataUrl);
+  const bytes = Uint8Array.from(atob(dataUrl.split(",")[1]!), (char) => char.charCodeAt(0));
+  form.set("file", new Blob([bytes]));
   const response = await fetch(url, { method: "POST", body: form });
   if (!response.ok) throw new Error(`The photo didn't upload (${response.status}). Try again.`);
 }

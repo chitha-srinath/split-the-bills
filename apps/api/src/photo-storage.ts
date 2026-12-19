@@ -10,8 +10,9 @@ export interface StoredPhoto {
 export interface PhotoFile {
   mime: string;
   bytes: number;
-  width: number;
-  height: number;
+  /** Only from providers that report it. */
+  width?: number;
+  height?: number;
   /** Changes when the file under the same key is replaced. */
   version: string;
 }
@@ -21,8 +22,11 @@ export interface PhotoFile {
  * implementing these methods and copying the files across under the same keys.
  */
 export interface PhotoStorage {
-  /** Lets a browser upload a JPEG, PNG or WebP under this key, for up to an hour. */
-  signUpload(key: string): PhotoUpload;
+  /**
+   * Lets a browser upload a JPEG under this key, for up to an hour. Without `replace`, a provider
+   * that can't cap the size itself must refuse to overwrite, or a checked file could be swapped.
+   */
+  signUpload(key: string, replace?: boolean): PhotoUpload;
   /** The uploaded file as storage sees it, so a browser's word is never trusted; null if absent. */
   find(key: string): Promise<PhotoFile | null>;
   /** Uploads from the server. */
@@ -100,8 +104,12 @@ export function createCloudinaryStorage(config: CloudinaryConfig): PhotoStorage 
     };
   }
 
-  const signUpload = (key: string) =>
-    sign("upload", { public_id: key, allowed_formats: "jpg,png,webp" });
+  const signUpload = (key: string, replace = false) =>
+    sign("upload", {
+      public_id: key,
+      allowed_formats: "jpg,png,webp",
+      overwrite: String(replace),
+    });
 
   return {
     signUpload,
@@ -111,7 +119,7 @@ export function createCloudinaryStorage(config: CloudinaryConfig): PhotoStorage 
     },
     async put(key, { mime, data }) {
       return readFile(
-        await send(signUpload(key), new Blob([new Uint8Array(data)], { type: mime })),
+        await send(signUpload(key, true), new Blob([new Uint8Array(data)], { type: mime })),
       );
     },
     // shortcut: these links don't expire; use Cloudinary's expiring download URLs if a leaked link must die.

@@ -57,13 +57,22 @@ Friend requests and group invites are emailed through [Brevo](https://www.brevo.
 `BREVO_API_KEY` is set (sender: `EMAIL_FROM`, a verified Brevo sender and required with the key; links point at `CLIENT_ORIGIN`); without it the
 API logs each email instead of sending it.
 
-Receipt and profile photos are stored in [Cloudinary](https://cloudinary.com) when
-`CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY` and `CLOUDINARY_API_SECRET` are set, and in MongoDB
-without them. The API checks access and signs; browsers then upload to and load from Cloudinary
-directly, and MongoDB keeps only each photo's metadata.
-After setting the variables, run `pnpm photos:migrate` once to move the photos already in MongoDB.
-Don't unset them afterwards: photos in Cloudinary can't be shown without them.
-To use another provider, implement `PhotoStorage` in `apps/api/src/photo-storage.ts`.
+Receipt and profile photos are stored with the provider `PHOTO_STORAGE` names. Without a configured
+provider they stay in MongoDB.
+
+- `cloudinary` (default): [Cloudinary](https://cloudinary.com), once `CLOUDINARY_CLOUD_NAME`,
+  `CLOUDINARY_API_KEY` and `CLOUDINARY_API_SECRET` are set.
+- `s3`: any S3-compatible server, such as [VaultS3](https://github.com/Kodiqa-Solutions/VaultS3),
+  which `docker-compose.local.yml` runs. Set `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY` and
+  `S3_SECRET_KEY` (and `S3_REGION` if it isn't `us-east-1`). Use a bucket of its own: at startup the
+  API replaces its CORS rules. Browsers connect to the endpoint directly, so in production it needs
+  a public `https` address.
+
+The API checks access and signs; browsers then upload to and load from the provider directly, and
+MongoDB keeps only each photo's metadata. After choosing a provider, run `pnpm photos:migrate` once to
+move the photos already in MongoDB. It does not move photos between providers, and photos can only be
+shown while their own provider is configured. To add a provider, implement `PhotoStorage` in
+`apps/api/src/photo-storage.ts`.
 
 ### Development
 

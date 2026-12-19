@@ -127,7 +127,7 @@ export class MongooseProfileRepository implements ProfileRepository {
   }
 
   signAvatarUpload(userId: string): PhotoUpload | null {
-    return this.photoStorage?.signUpload(avatarKey(userId)) ?? null;
+    return this.photoStorage?.signUpload(avatarKey(userId), true) ?? null;
   }
 
   async finishAvatarUpload(userId: string): Promise<UserProfilePreferences> {

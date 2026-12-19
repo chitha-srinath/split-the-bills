@@ -344,7 +344,7 @@ export class MongooseBillRepository implements BillRepository {
 
   private requireStorage(): PhotoStorage {
     if (!this.photoStorage)
-      throw new Error("This photo is in photo storage, but CLOUDINARY_* is not set");
+      throw new Error("This photo is in photo storage, but none is configured");
     return this.photoStorage;
   }
 
