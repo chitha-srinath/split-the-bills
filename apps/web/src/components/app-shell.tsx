@@ -106,6 +106,8 @@ export function AppShell() {
   const { hydrateDefaultCurrency } = useCurrency();
   const profile = useQuery(profileQueryOptions(session?.user?.id));
   const navigate = useNavigate();
+  // Stitch shows phone Notifications full-screen: its own back button, no app header (whose bell would link to itself) or dock.
+  const fullScreen = useLocation().pathname === "/notifications";
   useEffect(() => {
     // Friends asks before claiming, so opening a link alone never connects anyone.
     if (session?.user?.id && localStorage.getItem(PENDING_INVITE_KEY))
@@ -120,7 +122,9 @@ export function AppShell() {
       <Navigation region="tablet" />
       <Navigation region="desktop" />
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-        <header className="flex min-h-16 shrink-0 items-center justify-end gap-2 px-4 md:hidden">
+        <header
+          className={`flex min-h-16 shrink-0 items-center justify-end gap-2 px-4 md:hidden ${fullScreen ? "max-md:hidden" : ""}`}
+        >
           <div className="mr-auto">
             <BrandMark showName />
           </div>
@@ -144,7 +148,7 @@ export function AppShell() {
           </div>
         </div>
       </div>
-      <Navigation region="mobile" />
+      {!fullScreen && <Navigation region="mobile" />}
       <ConnectionToasts />
       <Toasts />
     </div>

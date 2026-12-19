@@ -46,7 +46,7 @@ function SignInCodePage() {
 
   async function verify(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!sentTo) return void sendCode();
+    if (!sentTo) return;
     if (code.length !== CODE_LENGTH) return setError("Enter the 6-digit code.");
     setPending(true);
     setError("");
@@ -149,8 +149,9 @@ function SignInCodePage() {
             {error}
           </p>
         )}
-        <button type="submit" disabled={pending} className={authSubmitClass}>
-          {pending ? "Please wait…" : sentTo ? "Verify & sign in" : "Send code"}
+        {/* "Send code" lives beside the email field, as in Stitch; this only verifies. */}
+        <button type="submit" disabled={pending || !sentTo} className={authSubmitClass}>
+          {pending ? "Please wait…" : "Verify & sign in"}
           {!pending && <ArrowRight aria-hidden="true" size={18} />}
         </button>
       </form>
