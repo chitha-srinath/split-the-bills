@@ -73,7 +73,12 @@ vi.mock("@tanstack/react-router", async (importOriginal) => {
 
 import { ProfilePage, profileInitials } from "../routes/profile";
 import { SharedBillPage } from "../routes/shared.$token";
-import { StatsPage, analyticsRangeLabel, buildCategoryTotals } from "../routes/stats";
+import {
+  StatsPage,
+  analyticsRangeLabel,
+  buildCategoryTotals,
+  categoryPeriodLabel,
+} from "../routes/stats";
 import { useThemeStore } from "../stores/theme-store";
 import { toFetchCall } from "./fetch-call";
 
@@ -726,7 +731,12 @@ describe("ST-012 Stitch analytics, profile, and public-share routes", () => {
     expect(wise).toBeDisabled();
     expect(wise).toHaveTextContent("Coming soon");
 
-    await user.click(screen.getByRole("button", { name: /sign out/i }));
+    // One Sign out below the settings (mobile/tablet), one in the identity card (desktop); CSS shows one.
+    const signOutButtons = screen.getAllByRole("button", { name: /^sign out$/i });
+    expect(signOutButtons).toHaveLength(2);
+    expect(signOutButtons[0]).toHaveClass("max-lg:hidden");
+    expect(signOutButtons[1]).toHaveClass("lg:hidden");
+    await user.click(signOutButtons[1]);
     expect(mockSignOut).toHaveBeenCalledTimes(1);
   });
 
@@ -819,6 +829,8 @@ describe("ST-012 Stitch analytics, profile, and public-share routes", () => {
     expect(analyticsRangeLabel("month")).toBe("This month");
     expect(analyticsRangeLabel("quarter")).toBe("3 months");
     expect(analyticsRangeLabel("all")).toBe("All time");
+    expect(categoryPeriodLabel("month", new Date(2026, 10, 15))).toBe("Nov 2026");
+    expect(categoryPeriodLabel("quarter")).toBe("3 months");
     expect(
       buildCategoryTotals([
         { category: "dining", amount: 40, percentage: 40 },

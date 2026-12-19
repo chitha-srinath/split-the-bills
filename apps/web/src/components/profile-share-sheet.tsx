@@ -29,8 +29,8 @@ export function ProfileShareSheet({ handle }: { handle: string | null }) {
   const link = profileLink(handle, window.location.origin);
   return (
     <AdaptiveSheet onOpenChange={(open) => open && setCopied(false)}>
-      <AdaptiveSheetTrigger className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-primary px-4 text-xs font-semibold text-primary-foreground shadow-card-rest">
-        <QrCode size={15} aria-hidden="true" />
+      <AdaptiveSheetTrigger className="inline-flex min-h-10 items-center justify-center gap-1 rounded-full border border-border/45 bg-card px-3 text-xs font-medium shadow-card-rest md:border-transparent md:bg-surface-container md:px-4 md:shadow-none lg:w-full lg:px-3">
+        <QrCode size={16} aria-hidden="true" />
         Share
       </AdaptiveSheetTrigger>
       <AdaptiveSheetContent>

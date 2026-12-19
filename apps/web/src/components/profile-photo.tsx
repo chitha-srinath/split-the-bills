@@ -29,7 +29,13 @@ export function ProfileAvatar({
 }
 
 /** Stitch "Edit photo" / "Delete photo". */
-export function ProfilePhotoControls({ hasPhoto }: { hasPhoto: boolean }) {
+export function ProfilePhotoControls({
+  hasPhoto,
+  className = "flex flex-wrap items-center gap-2",
+}: {
+  hasPhoto: boolean;
+  className?: string;
+}) {
   const update = useUpdateProfile();
   const [error, setError] = useState("");
   async function pick(file: File | undefined) {
@@ -43,13 +49,13 @@ export function ProfilePhotoControls({ hasPhoto }: { hasPhoto: boolean }) {
     }
   }
   const pill =
-    "inline-flex min-h-10 items-center gap-1.5 rounded-full px-3 text-xs font-semibold disabled:opacity-60";
+    "inline-flex min-h-10 items-center justify-center gap-1 rounded-full px-3 text-xs font-medium disabled:opacity-60 max-md:flex-1";
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div className={className}>
       <label
-        className={`${pill} cursor-pointer bg-surface-container-high focus-within:ring-2 focus-within:ring-primary`}
+        className={`${pill} cursor-pointer bg-surface-container focus-within:ring-2 focus-within:ring-primary`}
       >
-        <Camera size={15} aria-hidden="true" />
+        <Camera size={16} aria-hidden="true" />
         {update.isPending ? "Saving…" : "Edit photo"}
         <input
           type="file"
@@ -69,14 +75,14 @@ export function ProfilePhotoControls({ hasPhoto }: { hasPhoto: boolean }) {
           onClick={() =>
             update.mutate({ avatar: null }, { onError: (cause) => setError(cause.message) })
           }
-          className={`${pill} text-destructive hover:bg-destructive/10`}
+          className={`${pill} bg-destructive/15 text-destructive hover:bg-destructive/20`}
         >
-          <Trash2 size={15} aria-hidden="true" />
+          <Trash2 size={16} aria-hidden="true" />
           Delete photo
         </button>
       )}
       {error && (
-        <p role="alert" className="w-full text-xs text-destructive">
+        <p role="alert" className="w-full text-xs text-destructive lg:order-3 lg:col-span-4">
           {error}
         </p>
       )}
