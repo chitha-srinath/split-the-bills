@@ -21,11 +21,7 @@ import {
 import { useState } from "react";
 import { AmountText } from "../components/amount-text";
 import { BillPhotoStrip } from "../components/bill-photos";
-import {
-  GroupAccess,
-  LeaveGroupMenu,
-  SharedGroupBanner,
-} from "../components/group-access";
+import { GroupAccess, LeaveGroupMenu, SharedGroupBanner } from "../components/group-access";
 import { Bone, ErrorState, LoadingState } from "../components/state-views";
 import { agoLabel, dayLabel } from "../lib/time";
 import { InitialsAvatar } from "../components/initials-avatar";
@@ -104,17 +100,14 @@ function GroupLedgerPage() {
   const detail = query.data;
   if (!detail?.group) return <p role="alert">Group not found.</p>;
   // In a group shared with you, "you" is the member name the owner linked you to.
-  const selfName =
-    detail.group.role === "member" ? detail.group.selfName : undefined;
+  const selfName = detail.group.role === "member" ? detail.group.selfName : undefined;
   const readOnly = selfName !== undefined;
   const selfAliases = readOnly ? [selfName] : own.selfAliases;
   const isSelf = readOnly ? (name: string) => name === selfName : own.isSelf;
   const groupBills = detail.bills;
   const visible = groupBills.filter((bill) => {
     const balance = billBalance(bill, selfAliases);
-    return (
-      filter === "All" || (filter === "Owed to you" ? balance > 0 : balance < 0)
-    );
+    return filter === "All" || (filter === "Owed to you" ? balance > 0 : balance < 0);
   });
   const transfers = detail.group.transfers;
   return (
@@ -122,11 +115,7 @@ function GroupLedgerPage() {
       <LedgerHeader
         group={detail.group}
         readOnly={readOnly}
-        sentence={balanceSentence(
-          detail.group.netBalanceDisplay,
-          transfers,
-          isSelf,
-        )}
+        sentence={balanceSentence(detail.group.netBalanceDisplay, transfers, isSelf)}
         format={format}
       />
       <div className="min-w-0 space-y-6 lg:space-y-4">
@@ -175,9 +164,7 @@ function LedgerHeader({
               <ArrowLeft size={18} aria-hidden="true" />
             </Link>
             <div className="min-w-0">
-              <h1 className="font-display text-2xl font-bold tracking-tight">
-                {group.name}
-              </h1>
+              <h1 className="font-display text-2xl font-bold tracking-tight">{group.name}</h1>
               <p className="text-xs font-medium text-muted-foreground">
                 Shared group · {group.members.length}{" "}
                 {group.members.length === 1 ? "member" : "members"}
@@ -192,23 +179,14 @@ function LedgerHeader({
         <SharedGroupBanner group={group} />
         <section className="flex items-center justify-between gap-3 rounded-3xl border border-border/45 bg-card p-6 shadow-card-elevated">
           <div className="min-w-0">
-            <h2 className="text-xs font-medium text-muted-foreground">
-              Your balance
-            </h2>
+            <h2 className="text-xs font-medium text-muted-foreground">Your balance</h2>
             <p className={`mt-1 font-display text-xl font-bold ${tone}`}>
               {sentence} <AmountText>{format(Math.abs(net))}</AmountText>
             </p>
           </div>
           {group.ownerName && (
-            <span
-              role="img"
-              aria-label={group.ownerName}
-              title={group.ownerName}
-            >
-              <InitialsAvatar
-                name={group.ownerName}
-                className="size-10 text-xs"
-              />
+            <span role="img" aria-label={group.ownerName} title={group.ownerName}>
+              <InitialsAvatar name={group.ownerName} className="size-10 text-xs" />
             </span>
           )}
         </section>
@@ -222,8 +200,7 @@ function LedgerHeader({
             {group.name}
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            {group.billCount} bill items · Total spend{" "}
-            {format(group.totalSpendDisplay)}
+            {group.billCount} bill items · Total spend {format(group.totalSpendDisplay)}
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-2">
@@ -235,12 +212,8 @@ function LedgerHeader({
       </div>
       <section className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-border/35 bg-surface-container-low p-3 lg:rounded-3xl lg:border-border/45 lg:bg-card lg:p-4 lg:shadow-card-elevated">
         <div className="min-w-0">
-          <h2 className="text-xs font-medium text-muted-foreground">
-            Group balance
-          </h2>
-          <p
-            className={`font-display font-semibold ${tone} lg:flex lg:flex-col-reverse lg:gap-1`}
-          >
+          <h2 className="text-xs font-medium text-muted-foreground">Group balance</h2>
+          <p className={`font-display font-semibold ${tone} lg:flex lg:flex-col-reverse lg:gap-1`}>
             <span className="lg:font-body lg:text-sm lg:font-normal lg:text-muted-foreground">
               {sentence}
             </span>{" "}
@@ -258,13 +231,7 @@ function LedgerHeader({
   );
 }
 
-function MemberAvatars({
-  members,
-  className,
-}: {
-  members: readonly string[];
-  className: string;
-}) {
+function MemberAvatars({ members, className }: { members: readonly string[]; className: string }) {
   return (
     <div className={`flex -space-x-2 ${className}`}>
       {members.map((member) => (
@@ -276,13 +243,7 @@ function MemberAvatars({
   );
 }
 
-function AddBillLink({
-  groupId,
-  className,
-}: {
-  groupId: string;
-  className: string;
-}) {
+function AddBillLink({ groupId, className }: { groupId: string; className: string }) {
   return (
     <Link
       to="/split"
@@ -317,15 +278,9 @@ function LedgerBills({
   return (
     <section>
       {readOnly ? (
-        <h2 className="mb-3 font-display text-lg font-semibold">
-          Bills ({visible.length})
-        </h2>
+        <h2 className="mb-3 font-display text-lg font-semibold">Bills ({visible.length})</h2>
       ) : (
-        <div
-          className="mb-4 flex flex-wrap gap-2"
-          role="group"
-          aria-label="Ledger filters"
-        >
+        <div className="mb-4 flex flex-wrap gap-2" role="group" aria-label="Ledger filters">
           {(["All", "Owed to you", "You owe"] as const).map((value) => (
             <button
               key={value}
@@ -402,16 +357,13 @@ function SimplifiedDebt({
 
 function billBalance(bill: Bill, aliases: readonly string[]) {
   return selfOpenShares(bill, aliases).reduce(
-    (balance, { split, owedToYou }) =>
-      balance + (owedToYou ? split.amount : -split.amount),
+    (balance, { split, owedToYou }) => balance + (owedToYou ? split.amount : -split.amount),
     0,
   );
 }
 
 /** "Split 4 ways", "By percent", "Exact amounts" — how the bill was divided. */
-export function splitLabel(
-  bill: Pick<Bill, "splitMode" | "participants">,
-): string {
+export function splitLabel(bill: Pick<Bill, "splitMode" | "participants">): string {
   if (bill.splitMode === "percentage") return "By percent";
   if (bill.splitMode === "exact") return "Exact amounts";
   return `Split ${bill.participants.length} ways`;
@@ -441,11 +393,8 @@ function BillRow({
         <div className="min-w-0">
           <h3 className="font-display font-semibold">{bill.title}</h3>
           <p className="text-sm text-muted-foreground">
-            {bill.paidBy && isSelf(bill.paidBy)
-              ? "You"
-              : (bill.paidBy ?? "Someone")}{" "}
-            paid {formatAmount(bill.totalAmount, bill.currency ?? "USD")} ·{" "}
-            {splitLabel(bill)}
+            {bill.paidBy && isSelf(bill.paidBy) ? "You" : (bill.paidBy ?? "Someone")} paid{" "}
+            {formatAmount(bill.totalAmount, bill.currency ?? "USD")} · {splitLabel(bill)}
           </p>
         </div>
       </div>
@@ -457,10 +406,7 @@ function BillRow({
             {balance > 0 ? "+" : ""}
             {formatAmount(balance, bill.currency ?? "USD")}
           </AmountText>
-          <time
-            dateTime={bill.createdAt}
-            className="text-xs font-medium text-muted-foreground"
-          >
+          <time dateTime={bill.createdAt} className="text-xs font-medium text-muted-foreground">
             {readOnly ? agoLabel(bill.createdAt) : dayLabel(bill.createdAt)}
           </time>
         </div>

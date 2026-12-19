@@ -59,9 +59,7 @@ function AllGroupsPage() {
     );
   const all = groups.data ?? [];
   // Same "settled" rule as GroupCard's badge.
-  const active = all.filter(
-    (g) => !(g.netBalanceDisplay === 0 && g.billCount > 0),
-  ).length;
+  const active = all.filter((g) => !(g.netBalanceDisplay === 0 && g.billCount > 0)).length;
   const needle = query.trim().toLowerCase();
   const visible = all
     .filter((group) => !needle || group.name.toLowerCase().includes(needle))
@@ -74,8 +72,7 @@ function AllGroupsPage() {
             ? net < 0
             : net === 0,
     );
-  if (sort === "balance")
-    visible.sort((a, b) => b.netBalanceDisplay - a.netBalanceDisplay);
+  if (sort === "balance") visible.sort((a, b) => b.netBalanceDisplay - a.netBalanceDisplay);
   if (sort === "name") visible.sort((a, b) => a.name.localeCompare(b.name));
   if (sort === "items") visible.sort((a, b) => b.billCount - a.billCount);
   const field = "border border-border/40 bg-card shadow-card-rest";
@@ -96,10 +93,7 @@ function AllGroupsPage() {
             </h1>
             <p className="text-sm text-muted-foreground">
               {active} active {active === 1 ? "group" : "groups"}
-              <span className="max-md:hidden">
-                {" "}
-                · Filter, sort, or create a new group
-              </span>
+              <span className="max-md:hidden"> · Filter, sort, or create a new group</span>
             </p>
           </div>
         </div>
@@ -155,9 +149,7 @@ function AllGroupsPage() {
           <span className="max-md:sr-only">Sort</span>
           <select
             value={sort}
-            onChange={(event) =>
-              setSort(event.target.value as keyof typeof sorts)
-            }
+            onChange={(event) => setSort(event.target.value as keyof typeof sorts)}
             className={`min-h-11 rounded-full px-4 text-xs font-semibold text-foreground lg:min-h-9 ${field}`}
           >
             {Object.entries(sorts).map(([value, label]) => (
@@ -205,12 +197,7 @@ function AllGroupsPage() {
                   className={`grid gap-3 lg:grid-cols-3 ${title === "Shared with you" ? "md:grid-cols-2" : "grid-cols-2"}`}
                 >
                   {list.map((group) => (
-                    <GroupCard
-                      key={group.id}
-                      group={group}
-                      format={format}
-                      showAge
-                    />
+                    <GroupCard key={group.id} group={group} format={format} showAge />
                   ))}
                 </div>
               </section>

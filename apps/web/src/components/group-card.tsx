@@ -26,17 +26,9 @@ export function GroupCard({
   const net = group.netBalanceDisplay;
   const settled = net === 0 && group.billCount > 0;
   // You owe here: how long the balance has been open, from the newest bill.
-  const due =
-    net < 0 && group.lastActivityAt
-      ? `Due ${shortAge(group.lastActivityAt)}`
-      : null;
+  const due = net < 0 && group.lastActivityAt ? `Due ${shortAge(group.lastActivityAt)}` : null;
   const items = `${group.billCount} ${group.billCount === 1 ? "item" : "items"}`;
-  const tone =
-    net > 0
-      ? "text-success"
-      : net < 0
-        ? "text-primary"
-        : "text-muted-foreground";
+  const tone = net > 0 ? "text-success" : net < 0 ? "text-primary" : "text-muted-foreground";
   const href = {
     to: "/groups/$groupId",
     params: { groupId: group.id || toGroupId(group.name) },
@@ -53,25 +45,13 @@ export function GroupCard({
             <InitialsAvatar name={owner} className="size-6 text-[10px]" />
             <span className="truncate">Owned by {owner}</span>
           </span>
-          <Icon
-            size={18}
-            className="shrink-0 text-muted-foreground"
-            aria-hidden="true"
-          />
+          <Icon size={18} className="shrink-0 text-muted-foreground" aria-hidden="true" />
         </div>
         <div className="flex items-center justify-between gap-2">
           <div className="min-w-0">
-            <h3 className="break-words font-display text-base font-semibold">
-              {group.name}
-            </h3>
-            <AmountText
-              className={`mt-1 block text-sm font-semibold md:text-base ${tone}`}
-            >
-              {net < 0
-                ? `You owe ${format(-net)}`
-                : net > 0
-                  ? `Owed ${format(net)}`
-                  : format(0)}
+            <h3 className="break-words font-display text-base font-semibold">{group.name}</h3>
+            <AmountText className={`mt-1 block text-sm font-semibold md:text-base ${tone}`}>
+              {net < 0 ? `You owe ${format(-net)}` : net > 0 ? `Owed ${format(net)}` : format(0)}
             </AmountText>
           </div>
           <MemberStack members={group.members} />
@@ -103,9 +83,7 @@ export function GroupCard({
         <h3 className="break-words font-display text-base font-semibold md:text-xl md:font-bold lg:text-base lg:font-semibold">
           {group.name}
         </h3>
-        <AmountText
-          className={`mt-1 block text-sm font-semibold md:text-xl ${tone}`}
-        >
+        <AmountText className={`mt-1 block text-sm font-semibold md:text-xl ${tone}`}>
           {net > 0 ? "+" : ""}
           {format(net)}
         </AmountText>

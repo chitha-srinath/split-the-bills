@@ -43,13 +43,7 @@ const actionClass =
 
 function DashboardPage() {
   const { data: session, isPending: sessionPending } = authClient.useSession();
-  const {
-    currency,
-    setCurrency,
-    supportedCurrencies,
-    format,
-    convertAndFormat,
-  } = useCurrency();
+  const { currency, setCurrency, supportedCurrencies, format, convertAndFormat } = useCurrency();
   const { selfAliases } = useSelfAliases();
   const bills = useQuery({ ...billsQueryOptions(session?.user?.id) });
   const groups = useQuery({
@@ -57,12 +51,9 @@ function DashboardPage() {
   });
   useQuery({ ...profileQueryOptions(session?.user?.id) });
   const settle = useSettleBill();
-  if (sessionPending)
-    return <DashboardSkeleton label="Loading your balances…" />;
+  if (sessionPending) return <DashboardSkeleton label="Loading your balances…" />;
   if (!session?.user?.id)
-    return (
-      <p className="rounded-2xl bg-card p-6">Sign in to view your balances.</p>
-    );
+    return <p className="rounded-2xl bg-card p-6">Sign in to view your balances.</p>;
   if (bills.isPending || groups.isPending)
     return <DashboardSkeleton label="Loading your workspace…" />;
   if (bills.isError || groups.isError)
@@ -124,9 +115,7 @@ function DashboardPage() {
                 <UserPlus size={18} />
                 Add group
               </Link>
-              <AddFriendSheet
-                triggerClassName={`${actionClass} bg-surface-container-high`}
-              />
+              <AddFriendSheet triggerClassName={`${actionClass} bg-surface-container-high`} />
             </div>
           )}
           <PageBell />
@@ -157,10 +146,7 @@ function DashboardPage() {
               <Plus size={18} />
               Create group
             </Link>
-            <Link
-              to="/friends"
-              className={`${actionClass} bg-surface-container`}
-            >
+            <Link to="/friends" className={`${actionClass} bg-surface-container`}>
               <UserPlus size={18} />
               Add friends
             </Link>
@@ -175,9 +161,7 @@ function DashboardPage() {
           currency={currency}
           convertAndFormat={convertAndFormat}
           settling={settle.isPending}
-          onSettle={(billId, participant) =>
-            settle.mutate({ billId, participant, settled: true })
-          }
+          onSettle={(billId, participant) => settle.mutate({ billId, participant, settled: true })}
         />
       )}
       {settle.isError && (
@@ -221,10 +205,7 @@ function BalanceCard({
               className="min-h-9 rounded-full bg-transparent font-semibold"
             >
               {supportedCurrencies.map((item) => (
-                <option
-                  key={item.code}
-                  className="bg-background text-foreground"
-                >
+                <option key={item.code} className="bg-background text-foreground">
                   {item.code}
                 </option>
               ))}
@@ -237,11 +218,7 @@ function BalanceCard({
               {format(summary.netAmount)} net
             </span>
             <span className="max-lg:hidden">
-              {summary.netAmount > 0
-                ? "Ahead"
-                : summary.netAmount < 0
-                  ? "Due"
-                  : "Settled"}
+              {summary.netAmount > 0 ? "Ahead" : summary.netAmount < 0 ? "Due" : "Settled"}
             </span>
           </span>
         </div>
@@ -251,36 +228,26 @@ function BalanceCard({
             {format(summary.netAmount)}
           </p>
           <p className="mt-1 text-sm">
-            Friends owe you {format(summary.owedToYou)} · You owe{" "}
-            {format(summary.youOwe)}
+            Friends owe you {format(summary.owedToYou)} · You owe {format(summary.youOwe)}
           </p>
         </div>
       </div>
       <dl className="hidden shrink-0 gap-2 lg:flex">
         <div className="rounded-2xl bg-black/20 px-4 py-2">
           <dt className="text-xs font-medium opacity-90">Owed to you</dt>
-          <dd className="font-semibold tabular-nums">
-            +{format(summary.owedToYou)}
-          </dd>
+          <dd className="font-semibold tabular-nums">+{format(summary.owedToYou)}</dd>
         </div>
         <div className="rounded-2xl bg-black/20 px-4 py-2">
           <dt className="text-xs font-medium opacity-90">You owe</dt>
-          <dd className="font-semibold tabular-nums">
-            -{format(summary.youOwe)}
-          </dd>
+          <dd className="font-semibold tabular-nums">-{format(summary.youOwe)}</dd>
         </div>
       </dl>
       <div className="grid grid-cols-2 gap-3 md:w-64 md:grid-cols-1 lg:hidden">
-        <Link
-          to="/groups/new"
-          className={`${actionClass} rounded-2xl bg-card text-foreground`}
-        >
+        <Link to="/groups/new" className={`${actionClass} rounded-2xl bg-card text-foreground`}>
           <UserPlus size={18} />
           Add group
         </Link>
-        <AddFriendSheet
-          triggerClassName={`${actionClass} rounded-2xl bg-black/20`}
-        />
+        <AddFriendSheet triggerClassName={`${actionClass} rounded-2xl bg-black/20`} />
       </div>
     </section>
   );
@@ -296,29 +263,20 @@ function ZeroBalanceCard({ format }: { format: CurrencyTools["format"] }) {
           <h2 className="rounded-full bg-surface-container-high px-3 py-1 text-xs font-semibold text-muted-foreground md:bg-transparent md:p-0">
             Net balance
           </h2>
-          <span className="text-xs font-semibold text-muted-foreground md:hidden">
-            All settled
-          </span>
+          <span className="text-xs font-semibold text-muted-foreground md:hidden">All settled</span>
         </div>
         <p className="font-display text-[32px] leading-9 font-extrabold tracking-tight tabular-nums">
           {zero}
         </p>
-        <p className="text-sm text-muted-foreground md:hidden">
-          No active balances yet
-        </p>
+        <p className="text-sm text-muted-foreground md:hidden">No active balances yet</p>
       </div>
       <span className="hidden rounded-full bg-surface-container-high px-3 py-1 text-xs font-semibold text-muted-foreground md:inline lg:hidden">
         No active bills
       </span>
       <dl className="hidden gap-2 lg:flex">
         {["Owed to you", "You owe"].map((label) => (
-          <div
-            key={label}
-            className="rounded-2xl border border-border/30 bg-card px-4 py-2"
-          >
-            <dt className="text-xs font-medium text-muted-foreground">
-              {label}
-            </dt>
+          <div key={label} className="rounded-2xl border border-border/30 bg-card px-4 py-2">
+            <dt className="text-xs font-medium text-muted-foreground">{label}</dt>
             <dd className="font-semibold tabular-nums">{zero}</dd>
           </div>
         ))}
@@ -392,9 +350,7 @@ function OpenBills({
           Top amount you owe &amp; IOUs
         </h2>
         <div className="flex items-center gap-3">
-          <span className="text-xs font-semibold text-muted-foreground">
-            Tap to settle
-          </span>
+          <span className="text-xs font-semibold text-muted-foreground">Tap to settle</span>
           <Link
             to="/scan"
             className="inline-flex min-h-9 items-center gap-1 rounded-full bg-surface-container-high px-3 text-xs font-semibold"
@@ -423,10 +379,8 @@ function OpenBills({
                 <div className="min-w-0">
                   <h3 className="font-display font-semibold">{bill.title}</h3>
                   <p className="text-sm text-muted-foreground">
-                    {owed
-                      ? `${split.participant} owes you`
-                      : `You owe ${bill.paidBy}`}{" "}
-                    · {bill.group ?? agoLabel(bill.createdAt)}
+                    {owed ? `${split.participant} owes you` : `You owe ${bill.paidBy}`} ·{" "}
+                    {bill.group ?? agoLabel(bill.createdAt)}
                   </p>
                 </div>
               </div>
@@ -439,10 +393,7 @@ function OpenBills({
                 </AmountText>
                 <ShareBillSheet bill={bill} variant="icon" />
                 {owed && bill.group && (
-                  <RemindButton
-                    billId={bill.id}
-                    participant={split.participant}
-                  />
+                  <RemindButton billId={bill.id} participant={split.participant} />
                 )}
                 <button
                   type="button"
@@ -516,13 +467,7 @@ function DashboardSkeleton({ label }: { label: string }) {
 }
 
 /** Emails a linked friend about their unsettled share; group bills only, since links live on groups. */
-function RemindButton({
-  billId,
-  participant,
-}: {
-  billId: string;
-  participant: string;
-}) {
+function RemindButton({ billId, participant }: { billId: string; participant: string }) {
   const remind = useRemindBill();
   if (remind.isSuccess)
     return (
@@ -533,10 +478,7 @@ function RemindButton({
   return (
     <>
       {remind.isError && (
-        <span
-          role="alert"
-          className="max-w-48 text-right text-xs text-destructive"
-        >
+        <span role="alert" className="max-w-48 text-right text-xs text-destructive">
           {remind.error.message}
         </span>
       )}
