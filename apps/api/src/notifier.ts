@@ -3,6 +3,7 @@ import {
   formatCurrency,
   type NotificationData,
   type NotificationType,
+  type SplitMode,
 } from "@bill-splitter/core";
 import { renderEmail, type TabbyEmailProps } from "./emails/tabby-email.js";
 import type { NotificationRepository } from "./repositories/notification-repository.js";
@@ -48,7 +49,12 @@ export function createBrevoMailer(
         "Content-Type": "application/json",
         Accept: "application/json",
       },
-      body: JSON.stringify({ sender, to: [{ email: to }], subject, htmlContent: html }),
+      body: JSON.stringify({
+        sender,
+        to: [{ email: to }],
+        subject,
+        htmlContent: html,
+      }),
       signal: AbortSignal.timeout(10_000),
     });
     if (!response.ok) throw new Error(`Brevo ${response.status}: ${await response.text()}`);
@@ -57,15 +63,39 @@ export function createBrevoMailer(
 
 type NotificationEmail = Omit<TabbyEmailProps, "preview" | "name" | "footer"> & { subject: string };
 
+/** Email-only details the stored notification doesn't keep. */
+export interface EmailDetails {
+  totalAmount?: number;
+  paidBy?: string;
+  splitMode?: SplitMode;
+  /** The recipient's name on the bill. */
+  participant?: string;
+  /** The group's member names. */
+  members?: string[];
+  /** bill_updated: receipt photos on the bill before the edit. */
+  previousPhotoCount?: number;
+}
+
+const firstName = (name: string) => name.trim().split(/\s+/)[0] ?? name;
+const splitLabels: Record<SplitMode, string> = {
+  equal: "Split equally",
+  exact: "Split by exact amounts",
+  percentage: "Split by percentage",
+};
+
 /** The email for a notification type, from the Stitch "Email: …" designs. */
 function emailFor(
   type: NotificationType,
   data: NotificationData,
   appUrl: string,
+  details: EmailDetails = {},
 ): NotificationEmail {
   const actor = data.fromName;
+  const first = firstName(data.fromName);
   const groupUrl = `${appUrl}/groups/${encodeURIComponent(data.groupId ?? "")}`;
-  const share = data.amount === undefined ? undefined : formatCurrency(data.amount, data.currency);
+  const money = (value: number | undefined) =>
+    value === undefined ? undefined : formatCurrency(value, data.currency);
+  const share = money(data.amount);
   switch (type) {
     case "friend_request":
       return {
@@ -83,50 +113,83 @@ function emailFor(
         action: "View friends",
         url: `${appUrl}/friends`,
       };
-    case "added_to_group":
+    case "added_to_group": {
+      const members = details.members ?? [];
       return {
-        subject: `${data.fromName} added you to ${data.groupName}`,
+        subject: `${first} added you to ${data.groupName}`,
         actor,
         message: "added you to a shared group so you can view bills and track balances.",
-        group: data.groupName,
+        card: {
+          title: data.groupName ?? "Group",
+          subtitle: [
+            `Owned by ${first}`,
+            members.length && `${members.length} ${members.length === 1 ? "member" : "members"}`,
+          ]
+            .filter(Boolean)
+            .join(" · "),
+          people: members.slice(0, 3),
+        },
         action: "View group",
         url: groupUrl,
       };
-    case "bill_added":
+    }
+    case "bill_added": {
+      const { totalAmount, splitMode } = details;
+      const percent =
+        data.amount !== undefined && totalAmount
+          ? ` (${Math.round((data.amount / totalAmount) * 100)}%)`
+          : "";
       return {
         subject: `New bill: ${data.billTitle}${share ? ` (${share} your share)` : ""}`,
         actor,
         message: `added a new bill${share ? " under your name" : ""} in ${data.groupName}.`,
         card: {
           title: data.billTitle ?? "New bill",
-          subtitle: `Paid by ${data.fromName}`,
-          amount: share,
-          tone: "negative",
+          subtitle: [
+            `Paid by ${firstName(details.paidBy ?? data.fromName)}`,
+            splitMode && `${splitLabels[splitMode]}${percent}`,
+          ]
+            .filter(Boolean)
+            .join(" · "),
+          amount: money(totalAmount),
+          amountLabel: "Total bill",
+          row: share ? { label: "Your share", amount: share } : undefined,
         },
         action: "View bill in group",
         url: groupUrl,
       };
+    }
     case "bill_updated": {
-      const was =
-        data.previousAmount === undefined
-          ? undefined
-          : formatCurrency(data.previousAmount, data.currency);
-      const photos = data.photoCount
-        ? ` · ${data.photoCount} receipt ${data.photoCount === 1 ? "photo" : "photos"} attached`
+      const was = money(data.previousAmount);
+      // Only show the old share when it changed.
+      const splitChanged = was !== undefined && was !== share;
+      const photos = data.photoCount ?? 0;
+      const added = photos - (details.previousPhotoCount ?? photos);
+      const changes = [
+        splitChanged && "updated the split",
+        added > 0 && `attached ${added === 1 ? "a receipt photo" : `${added} receipt photos`}`,
+      ].filter(Boolean);
+      const photoNote = photos
+        ? ` · ${photos} receipt ${photos === 1 ? "photo" : "photos"} attached`
         : "";
       return {
         subject: `Bill updated: ${data.billTitle} in ${data.groupName}`,
         heading: "Bill updated",
         actor,
-        message: `updated ${data.billTitle} in ${data.groupName}.`,
+        message: changes.length
+          ? `${changes.join(" and ")} for ${data.billTitle}.`
+          : `updated ${data.billTitle} in ${data.groupName}.`,
         card: {
           title: data.billTitle ?? "Bill",
-          subtitle: `${data.groupName}${photos}`,
+          subtitle: `${data.groupName}${photoNote}`,
           badge: "Updated",
-          amount: share,
-          // Only show the old share when it changed.
-          was: was !== share ? was : undefined,
-          tone: "negative",
+          row: share
+            ? {
+                label: splitChanged ? "Updated share" : "Your share",
+                amount: share,
+                was: splitChanged ? was : undefined,
+              }
+            : undefined,
         },
         action: "Review bill",
         url: groupUrl,
@@ -134,12 +197,17 @@ function emailFor(
     }
     case "bill_settled":
       return {
-        subject: `${data.fromName} settled ${share ?? data.billTitle} with you`,
+        subject: `${first} settled ${share ?? data.billTitle} with you`,
         heading: "You're all settled up",
         actor,
+        // Names the bill: settling one share doesn't clear the whole group balance.
         message: `recorded a payment to clear your share of ${data.billTitle} in ${data.groupName}.`,
         card: {
-          title: data.billTitle ?? "Bill",
+          // Who paid whom: the recipient paid the bill's payer.
+          title:
+            details.participant && details.paidBy
+              ? `${details.participant} → ${details.paidBy}`
+              : (data.billTitle ?? "Bill"),
           subtitle: `${data.groupName} · Settled`,
           mark: "✓",
           amount: share,
@@ -150,12 +218,12 @@ function emailFor(
       };
     case "payment_reminder":
       return {
-        subject: `Reminder: ${share ?? "your share"} owed to ${data.fromName} in ${data.groupName}`,
+        subject: `Reminder: ${share ?? "your share"} owed to ${first} in ${data.groupName}`,
         actor,
-        message: `sent a friendly reminder to settle your share of ${data.billTitle} in ${data.groupName}.`,
+        message: `sent a friendly reminder to settle your share in ${data.groupName}.`,
         card: {
-          title: data.billTitle ?? "Bill",
-          subtitle: `You owe ${data.fromName}`,
+          title: data.groupName ?? "Group",
+          subtitle: `You owe ${data.fromName} for ${data.billTitle}`,
           amount: share,
           tone: "negative",
         },
@@ -191,7 +259,12 @@ export interface Notifier {
    * Stores the notification for every recipient, then emails those who allow it in the
    * background, so a slow email service never holds up the request. Never throws.
    */
-  notify(userIds: string[], type: NotificationType, data: NotificationData): Promise<void>;
+  notify(
+    userIds: string[],
+    type: NotificationType,
+    data: NotificationData,
+    details?: EmailDetails,
+  ): Promise<void>;
   /** Emails an invite link to someone without an account, in the background. Never throws. */
   invite(email: string, fromName: string, token: string): Promise<void>;
   /** Waits for emails still being sent, so shutdown doesn't drop them. */
@@ -215,12 +288,12 @@ export function createNotifier(deps: {
     pending.add(work);
   };
   return {
-    async notify(userIds, type, data) {
+    async notify(userIds, type, data, details) {
       if (userIds.length === 0) return;
       try {
         // A fixed number of queries however many recipients: one write, then two batched reads.
         await notificationRepository.create(userIds, type, data);
-        const email = emailFor(type, data, appUrl);
+        const email = emailFor(type, data, appUrl, details);
         const [optOuts, people] = await Promise.all([
           profileRepository.emailOptOuts(userIds),
           userDirectory.describe(userIds),
@@ -236,8 +309,11 @@ export function createNotifier(deps: {
                 ...email,
                 preview: email.subject,
                 name: person?.name,
-                footer: "You get this because email notifications are on.",
-                footerLink: { label: "Turn off email notifications", url: `${appUrl}/profile` },
+                footer: `Sent by ${APP_NAME}`,
+                footerLink: {
+                  label: "Turn off email notifications",
+                  url: `${appUrl}/profile`,
+                },
               })
                 .then((html) => sendEmail({ to, subject: email.subject, html }))
                 .catch((error: unknown) =>
@@ -251,18 +327,20 @@ export function createNotifier(deps: {
       }
     },
     async invite(email, fromName, token) {
+      const subject = `${firstName(fromName)} invited you to ${APP_NAME}`;
       inBackground(async () => {
         try {
           await sendEmail({
             to: email,
-            subject: `${fromName} invited you to ${APP_NAME}`,
+            subject,
             html: await renderEmail({
-              preview: `${fromName} invited you to ${APP_NAME}`,
+              preview: subject,
               actor: fromName,
-              message: `invited you to split bills together on ${APP_NAME}.`,
+              message: `invited you to join ${APP_NAME} to split bills together.`,
               action: "Join and connect",
               url: `${appUrl}/friends?invite=${encodeURIComponent(token)}`,
-              footer: "If you weren't expecting this, you can ignore it.",
+              note: "If you weren't expecting this, you can ignore this email.",
+              footer: `Sent by ${APP_NAME}`,
             }),
           });
         } catch (error) {

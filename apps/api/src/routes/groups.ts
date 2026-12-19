@@ -110,7 +110,12 @@ export async function groupsRoute(app: FastifyInstance, options: GroupsRouteOpti
     await notifier.notify(
       links.map((link) => link.userId),
       "added_to_group",
-      { fromName: fromName ?? "A friend", groupName: group.name, groupId: sharedGroupId(group.id) },
+      {
+        fromName: fromName ?? "A friend",
+        groupName: group.name,
+        groupId: sharedGroupId(group.id),
+      },
+      { members: group.members },
     );
   }
 
@@ -119,7 +124,11 @@ export async function groupsRoute(app: FastifyInstance, options: GroupsRouteOpti
     if (!parsed.success)
       return reply.status(400).send({ error: "Enter a group name, category, and members." });
     const memberLinks = parsed.data.memberLinks ?? [];
-    const group = { ...parsed.data, members: [...new Set(parsed.data.members)], memberLinks };
+    const group = {
+      ...parsed.data,
+      members: [...new Set(parsed.data.members)],
+      memberLinks,
+    };
     const linkError = await invalidLinks(
       friendRepository,
       request.userId,
@@ -140,7 +149,10 @@ export async function groupsRoute(app: FastifyInstance, options: GroupsRouteOpti
 
   async function currencyFor(request: Request) {
     const profile = await profileRepository.getOrCreateDefault(request.userId);
-    return { profile, currency: resolveCurrency(request.query.currency, profile.defaultCurrency) };
+    return {
+      profile,
+      currency: resolveCurrency(request.query.currency, profile.defaultCurrency),
+    };
   }
 
   /** Every group the user owns, with totals in the requested (or default) currency. */
@@ -148,7 +160,10 @@ export async function groupsRoute(app: FastifyInstance, options: GroupsRouteOpti
     const { profile, currency } = await currencyFor(request);
     if (!currency) return null;
     const bills = await billRepository.listByUser(request.userId);
-    const selfAliases = resolveSelfAliases({ userName: request.userName, handle: profile.handle });
+    const selfAliases = resolveSelfAliases({
+      userName: request.userName,
+      handle: profile.handle,
+    });
     const groups = mergeGroups(
       summarizeGroups(bills, selfAliases, currency),
       await groupRepository.list(request.userId),
@@ -266,7 +281,10 @@ export async function groupsRoute(app: FastifyInstance, options: GroupsRouteOpti
       const groupName = (await ownGroup(request.userId, request.params.groupId))?.name;
       if (!groupName) return reply.status(404).send({ error: "Group not found" });
       const friend = (await userDirectory.describe([parsed.data.userId])).get(parsed.data.userId);
-      const link = { userId: parsed.data.userId, name: parsed.data.name ?? friend?.name ?? "" };
+      const link = {
+        userId: parsed.data.userId,
+        name: parsed.data.name ?? friend?.name ?? "",
+      };
       const linkError = friend
         ? await invalidLinks(friendRepository, request.userId, [link.name], [link])
         : "You can only add your friends.";
