@@ -175,4 +175,9 @@
   body {
     @apply bg-background text-foreground font-sans antialiased;
   }
+
+  /* Tailwind's default is 50% of the text colour, which is under WCAG AA 4.5:1. */
+  ::placeholder {
+    color: var(--muted-foreground);
+  }
 }

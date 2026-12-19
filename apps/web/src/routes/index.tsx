@@ -222,7 +222,8 @@ function BalanceCard({
   format: CurrencyTools["format"];
 }) {
   return (
-    <section className="flex flex-col gap-4 rounded-3xl bg-primary p-6 text-primary-foreground shadow-card-elevated md:flex-row md:items-center md:justify-between lg:p-4">
+    // --ring is the card's own purple, so focus rings inside it switch to the text colour.
+    <section className="flex flex-col gap-4 rounded-3xl bg-primary p-6 [--ring:var(--primary-foreground)] text-primary-foreground shadow-card-elevated md:flex-row md:items-center md:justify-between lg:p-4">
       <div className="flex min-w-0 flex-col justify-between gap-4 lg:gap-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <label className="flex items-center gap-1 rounded-full bg-black/20 px-3 text-xs font-semibold">

@@ -158,7 +158,7 @@ export function StatsPage() {
               aria-label="Display currency"
               value={currency}
               onChange={(event) => setCurrency(event.target.value)}
-              className="min-h-11 bg-transparent font-semibold outline-none"
+              className="min-h-11 bg-transparent font-semibold"
             >
               {supportedCurrencies.map((item) => (
                 <option key={item.code} value={item.code}>
