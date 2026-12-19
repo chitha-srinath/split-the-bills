@@ -1,11 +1,12 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Check, CircleCheck, Circle, KeyRound } from "lucide-react";
+import { Check, CircleCheck, Circle, KeyRound, RectangleEllipsis } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import {
   AuthCard,
   authFieldClass,
   authLabelClass,
   authSubmitClass,
+  authSuccessBannerClass,
   offlineAuthError,
 } from "../components/auth-card";
 import { authClient } from "../lib/auth-client";
@@ -48,19 +49,6 @@ function ResetPasswordPage() {
     setDone(true);
   }
 
-  if (done)
-    return (
-      <AuthCard
-        icon={CircleCheck}
-        title="Password updated!"
-        description="You're signed out everywhere else. Log in with your new password."
-      >
-        <Link to="/auth" search={{ reset: "done" }} className={authSubmitClass}>
-          Log in
-        </Link>
-      </AuthCard>
-    );
-
   if (!token || linkError)
     return (
       <AuthCard
@@ -76,55 +64,75 @@ function ResetPasswordPage() {
 
   return (
     <AuthCard
-      icon={KeyRound}
+      icon={RectangleEllipsis}
       title="Set new password"
       description="Choose a strong password for your Tabby account."
+      back={{ to: "/forgot-password", label: "Back" }}
     >
-      <form className="space-y-4" noValidate onSubmit={submit}>
-        <label className={authLabelClass}>
-          New password
-          <input
-            name="password"
-            type="password"
-            autoComplete="new-password"
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-            className={authFieldClass}
-          />
-        </label>
-        <label className={authLabelClass}>
-          Confirm password
-          <input
-            name="confirm"
-            type="password"
-            autoComplete="new-password"
-            className={authFieldClass}
-          />
-        </label>
-        <ul className="flex flex-wrap gap-4 rounded-2xl bg-surface-container-low px-4 py-3 text-xs font-semibold">
-          <Requirement met={checks.length}>8+ characters</Requirement>
-          <Requirement met={checks.numberAndSymbol}>Number &amp; symbol</Requirement>
-        </ul>
-        {error && (
-          <p role="alert" className="text-sm font-semibold text-destructive">
-            {error}
-          </p>
-        )}
-        <button type="submit" disabled={pending} className={authSubmitClass}>
-          {pending ? "Updating…" : "Update password"}
-          {!pending && <Check aria-hidden="true" size={18} />}
-        </button>
-      </form>
+      {done ? (
+        <p role="status" className={authSuccessBannerClass}>
+          Password updated!
+          <Link
+            to="/auth"
+            search={{ reset: "done" }}
+            className="inline-flex min-h-9 items-center rounded-full bg-success px-3 text-success-foreground"
+          >
+            Log in
+          </Link>
+        </p>
+      ) : (
+        <form className="space-y-3" noValidate onSubmit={submit}>
+          <label className={authLabelClass}>
+            New password
+            <input
+              name="password"
+              type="password"
+              autoComplete="new-password"
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              className={authFieldClass}
+            />
+          </label>
+          <label className={authLabelClass}>
+            Confirm password
+            <input
+              name="confirm"
+              type="password"
+              autoComplete="new-password"
+              className={authFieldClass}
+            />
+          </label>
+          {/* Phones spell the rules out in a column; tablet and web use the short labels in one row. */}
+          <ul className="flex flex-col gap-1 rounded-2xl bg-surface-container-low p-3 text-xs font-medium md:flex-row md:items-center md:gap-4">
+            <Requirement met={checks.length} short="8+ characters">
+              At least 8 characters
+            </Requirement>
+            <Requirement met={checks.numberAndSymbol} short="Number & symbol">
+              Includes a number &amp; symbol
+            </Requirement>
+          </ul>
+          {error && (
+            <p role="alert" className="text-sm font-semibold text-destructive">
+              {error}
+            </p>
+          )}
+          <button type="submit" disabled={pending} className={authSubmitClass}>
+            {pending ? "Updating…" : "Update password"}
+            {!pending && <Check aria-hidden="true" size={18} />}
+          </button>
+        </form>
+      )}
     </AuthCard>
   );
 }
 
-function Requirement({ met, children }: { met: boolean; children: string }) {
+function Requirement({ met, short, children }: { met: boolean; short: string; children: string }) {
   const Icon = met ? CircleCheck : Circle;
   return (
     <li className={`flex items-center gap-1.5 ${met ? "text-success" : "text-muted-foreground"}`}>
       <Icon aria-hidden="true" size={16} />
-      {children}
+      <span className="md:hidden">{children}</span>
+      <span className="max-md:hidden">{short}</span>
       <span className="sr-only">{met ? "(met)" : "(not met)"}</span>
     </li>
   );

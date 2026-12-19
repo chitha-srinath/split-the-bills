@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { Users } from "lucide-react";
+import { BarChart3, Users } from "lucide-react";
 import {
   computeSpendAnalytics,
   type AnalyticsRange,
@@ -27,6 +27,13 @@ const RANGE_LABELS = {
 
 export function analyticsRangeLabel(range: AnalyticsRange, now = new Date()): string {
   return range === "year" ? String(now.getFullYear()) : RANGE_LABELS[range];
+}
+
+/** The category card's period tag: the month itself ("Dec 2026") rather than "This month". */
+export function categoryPeriodLabel(range: AnalyticsRange, now = new Date()): string {
+  return range === "month"
+    ? now.toLocaleDateString("en-US", { month: "short", year: "numeric" })
+    : analyticsRangeLabel(range, now);
 }
 
 export function buildCategoryTotals(categories: SpendAnalyticsSummary["categories"]): {
@@ -114,14 +121,22 @@ export function StatsPage() {
   return (
     <main className="mx-auto max-w-5xl space-y-6 lg:space-y-4">
       <header className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="font-display text-2xl font-bold tracking-tight md:text-4xl lg:text-2xl">
-            <span className="lg:hidden">Spend stats</span>
-            <span className="hidden lg:inline">Spend Dashboard &amp; Analytics</span>
-          </h1>
-          <p className="mt-1 hidden text-sm text-muted-foreground lg:block">
-            Category breakdown and squad split insights
-          </p>
+        <div className="flex items-center gap-2">
+          <span
+            aria-hidden="true"
+            className="grid size-10 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground md:hidden"
+          >
+            <BarChart3 className="size-5" />
+          </span>
+          <div>
+            <h1 className="font-display text-xl font-bold tracking-tight md:text-2xl">
+              <span className="lg:hidden">Spend stats</span>
+              <span className="hidden lg:inline">Spend Dashboard &amp; Analytics</span>
+            </h1>
+            <p className="mt-1 hidden text-sm text-muted-foreground lg:block">
+              Category breakdown and squad split insights
+            </p>
+          </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <div role="group" aria-label="Analytics timeframe" className="flex flex-wrap gap-2">
@@ -131,7 +146,7 @@ export function StatsPage() {
                 type="button"
                 aria-pressed={range === value}
                 onClick={() => setRange(value)}
-                className="min-h-11 rounded-full bg-surface-container px-4 text-xs font-semibold lg:min-h-9 lg:px-3 aria-pressed:bg-primary aria-pressed:text-primary-foreground"
+                className="min-h-11 rounded-full border border-border/45 bg-card px-4 text-xs font-medium shadow-card-rest md:min-h-9 md:border-transparent md:bg-surface-container md:px-3 md:shadow-none aria-pressed:border-transparent aria-pressed:bg-primary aria-pressed:text-primary-foreground aria-pressed:shadow-pill"
               >
                 {analyticsRangeLabel(value)}
               </button>
@@ -156,46 +171,46 @@ export function StatsPage() {
         </div>
       </header>
 
-      <div className="grid items-start gap-4 lg:grid-cols-[5fr_7fr]">
+      <div className="grid items-stretch gap-4 lg:grid-cols-3">
         <section
-          className="grid grid-cols-2 gap-3 lg:col-start-1 lg:row-start-1 lg:grid-cols-1"
+          className="grid grid-cols-2 gap-3 lg:col-span-2 lg:row-start-1 lg:gap-4"
           aria-label="Spend summary"
         >
-          <article className="rounded-3xl border border-border/45 bg-card p-4 shadow-card-elevated md:p-6 lg:p-4">
+          <article className="flex h-full flex-col justify-between gap-2 rounded-3xl border border-border/45 bg-card p-4 shadow-card-elevated lg:justify-start lg:gap-1">
             <p className="text-xs font-medium text-muted-foreground">Total split</p>
-            <p className="mt-1 font-display text-2xl font-extrabold tracking-tight tabular-nums break-words lg:text-[32px] lg:leading-9">
+            <p className="mt-1 font-display text-2xl font-bold tracking-tight tabular-nums break-words md:text-[32px] md:leading-9 md:font-extrabold">
               {format(summary.totalSplit)}
             </p>
-            <p className="mt-1 text-xs font-semibold text-success">
+            <p className="text-xs font-medium text-success">
               <span>{summary.billCount}</span> {summary.billCount === 1 ? "bill" : "bills"} ·{" "}
               <span>{summary.groupCount}</span> {summary.groupCount === 1 ? "group" : "groups"}
             </p>
           </article>
 
-          <article className="rounded-3xl border border-border/45 bg-card p-4 shadow-card-elevated md:p-6 lg:p-4">
+          <article className="flex h-full flex-col justify-between gap-2 rounded-3xl border border-border/45 bg-card p-4 shadow-card-elevated lg:justify-start lg:gap-1">
             <p className="text-xs font-medium text-muted-foreground">Your share</p>
-            <p className="mt-1 font-display text-2xl font-extrabold tracking-tight text-primary tabular-nums break-words lg:text-[32px] lg:leading-9">
+            <p className="mt-1 font-display text-2xl font-bold tracking-tight text-primary tabular-nums break-words md:text-[32px] md:leading-9 md:font-extrabold">
               {format(summary.yourShare)}
             </p>
-            <p className="mt-1 text-xs font-medium text-muted-foreground">
+            <p className="text-xs font-medium text-muted-foreground">
               {summary.sharePercentage}% of group spend
             </p>
           </article>
         </section>
 
-        <section className="space-y-4 rounded-3xl border border-border/40 bg-surface-container-low p-6 shadow-card-rest lg:col-start-2 lg:space-y-3 lg:p-4 lg:row-span-2 lg:row-start-1">
+        <section className="space-y-4 rounded-3xl border border-border/40 bg-surface-container-low p-6 shadow-card-rest md:space-y-3 md:p-4 lg:col-span-3 lg:row-start-2">
           <div className="flex items-center justify-between gap-2">
             <h2 className="font-display text-xl font-bold">
               <span className="lg:hidden">By category</span>
               <span className="hidden lg:inline">Spend by category</span>
             </h2>
-            <span className="text-xs font-semibold text-muted-foreground">
-              {analyticsRangeLabel(range)}
+            <span className="text-xs font-medium text-muted-foreground">
+              {categoryPeriodLabel(range)}
             </span>
           </div>
           <CategoryDonut
             {...categories}
-            className="flex flex-col items-stretch gap-6 py-2 md:flex-row md:items-center md:justify-around [&_svg]:mx-auto [&_svg]:size-36 lg:gap-4 lg:[&_svg]:size-40"
+            className="grid items-center gap-4 sm:grid-cols-2 [&_svg]:mx-auto [&_svg]:size-36 lg:[&_svg]:size-40"
           />
           <details className="text-sm">
             <summary className="cursor-pointer text-xs font-semibold text-muted-foreground">
@@ -223,7 +238,7 @@ export function StatsPage() {
             </dl>
           </details>
         </section>
-        <section className="flex flex-wrap items-center gap-3 rounded-3xl border border-border/40 bg-surface-container-low p-4 shadow-card-rest lg:col-start-1 lg:row-start-2">
+        <section className="flex flex-wrap items-center gap-3 rounded-3xl border border-border/40 bg-surface-container-low p-6 shadow-card-rest lg:col-start-3 lg:row-start-1 lg:gap-2 lg:p-4">
           <PartnerBody partner={partner} />
         </section>
       </div>
@@ -244,12 +259,12 @@ function PartnerBody({ partner }: { partner: SpendAnalyticsSummary["topPartner"]
       <InitialsAvatar name={partner.name} className="size-12 text-sm lg:size-10" />
       <div className="min-w-0 flex-1">
         <h2 className="text-xs font-medium text-muted-foreground">Top split partner</h2>
-        <p className="font-display text-lg font-semibold">
+        <p className="font-display text-base font-semibold">
           {`${partner.name} · ${partner.billCount} ${partner.billCount === 1 ? "bill" : "bills"}`}
         </p>
       </div>
       {partner.settledPercentage !== null && (
-        <p className="shrink-0 rounded-full bg-success/15 px-2.5 py-1 text-xs font-semibold text-success">
+        <p className="shrink-0 rounded-full bg-success/15 px-3 py-1 text-xs font-medium text-success lg:px-2">
           {partner.settledPercentage}% settled
         </p>
       )}

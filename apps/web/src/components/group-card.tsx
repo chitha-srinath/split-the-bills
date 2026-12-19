@@ -5,7 +5,12 @@ import { shortAge } from "../lib/time";
 import { AmountText } from "./amount-text";
 import { InitialsAvatar } from "./initials-avatar";
 
-const icons = { Home: House, Dining: Utensils, Groceries: ShoppingBag, Friends: Users };
+const icons = {
+  Home: House,
+  Dining: Utensils,
+  Groceries: ShoppingBag,
+  Friends: Users,
+};
 
 export function GroupCard({
   group,
@@ -22,20 +27,55 @@ export function GroupCard({
   const settled = net === 0 && group.billCount > 0;
   // You owe here: how long the balance has been open, from the newest bill.
   const due = net < 0 && group.lastActivityAt ? `Due ${shortAge(group.lastActivityAt)}` : null;
+  const items = `${group.billCount} ${group.billCount === 1 ? "item" : "items"}`;
+  const tone = net > 0 ? "text-success" : net < 0 ? "text-primary" : "text-muted-foreground";
+  const href = {
+    to: "/groups/$groupId",
+    params: { groupId: group.id || toGroupId(group.name) },
+  } as const;
+  const cardClass =
+    "flex min-w-0 flex-col justify-between rounded-3xl border border-border/40 bg-surface-container-low p-4 shadow-card-rest transition-colors hover:bg-surface-container-lowest md:p-6 lg:p-4";
+  // Stitch "Shared with you" card: owner on top, your side of the balance beside the members.
+  if (group.role === "member") {
+    const owner = group.ownerName ?? "a friend";
+    return (
+      <Link {...href} className={`${cardClass} gap-3`}>
+        <div className="flex w-full items-center justify-between gap-1">
+          <span className="flex min-w-0 items-center gap-1.5 text-xs font-medium text-muted-foreground">
+            <InitialsAvatar name={owner} className="size-6 text-[10px]" />
+            <span className="truncate">Owned by {owner}</span>
+          </span>
+          <Icon size={18} className="shrink-0 text-muted-foreground" aria-hidden="true" />
+        </div>
+        <div className="flex items-center justify-between gap-2">
+          <div className="min-w-0">
+            <h3 className="break-words font-display text-base font-semibold">{group.name}</h3>
+            <AmountText className={`mt-1 block text-sm font-semibold md:text-base ${tone}`}>
+              {net < 0 ? `You owe ${format(-net)}` : net > 0 ? `Owed ${format(net)}` : format(0)}
+            </AmountText>
+          </div>
+          <MemberStack members={group.members} />
+        </div>
+      </Link>
+    );
+  }
   return (
-    <Link
-      to="/groups/$groupId"
-      params={{ groupId: group.id || toGroupId(group.name) }}
-      className="flex min-w-0 flex-col justify-between gap-4 rounded-3xl border border-border/40 bg-surface-container-low p-4 shadow-card-rest transition-colors hover:bg-surface-container-lowest md:p-6 lg:gap-3 lg:p-4"
-    >
+    <Link {...href} className={`${cardClass} gap-4 lg:gap-3`}>
       <div className="flex w-full items-center justify-between gap-1">
         <span
-          className={`rounded-full px-2 py-1 text-xs font-medium ${net < 0 ? "bg-primary/15 text-primary" : "bg-success/15 text-success"}`}
+          className={`rounded-full px-2 py-1 text-xs font-medium ${net < 0 ? "bg-primary/15 text-primary" : net > 0 ? "bg-success/15 text-success" : "bg-surface-container-high text-muted-foreground"}`}
         >
-          {due ??
-            (settled
-              ? "Settled"
-              : `${group.billCount} ${group.billCount === 1 ? "item" : "items"}`)}
+          {due ? (
+            <>
+              {/* Stitch web prefixes the item count: "5 items · Due 3d". */}
+              <span className="max-lg:hidden">{items} · </span>
+              {due}
+            </>
+          ) : settled && showAge ? (
+            "Settled"
+          ) : (
+            items
+          )}
         </span>
         <Icon size={20} className="text-muted-foreground" aria-hidden="true" />
       </div>
@@ -43,19 +83,13 @@ export function GroupCard({
         <h3 className="break-words font-display text-base font-semibold md:text-xl md:font-bold lg:text-base lg:font-semibold">
           {group.name}
         </h3>
-        <AmountText
-          className={`mt-1 block text-sm font-semibold md:text-xl ${net > 0 ? "text-success" : net < 0 ? "text-primary" : "text-muted-foreground"}`}
-        >
+        <AmountText className={`mt-1 block text-sm font-semibold md:text-xl ${tone}`}>
           {net > 0 ? "+" : ""}
           {format(net)}
         </AmountText>
       </div>
       <div className="flex items-center justify-between gap-2">
-        <div className="flex -space-x-1">
-          {(group.members ?? []).slice(0, 4).map((member) => (
-            <InitialsAvatar key={member} name={member} className="size-8 text-xs lg:size-7" />
-          ))}
-        </div>
+        <MemberStack members={group.members} />
         {showAge && group.lastActivityAt && (
           <time
             dateTime={group.lastActivityAt}
@@ -65,11 +99,16 @@ export function GroupCard({
           </time>
         )}
       </div>
-      {group.role === "member" && (
-        <p className="truncate text-xs text-muted-foreground">
-          Owned by {group.ownerName ?? "a friend"}
-        </p>
-      )}
     </Link>
+  );
+}
+
+function MemberStack({ members }: { members?: readonly string[] }) {
+  return (
+    <div className="flex shrink-0 -space-x-2">
+      {(members ?? []).slice(0, 4).map((member) => (
+        <InitialsAvatar key={member} name={member} className="size-7 text-xs" />
+      ))}
+    </div>
   );
 }

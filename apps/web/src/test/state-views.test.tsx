@@ -118,6 +118,9 @@ describe("Loading, empty and error states", () => {
       "/friends",
     );
     expect(screen.queryByText("Recent groups")).not.toBeInTheDocument();
+    // Zeroed summary instead of the terracotta balance hero with duplicate actions.
+    expect(screen.getByText("No active balances yet")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Net balance" })).toBeInTheDocument();
   });
 
   it("a failed settle raises a toast that retries the same settle and can be dismissed", async () => {

@@ -111,6 +111,7 @@ export async function groupsRoute(app: FastifyInstance, options: GroupsRouteOpti
       links.map((link) => link.userId),
       "added_to_group",
       { fromName: fromName ?? "A friend", groupName: group.name, groupId: sharedGroupId(group.id) },
+      { members: group.members },
     );
   }
 

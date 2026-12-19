@@ -29,7 +29,9 @@ const sorts = {
 function AllGroupsPage() {
   const { data: session } = authClient.useSession();
   const { currency, format } = useCurrency();
-  const groups = useQuery({ ...groupsQueryOptions(session?.user?.id, currency) });
+  const groups = useQuery({
+    ...groupsQueryOptions(session?.user?.id, currency),
+  });
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<(typeof filters)[number]>("All");
   const [sort, setSort] = useState<keyof typeof sorts>("recent");
@@ -90,8 +92,8 @@ function AllGroupsPage() {
               All groups
             </h1>
             <p className="text-sm text-muted-foreground">
-              {active} active {active === 1 ? "group" : "groups"} · Filter, sort, or create a new
-              group
+              {active} active {active === 1 ? "group" : "groups"}
+              <span className="max-md:hidden"> · Filter, sort, or create a new group</span>
             </p>
           </div>
         </div>
@@ -108,40 +110,43 @@ function AllGroupsPage() {
       </header>
       <section
         aria-label="Search, filter and sort groups"
-        className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-border/40 bg-surface-container-low p-4 shadow-card-rest"
+        className="flex flex-wrap items-center gap-2 rounded-3xl border border-border/40 bg-surface-container-low p-4 shadow-card-rest md:gap-3"
       >
-        <div className="flex min-w-56 flex-1 flex-wrap items-center gap-2">
-          <label className="relative max-w-sm min-w-48 flex-1">
-            <span className="sr-only">Search groups</span>
-            <Search
-              size={18}
-              aria-hidden="true"
-              className="absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground"
-            />
-            <input
-              type="search"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search groups…"
-              className={`min-h-11 w-full rounded-full pr-4 pl-9 text-sm lg:min-h-10 ${field}`}
-            />
-          </label>
-          <div className="flex flex-wrap gap-2" role="group" aria-label="Filter groups by balance">
-            {filters.map((value) => (
-              <button
-                key={value}
-                type="button"
-                onClick={() => setFilter(value)}
-                aria-pressed={filter === value}
-                className={`min-h-11 rounded-full px-4 text-xs font-semibold lg:min-h-9 ${filter === value ? "bg-primary text-primary-foreground shadow-card-rest" : field}`}
-              >
-                {value === "All" ? `All (${all.length})` : value}
-              </button>
-            ))}
-          </div>
+        <label className="relative min-w-40 flex-1 md:max-w-sm">
+          <span className="sr-only">Search groups</span>
+          <Search
+            size={18}
+            aria-hidden="true"
+            className="absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground"
+          />
+          <input
+            type="search"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="Search groups…"
+            className={`min-h-11 w-full rounded-full pr-4 pl-9 text-sm lg:min-h-10 ${field}`}
+          />
+        </label>
+        {/* Stitch mobile: search and sort share a row, filters wrap below. */}
+        <div
+          className="flex flex-wrap gap-2 max-md:order-last max-md:basis-full"
+          role="group"
+          aria-label="Filter groups by balance"
+        >
+          {filters.map((value) => (
+            <button
+              key={value}
+              type="button"
+              onClick={() => setFilter(value)}
+              aria-pressed={filter === value}
+              className={`min-h-11 rounded-full px-4 text-xs font-semibold lg:min-h-9 ${filter === value ? "bg-primary text-primary-foreground shadow-card-rest" : field}`}
+            >
+              {value === "All" ? `All (${all.length})` : value}
+            </button>
+          ))}
         </div>
-        <label className="flex shrink-0 items-center gap-2 text-xs font-medium text-muted-foreground">
-          Sort
+        <label className="flex shrink-0 items-center gap-2 text-xs font-medium text-muted-foreground md:ml-auto">
+          <span className="max-md:sr-only">Sort</span>
           <select
             value={sort}
             onChange={(event) => setSort(event.target.value as keyof typeof sorts)}
@@ -175,14 +180,22 @@ function AllGroupsPage() {
         </p>
       ) : (
         [
-          { title: "Your groups", list: visible.filter((group) => group.role !== "member") },
-          { title: "Shared with you", list: visible.filter((group) => group.role === "member") },
+          {
+            title: "Your groups",
+            list: visible.filter((group) => group.role !== "member"),
+          },
+          {
+            title: "Shared with you",
+            list: visible.filter((group) => group.role === "member"),
+          },
         ].map(
           ({ title, list }) =>
             list.length > 0 && (
               <section key={title} className="space-y-3">
-                <h2 className="font-display text-xl font-bold">{title}</h2>
-                <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
+                <h2 className="font-display text-lg font-semibold">{title}</h2>
+                <div
+                  className={`grid gap-3 lg:grid-cols-3 ${title === "Shared with you" ? "md:grid-cols-2" : "grid-cols-2"}`}
+                >
                   {list.map((group) => (
                     <GroupCard key={group.id} group={group} format={format} showAge />
                   ))}

@@ -36,6 +36,8 @@ describe("auth emails", () => {
     expect(sent[0]!.html).toContain('href="https://api.test/reset/tok"');
     expect(sent[1]!.html).toContain("482 910");
     expect(sent[3]!.html).toContain("https://app.test/profile#sessions");
+    // Password updated offers both signing back in and reviewing sessions.
+    expect(sent[2]!.html).toContain("Review active sessions");
   });
 
   it("logs a failed send instead of throwing, so sign-in never fails on email", async () => {

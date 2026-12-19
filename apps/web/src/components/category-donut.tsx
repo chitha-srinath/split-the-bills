@@ -78,12 +78,12 @@ export function CategoryDonut({ dining, transit, staysOther, className }: Catego
           );
         })}
       </svg>
-      <ul className="grid min-w-48 gap-2 text-sm">
+      <ul className="grid min-w-48 gap-2 text-sm md:max-lg:gap-3">
         {segments.map((s) => (
-          <li key={s.label} className="flex items-center gap-2">
+          <li key={s.label} className="flex items-center gap-1">
             <span className={`size-3 shrink-0 rounded-full ${s.swatch}`} aria-hidden="true" />
             <span className="flex-1">{s.label}</span>
-            <span className="tabular-nums text-muted-foreground">{Math.round(s.percent)}%</span>
+            <span className="font-mono font-medium tabular-nums">{Math.round(s.percent)}%</span>
           </li>
         ))}
       </ul>

@@ -32,14 +32,14 @@ export function NotificationBell({
   const unread = query.data?.unreadCount ?? 0;
   const items = query.data?.notifications ?? [];
   const label = unread > 0 ? `Notifications, ${unread} unread` : "Notifications";
-  const triggerClass = `relative rounded-full border border-border/40 shadow-card-rest ${className}`;
+  const triggerClass = `relative rounded-full border border-border/45 ${className}`;
   const badge = (
     <>
       <Bell className="size-5" aria-hidden="true" />
       {unread > 0 && (
         <span
           aria-hidden="true"
-          className="absolute -top-0.5 -right-0.5 grid min-w-5 place-items-center rounded-full bg-destructive px-1 text-[10px] font-bold text-destructive-foreground"
+          className="absolute -top-1 -right-1 grid h-4 min-w-4 place-items-center rounded-full bg-destructive px-1 text-xs font-medium text-destructive-foreground tabular-nums"
         >
           {unread > 9 ? "9+" : unread}
         </span>
@@ -80,20 +80,24 @@ export function NotificationBell({
       >
         {badge}
       </PopoverTrigger>
-      <PopoverContent side="bottom" align="end" className="w-96 rounded-3xl p-0">
-        <div className="flex items-center justify-between border-b border-border/30 px-5 py-3">
-          <PopoverTitle className="font-display text-base font-bold">Notifications</PopoverTitle>
-          {unread > 0 && (
-            <span className="text-xs font-semibold text-primary">{unread} unread</span>
-          )}
+      <PopoverContent
+        side="bottom"
+        align="end"
+        className="w-96 overflow-hidden rounded-3xl border border-border/45 bg-card p-0 shadow-card-elevated ring-0"
+      >
+        <div className="flex items-center justify-between border-b border-border/30 px-4 py-3">
+          <PopoverTitle className="font-display text-base font-semibold">
+            Notifications
+          </PopoverTitle>
+          {unread > 0 && <span className="text-xs font-medium text-primary">{unread} unread</span>}
         </div>
         <NotificationList items={items} onOpen={() => setOpen(false)} dense />
         {unread > 0 && (
-          <div className="border-t border-border/30 bg-surface-container-low px-5 py-2 text-center">
+          <div className="border-t border-border/30 bg-surface-container-low px-4 py-2 text-center">
             <button
               type="button"
               onClick={() => markRead.mutate({})}
-              className="min-h-9 rounded-full px-3 text-xs font-semibold text-primary hover:bg-surface-container"
+              className="min-h-9 rounded-full px-3 text-xs font-medium text-primary hover:bg-surface-container"
             >
               Mark all as read
             </button>

@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { CreditCard, LogOut, Moon, Sun, Wallet } from "lucide-react";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { CreditCard, LogOut, User, Wallet } from "lucide-react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import {
   SUPPORTED_CURRENCIES,
   updateProfileSchema,
@@ -136,38 +136,52 @@ export function ProfilePage() {
   return (
     <main className="mx-auto max-w-5xl space-y-6 lg:space-y-4">
       <header className="flex items-center justify-between gap-3">
-        <div>
-          <h1 className="font-display text-2xl font-bold tracking-tight md:text-4xl lg:text-2xl">
-            <span className="md:hidden">Profile</span>
-            <span className="max-md:hidden">Profile &amp; Settings</span>
-          </h1>
-          <p className="mt-1 hidden text-sm text-muted-foreground lg:block">
-            Manage your @handle, payout rails, and appearance
-          </p>
+        <div className="flex items-center gap-2">
+          <span
+            aria-hidden="true"
+            className="grid size-10 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground md:hidden"
+          >
+            <User className="size-5" />
+          </span>
+          <div>
+            <h1 className="font-display text-xl font-bold tracking-tight md:text-2xl">
+              <span className="md:hidden">Profile</span>
+              <span className="max-md:hidden">Profile &amp; Settings</span>
+            </h1>
+            <p className="hidden text-sm text-muted-foreground lg:block">
+              Manage your @handle, sessions, and appearance
+            </p>
+          </div>
         </div>
         <PageBell />
       </header>
-      <div className="grid items-start gap-6 lg:grid-cols-[5fr_7fr] lg:grid-rows-[auto_1fr] lg:gap-4">
+      <div className="grid items-start gap-6 md:gap-4">
         <IdentityCard
           profile={profile}
           unverifiedEmail={
             session.user.emailVerified === false ? (session.user.email ?? undefined) : undefined
           }
+          signOut={<SignOutButton className="max-lg:hidden lg:order-2 lg:min-h-10 lg:text-xs" />}
         />
-        <div className="space-y-6 lg:col-start-2 lg:row-span-2 lg:space-y-4">
+        <div className="space-y-6 md:space-y-4">
           <ActiveSessions currentToken={session.session.token} />
           <Passkeys />
           <PayoutRails />
           <section className="grid gap-3 lg:gap-2" aria-label="Preferences">
             <h2 className="font-display text-base font-semibold">Preferences</h2>
-            <div className="grid gap-4 rounded-3xl border border-border/40 bg-surface-container-low p-6 shadow-card-rest lg:gap-3 lg:p-4">
+            <div className="grid gap-4 rounded-3xl border border-border/40 bg-surface-container-low p-4 shadow-card-rest lg:gap-3">
               <ThemeSwitch
                 theme={theme}
                 onToggle={() => setTheme(theme === "dark" ? "light" : "dark")}
               />
               <SettingToggle
                 title="Auto-split tax & tip"
-                description="Proportional on itemized bills"
+                description={
+                  <>
+                    <span className="md:hidden">Proportional on itemized bills</span>
+                    <span className="max-md:hidden">Proportional on scanned receipts</span>
+                  </>
+                }
                 checked={autoSplitTaxTip}
                 disabled={updateProfile.isPending}
                 onChange={(next) => {
@@ -199,16 +213,23 @@ export function ProfilePage() {
             />
           </section>
         </div>
-        <button
-          type="button"
-          onClick={() => void authClient.signOut()}
-          className="order-last inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-destructive/15 px-5 text-sm font-semibold text-destructive lg:col-start-1 lg:row-start-2"
-        >
-          <LogOut className="size-4" aria-hidden="true" />
-          <span>Sign out</span>
-        </button>
+        <SignOutButton className="order-last w-full shadow-card-rest lg:hidden" />
       </div>
     </main>
+  );
+}
+
+/** Mobile and tablet put Sign out under the settings; desktop puts it in the identity card's action row. */
+function SignOutButton({ className }: { className: string }) {
+  return (
+    <button
+      type="button"
+      onClick={() => void authClient.signOut()}
+      className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-destructive/15 px-5 text-sm font-semibold text-destructive ${className}`}
+    >
+      <LogOut className="size-4" aria-hidden="true" />
+      <span>Sign out</span>
+    </button>
   );
 }
 
@@ -220,34 +241,47 @@ function ProfileLoading() {
   );
 }
 
+/**
+ * Stitch identity card. One set of controls, laid out three ways:
+ * mobile: identity + Share, then a divided Edit/Delete row; tablet: one row ending in Edit, Delete,
+ * Share; desktop: identity above a four-up action grid (Edit, Delete, Share, Sign out).
+ */
 function IdentityCard({
   profile,
   unverifiedEmail,
+  signOut,
 }: {
   profile: ProfileResponse;
   unverifiedEmail?: string;
+  signOut: ReactNode;
 }) {
   return (
-    <section className="flex flex-wrap items-center gap-4 rounded-3xl border border-border/45 bg-card p-6 shadow-card-elevated lg:gap-3 lg:p-4">
-      <ProfileAvatar
-        avatar={profile.avatar}
-        initials={profileInitials(profile)}
-        className="size-16 text-xl lg:size-12"
+    <section className="grid grid-cols-[1fr_auto] items-center gap-3 rounded-3xl border border-border/45 bg-card p-6 shadow-card-elevated md:flex md:p-4 lg:grid lg:grid-cols-4 lg:gap-2">
+      <div className="flex min-w-0 items-center gap-3 md:flex-1 lg:col-span-4 lg:mb-1">
+        <ProfileAvatar
+          avatar={profile.avatar}
+          initials={profileInitials(profile)}
+          className="size-16 text-xl"
+        />
+        <div className="min-w-0">
+          <h2 className="truncate font-display text-base font-semibold md:text-xl md:font-bold">
+            {profile.name ?? profile.handle ?? "Tabby member"}
+          </h2>
+          {profile.handle && <p className="text-sm text-muted-foreground">{profile.handle}</p>}
+          <p className="truncate text-sm text-muted-foreground">
+            {profile.email ?? "Email unavailable"}
+          </p>
+          {unverifiedEmail && <VerifyEmail email={unverifiedEmail} />}
+        </div>
+      </div>
+      <div className="justify-self-end md:order-1 lg:order-1 lg:justify-self-stretch">
+        <ProfileShareSheet handle={profile.handle} />
+      </div>
+      <ProfilePhotoControls
+        hasPhoto={Boolean(profile.avatar)}
+        className="col-span-2 flex gap-2 border-t border-border/30 pt-2 md:border-0 md:pt-0 lg:contents"
       />
-      <div className="min-w-0 flex-1">
-        <h1 className="truncate font-display text-xl font-bold">
-          {profile.name ?? profile.handle ?? "Tabby member"}
-        </h1>
-        {profile.handle && <p className="text-sm text-muted-foreground">{profile.handle}</p>}
-        <p className="truncate text-sm text-muted-foreground">
-          {profile.email ?? "Email unavailable"}
-        </p>
-        {unverifiedEmail && <VerifyEmail email={unverifiedEmail} />}
-      </div>
-      <ProfileShareSheet handle={profile.handle} />
-      <div className="basis-full">
-        <ProfilePhotoControls hasPhoto={Boolean(profile.avatar)} />
-      </div>
+      {signOut}
     </section>
   );
 }
@@ -297,12 +331,7 @@ function ThemeSwitch({ theme, onToggle }: { theme: string; onToggle: () => void 
           Switch between light and dark theme
         </span>
       </span>
-      <span className="inline-flex items-center gap-1 rounded-full bg-primary px-3 py-1 text-xs font-semibold capitalize text-primary-foreground">
-        {theme === "dark" ? (
-          <Moon className="size-3.5" aria-hidden="true" />
-        ) : (
-          <Sun className="size-3.5" aria-hidden="true" />
-        )}
+      <span className="shrink-0 rounded-full bg-primary px-3 py-1 text-xs font-medium capitalize text-primary-foreground shadow-pill md:px-4">
         {theme}
       </span>
     </button>
@@ -317,7 +346,7 @@ function SettingToggle({
   onChange,
 }: {
   title: string;
-  description: string;
+  description: ReactNode;
   checked: boolean;
   disabled: boolean;
   onChange: (next: boolean) => void;
@@ -337,7 +366,7 @@ function SettingToggle({
       />
       <span
         aria-hidden="true"
-        className="rounded-full bg-surface-container-high px-3 py-1 text-xs font-semibold text-muted-foreground peer-checked:bg-success/15 peer-checked:text-success peer-focus-visible:outline-2 peer-focus-visible:outline-ring"
+        className="shrink-0 rounded-full bg-surface-container-high px-3 py-1 text-xs font-medium text-muted-foreground peer-checked:bg-success/15 peer-checked:text-success peer-focus-visible:outline-2 peer-focus-visible:outline-ring"
       >
         {checked ? "On" : "Off"}
       </span>

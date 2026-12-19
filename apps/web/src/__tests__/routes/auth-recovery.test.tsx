@@ -57,7 +57,8 @@ describe("reset password", () => {
 
     await user.clear(screen.getByLabelText("New password"));
     await user.type(screen.getByLabelText("New password"), "Splitly#2026");
-    expect(screen.getByText(/Number & symbol/)).toHaveTextContent("(met)");
+    // Phones and tablets get different labels for each rule, so check the whole rule row.
+    expect(screen.getByText("Number & symbol").closest("li")).toHaveTextContent("(met)");
     await user.type(screen.getByLabelText("Confirm password"), "Splitly#2025");
     await user.click(submit);
     expect(screen.getByRole("alert")).toHaveTextContent("don't match");
@@ -67,7 +68,8 @@ describe("reset password", () => {
     await user.type(screen.getByLabelText("Confirm password"), "Splitly#2026");
     await user.click(submit);
     expect(mocks.resetPassword).toHaveBeenCalledWith({ newPassword: "Splitly#2026", token: "tok" });
-    expect(await screen.findByRole("heading", { name: "Password updated!" })).toBeInTheDocument();
+    // Stitch 1b shows success as a green strip in the same card, not a new heading.
+    expect(await screen.findByRole("status")).toHaveTextContent("Password updated!");
     expect(screen.getByRole("link", { name: "Log in" })).toHaveAttribute("href", "/auth");
   });
 });

@@ -34,12 +34,16 @@ export interface EmailCard {
   subtitle?: string;
   /** Text in the rounded tile on the left; defaults to the title's initials. */
   mark?: string;
-  /** Right-hand figure, e.g. "₹1,200"; `was` shows a struck-out old value before it. */
+  /** Right-hand figure, e.g. "₹4,800", with an optional caption under it such as "Total bill". */
   amount?: string;
-  was?: string;
+  amountLabel?: string;
   tone?: "positive" | "negative";
   /** Small pill on the right, e.g. "Updated". */
   badge?: string;
+  /** Overlapping initials on the right, e.g. a group's first members. */
+  people?: string[];
+  /** A line under a divider, e.g. "Your share ₹1,200"; `was` shows a struck-out old value before it. */
+  row?: { label: string; amount: string; was?: string };
 }
 
 export interface TabbyEmailProps {
@@ -67,13 +71,13 @@ export interface TabbyEmailProps {
   footerLink?: { label: string; url: string };
 }
 
-const initials = (text: string) =>
-  text
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((word) => word[0]!.toUpperCase())
-    .join("");
+/** "Goa Trip" → "GT", "Ananya" → "AN". */
+const initials = (text: string) => {
+  const words = text.split(/\s+/).filter(Boolean);
+  const letters = words.length === 1 ? words[0]!.slice(0, 2) : words.map((word) => word[0]);
+  return [...letters].slice(0, 2).join("").toUpperCase();
+};
+const mono = "'JetBrains Mono', 'Courier New', monospace";
 
 export function TabbyEmail({
   preview,
@@ -204,7 +208,7 @@ export function TabbyEmail({
                 </Text>
                 <Text
                   style={{
-                    fontFamily: "'JetBrains Mono', 'Courier New', monospace",
+                    fontFamily: mono,
                     fontSize: "32px",
                     lineHeight: "40px",
                     fontWeight: 700,
@@ -271,20 +275,25 @@ export function TabbyEmail({
               padding: "12px 24px",
             }}
           >
-            <Text style={{ fontSize: "12px", lineHeight: "16px", color: c.onVariant, margin: 0 }}>
-              {footer}
-              {footerLink && (
-                <>
-                  {" "}
-                  <Link
-                    href={footerLink.url}
-                    style={{ color: c.primary, textDecoration: "underline" }}
-                  >
-                    {footerLink.label}
-                  </Link>
-                </>
-              )}
-            </Text>
+            <table role="presentation" cellPadding={0} cellSpacing={0} width="100%">
+              <tbody>
+                <tr>
+                  <td style={{ fontSize: "12px", lineHeight: "16px", color: c.onVariant }}>
+                    {footer}
+                  </td>
+                  {footerLink && (
+                    <td style={{ fontSize: "12px", lineHeight: "16px", textAlign: "right" }}>
+                      <Link
+                        href={footerLink.url}
+                        style={{ color: c.primary, textDecoration: "underline" }}
+                      >
+                        {footerLink.label}
+                      </Link>
+                    </td>
+                  )}
+                </tr>
+              </tbody>
+            </table>
           </Section>
         </Container>
       </Body>
@@ -332,7 +341,7 @@ function DetailCard({ card }: { card: EmailCard }) {
                 </div>
               )}
             </td>
-            {(card.amount || card.badge) && (
+            {(card.amount || card.badge || card.people?.length) && (
               <td style={{ textAlign: "right", whiteSpace: "nowrap" }}>
                 {card.badge && (
                   <span
@@ -348,29 +357,42 @@ function DetailCard({ card }: { card: EmailCard }) {
                     {card.badge}
                   </span>
                 )}
+                {card.people?.map((person, index) => (
+                  <span
+                    key={index}
+                    style={{
+                      display: "inline-block",
+                      width: "32px",
+                      height: "32px",
+                      lineHeight: "32px",
+                      borderRadius: "999px",
+                      border: `2px solid ${c.low}`,
+                      marginLeft: index ? "-8px" : 0,
+                      backgroundColor: c.variant,
+                      color: c.onVariant,
+                      textAlign: "center",
+                      fontSize: "11px",
+                      fontWeight: 600,
+                    }}
+                  >
+                    {initials(person)}
+                  </span>
+                ))}
                 {card.amount && (
                   <div
                     style={{
-                      fontFamily: "'JetBrains Mono', 'Courier New', monospace",
+                      fontFamily: mono,
                       fontSize: "18px",
                       fontWeight: 700,
                       color: amountColor,
                     }}
                   >
-                    {card.was && (
-                      <span
-                        style={{
-                          fontSize: "13px",
-                          fontWeight: 400,
-                          color: c.onVariant,
-                          textDecoration: "line-through",
-                          marginRight: "6px",
-                        }}
-                      >
-                        {card.was}
-                      </span>
-                    )}
                     {card.amount}
+                  </div>
+                )}
+                {card.amount && card.amountLabel && (
+                  <div style={{ fontSize: "12px", fontWeight: 500, color: c.onVariant }}>
+                    {card.amountLabel}
                   </div>
                 )}
               </td>
@@ -378,6 +400,50 @@ function DetailCard({ card }: { card: EmailCard }) {
           </tr>
         </tbody>
       </table>
+      {card.row && (
+        <table
+          role="presentation"
+          cellPadding={0}
+          cellSpacing={0}
+          width="100%"
+          style={{ borderTop: `1px solid ${c.outline}`, marginTop: "12px" }}
+        >
+          <tbody>
+            <tr>
+              <td
+                style={{
+                  paddingTop: "12px",
+                  fontSize: "14px",
+                  fontWeight: 600,
+                  color: c.onVariant,
+                }}
+              >
+                {card.row.label}
+              </td>
+              <td style={{ paddingTop: "12px", textAlign: "right", whiteSpace: "nowrap" }}>
+                {card.row.was && (
+                  <span
+                    style={{
+                      fontFamily: mono,
+                      fontSize: "14px",
+                      color: c.onVariant,
+                      textDecoration: "line-through",
+                      marginRight: "8px",
+                    }}
+                  >
+                    {card.row.was}
+                  </span>
+                )}
+                <span
+                  style={{ fontFamily: mono, fontSize: "20px", fontWeight: 700, color: c.primary }}
+                >
+                  {card.row.amount}
+                </span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      )}
     </Section>
   );
 }

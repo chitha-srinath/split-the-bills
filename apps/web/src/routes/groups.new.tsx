@@ -18,7 +18,9 @@ import { authClient } from "../lib/auth-client";
 import { friendsQueryOptions, groupsQueryOptions, useCreateGroup } from "../lib/api-client";
 import { useSelfAliases } from "../hooks/use-self-aliases";
 
-export const Route = createFileRoute("/groups/new")({ component: CreateGroupPage });
+export const Route = createFileRoute("/groups/new")({
+  component: CreateGroupPage,
+});
 
 const omit = (record: Record<string, string>, key: string) =>
   Object.fromEntries(Object.entries(record).filter(([k]) => k !== key));
@@ -59,8 +61,13 @@ function CreateGroupPage() {
   const linkFor = (member: string) =>
     customLinks[member] ?? (member === creatorName ? undefined : friendByName.get(member)?.userId);
   const usedFriendIds = new Set(selected.map(linkFor).filter(Boolean));
+  // The member field doubles as friend search: typing narrows the suggestions below it.
+  const query = draft.trim().toLowerCase();
   const friendsToAdd = [...friendByName.entries()].filter(
-    ([member, friend]) => !selectedSet.has(member) && !usedFriendIds.has(friend.userId),
+    ([member, friend]) =>
+      !selectedSet.has(member) &&
+      !usedFriendIds.has(friend.userId) &&
+      (!query || `${friend.name} ${friend.handle ?? ""}`.toLowerCase().includes(query)),
   );
   // People from your other groups who aren't friends: quick to re-add, but they get no access.
   const pastMembers = [...new Set((groups.data ?? []).flatMap((group) => group.members))].filter(
@@ -94,7 +101,10 @@ function CreateGroupPage() {
       },
       {
         onSuccess: (group) => {
-          void navigate({ to: "/groups/$groupId", params: { groupId: group.id } });
+          void navigate({
+            to: "/groups/$groupId",
+            params: { groupId: group.id },
+          });
         },
       },
     );
@@ -115,7 +125,8 @@ function CreateGroupPage() {
           </Link>
           <div className="min-w-0 flex-1">
             <h1 className="font-display text-xl font-bold tracking-tight md:text-4xl lg:text-2xl">
-              Create group<span className="max-lg:hidden"> &amp; add users</span>
+              Create group
+              <span className="max-lg:hidden"> &amp; add users</span>
             </h1>
             <p className="text-xs font-medium text-muted-foreground md:text-sm md:font-normal">
               <span className="lg:hidden">Name your group and add all members</span>
@@ -131,7 +142,7 @@ function CreateGroupPage() {
             {submitLabel}
           </button>
         </header>
-        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:gap-4">
+        <div className="grid items-start gap-6 lg:gap-4">
           <section className="space-y-4 rounded-3xl border border-border/45 bg-card p-6 shadow-card-elevated lg:space-y-3 lg:p-4">
             <label className="grid gap-1 text-xs font-medium text-muted-foreground">
               Group name
@@ -140,12 +151,15 @@ function CreateGroupPage() {
                 maxLength={100}
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="e.g. Flat 4B Roomies"
+                placeholder="e.g. Weekend Coffee"
                 className="min-h-12 w-full rounded-2xl border border-border/45 bg-surface-container-low px-4 font-display text-base font-semibold text-foreground"
               />
             </label>
             <fieldset>
-              <legend className="mb-1 text-xs font-medium text-muted-foreground">Group type</legend>
+              <legend className="mb-1 text-xs font-medium text-muted-foreground">
+                <span className="lg:hidden">Group type</span>
+                <span className="max-lg:hidden">Category</span>
+              </legend>
               <div className="flex flex-wrap gap-1">
                 {(Object.keys(categories) as GroupCategory[]).map((value) => {
                   const Icon = categories[value];
@@ -157,7 +171,7 @@ function CreateGroupPage() {
                       onClick={() => setCategory(value)}
                       className={`inline-flex min-h-9 items-center gap-1 rounded-full px-3 text-xs font-semibold ${category === value ? "bg-primary text-primary-foreground shadow-card-rest" : "bg-surface-container"}`}
                     >
-                      <Icon size={15} aria-hidden="true" />
+                      <Icon size={15} aria-hidden="true" className="lg:hidden" />
                       {value}
                     </button>
                   );
@@ -165,119 +179,122 @@ function CreateGroupPage() {
               </div>
             </fieldset>
           </section>
-          <section className="space-y-4 rounded-3xl border border-border/45 bg-card p-6 shadow-card-elevated lg:p-4">
+          {/* Stitch: the Members heading sits above an unboxed section; only the chip input is a card. */}
+          <section className="space-y-4">
             <div className="flex items-center justify-between gap-3">
-              <h2 className="font-display text-xl font-bold">Members</h2>
+              <h2 className="font-display text-2xl font-bold">Members</h2>
               <span className="text-xs font-semibold text-success">{selected.length} added</span>
             </div>
-            <ul className="flex flex-wrap gap-2" aria-label="Members">
-              {selected.map((member) => {
-                const linkedFriend = friendList.find((f) => f.userId === linkFor(member));
-                const custom = member !== creatorName && !friendByName.has(member);
-                return (
-                  <li
-                    key={member}
-                    className="flex min-h-11 items-center gap-2 rounded-full border border-border/40 bg-surface-container-low py-1 pr-1 pl-1"
-                  >
-                    <InitialsAvatar name={member} className="size-8 text-xs" />
-                    <span className="min-w-0">
-                      <span className="block truncate text-sm font-semibold">
-                        {member === creatorName ? "You" : member}
-                      </span>
-                      {custom && linkedFriend && (
-                        <span className="block truncate text-xs text-success">
-                          {linkedFriend.handle ?? linkedFriend.name} · can view
+            <div className="space-y-3 rounded-3xl border border-border/45 bg-card p-4 shadow-card-rest">
+              <ul className="flex flex-wrap gap-2" aria-label="Members">
+                {selected.map((member) => {
+                  const linkedFriend = friendList.find((f) => f.userId === linkFor(member));
+                  const custom = member !== creatorName && !friendByName.has(member);
+                  return (
+                    <li
+                      key={member}
+                      className={`flex min-h-9 items-center gap-1.5 rounded-full border py-0.5 pr-0.5 pl-1 ${custom ? "border-dashed border-border bg-surface-container-low" : "border-border/40 bg-surface-container"}`}
+                    >
+                      <InitialsAvatar name={member} className="size-6 text-[10px]" />
+                      <span className="min-w-0 pr-1">
+                        <span className="block truncate text-xs font-semibold">
+                          {member === creatorName ? "You" : member}
                         </span>
+                        {custom && linkedFriend && (
+                          <span className="block truncate text-xs text-success">
+                            {linkedFriend.handle ?? linkedFriend.name} · can view
+                          </span>
+                        )}
+                      </span>
+                      {custom && friendList.length > 0 && (
+                        <button
+                          type="button"
+                          aria-label={`Link ${member} to a friend`}
+                          aria-expanded={linking === member}
+                          onClick={() => setLinking(linking === member ? null : member)}
+                          className="grid size-8 place-items-center rounded-full text-muted-foreground hover:bg-surface-container"
+                        >
+                          <MoreVertical size={16} aria-hidden="true" />
+                        </button>
                       )}
-                    </span>
-                    {custom && friendList.length > 0 && (
-                      <button
-                        type="button"
-                        aria-label={`Link ${member} to a friend`}
-                        aria-expanded={linking === member}
-                        onClick={() => setLinking(linking === member ? null : member)}
-                        className="grid size-9 place-items-center rounded-full text-muted-foreground hover:bg-surface-container"
-                      >
-                        <MoreVertical size={16} aria-hidden="true" />
-                      </button>
-                    )}
-                    {member !== creatorName && (
-                      <button
-                        type="button"
-                        aria-label={`Remove ${member}`}
-                        onClick={() => removeMember(member)}
-                        className="grid size-9 place-items-center rounded-full text-muted-foreground hover:bg-surface-container"
-                      >
-                        <X size={16} aria-hidden="true" />
-                      </button>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-            {linking && (
-              <div className="flex flex-wrap items-center gap-2 rounded-2xl bg-surface-container-low p-3">
-                <label className="flex min-w-0 flex-1 items-center gap-2 text-xs font-semibold">
-                  Link {linking} to friend…
-                  <select
-                    value={customLinks[linking] ?? ""}
-                    onChange={(e) =>
-                      setCustomLinks((links) =>
-                        e.target.value
-                          ? { ...links, [linking]: e.target.value }
-                          : omit(links, linking),
-                      )
-                    }
-                    className="min-h-11 min-w-0 flex-1 rounded-2xl border border-border/45 bg-card px-3 text-sm font-normal"
+                      {member !== creatorName && (
+                        <button
+                          type="button"
+                          aria-label={`Remove ${member}`}
+                          onClick={() => removeMember(member)}
+                          className="grid size-8 place-items-center rounded-full text-muted-foreground hover:bg-surface-container"
+                        >
+                          <X size={16} aria-hidden="true" />
+                        </button>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+              {linking && (
+                <div className="flex flex-wrap items-center gap-2 rounded-2xl bg-surface-container-low p-3">
+                  <label className="flex min-w-0 flex-1 items-center gap-2 text-xs font-semibold">
+                    Link {linking} to friend…
+                    <select
+                      value={customLinks[linking] ?? ""}
+                      onChange={(e) =>
+                        setCustomLinks((links) =>
+                          e.target.value
+                            ? { ...links, [linking]: e.target.value }
+                            : omit(links, linking),
+                        )
+                      }
+                      className="min-h-11 min-w-0 flex-1 rounded-2xl border border-border/45 bg-card px-3 text-sm font-normal"
+                    >
+                      <option value="">Not linked</option>
+                      {friendList
+                        .filter(
+                          (f) => f.userId === customLinks[linking] || !usedFriendIds.has(f.userId),
+                        )
+                        .map((f) => (
+                          <option key={f.userId} value={f.userId}>
+                            {f.name}
+                            {f.handle ? ` (${f.handle})` : ""}
+                          </option>
+                        ))}
+                    </select>
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setLinking(null)}
+                    className="min-h-11 rounded-full px-4 text-xs font-semibold text-primary"
                   >
-                    <option value="">Not linked</option>
-                    {friendList
-                      .filter(
-                        (f) => f.userId === customLinks[linking] || !usedFriendIds.has(f.userId),
-                      )
-                      .map((f) => (
-                        <option key={f.userId} value={f.userId}>
-                          {f.name}
-                          {f.handle ? ` (${f.handle})` : ""}
-                        </option>
-                      ))}
-                  </select>
-                </label>
+                    Done
+                  </button>
+                </div>
+              )}
+              <div className="flex gap-1 border-t border-border/30 pt-3">
+                <input
+                  aria-label="Member name"
+                  maxLength={100}
+                  value={draft}
+                  onChange={(e) => setDraft(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+                      e.preventDefault();
+                      addMember(draft.trim());
+                      if (draft.trim() && !selectedSet.has(draft.trim())) setDraft("");
+                    }
+                  }}
+                  placeholder="Type a name or search friends..."
+                  className="min-h-11 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring rounded-xl px-1"
+                />
                 <button
                   type="button"
-                  onClick={() => setLinking(null)}
-                  className="min-h-11 rounded-full px-4 text-xs font-semibold text-primary"
-                >
-                  Done
-                </button>
-              </div>
-            )}
-            <div className="flex gap-1">
-              <input
-                aria-label="Member name"
-                maxLength={100}
-                value={draft}
-                onChange={(e) => setDraft(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" && !e.nativeEvent.isComposing) {
-                    e.preventDefault();
+                  onClick={() => {
                     addMember(draft.trim());
                     if (draft.trim() && !selectedSet.has(draft.trim())) setDraft("");
-                  }
-                }}
-                placeholder="Add a name"
-                className="min-h-11 min-w-0 flex-1 rounded-2xl border border-border/45 bg-surface-container-low px-4 text-sm"
-              />
-              <button
-                type="button"
-                onClick={() => {
-                  addMember(draft.trim());
-                  if (draft.trim() && !selectedSet.has(draft.trim())) setDraft("");
-                }}
-                className="flex items-center gap-1 rounded-full border border-border/45 bg-surface-container-high px-4 text-xs font-semibold"
-              >
-                <Plus size={14} aria-hidden="true" /> Add
-              </button>
+                  }}
+                  className="flex items-center gap-1 rounded-full border border-border/45 bg-surface-container-high px-4 text-xs font-semibold"
+                >
+                  <Plus size={14} aria-hidden="true" /> Add
+                </button>
+              </div>
             </div>
             {entryError && (
               <p role="alert" className="text-sm text-destructive">
@@ -289,12 +306,12 @@ function CreateGroupPage() {
             </p>
             {friendsToAdd.length > 0 && (
               <div className="space-y-2">
-                <h3 className="text-xs font-medium text-muted-foreground">Friends</h3>
+                <h3 className="font-display text-lg font-semibold">Friends</h3>
                 <ul className="grid gap-2 md:grid-cols-2">
                   {friendsToAdd.map(([member, friend]) => (
                     <li
                       key={friend.userId}
-                      className="flex min-w-0 items-center gap-3 rounded-3xl border border-border/40 bg-surface-container-low p-3"
+                      className="flex min-w-0 items-center gap-3 rounded-3xl border border-border/40 bg-surface-container-low p-3 shadow-card-rest"
                     >
                       <InitialsAvatar name={member} className="size-10 text-xs lg:size-9" />
                       <span className="min-w-0 flex-1">

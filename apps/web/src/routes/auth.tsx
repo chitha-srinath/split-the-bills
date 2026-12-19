@@ -5,13 +5,12 @@ import { authClient, beginAuthSetup, endAuthSetup } from "../lib/auth-client";
 import { isSupportedCurrency, useCurrency } from "../hooks/use-currency";
 import authHero from "../assets/auth-stickers.jpg";
 import {
-  Apple,
   ArrowRight,
   CircleUserRound,
   Eye,
   EyeOff,
   Fingerprint,
-  MailCheck,
+  MailDot,
   Moon,
   ReceiptText,
   Sun,
@@ -136,18 +135,18 @@ function AuthPage() {
   }
 
   const fieldClass =
-    "mt-1 min-h-11 w-full rounded-2xl border-0 bg-surface-container-low px-4 text-sm font-normal text-foreground focus:ring-2 focus:ring-primary";
+    "mt-1 min-h-11 w-full rounded-2xl border-0 bg-surface-container-low px-4 text-sm font-normal text-foreground focus:ring-2 focus:ring-primary lg:min-h-9 lg:px-3";
   const labelClass = "block text-xs font-medium text-muted-foreground";
 
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-6xl flex-col p-4 sm:p-6 lg:max-w-5xl lg:px-6 lg:py-4">
-      <header className="mb-6 flex items-center justify-between lg:mb-3">
+    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col gap-6 p-4 md:max-w-3xl md:p-6 lg:max-w-5xl lg:gap-3 lg:py-4">
+      <header className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <span className="grid size-10 place-items-center rounded-full bg-primary text-primary-foreground lg:size-9">
             <ReceiptText aria-hidden="true" size={20} />
           </span>
           <span className="font-display text-xl font-bold">Tabby</span>
-          <span className="rounded-full bg-surface-container px-3 py-1 text-xs font-medium text-muted-foreground max-md:hidden">
+          <span className="rounded-full bg-surface-container px-3 py-1 text-xs font-medium text-muted-foreground max-lg:hidden">
             PWA Web App
           </span>
         </div>
@@ -156,7 +155,7 @@ function AuthPage() {
           aria-label="Toggle appearance"
           aria-pressed={theme === "dark"}
           onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
-          className="grid size-11 place-items-center rounded-full border border-border/40 bg-surface-container shadow-card-rest"
+          className="grid size-10 place-items-center rounded-full border border-border/40 bg-surface-container shadow-card-rest lg:size-9"
         >
           {theme === "dark" ? (
             <Sun aria-hidden="true" size={18} />
@@ -165,25 +164,26 @@ function AuthPage() {
           )}
         </button>
       </header>
-      <div className="grid gap-6 md:my-auto lg:grid-cols-12 lg:gap-4">
-        <section className="flex min-w-0 flex-col overflow-hidden rounded-3xl border border-border/40 bg-surface-container-low shadow-card-rest lg:col-span-7">
+      {/* Phone: stacked. Tablet: hero beside the form. Web: a narrower stack, hero row over the form. */}
+      <div className="grid gap-6 md:my-auto md:grid-cols-2 lg:mx-auto lg:w-full lg:max-w-3xl lg:grid-cols-1 lg:gap-4">
+        <section className="flex min-w-0 flex-col overflow-hidden rounded-3xl border border-border/40 bg-surface-container-low shadow-card-rest">
           <div className="relative">
             <img
               src={authHero}
               alt="Travel tickets, a ramen bowl and currency coins"
-              className="h-40 w-full object-cover sm:h-52 md:h-64 lg:h-56"
+              className="h-44 w-full object-cover md:h-64 lg:h-56"
             />
-            <div className="absolute inset-0 flex items-end bg-black/30 p-4 md:p-6 lg:p-4">
-              <span className="rounded-full bg-primary-container px-4 py-2 text-xs font-semibold text-on-primary-container md:text-sm lg:px-3 lg:py-1 lg:text-xs">
-                {supportedCurrencies.length} currencies · Zero math
+            <div className="absolute inset-0 flex items-end bg-black/30 p-4">
+              <span className="rounded-full bg-primary-container px-3 py-1 text-xs font-medium text-on-primary-container">
+                Location-based · Zero math
               </span>
             </div>
           </div>
-          <div className="space-y-2 p-4 md:p-6 lg:p-4">
-            <h1 className="font-display text-2xl font-extrabold tracking-tight text-balance lg:text-[32px] lg:leading-9">
+          <div className="space-y-1 p-4 md:space-y-2 md:p-6 lg:p-4">
+            <h1 className="font-display text-2xl leading-[30px] font-bold tracking-tight text-balance md:text-4xl md:leading-[42px] lg:text-[32px] lg:leading-9 lg:font-extrabold">
               Split bills, not friendships.
             </h1>
-            <p className="text-sm text-muted-foreground">
+            <p className="text-sm text-pretty text-muted-foreground md:text-base lg:max-w-prose lg:text-sm">
               <span className="md:hidden">Add groups, log bill items, and settle in one tap.</span>
               <span className="max-md:hidden lg:hidden">
                 Scan receipts, track group trips, and settle in one tap.
@@ -195,10 +195,10 @@ function AuthPage() {
             </p>
           </div>
         </section>
-        <section className="flex items-center rounded-3xl border border-border/45 bg-card p-5 shadow-card-elevated md:p-6 lg:col-span-5 lg:p-4">
+        <section className="flex items-center rounded-3xl border border-border/45 bg-card p-6 shadow-card-elevated lg:p-4">
           <div className="w-full space-y-4 lg:space-y-3">
             <div
-              className="grid grid-cols-2 gap-1 rounded-full border border-border/40 bg-surface-container p-1"
+              className="grid grid-cols-2 gap-1 rounded-full border border-border/35 bg-surface-container p-1 md:border-0"
               role="tablist"
             >
               {(["sign-up", "sign-in"] as const).map((value) => (
@@ -213,22 +213,22 @@ function AuthPage() {
                     setMode(value);
                     setError("");
                   }}
-                  className={`min-h-10 rounded-full text-xs font-semibold ${mode === value ? "bg-primary text-primary-foreground shadow-card-rest" : ""}`}
+                  className={`min-h-10 rounded-full text-xs font-medium lg:min-h-7 ${mode === value ? "bg-primary text-primary-foreground shadow-card-rest" : ""}`}
                 >
                   {value === "sign-up" ? "Create account" : "Log in"}
                 </button>
               ))}
             </div>
-            <form className="space-y-4 lg:space-y-3" noValidate onSubmit={submit}>
+            <form className="space-y-3 lg:space-y-2" noValidate onSubmit={submit}>
               {mode === "sign-up" && (
                 <div className="grid grid-cols-2 gap-2">
                   <label className={labelClass}>
-                    Name
-                    <input name="name" className={fieldClass} />
+                    Claim your @handle
+                    <input name="handle" placeholder="@yourname" className={fieldClass} />
                   </label>
                   <label className={labelClass}>
-                    Claim your @handle
-                    <input name="handle" placeholder="Optional" className={fieldClass} />
+                    Name
+                    <input name="name" className={fieldClass} />
                   </label>
                 </div>
               )}
@@ -310,7 +310,7 @@ function AuthPage() {
               <button
                 type="submit"
                 disabled={pending}
-                className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-primary font-semibold text-primary-foreground shadow-card-rest"
+                className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-primary text-sm font-semibold text-primary-foreground shadow-card-rest lg:mt-1 lg:min-h-9"
               >
                 {pending
                   ? "Please wait…"
@@ -327,41 +327,29 @@ function AuthPage() {
                 type="button"
                 disabled={pending}
                 onClick={() => void faceId()}
-                className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full border border-border/40 bg-surface-container-low text-xs font-semibold"
+                className="inline-flex min-h-11 w-full items-center justify-center gap-1 rounded-full border border-border/40 bg-surface-container-low text-xs font-medium lg:min-h-8"
               >
-                <Fingerprint aria-hidden="true" size={16} />
-                Log in with Face ID
+                <Fingerprint aria-hidden="true" size={18} className="lg:size-4" />
+                Log in with <span className="lg:hidden">Face ID</span>
+                <span className="max-lg:hidden">Passkey</span>
               </button>
             )}
             <Link
               to="/sign-in-code"
-              className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full border border-border/40 bg-surface-container-low text-xs font-semibold"
+              className="inline-flex min-h-11 w-full items-center justify-center gap-1 rounded-full border border-border/40 bg-surface-container-low text-xs font-medium lg:min-h-8"
             >
-              <MailCheck aria-hidden="true" size={16} />
+              <MailDot aria-hidden="true" size={18} className="lg:size-4" />
               Sign in with Email OTP
             </Link>
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                disabled
-                aria-label="Apple sign-in · Coming soon"
-                title="Coming soon"
-                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-surface-container text-xs font-semibold opacity-60"
-              >
-                <Apple aria-hidden="true" size={16} />
-                Apple
-              </button>
-              <button
-                type="button"
-                disabled={pending}
-                aria-label="Continue with Google"
-                onClick={() => void google()}
-                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-surface-container text-xs font-semibold"
-              >
-                <CircleUserRound aria-hidden="true" size={16} />
-                Google
-              </button>
-            </div>
+            <button
+              type="button"
+              disabled={pending}
+              onClick={() => void google()}
+              className="inline-flex min-h-11 w-full items-center justify-center gap-1 rounded-full bg-surface-container text-xs font-medium lg:min-h-8"
+            >
+              <CircleUserRound aria-hidden="true" size={18} className="lg:size-4" />
+              Continue with Google
+            </button>
           </div>
         </section>
       </div>

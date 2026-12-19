@@ -1,11 +1,12 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { RotateCcwKey, Send } from "lucide-react";
+import { MailCheck, RotateCcwKey, Send } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import {
   AuthCard,
   authFieldClass,
   authLabelClass,
   authSubmitClass,
+  authSuccessBannerClass,
   offlineAuthError,
 } from "../components/auth-card";
 import { authClient } from "../lib/auth-client";
@@ -41,11 +42,13 @@ function ForgotPasswordPage() {
           <Link to="/sign-in-code" className="text-primary">
             Sign in with Email OTP
           </Link>
-          <Link to="/auth">Back to login</Link>
+          <Link to="/auth" className="text-muted-foreground">
+            Back to login
+          </Link>
         </>
       }
     >
-      <form className="space-y-4" noValidate onSubmit={submit}>
+      <form className="space-y-3" noValidate onSubmit={submit}>
         <label className={authLabelClass}>
           Email address
           <input name="email" type="email" autoComplete="email" className={authFieldClass} />
@@ -55,17 +58,18 @@ function ForgotPasswordPage() {
             {error}
           </p>
         )}
-        {/* Same message whether or not the account exists, so this page can't probe for emails. */}
-        {sentTo && (
-          <p role="status" className="text-sm font-semibold text-success">
-            If {sentTo} has an account, a reset link is on its way. Check your inbox.
-          </p>
-        )}
         <button type="submit" disabled={pending} className={authSubmitClass}>
           {pending ? "Sending…" : sentTo ? "Send again" : "Send reset link"}
           {!pending && <Send aria-hidden="true" size={18} />}
         </button>
       </form>
+      {/* Same message whether or not the account exists, so this page can't probe for emails. */}
+      {sentTo && (
+        <p role="status" className={`${authSuccessBannerClass} justify-start`}>
+          <MailCheck aria-hidden="true" size={18} className="shrink-0" />
+          If {sentTo} has an account, a reset link is on its way. Check your inbox.
+        </p>
+      )}
     </AuthCard>
   );
 }

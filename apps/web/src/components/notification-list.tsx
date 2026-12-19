@@ -72,14 +72,14 @@ export function NotificationList({
             key={item.id}
             className={
               dense
-                ? `flex gap-3 px-4 py-3 ${item.read ? "" : "bg-surface-container-high/40"}`
-                : `flex gap-3 rounded-2xl border p-3 ${item.read ? "border-border/40 bg-surface-container-low" : "border-primary/15 bg-primary/5"}`
+                ? `flex gap-2 p-3 ${item.read ? "" : "bg-surface-variant/35"}`
+                : `flex gap-3 rounded-3xl border p-3 ${item.read ? "border-border/35 bg-surface-container-low" : "border-border/45 bg-surface-variant/35"}`
             }
           >
             <span
-              className={`grid shrink-0 place-items-center rounded-full ${dense ? `size-9 ${item.read ? "bg-surface-container text-muted-foreground" : "bg-card text-primary"}` : "size-10 bg-card text-primary shadow-card-rest"}`}
+              className={`grid shrink-0 place-items-center rounded-full ${dense ? "size-9" : "size-10"} ${item.read ? "bg-surface-container text-muted-foreground" : "bg-card text-primary"}`}
             >
-              <Icon aria-hidden="true" size={18} />
+              <Icon aria-hidden="true" size={dense ? 18 : 20} />
             </span>
             <div className="min-w-0 flex-1">
               <div className="flex items-start gap-2">
@@ -91,7 +91,7 @@ export function NotificationList({
                   {notificationText(item)}
                   {!item.read && <span className="sr-only"> (unread)</span>}
                 </button>
-                <span className="flex shrink-0 items-center gap-1 text-xs font-semibold text-muted-foreground">
+                <span className="flex shrink-0 items-center gap-1 text-xs font-medium text-muted-foreground">
                   {!item.read && (
                     <span aria-hidden="true" className="size-2 rounded-full bg-primary" />
                   )}
@@ -99,12 +99,12 @@ export function NotificationList({
                 </span>
               </div>
               {requestId && (
-                <div className="mt-2 flex gap-2">
+                <div className="mt-1 flex gap-1">
                   <button
                     type="button"
                     disabled={busy}
                     onClick={() => accept.mutate(requestId)}
-                    className="min-h-9 rounded-full bg-primary px-4 text-xs font-semibold text-primary-foreground disabled:opacity-60"
+                    className="min-h-9 rounded-full bg-primary px-3 text-xs font-medium text-primary-foreground shadow-card-rest disabled:opacity-60"
                   >
                     Accept
                   </button>
@@ -112,7 +112,7 @@ export function NotificationList({
                     type="button"
                     disabled={busy}
                     onClick={() => decline.mutate(requestId)}
-                    className="min-h-9 rounded-full px-3 text-xs font-semibold text-muted-foreground hover:bg-surface-container disabled:opacity-60"
+                    className="min-h-9 rounded-full px-3 text-xs font-medium text-muted-foreground hover:bg-surface-container disabled:opacity-60"
                   >
                     Decline
                   </button>

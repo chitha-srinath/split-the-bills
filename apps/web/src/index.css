@@ -549,8 +549,18 @@
   }
 }
 
-/* Desktop density (Stitch web): headline-lg-mobile title, tighter cards and rows. */
+/* Desktop density (Stitch web): headline-lg-mobile title, tighter cards and rows,
+   stacked in one full-width column like the other web screens. */
 @media (min-width: 1024px) {
+  .split-page form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .split-page .amount-card,
+  .split-page .mode-card,
+  .split-page .participants-section {
+    grid-column: 1;
+    grid-row: auto;
+  }
   .split-page .split-header h1 {
     font-size: 1.5rem;
     line-height: 1.875rem;

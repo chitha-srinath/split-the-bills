@@ -10,7 +10,7 @@ export function Bone({ className = "" }: { className?: string }) {
 /** Announces the loading state once; the bones inside are decorative. */
 export function LoadingState({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <main role="status" aria-busy="true" className="mx-auto max-w-5xl space-y-6 pb-24 lg:space-y-4">
+    <main role="status" aria-busy="true" className="mx-auto max-w-5xl space-y-6 pb-24 md:space-y-4">
       <span className="sr-only">{label}</span>
       {children}
     </main>
@@ -19,18 +19,18 @@ export function LoadingState({ label, children }: { label: string; children: Rea
 
 export function GroupCardSkeleton() {
   return (
-    <div className="flex flex-col gap-3 rounded-3xl border border-border/30 bg-surface-container-low p-4">
+    <div className="flex flex-col gap-3 rounded-3xl border border-border/30 bg-surface-container-low p-3 md:p-4 dark:bg-surface-container">
       <div className="flex items-center justify-between">
         <Bone className="h-5 w-14 rounded-full" />
         <Bone className="size-5 rounded-full" />
       </div>
-      <div className="space-y-1.5">
+      <div className="space-y-1">
         <Bone className="h-5 w-28 max-w-full rounded-md" />
         <Bone className="h-4 w-20 rounded-md" />
       </div>
       <div className="flex -space-x-2">
-        <Bone className="size-7 rounded-full ring-2 ring-surface-container-low" />
-        <Bone className="size-7 rounded-full ring-2 ring-surface-container-low" />
+        <Bone className="size-7 rounded-full ring-2 ring-surface-container-low dark:ring-surface-container" />
+        <Bone className="size-7 rounded-full ring-2 ring-surface-container-low dark:ring-surface-container" />
       </div>
     </div>
   );
@@ -59,7 +59,7 @@ export function ErrorState({
   return (
     <section
       role="alert"
-      className="mx-auto flex max-w-5xl flex-col items-center gap-4 rounded-3xl border border-destructive/35 bg-card p-6 text-center shadow-card-rest lg:p-10"
+      className="mx-auto flex max-w-5xl flex-col items-center gap-3 rounded-3xl border border-destructive/35 bg-card p-6 text-center shadow-card-rest"
     >
       <span className="grid size-14 place-items-center rounded-2xl bg-destructive/10 text-destructive md:size-16">
         <CloudOff aria-hidden="true" className="size-7 md:size-8" />
@@ -74,7 +74,7 @@ export function ErrorState({
         type="button"
         onClick={onRetry}
         disabled={retrying}
-        className="inline-flex min-h-11 items-center gap-2 rounded-full bg-primary px-6 text-sm font-semibold text-primary-foreground disabled:opacity-60"
+        className="inline-flex min-h-11 items-center gap-1 rounded-full bg-primary px-6 text-sm font-semibold text-primary-foreground disabled:opacity-60"
       >
         <RefreshCw size={18} aria-hidden="true" className={retrying ? "animate-spin" : ""} />
         {retrying ? "Retrying…" : "Try again"}
@@ -111,6 +111,13 @@ export function EmptyState({
   );
 }
 
+/**
+ * Stitch toasts sit on the inverse surface. The `dark` class scopes dark-theme tokens onto the toast,
+ * so in light mode it is a dark card with the light-on-dark error/success/primary tints.
+ */
+const TOAST =
+  "dark fixed inset-x-4 bottom-24 z-40 mx-auto flex max-w-xl items-center gap-2 rounded-3xl border-l-4 bg-surface-container-highest p-3 text-foreground shadow-card-elevated md:inset-x-auto md:top-6 md:right-6 md:bottom-auto md:w-80 lg:w-96";
+
 /** Floating error toast: above the dock on mobile, top-right once the side rail replaces the dock. */
 export function ErrorToast({
   title,
@@ -124,19 +131,16 @@ export function ErrorToast({
   onDismiss: () => void;
 }) {
   return (
-    <div
-      role="alert"
-      className="fixed inset-x-4 bottom-24 z-40 mx-auto flex max-w-xl items-center gap-3 rounded-2xl border-l-4 border-destructive bg-foreground py-3 pr-2 pl-4 text-background shadow-card-elevated md:inset-x-auto md:top-6 md:right-6 md:bottom-auto md:w-80 lg:w-96"
-    >
+    <div role="alert" className={`${TOAST} border-destructive`}>
       <CircleAlert size={20} aria-hidden="true" className="shrink-0 text-destructive" />
       <div className="min-w-0 flex-1">
-        {title && <p className="hidden text-xs font-semibold md:block">{title}</p>}
+        {title && <p className="hidden text-xs font-medium md:block">{title}</p>}
         <p className="text-sm">{message}</p>
       </div>
       <button
         type="button"
         onClick={onRetry}
-        className="min-h-9 shrink-0 rounded-full px-3 text-sm font-semibold underline-offset-2 hover:underline"
+        className="min-h-9 shrink-0 rounded-full px-2 text-xs font-medium text-primary underline-offset-2 hover:underline"
       >
         Retry
       </button>
@@ -186,12 +190,10 @@ export function ConnectionToasts() {
     const timer = setTimeout(() => setSynced(null), 4000);
     return () => clearTimeout(timer);
   }, [synced]);
-  const toast =
-    "fixed inset-x-4 bottom-24 z-40 mx-auto flex max-w-xl items-center gap-3 rounded-2xl bg-foreground py-3 pr-2 pl-4 text-background shadow-card-elevated md:inset-x-auto md:top-6 md:right-6 md:bottom-auto md:w-80 lg:w-96";
   if (offline)
     return (
-      <div role="status" className={toast}>
-        <WifiOff size={20} aria-hidden="true" className="shrink-0" />
+      <div role="status" className={`${TOAST} border-warning`}>
+        <WifiOff size={20} aria-hidden="true" className="shrink-0 text-warning" />
         <p className="flex-1 text-sm">Offline mode · changes will sync when you reconnect</p>
         <button
           type="button"
@@ -205,7 +207,7 @@ export function ConnectionToasts() {
     );
   if (synced !== null)
     return (
-      <div role="status" className={`${toast} border-l-4 border-success`}>
+      <div role="status" className={`${TOAST} border-success`}>
         <CircleCheck size={20} aria-hidden="true" className="shrink-0 text-success" />
         <p className="flex-1 text-sm">
           {synced > 0

@@ -14,15 +14,18 @@ import { friendLookupQueryOptions, useAddFriend } from "../lib/api-client";
 import { InitialsAvatar } from "./initials-avatar";
 
 const row =
-  "flex min-h-14 items-center gap-3 rounded-2xl border border-border/40 bg-surface-container-low p-3 text-sm";
-const pill = "shrink-0 rounded-full px-4 py-2 text-xs font-semibold";
+  "flex min-h-14 items-center gap-2 rounded-3xl border border-border/40 bg-surface-container-low p-3 text-sm";
+const pill = "shrink-0 rounded-full px-3 py-2 text-xs font-medium";
 
 /** Stitch "Add a Friend": a dialog on wide screens, a bottom sheet on phones. */
 export function AddFriendSheet({
   triggerClassName = "inline-flex min-h-11 items-center gap-2 rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-card-rest",
   initialQuery = "",
+  showIcon = true,
 }: {
   triggerClassName?: string;
+  /** Stitch's empty-state button is text only. */
+  showIcon?: boolean;
   /** Opens the sheet already looking this up, e.g. from a scanned profile QR code. */
   initialQuery?: string;
 }) {
@@ -68,7 +71,7 @@ export function AddFriendSheet({
       }}
     >
       <AdaptiveSheetTrigger className={triggerClassName}>
-        <UserPlus aria-hidden="true" size={16} />
+        {showIcon && <UserPlus aria-hidden="true" size={16} />}
         Add friend
       </AdaptiveSheetTrigger>
       <AdaptiveSheetContent>
@@ -78,10 +81,16 @@ export function AddFriendSheet({
           </AdaptiveSheetTitle>
         </AdaptiveSheetHeader>
         <AdaptiveSheetBody className="grid content-start gap-3 pb-6">
+          {/* Stitch shows no submit button; a small inset one keeps lookup discoverable without Enter. */}
           <form onSubmit={search} className="relative">
             <label htmlFor="add-friend-query" className="sr-only">
               Friend's @handle or email
             </label>
+            <Search
+              aria-hidden="true"
+              size={18}
+              className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground"
+            />
             <input
               id="add-friend-query"
               value={draft}
@@ -89,15 +98,14 @@ export function AddFriendSheet({
               placeholder="@handle or email"
               maxLength={254}
               autoComplete="off"
-              className="min-h-12 w-full rounded-2xl border border-border/45 bg-surface-container-low pr-12 pl-4 text-sm"
+              enterKeyHint="search"
+              className="min-h-12 w-full rounded-2xl border border-border/45 bg-surface-container-low pr-24 pl-10 text-sm placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
             />
             <button
               type="submit"
-              aria-label="Look up"
-              disabled={draft.trim().length < 2}
-              className="absolute inset-y-0 right-0 grid w-12 place-items-center text-muted-foreground disabled:opacity-50"
+              className="absolute top-1/2 right-1.5 min-h-9 -translate-y-1/2 rounded-xl px-3 text-sm font-semibold text-primary hover:bg-surface-container-high focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
             >
-              <Search aria-hidden="true" size={18} />
+              Look up
             </button>
           </form>
           {lookup.isFetching && (
@@ -151,7 +159,7 @@ function Result({
         type="button"
         disabled={pending}
         onClick={onSend}
-        className={`${pill} bg-primary text-primary-foreground disabled:opacity-60`}
+        className={`${pill} bg-primary text-primary-foreground shadow-card-rest disabled:opacity-60`}
       >
         {pending ? "Sending…" : label}
       </button>
@@ -178,29 +186,34 @@ function Result({
         );
       default: {
         const { person } = lookup;
+        if (lookup.status === "friends")
+          return (
+            <div className={row}>
+              <span className="min-w-0 flex-1 text-muted-foreground">
+                You're already friends with {person.name.split(" ")[0]}
+              </span>
+              <span className={`${pill} bg-surface-container-highest text-muted-foreground`}>
+                Friends
+              </span>
+            </div>
+          );
         const trailing =
-          lookup.status === "friends" ? (
-            <span className={`${pill} bg-surface-container-high`}>Friends</span>
-          ) : lookup.status === "requested" ? (
+          lookup.status === "requested" ? (
             <span className={`${pill} bg-surface-container-high`}>Request sent</span>
           ) : (
             action(lookup.status === "incoming" ? "Accept request" : "Send request")
           );
         return (
           <div className={row}>
-            <InitialsAvatar name={person.name} />
+            <InitialsAvatar name={person.name} className="size-10 text-xs" />
             <span className="min-w-0 flex-1">
-              <span className="block truncate font-semibold">{person.name}</span>
-              {lookup.status === "friends" ? (
-                <span className="block text-xs text-muted-foreground">
-                  You're already friends with {person.name.split(" ")[0]}
+              <span className="block truncate font-display text-base font-semibold">
+                {person.name}
+              </span>
+              {person.handle && (
+                <span className="block truncate text-xs text-muted-foreground">
+                  {person.handle}
                 </span>
-              ) : (
-                person.handle && (
-                  <span className="block truncate text-xs text-muted-foreground">
-                    {person.handle}
-                  </span>
-                )
               )}
             </span>
             {trailing}
