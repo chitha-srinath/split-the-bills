@@ -1,6 +1,6 @@
 import "@testing-library/jest-dom/vitest";
 import { cleanup, configure } from "@testing-library/react";
-import { afterEach, vi } from "vitest";
+import { afterAll, afterEach, vi } from "vitest";
 
 // findBy*/waitFor give up after 1s by default, which flakes when every package tests at once (pre-push).
 configure({ asyncUtilTimeout: 5_000 });
@@ -8,6 +8,10 @@ configure({ asyncUtilTimeout: 5_000 });
 afterEach(() => {
   cleanup();
 });
+
+// better-auth's session store unsubscribes on nanostores' 1s unmount timer; let it fire before jsdom
+// tears down `window`, or it throws "target.removeEventListener is not a function" as an unhandled error.
+afterAll(() => new Promise((resolve) => setTimeout(resolve, 1_100)));
 
 if (typeof window !== "undefined") {
   Object.defineProperty(window, "matchMedia", {
