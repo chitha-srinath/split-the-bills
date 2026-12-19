@@ -119,9 +119,6 @@ function AuthPage() {
         <div className="flex items-center gap-2">
           <img src="/icons/logo.svg" alt="" className="size-10 lg:size-9" />
           <span className="font-display text-xl font-bold">Splinzu</span>
-          <span className="rounded-full bg-surface-container px-3 py-1 text-xs font-medium text-muted-foreground max-lg:hidden">
-            PWA Web App
-          </span>
         </div>
         <button
           type="button"

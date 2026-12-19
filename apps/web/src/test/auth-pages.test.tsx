@@ -11,8 +11,6 @@ describe("Stitch auth screens (1, 1a, 1b, 1c)", () => {
     expect(auth).toContain("max-w-md flex-col gap-6 p-4 md:max-w-3xl md:p-6 lg:max-w-5xl");
     expect(auth).toContain("md:grid-cols-2 lg:mx-auto lg:w-full lg:max-w-3xl lg:grid-cols-1");
     expect(auth).toContain("h-44 w-full object-cover md:h-64 lg:h-56");
-    // The "PWA Web App" pill is a web-only detail.
-    expect(auth).toMatch(/max-lg:hidden">\s*PWA Web App/);
     // Sign up keeps every field the API needs; the handle comes first like the design.
     expect(auth.indexOf("Claim your @handle")).toBeLessThan(auth.indexOf("Name\n"));
     for (const field of [

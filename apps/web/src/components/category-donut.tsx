@@ -38,8 +38,8 @@ export function CategoryDonut({ dining, transit, staysOther, className }: Catego
     {
       label: "Stays & Bills",
       value: staysOther,
-      color: "var(--muted-foreground)",
-      swatch: "bg-muted-foreground",
+      color: "var(--color-chart-3)",
+      swatch: "bg-chart-3",
     },
   ].map((segment) => ({ ...segment, percent: (segment.value / total) * 100 }));
 

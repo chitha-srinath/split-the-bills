@@ -53,7 +53,7 @@ describe("web shared utilities", () => {
     const strokes = [...chart.querySelectorAll("circle[stroke-dasharray]")].map((c) =>
       c.getAttribute("stroke"),
     );
-    expect(strokes).toEqual(["var(--primary)", "var(--success)", "var(--muted-foreground)"]);
+    expect(strokes).toEqual(["var(--primary)", "var(--success)", "var(--color-chart-3)"]);
   });
 
   it("generates a QR code a scanner decodes back to the share link", () => {
