@@ -31,7 +31,7 @@ test("a bill keeps its receipt photo, and editing it updates the ledger", async 
 
   // A fresh group, so the test doesn't depend on seeded data and works for any account.
   await page.goto("/groups/new");
-  await page.getByPlaceholder(/flat 4b/i).fill(`E2E photos ${stamp}`);
+  await page.getByLabel("Group name").fill(`E2E photos ${stamp}`);
   await page.getByLabel("Member name").fill("Sam");
   await page.getByRole("button", { name: "Add", exact: true }).click();
   await expect(page.getByRole("list", { name: "Members" })).toContainText("Sam");

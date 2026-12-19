@@ -21,7 +21,7 @@ export default defineConfig({
     ...devices["Desktop Chrome"],
   },
   webServer: {
-    command: `pnpm --filter @bill-splitter/web dev --host 127.0.0.1 --port ${basePort} -- --bypass-lock`,
+    command: `pnpm --filter @bill-splitter/web dev --host 127.0.0.1 --port ${basePort} --bypass-lock`,
     url: `${baseURL}/auth`,
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,

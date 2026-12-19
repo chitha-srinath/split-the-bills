@@ -60,7 +60,7 @@ test("Face ID set up on Profile logs the user in without a password", async ({
   await page.getByRole("button", { name: "Sign out", exact: true }).click();
   await page.goto(`${origin}/auth`);
   await expect(page.getByRole("button", { name: "Log in", exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Log in with Face ID" }).click();
+  await page.getByRole("button", { name: /^Log in with (Face ID|Passkey)$/ }).click();
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByText(/Net balance/i)).toBeVisible();
 
@@ -77,7 +77,7 @@ test("Face ID login says so when the device has no passkey for Tabby", async ({
   await addVirtualFaceId(page); // an authenticator with no credentials on it
 
   await page.goto(`${origin}/auth`);
-  await page.getByRole("button", { name: "Log in with Face ID" }).click();
+  await page.getByRole("button", { name: /^Log in with (Face ID|Passkey)$/ }).click();
   await expect(page.getByRole("alert")).toBeVisible();
   await expect(page).toHaveURL(/\/auth/);
 });
