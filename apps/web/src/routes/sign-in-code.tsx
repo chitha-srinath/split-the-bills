@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { ArrowRight, MailCheck } from "lucide-react";
+import { ArrowRight, MailDot } from "lucide-react";
 import { type FormEvent, useEffect, useState } from "react";
 import {
   AuthCard,
@@ -60,12 +60,13 @@ function SignInCodePage() {
 
   return (
     <AuthCard
-      icon={MailCheck}
+      icon={MailDot}
       title="Sign in with Email OTP"
       description={
         sentTo ? (
           <>
-            Enter the 6-digit code sent to <strong className="text-foreground">{sentTo}</strong>.
+            Enter the 6-digit code sent to{" "}
+            <strong className="font-medium text-foreground">{sentTo}</strong>.
           </>
         ) : (
           "We'll email you a 6-digit code. No password needed."
@@ -85,7 +86,9 @@ function SignInCodePage() {
                 ? "Resend code"
                 : ""}
           </button>
-          <Link to="/auth">Use password</Link>
+          <Link to="/auth" className="text-muted-foreground">
+            Use password
+          </Link>
         </>
       }
     >
@@ -128,12 +131,12 @@ function SignInCodePage() {
             />
             <div
               aria-hidden="true"
-              className="grid grid-cols-6 gap-2 peer-disabled:opacity-50 [&>span]:peer-focus-visible:ring-2"
+              className="grid grid-cols-6 gap-1 peer-disabled:opacity-50 md:gap-2 lg:gap-1 [&>span]:peer-focus-visible:ring-2"
             >
               {Array.from({ length: CODE_LENGTH }, (_, index) => (
                 <span
                   key={index}
-                  className={`grid h-12 place-items-center rounded-2xl border bg-surface-container-low font-mono text-lg text-foreground ring-primary ${index === Math.min(code.length, CODE_LENGTH - 1) ? "border-primary" : "border-border/45"}`}
+                  className={`grid h-12 place-items-center rounded-2xl border bg-surface-container-low font-mono text-sm font-medium text-foreground md:h-14 lg:h-12 ring-primary ${index === Math.min(code.length, CODE_LENGTH - 1) ? "border-primary" : "border-border/40"}`}
                 >
                   {code[index] ?? ""}
                 </span>
