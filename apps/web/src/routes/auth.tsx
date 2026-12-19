@@ -212,9 +212,7 @@ function AuthPage() {
               </label>
               <div className={labelClass}>
                 <span className="flex items-center justify-between">
-                  <label htmlFor="auth-password">
-                    {mode === "sign-in" ? "Passcode" : "Password"}
-                  </label>
+                  <label htmlFor="auth-password">Password</label>
                   {mode === "sign-in" && (
                     <Link to="/forgot-password" className="font-semibold text-primary">
                       Forgot password?

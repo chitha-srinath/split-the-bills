@@ -63,9 +63,7 @@ function NotificationsPage() {
           Could not load notifications.
         </p>
       ) : (
-        <div className="max-w-2xl">
-          <NotificationList items={items} />
-        </div>
+        <NotificationList items={items} />
       )}
     </main>
   );

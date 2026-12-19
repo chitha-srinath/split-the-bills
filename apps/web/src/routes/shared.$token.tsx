@@ -1,4 +1,4 @@
-import { createFileRoute, useParams } from "@tanstack/react-router";
+import { createFileRoute, Link, useParams } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { CheckCircle2, Circle, ReceiptText } from "lucide-react";
 import { formatCurrency, type PublicBillSummary } from "@bill-splitter/core";
@@ -12,14 +12,7 @@ export function SharedBillPage() {
   const query = useQuery({ ...sharedBillQueryOptions(token) });
 
   if (!token) {
-    return (
-      <main
-        role="alert"
-        className="mx-auto max-w-xl rounded-3xl bg-destructive/10 p-6 text-destructive"
-      >
-        This share link is invalid.
-      </main>
-    );
+    return <ShareError message="This share link is invalid." />;
   }
 
   if (query.isPending) {
@@ -35,17 +28,25 @@ export function SharedBillPage() {
   }
 
   if (query.isError || !query.data) {
-    return (
-      <main
-        role="alert"
-        className="mx-auto max-w-xl rounded-3xl bg-destructive/10 p-6 text-destructive"
-      >
-        This shared bill was not found or is no longer available.
-      </main>
-    );
+    return <ShareError message="This shared bill was not found or is no longer available." />;
   }
 
   return <SharedBillView bill={query.data} />;
+}
+
+/** Visitors may have no account, so a dead link still says whose app this is and leads there. */
+function ShareError({ message }: { message: string }) {
+  return (
+    <main className="mx-auto max-w-xl space-y-6 p-4 py-10">
+      <Link to="/" className="flex w-fit items-center gap-2">
+        <img src="/icons/logo.svg" alt="" className="size-9" />
+        <span className="font-display text-xl font-bold">Splinzu</span>
+      </Link>
+      <p role="alert" className="rounded-3xl bg-destructive/10 p-6 text-destructive">
+        {message}
+      </p>
+    </main>
+  );
 }
 
 /** Only well-formed share tokens reach the API; anything else is treated as an invalid link. */
@@ -112,7 +113,7 @@ function SharedBillView({ bill }: { bill: PublicBillSummary }) {
               <span className="font-semibold">{split.participant}</span>
               <span className="flex items-center gap-2">
                 <AmountText>{formatCurrency(split.amount, currency)}</AmountText>
-                <SettledBadge settled={split.settled} />
+                <StatusBadge paid={split.participant === bill.paidBy} settled={split.settled} />
               </span>
             </li>
           ))}
@@ -126,13 +127,14 @@ function SharedBillView({ bill }: { bill: PublicBillSummary }) {
   );
 }
 
-function SettledBadge({ settled }: { settled: boolean }) {
+/** The payer owes nobody, so their own share reads "Paid". */
+function StatusBadge({ paid, settled }: { paid: boolean; settled: boolean }) {
   return (
     <span className="inline-flex items-center gap-1 text-xs font-bold">
-      {settled ? (
+      {paid || settled ? (
         <>
           <CheckCircle2 className="size-3.5 text-primary" aria-hidden="true" />
-          Settled
+          {paid ? "Paid" : "Settled"}
         </>
       ) : (
         <>

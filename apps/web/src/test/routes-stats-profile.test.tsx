@@ -198,7 +198,7 @@ const MOCK_PUBLIC_BILL = {
   paidBy: "Kenji",
   splitMode: "equal",
   splits: [
-    { participant: "Kenji", amount: 12000, settled: true },
+    { participant: "Kenji", amount: 12000, settled: false },
     { participant: "Maya", amount: 12000, settled: false },
   ],
   participants: ["Kenji", "Maya"],
@@ -732,7 +732,8 @@ describe("ST-012 Stitch analytics, profile, and public-share routes", () => {
     expect(screen.getByText("Japan Autumn")).toBeInTheDocument();
     expect(screen.getByText("Maya")).toBeInTheDocument();
     expect(screen.getAllByText(formatCurrency(12000, "JPY"))).toHaveLength(2);
-    expect(screen.getByText(/Settled/)).toBeInTheDocument();
+    // The payer reads "Paid" even though their own share is not marked settled.
+    expect(screen.getByText("Paid")).toBeInTheDocument();
     expect(screen.getByText(/Unsettled/)).toBeInTheDocument();
 
     expect(screen.queryByRole("button", { name: /edit|delete|settle|profile|sign/i })).toBeNull();

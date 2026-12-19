@@ -126,8 +126,7 @@ describe("AuthPage — client-side validation", () => {
     const emailInput = screen.getByRole("textbox", { name: /email/i });
     expect(emailInput.className).toContain("min-h-11");
 
-    // Log in calls it a passcode, as in the Stitch design.
-    const passwordInput = screen.getByLabelText(/^passcode$/i);
+    const passwordInput = screen.getByLabelText(/^password$/i);
     expect(passwordInput.className).toContain("min-h-11");
 
     // Check submit button (type=submit)
