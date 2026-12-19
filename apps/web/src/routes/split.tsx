@@ -363,7 +363,12 @@ export function SplitPage({
             ))}
           </section>
         </div>
-        <SplitStatus error={error} formError={formError} mode={mode} savedBill={savedBill} />
+        <SplitStatus
+          error={error}
+          formError={amount ? formError : ""}
+          mode={mode}
+          savedBill={savedBill}
+        />
         {editing && (
           <button
             type="button"

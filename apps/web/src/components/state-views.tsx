@@ -29,7 +29,7 @@ export function GroupCardSkeleton() {
         <Bone className="h-5 w-28 max-w-full rounded-md" />
         <Bone className="h-4 w-20 rounded-md" />
       </div>
-      <div className="flex -space-x-2">
+      <div className="flex -space-x-1">
         <Bone className="size-7 rounded-full ring-2 ring-surface-container-low dark:ring-surface-container" />
         <Bone className="size-7 rounded-full ring-2 ring-surface-container-low dark:ring-surface-container" />
       </div>

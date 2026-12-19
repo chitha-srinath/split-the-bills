@@ -507,13 +507,6 @@
     grid-column: 1 / -1;
     grid-template-columns: 1fr 1fr;
   }
-  .split-page .participants-section {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  }
-  .split-page .participants-heading,
-  .split-page .add-participant {
-    grid-column: 1 / -1;
-  }
 }
 
 @media (min-width: 768px) {

@@ -105,7 +105,7 @@ export function GroupCard({
 
 function MemberStack({ members }: { members?: readonly string[] }) {
   return (
-    <div className="flex shrink-0 -space-x-2">
+    <div className="flex shrink-0 -space-x-1">
       {(members ?? []).slice(0, 4).map((member) => (
         <InitialsAvatar key={member} name={member} className="size-7 text-xs" />
       ))}

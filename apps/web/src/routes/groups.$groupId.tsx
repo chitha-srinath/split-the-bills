@@ -196,7 +196,8 @@ function LedgerHeader({
         <div className="min-w-0 flex-1">
           <h1 className="font-display text-2xl font-bold tracking-tight">{group.name}</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            {group.billCount} bill items · Total spend {format(group.totalSpendDisplay)}
+            {group.billCount} bill {group.billCount === 1 ? "item" : "items"} · Total spend{" "}
+            {format(group.totalSpendDisplay)}
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-2">
@@ -228,7 +229,7 @@ function LedgerHeader({
 
 function MemberAvatars({ members, className }: { members: readonly string[]; className: string }) {
   return (
-    <div className={`flex -space-x-2 ${className}`}>
+    <div className={`flex -space-x-1 ${className}`}>
       {members.map((member) => (
         <span key={member} title={member} aria-label={member} role="img">
           <InitialsAvatar name={member} className="size-8 text-xs" />

@@ -146,7 +146,7 @@ function AllGroupsPage() {
           ))}
         </div>
         <label className="flex shrink-0 items-center gap-2 text-xs font-medium text-muted-foreground md:ml-auto">
-          <span className="max-md:sr-only">Sort</span>
+          <span className="max-lg:sr-only">Sort</span>
           <select
             value={sort}
             onChange={(event) => setSort(event.target.value as keyof typeof sorts)}
