@@ -24,6 +24,7 @@ import type {
   UpdateProfileInput,
 } from "@bill-splitter/core";
 import { http } from "./http";
+import { showToast } from "./toast";
 
 export { ApiError, type ApiValidationIssue } from "./http";
 
@@ -125,27 +126,50 @@ export function sharedBillQueryOptions(token?: string) {
   });
 }
 
+/**
+ * Repeat calls while one is in flight (double-click, Enter spam) share that one request. Buttons
+ * also disable on isPending, but that state lands a tick after the click, so it can't stop a fast double-click.
+ * shortcut: one lock per mutation for the whole app, fine while only one form of each is mounted.
+ */
+export function singleFlight<V, R>(fn: (variables: V) => Promise<R>) {
+  let inflight: Promise<R> | null = null;
+  return (variables: V) =>
+    (inflight ??= fn(variables).finally(() => {
+      inflight = null;
+    }));
+}
+
+const postGroup = singleFlight((group: CreateGroupInput) =>
+  requestJson<GroupSummary>("/api/groups", {
+    method: "POST",
+    body: JSON.stringify(group),
+  }),
+);
+
 export function useCreateGroup() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (group: CreateGroupInput) =>
-      requestJson<GroupSummary>("/api/groups", {
-        method: "POST",
-        body: JSON.stringify(group),
-      }),
-    onSuccess: () => client.invalidateQueries({ queryKey: ["groups"] }),
+    mutationFn: postGroup,
+    onSuccess: () => {
+      showToast("Group created");
+      return client.invalidateQueries({ queryKey: ["groups"] });
+    },
   });
 }
+
+const postBill = singleFlight((input: CreateBillInput) =>
+  requestJson<Bill>("/api/bills", {
+    method: "POST",
+    body: JSON.stringify(input),
+  }),
+);
 
 export function useCreateBill() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (input: CreateBillInput) =>
-      requestJson<Bill>("/api/bills", {
-        method: "POST",
-        body: JSON.stringify(input),
-      }),
+    mutationFn: postBill,
     onSuccess: async () => {
+      showToast("Bill added");
       await Promise.all([
         client.invalidateQueries({ queryKey: ["bills"] }),
         client.invalidateQueries({ queryKey: ["groups"] }),
@@ -169,32 +193,37 @@ export function billQueryOptions(userId: string | null | undefined, billId?: str
 /** Bill writes change balances everywhere: lists, groups, and the bill itself. */
 function useBillMutation<TVariables, TResult = Bill>(
   mutationFn: (variables: TVariables) => Promise<TResult>,
+  successToast?: string,
 ) {
   const client = useQueryClient();
   return useMutation({
     mutationFn,
-    onSuccess: () =>
-      Promise.all([
+    onSuccess: () => {
+      if (successToast) showToast(successToast);
+      return Promise.all([
         client.invalidateQueries({ queryKey: ["bills"] }),
         client.invalidateQueries({ queryKey: ["groups"] }),
-      ]),
+      ]);
+    },
   });
 }
 
-export const useUpdateBill = () =>
-  useBillMutation(({ billId, input }: { billId: string; input: CreateBillInput }) =>
-    requestJson<Bill>(`/api/bills/${encodeURIComponent(billId)}`, {
-      method: "PUT",
-      body: JSON.stringify(input),
-    }),
-  );
+const putBill = singleFlight(({ billId, input }: { billId: string; input: CreateBillInput }) =>
+  requestJson<Bill>(`/api/bills/${encodeURIComponent(billId)}`, {
+    method: "PUT",
+    body: JSON.stringify(input),
+  }),
+);
 
-export const useDeleteBill = () =>
-  useBillMutation((billId: string) =>
-    requestJson<{ success: boolean }>(`/api/bills/${encodeURIComponent(billId)}`, {
-      method: "DELETE",
-    }),
-  );
+export const useUpdateBill = () => useBillMutation(putBill, "Bill updated");
+
+const deleteBill = singleFlight((billId: string) =>
+  requestJson<{ success: boolean }>(`/api/bills/${encodeURIComponent(billId)}`, {
+    method: "DELETE",
+  }),
+);
+
+export const useDeleteBill = () => useBillMutation(deleteBill, "Bill deleted");
 
 export const useAddBillPhoto = () =>
   useBillMutation(({ billId, dataUrl }: { billId: string; dataUrl: string }) =>

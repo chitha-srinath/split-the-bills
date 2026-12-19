@@ -1,6 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { CircleAlert, CircleCheck, CloudOff, RefreshCw, WifiOff, X } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import { dismissToast, toastStore } from "../lib/toast";
 
 /** One shimmering placeholder block. */
 export function Bone({ className = "" }: { className?: string }) {
@@ -225,4 +226,29 @@ export function ConnectionToasts() {
       </div>
     );
   return null;
+}
+
+/** Success toast for completed actions (group created, bill saved…); hides itself after 3s. */
+export function Toasts() {
+  const toast = useSyncExternalStore(toastStore.subscribe, toastStore.get);
+  useEffect(() => {
+    if (!toast) return;
+    const timer = setTimeout(dismissToast, 3000);
+    return () => clearTimeout(timer);
+  }, [toast]);
+  if (!toast) return null;
+  return (
+    <div role="status" className={`${TOAST} border-success`}>
+      <CircleCheck size={20} aria-hidden="true" className="shrink-0 text-success" />
+      <p className="flex-1 text-sm">{toast.message}</p>
+      <button
+        type="button"
+        onClick={dismissToast}
+        aria-label="Dismiss"
+        className="grid size-9 shrink-0 place-items-center rounded-full opacity-80 hover:opacity-100"
+      >
+        <X size={18} aria-hidden="true" />
+      </button>
+    </div>
+  );
 }

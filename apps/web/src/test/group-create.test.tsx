@@ -102,4 +102,23 @@ describe("creating a group", () => {
     await userEvent.clear(screen.getByLabelText("Member name"));
     expect(screen.getByRole("button", { name: /Rahul Mehta/ })).toBeInTheDocument();
   });
+
+  it("sends one request when create is clicked twice before it returns", async () => {
+    const { singleFlight } = await import("../lib/api-client");
+    let calls = 0;
+    let finish!: (value: string) => void;
+    const post = singleFlight(() => {
+      calls++;
+      return new Promise<string>((resolve) => (finish = resolve));
+    });
+    const first = post(1);
+    const second = post(1);
+    finish("group");
+    expect(await Promise.all([first, second])).toEqual(["group", "group"]);
+    expect(calls).toBe(1);
+    const third = post(1);
+    finish("again");
+    await third;
+    expect(calls).toBe(2);
+  });
 });

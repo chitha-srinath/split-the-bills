@@ -9,7 +9,7 @@ import { authClient, useAuthSetupPending } from "../lib/auth-client";
 import { profileQueryOptions } from "../lib/api-client";
 import { useQuery } from "@tanstack/react-query";
 import { PENDING_INVITE_KEY } from "../lib/pending-invite";
-import { ConnectionToasts } from "./state-views";
+import { ConnectionToasts, Toasts } from "./state-views";
 
 const destinations = [
   { label: "Groups", wideLabel: "Groups & Bills", to: "/", icon: "grid_view" },
@@ -189,6 +189,7 @@ export function AppShell() {
       </div>
       <Navigation region="mobile" />
       <ConnectionToasts />
+      <Toasts />
     </div>
   );
 }
