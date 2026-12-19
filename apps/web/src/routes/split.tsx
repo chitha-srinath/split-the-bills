@@ -477,7 +477,7 @@ function SplitHeader({ onBack, editing }: { onBack: () => void; editing: boolean
             Split equally or unequally by percentage (%) or amount ($)
           </span>
           <span className="max-lg:hidden">
-            Select who paid and split equally or unequally with % and $ beside each member
+            Select who paid and split equally or unequally by amount or percentage
           </span>
         </p>
       </div>

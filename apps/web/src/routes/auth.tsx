@@ -174,7 +174,7 @@ function AuthPage() {
               className="h-44 w-full object-cover md:h-64 lg:h-56"
             />
             <div className="absolute inset-0 flex items-end bg-black/30 p-4">
-              <span className="rounded-full bg-primary-container px-3 py-1 text-xs font-medium text-primary-foreground">
+              <span className="rounded-full bg-primary-container px-3 py-1 text-xs font-medium text-on-primary-container">
                 Location-based · Zero math
               </span>
             </div>

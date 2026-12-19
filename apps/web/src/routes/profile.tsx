@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { CreditCard, LogOut, User, Wallet } from "lucide-react";
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import {
   SUPPORTED_CURRENCIES,
   updateProfileSchema,
@@ -43,8 +43,11 @@ export function ProfilePage() {
   const [savedMessage, setSavedMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
+  // Seed the form once: later refetches (e.g. after the auto-split toggle saves) must not wipe unsaved edits.
+  const seeded = useRef(false);
   useEffect(() => {
-    if (!query.data) return;
+    if (!query.data || seeded.current) return;
+    seeded.current = true;
     setHandle(query.data.handle ?? "");
     setDefaultCurrency(query.data.defaultCurrency);
     setAutoSplitTaxTip(query.data.autoSplitTaxTip);
@@ -107,6 +110,7 @@ export function ProfilePage() {
         const nextCurrency =
           updated?.defaultCurrency ?? parsed.data.defaultCurrency ?? defaultCurrency;
         setCurrency(nextCurrency);
+        if (updated) setHandle(updated.handle ?? "");
         setSavedMessage("Profile saved");
       },
       onError: (error) => {
@@ -120,6 +124,7 @@ export function ProfilePage() {
     revert: () => void,
   ) {
     setErrorMessage(null);
+    setSavedMessage(null);
     updateProfile.mutate(change, {
       onError: (error) => {
         revert();
