@@ -1,154 +1,53 @@
 {
   "projectId": "902564303508199472",
-  "projectUpdateTime": "2026-12-18T20:18:23.616731Z",
+  "projectUpdateTime": "2026-12-18T20:23:43.471989Z",
   "screens": {
-    "node_17032527337155677942": {
-      "title": "Friends (Tablet)",
+    "node_3855200699483199927": {
+      "title": "Group Ledger (Member View) (Tablet)",
       "deviceType": "TABLET",
-      "fingerprint": "ab6a56b7917cc2f13988c0f7a9c829e83ce3b49d7c1321af89415c958f2416fa"
-    },
-    "node_13632374716426472077": {
-      "title": "Empty State — Groups & Bills",
-      "deviceType": "MOBILE",
-      "fingerprint": "618426c005c898f9ff721fdcd465c3c4509418a3cfa06d72b2bb51bc3f936a1e"
-    },
-    "node_4733235812059918993": {
-      "title": "1a. Forgot Password (Web)",
-      "deviceType": "DESKTOP",
-      "fingerprint": "40594b648358345c099361ee5b11d91203887423a796c11cf99491f11a6c23f1"
-    },
-    "node_11984044537440231711": {
-      "title": "Email: Reset Your Password",
-      "fingerprint": "6ff0f406f84ed4ad578cdad8c3904cd806a6e3cc2ed5c087b1722cc17db40a57"
-    },
-    "node_9439149003613284494": {
-      "title": "Empty State — Groups & Bills (Web)",
-      "deviceType": "DESKTOP",
-      "fingerprint": "daef0bf1bc4f78fb8c70bb01fb95e175ce0996589eac42b99de99b669e1967b7"
-    },
-    "node_491292315909344577": {
-      "title": "1b. Reset Password (Tablet)",
-      "deviceType": "TABLET",
-      "fingerprint": "1031df186eb7f45002bf191e5df4502a7df700dbf4a3c59e9d2b7cec11a11088"
-    },
-    "node_6157273713141023779": {
-      "title": "1c. Email OTP Login (Tablet)",
-      "deviceType": "TABLET",
-      "fingerprint": "78c8d01b06f775823891f14c7ffbbd94e10635143bb2c1113c108505eb503fa4"
-    },
-    "node_17205922958125106583": {
-      "title": "Email: Bill Updated",
-      "fingerprint": "0714a2c6ead575f6cc21cb980a61387103e4de71c9416dfdb2316a270a3591e9"
-    },
-    "node_70186928335336197": {
-      "title": "Empty State — Groups & Bills (Tablet)",
-      "deviceType": "TABLET",
-      "fingerprint": "d9c378a4291ab44181895c40dc7cb3e9ac123792f65a2c7696f40f2d8f71fc8d"
-    },
-    "node_15148002707480070476": {
-      "title": "Friends (Empty State)",
-      "deviceType": "MOBILE",
-      "fingerprint": "d711e7f12387b01c2d29e439700a33ba698495b76f328531fbfd5860ef0a7733"
-    },
-    "node_7174645179845841443": {
-      "title": "Email: New Sign-in Alert",
-      "fingerprint": "34ce1cbfc2c99a476f260b80278e0473039096a0bd1212e5dcfa943ee8d2b989"
-    },
-    "node_3861183256337076268": {
-      "title": "1b. Reset Password (Web)",
-      "deviceType": "DESKTOP",
-      "fingerprint": "8f4571f765eac58c287269369ca24eb31a0bee8e9fe7dacd4bb0651c885381bb"
-    },
-    "node_7437816807078901592": {
-      "title": "Notifications (Tablet)",
-      "deviceType": "TABLET",
-      "fingerprint": "9b4c808cc58fc4c2cd93a88fc9a9b5f9d78c4ff07bcbb4ac1426b97aa61e0aea"
-    },
-    "node_15698472261889838040": {
-      "title": "Error State & Toast UI (Tablet)",
-      "deviceType": "TABLET",
-      "fingerprint": "6a4d85d252224f6e8be77c0aa2344cb305efbbd7560bb68b500a9154fd72d44d"
-    },
-    "node_15126981530899580493": {
-      "title": "Email: Sign-in OTP Code",
-      "fingerprint": "a3155f0c9c5fae80ed164124e6bf897d9003389d70b79e55c476f80ae246dc19"
-    },
-    "node_15989746525707098992": {
-      "title": "Notifications Dropdown (Web)",
-      "deviceType": "DESKTOP",
-      "fingerprint": "394fd87de071384b223e5a1e2abdc37ed9e5e4331788dbce5e0796e9ee4b06fa"
-    },
-    "node_70186928335336040": {
-      "title": "Loading State — Shimmer (Web)",
-      "deviceType": "DESKTOP",
-      "fingerprint": "dbbf9f6121a0213a80224efe2f42b293e3f348304f7b893c1f0ea0bad851955a"
-    },
-    "node_1499341677932321275": {
-      "title": "Friends (Empty State) (Tablet)",
-      "deviceType": "TABLET",
-      "fingerprint": "81460a7081c4705720a42ff59f822997d6a6d932905db7eb367d40642f0e4b41"
-    },
-    "node_1223838412936181357": {
-      "title": "Loading State — Shimmer (Tablet)",
-      "deviceType": "TABLET",
-      "fingerprint": "fc42818289cfbca9777d34ca81a3f17e121053bc16085d8288196c650394abea"
-    },
-    "node_1013735981464994163": {
-      "title": "Email: Added to Group",
-      "fingerprint": "3efce532e3c6195a2fa962acd7042ec3025c81f7b5ecccb85b889e44c5754d7c"
-    },
-    "node_14520980465956438232": {
-      "title": "Loading State — Shimmer",
-      "deviceType": "MOBILE",
-      "fingerprint": "57a7981980321fdd3e201b1d35c45e559ba3eaaeb5ee7c1dd71fbc2a3e40bdef"
-    },
-    "node_13867215835420543065": {
-      "title": "Notifications (Mobile)",
-      "deviceType": "MOBILE",
-      "fingerprint": "117f8ed37d12e5ca10b639d2906acc7e02e7475721890821577faf5435811f3d"
+      "fingerprint": "ca017615b50dc693ce907fd6df10fbc071a11ed85b766e5d1c8bd3588cc48ddc"
     },
     "node_4408829458629152912": {
       "title": "Group Ledger (Member View)",
       "deviceType": "MOBILE",
       "fingerprint": "17be0ed2cd87e7492fd365a3c9287bc0655ed2ee18ed0d999e25828740ec867e"
     },
-    "node_8481959054261481560": {
-      "title": "Email: Settlement Confirmed",
-      "fingerprint": "ba9ecd89d90e5598c89d6fe89b4245c2ddeab9931be0186dfeea15d54a2472fc"
+    "node_14249626167441997519": {
+      "title": "Email: Bill Created",
+      "fingerprint": "711e1d1f1f45faaab8b8684ab01bb6f4a77b179ff557cca9152a7a679c9583ab"
+    },
+    "node_15148002707480070476": {
+      "title": "Friends (Empty State)",
+      "deviceType": "MOBILE",
+      "fingerprint": "d711e7f12387b01c2d29e439700a33ba698495b76f328531fbfd5860ef0a7733"
     },
     "node_4803777112859578102": {
       "title": "1a. Forgot Password",
       "deviceType": "MOBILE",
       "fingerprint": "38a09865a868c395627c92ebc94b33a0e9d590dc9fe3f3ed9cf65c2169a14e51"
     },
-    "node_8213155090540017022": {
-      "title": "Email: Password Updated",
-      "fingerprint": "561132d5fab015b4d95eb3c8d165575270005b31ba3de7f058f162b71bbc90fe"
-    },
     "node_8167666171717528857": {
       "title": "Add a Friend (Bottom Sheet)",
       "deviceType": "MOBILE",
       "fingerprint": "36e39e1304f003c776f1cd865f3418bdbff1f97d9c280913a5eeba2c8d22aaa4"
     },
-    "node_15613128801866668517": {
-      "title": "Friends (Web)",
+    "node_3861183256337076268": {
+      "title": "1b. Reset Password (Web)",
       "deviceType": "DESKTOP",
-      "fingerprint": "474c31a2a87412c7a8278ac0371f508b3b74647d664f62d642d8ecc8c5bb4816"
+      "fingerprint": "8f4571f765eac58c287269369ca24eb31a0bee8e9fe7dacd4bb0651c885381bb"
     },
-    "node_3994646694766839649": {
-      "title": "Error State & Toast UI",
+    "node_1013735981464994163": {
+      "title": "Email: Added to Group",
+      "fingerprint": "3efce532e3c6195a2fa962acd7042ec3025c81f7b5ecccb85b889e44c5754d7c"
+    },
+    "node_11799938295234535928": {
+      "title": "Friends",
       "deviceType": "MOBILE",
-      "fingerprint": "f90473c8accbf9d17858054abb730d52b0da472821f3fed3ad1fb1f047b4ae1f"
+      "fingerprint": "dfd3b065417563f0cb3111e647e2a1bc0e883fce963526c0c54e7c5e4df45179"
     },
-    "node_1333966914865527390": {
-      "title": "1b. Reset Password",
-      "deviceType": "MOBILE",
-      "fingerprint": "f441cdcc3f6b4f682f389e3a6d70125e0b693f91cfd182710b501f0c6ac905de"
-    },
-    "node_3855200699483199927": {
-      "title": "Group Ledger (Member View) (Tablet)",
-      "deviceType": "TABLET",
-      "fingerprint": "67a582849f8dc7451f722ac6bbd4b8672806b28fb3ab373272c2b4cac1463498"
+    "node_10342349258166985797": {
+      "title": "Email: Payment Reminder",
+      "fingerprint": "3a9591639053a06b2a56c95a1a0c89957cb1fe36a6fbc41f3153c3cdc50399df"
     },
     "node_16542997880793419769": {
       "title": "Add a Friend (Tablet)",
@@ -158,134 +57,235 @@
     "node_12453209986676747973": {
       "title": "Error State & Toast UI (Web)",
       "deviceType": "DESKTOP",
-      "fingerprint": "1ff55c5f0e37ef309d9a82e17fc02f7149ca67aa4ee79431634d5daf80ea4de1"
+      "fingerprint": "651f5f17e317a1f8b2f283590520baa58eb6335ff2f45d043f3bf15c09377f39"
     },
-    "node_3998158115646346775": {
-      "title": "1c. Email OTP Login (Web)",
+    "node_17032527337155677942": {
+      "title": "Friends (Tablet)",
+      "deviceType": "TABLET",
+      "fingerprint": "b6e65504122ccfc4b21dd7d9717397624ee3b97261d2d5a0de07b24054e1e4d3"
+    },
+    "node_14481640524398428294": {
+      "title": "Friends (Empty State) (Web)",
       "deviceType": "DESKTOP",
-      "fingerprint": "7d00a1260a9c5dbae4f925ac2c52d74dbd88e0a8bd320846fc7b7d5804ff32cd"
+      "fingerprint": "4c7b4d7019a854343e4756209eda48a900f3413d9bdf7fe3e2dcc2740485e7de"
+    },
+    "node_70186928335336040": {
+      "title": "Loading State — Shimmer (Web)",
+      "deviceType": "DESKTOP",
+      "fingerprint": "dc2a478d0dac7cde587d23f1f05e559e390e849f86ceb98439a175d311926e80"
+    },
+    "node_14520980465956438232": {
+      "title": "Loading State — Shimmer",
+      "deviceType": "MOBILE",
+      "fingerprint": "57a7981980321fdd3e201b1d35c45e559ba3eaaeb5ee7c1dd71fbc2a3e40bdef"
+    },
+    "node_1223838412936181357": {
+      "title": "Loading State — Shimmer (Tablet)",
+      "deviceType": "TABLET",
+      "fingerprint": "3b449b5b72e0702bdc725564400b00b9d5af3b3332a41a22c4abffae038f8aa0"
+    },
+    "node_10812383907098578753": {
+      "title": "Group Ledger (Member View) (Web)",
+      "deviceType": "DESKTOP",
+      "fingerprint": "7ca6c38b184069983a29ae0bfcd3d14e3c464372bc342b6bbf05b8cdfd305fb5"
+    },
+    "node_8481959054261481560": {
+      "title": "Email: Settlement Confirmed",
+      "fingerprint": "ba9ecd89d90e5598c89d6fe89b4245c2ddeab9931be0186dfeea15d54a2472fc"
+    },
+    "node_9439149003613284494": {
+      "title": "Empty State — Groups & Bills (Web)",
+      "deviceType": "DESKTOP",
+      "fingerprint": "b746abc6ae907fc2c4e96f4a2565fa654c1044dd1b8d3408d10212246636532e"
+    },
+    "node_15989746525707098992": {
+      "title": "Notifications Dropdown (Web)",
+      "deviceType": "DESKTOP",
+      "fingerprint": "470b26ae427a1b29c548bf37052e8d6d0c455a08f3f436f66e21fc8fffb0413f"
+    },
+    "node_13632374716426472077": {
+      "title": "Empty State — Groups & Bills",
+      "deviceType": "MOBILE",
+      "fingerprint": "618426c005c898f9ff721fdcd465c3c4509418a3cfa06d72b2bb51bc3f936a1e"
+    },
+    "node_3538263927627533628": {
+      "title": "Email: Invited to Bill Splitter",
+      "fingerprint": "44a650b9f8896734b2f413f3a1c65915470072091d06a3a5fd80cefaafe0a30e"
+    },
+    "node_1499341677932321275": {
+      "title": "Friends (Empty State) (Tablet)",
+      "deviceType": "TABLET",
+      "fingerprint": "db93b3bfb306c2636fa6887733394550d475f62ea310e240eb94b5fa109a38b8"
+    },
+    "node_15126981530899580493": {
+      "title": "Email: Sign-in OTP Code",
+      "fingerprint": "a3155f0c9c5fae80ed164124e6bf897d9003389d70b79e55c476f80ae246dc19"
+    },
+    "node_7174645179845841443": {
+      "title": "Email: New Sign-in Alert",
+      "fingerprint": "34ce1cbfc2c99a476f260b80278e0473039096a0bd1212e5dcfa943ee8d2b989"
+    },
+    "node_1333966914865527390": {
+      "title": "1b. Reset Password",
+      "deviceType": "MOBILE",
+      "fingerprint": "f441cdcc3f6b4f682f389e3a6d70125e0b693f91cfd182710b501f0c6ac905de"
+    },
+    "node_13867215835420543065": {
+      "title": "Notifications (Mobile)",
+      "deviceType": "MOBILE",
+      "fingerprint": "117f8ed37d12e5ca10b639d2906acc7e02e7475721890821577faf5435811f3d"
+    },
+    "node_8213155090540017022": {
+      "title": "Email: Password Updated",
+      "fingerprint": "561132d5fab015b4d95eb3c8d165575270005b31ba3de7f058f162b71bbc90fe"
+    },
+    "node_7437816807078901592": {
+      "title": "Notifications (Tablet)",
+      "deviceType": "TABLET",
+      "fingerprint": "5df88d97eb80ab68468f9e6f809d095fc2abdfe8f94decdeda250125307bd074"
+    },
+    "node_4733235812059918993": {
+      "title": "1a. Forgot Password (Web)",
+      "deviceType": "DESKTOP",
+      "fingerprint": "40594b648358345c099361ee5b11d91203887423a796c11cf99491f11a6c23f1"
+    },
+    "node_15613128801866668517": {
+      "title": "Friends (Web)",
+      "deviceType": "DESKTOP",
+      "fingerprint": "bf2746d175677b5e2cbb472b3c28558fe0369d81fef3383dc21c0dddad14396e"
     },
     "node_11596288722686432415": {
       "title": "1a. Forgot Password (Tablet)",
       "deviceType": "TABLET",
       "fingerprint": "e0bc05a52039448fe6f363c33a486705593c66929bd8dad5d66cc50b6d6dd3ff"
     },
-    "node_3538263927627533628": {
-      "title": "Email: Invited to Bill Splitter",
-      "fingerprint": "44a650b9f8896734b2f413f3a1c65915470072091d06a3a5fd80cefaafe0a30e"
+    "node_16643264381890587734": {
+      "title": "1c. Email OTP Login",
+      "deviceType": "MOBILE",
+      "fingerprint": "7299248371972b36de69583fb7e75e0ab2e6af074bd3969550abf01ee4cb199f"
+    },
+    "node_3994646694766839649": {
+      "title": "Error State & Toast UI",
+      "deviceType": "MOBILE",
+      "fingerprint": "f90473c8accbf9d17858054abb730d52b0da472821f3fed3ad1fb1f047b4ae1f"
+    },
+    "node_17205922958125106583": {
+      "title": "Email: Bill Updated",
+      "fingerprint": "0714a2c6ead575f6cc21cb980a61387103e4de71c9416dfdb2316a270a3591e9"
+    },
+    "node_15698472261889838040": {
+      "title": "Error State & Toast UI (Tablet)",
+      "deviceType": "TABLET",
+      "fingerprint": "d7b2469e07dd91aaeb7c53039a670bf86fc0e25b1b07da024d514dfc4ee648c4"
     },
     "node_8201874990920571133": {
       "title": "Add a Friend (Web)",
       "deviceType": "DESKTOP",
       "fingerprint": "dcdd81f55195b7885a488c8b029dbf34ba134abe443c5b33fad060279676a9c5"
     },
-    "node_16643264381890587734": {
-      "title": "1c. Email OTP Login",
-      "deviceType": "MOBILE",
-      "fingerprint": "7299248371972b36de69583fb7e75e0ab2e6af074bd3969550abf01ee4cb199f"
-    },
-    "node_10342349258166985797": {
-      "title": "Email: Payment Reminder",
-      "fingerprint": "3a9591639053a06b2a56c95a1a0c89957cb1fe36a6fbc41f3153c3cdc50399df"
-    },
-    "node_14481640524398428294": {
-      "title": "Friends (Empty State) (Web)",
+    "node_3998158115646346775": {
+      "title": "1c. Email OTP Login (Web)",
       "deviceType": "DESKTOP",
-      "fingerprint": "f2afd2fc477b77f47a272969fd7e6e89d624720f9f9f16de9fbda9651e9d5048"
+      "fingerprint": "7d00a1260a9c5dbae4f925ac2c52d74dbd88e0a8bd320846fc7b7d5804ff32cd"
     },
-    "node_11799938295234535928": {
-      "title": "Friends",
-      "deviceType": "MOBILE",
-      "fingerprint": "dfd3b065417563f0cb3111e647e2a1bc0e883fce963526c0c54e7c5e4df45179"
+    "node_11984044537440231711": {
+      "title": "Email: Reset Your Password",
+      "fingerprint": "6ff0f406f84ed4ad578cdad8c3904cd806a6e3cc2ed5c087b1722cc17db40a57"
     },
-    "node_14249626167441997519": {
-      "title": "Email: Bill Created",
-      "fingerprint": "711e1d1f1f45faaab8b8684ab01bb6f4a77b179ff557cca9152a7a679c9583ab"
-    },
-    "node_10812383907098578753": {
-      "title": "Group Ledger (Member View) (Web)",
-      "deviceType": "DESKTOP",
-      "fingerprint": "f7b3d604c2eaba68eedba4d1f2bb2459354eca63aa386594b0e88e52fe65cb40"
-    },
-    "node_1589343237458236580": {
-      "title": "6. Spend Analytics",
-      "deviceType": "MOBILE",
-      "fingerprint": "3af56928b616aa8159212a66f952e8b60567a9d4e818dbba837705370f59170f"
-    },
-    "node_6684022755433666595": {
-      "title": "Spend Dashboard & Analytics (Tablet)",
+    "node_491292315909344577": {
+      "title": "1b. Reset Password (Tablet)",
       "deviceType": "TABLET",
-      "fingerprint": "819d0cc9073c3566f9fc53163237b374a3113a28ffe4463029d5aff6f87fad95"
+      "fingerprint": "1031df186eb7f45002bf191e5df4502a7df700dbf4a3c59e9d2b7cec11a11088"
+    },
+    "node_70186928335336197": {
+      "title": "Empty State — Groups & Bills (Tablet)",
+      "deviceType": "TABLET",
+      "fingerprint": "afdd00d6997008c5b17c02bf7612bf3c083f510063e65a97a6d2084f8d346c36"
+    },
+    "node_6157273713141023779": {
+      "title": "1c. Email OTP Login (Tablet)",
+      "deviceType": "TABLET",
+      "fingerprint": "78c8d01b06f775823891f14c7ffbbd94e10635143bb2c1113c108505eb503fa4"
     },
     "node_10832341499663078849": {
       "title": "3. Create Group & Add Users (Tablet)",
       "deviceType": "TABLET",
-      "fingerprint": "afc1a1122eeab381ce1c417bdbe099d9defe240aa823dc941c82de8cda215e18"
+      "fingerprint": "a1df0b327d302bfa3a46e93f7e1da16b2897ee2241120f5ad58d22e736b2b201"
     },
-    "node_12188621178625595752": {
-      "title": "User Profile & Settings (Tablet)",
+    "node_6684022755433666595": {
+      "title": "Spend Dashboard & Analytics (Tablet)",
       "deviceType": "TABLET",
-      "fingerprint": "e1d35d438ab5a5a311e3906267fe50fc52a90557834b31ff9b5fa3557476bea6"
-    },
-    "node_6450965865902819433": {
-      "title": "3. Create Group & Add Users (Web)",
-      "deviceType": "DESKTOP",
-      "fingerprint": "c24ab5b710ff5428ce771402c077d20343ff869595ab4ca2ec0c09261646464b"
+      "fingerprint": "2f1aaf958c2db573de2e3757319050bbed30ac29f2ced9bbae490f8b0d66815f"
     },
     "node_12683662845206042614": {
       "title": "7. Profile & Settings",
       "deviceType": "MOBILE",
       "fingerprint": "6c0f17399552e21234ebbafbca3277579e314180429f065b7db7267c93b2a8e4"
     },
-    "node_10528665043582677939": {
-      "title": "Login & Sign Up (Tablet)",
-      "deviceType": "TABLET",
-      "fingerprint": "cad63320ff2ab2de935a95c31ac4848bcdc603de22cb2e810ab29c78312cc9b7"
-    },
-    "node_17105459107352469188": {
-      "title": "1. Login & Sign Up",
+    "node_1589343237458236580": {
+      "title": "6. Spend Analytics",
       "deviceType": "MOBILE",
-      "fingerprint": "b3b3507384cc73b3333bf444fd8fea8925a76cde04f9def82c3591589675297c"
+      "fingerprint": "3af56928b616aa8159212a66f952e8b60567a9d4e818dbba837705370f59170f"
+    },
+    "node_3581768152905200019": {
+      "title": "User Profile & Settings (Web)",
+      "deviceType": "DESKTOP",
+      "fingerprint": "2c36ecb9e9c67b376bbfab5cde78ecb4afbc277f372480295eca599102348c9f"
     },
     "node_12408778327263045963": {
       "title": "Login & Sign Up (Web)",
       "deviceType": "DESKTOP",
       "fingerprint": "56e33149b3c379777dde7cc648d9531c64629408960c2a9a6314dc0544bdfbf7"
     },
+    "node_18410835572753124876": {
+      "title": "5. Add Bill & Split (Tablet)",
+      "deviceType": "TABLET",
+      "fingerprint": "97ab0959f80d741355240d2d243a5bb271e8ba2c02336b2d29fc0cb7a73a0ebe"
+    },
+    "node_12188621178625595752": {
+      "title": "User Profile & Settings (Tablet)",
+      "deviceType": "TABLET",
+      "fingerprint": "24aaaae5456594812d088c36428f84d625b946cf4df485b9e1db96877d4bb58d"
+    },
     "node_7523954600587085918": {
       "title": "Spend Dashboard & Analytics (Web)",
       "deviceType": "DESKTOP",
-      "fingerprint": "156c652a89526aee0f3098803c1b71962297757695f7ed26b83c61e1bfc81ea2"
+      "fingerprint": "7880451cdb91396cbd9ab7597c12abf32b9fe7403591c5ddff931924b113a18e"
     },
-    "node_3581768152905200019": {
-      "title": "User Profile & Settings (Web)",
+    "node_17105459107352469188": {
+      "title": "1. Login & Sign Up",
+      "deviceType": "MOBILE",
+      "fingerprint": "b3b3507384cc73b3333bf444fd8fea8925a76cde04f9def82c3591589675297c"
+    },
+    "node_6450965865902819433": {
+      "title": "3. Create Group & Add Users (Web)",
       "deviceType": "DESKTOP",
-      "fingerprint": "6fb5a4c8315901411dfdb0cdf2d77e5dd17429766cd50ff8b230e797743136df"
+      "fingerprint": "045d058c364adcae710244dc2b11f6c738ffe669b8dc695bdf4f3dca1cc5430b"
+    },
+    "node_10528665043582677939": {
+      "title": "Login & Sign Up (Tablet)",
+      "deviceType": "TABLET",
+      "fingerprint": "cad63320ff2ab2de935a95c31ac4848bcdc603de22cb2e810ab29c78312cc9b7"
     },
     "node_206777739227330877": {
       "title": "3. Create Group & Add Users",
       "deviceType": "MOBILE",
       "fingerprint": "b141e3203b7edfcd0395c0d1bb4d835022b728cfe90253bc96ad70a66f220be0"
     },
-    "node_18410835572753124876": {
-      "title": "5. Add Bill & Split (Tablet)",
-      "deviceType": "TABLET",
-      "fingerprint": "b23665f97c1cf4e9e6290078f2cadb765fc61db4d7c068109c2b154fe440afac"
-    },
-    "node_13474497710052118875": {
-      "title": "4. Group Ledger & Bills (Web)",
-      "deviceType": "DESKTOP",
-      "fingerprint": "e8fd5f7da4cc014189a83fcba039d9d16e302346ad3bc6d3eb2724d40491e30f"
-    },
     "node_5769105607487344649": {
       "title": "4. Group Ledger & Bills",
       "deviceType": "MOBILE",
       "fingerprint": "23d6adf07059e979d901e45dfdef57ae8cbadf47e25f9afc25d54ceff6caec46"
     },
+    "node_13474497710052118875": {
+      "title": "4. Group Ledger & Bills (Web)",
+      "deviceType": "DESKTOP",
+      "fingerprint": "d54059e2690b9a09d52e93cc9fb5c6b17cef59c1c8f1790ee9478f212f33e5fa"
+    },
     "node_6494773470106256731": {
       "title": "4. Group Ledger & Bills (Tablet)",
       "deviceType": "TABLET",
-      "fingerprint": "e2a92214d3440348c3cac4456e57fcebc3425d7cdba4e95e7c7e7f52cbc87ad0"
+      "fingerprint": "0d891709407ceb6f89a3b4c2236bf455d9a5f06ca1c322f50bd0f8d74ea671b3"
     },
     "node_9763129152089610897": {
       "title": "5. Add Bill & Split (% / $)",
@@ -295,37 +295,37 @@
     "node_9846553152356078316": {
       "title": "5. Add Bill & Split (Web)",
       "deviceType": "DESKTOP",
-      "fingerprint": "ed775c64a715a17e76f121719b1f205ccc0f8441169617a50f9749a115f15c44"
-    },
-    "node_6072361413579230595": {
-      "title": "All Groups",
-      "deviceType": "MOBILE",
-      "fingerprint": "2c9109416cf08a627b86fddb0280775616d9efb7eae2b8e031ac0d0c6697f460"
-    },
-    "node_12553733587043782165": {
-      "title": "All Groups (Web)",
-      "deviceType": "DESKTOP",
-      "fingerprint": "05e3fccf70716e0bf43f09a89f6beb1c539d063bfbfff8cdd9f5b6bede734f5c"
+      "fingerprint": "9411cffcf3c798f9d6a7453e28811f472844ed67f2250e757dd3b22cef11e99a"
     },
     "node_2932856375777796670": {
       "title": "Bills & Active Groups (Web)",
       "deviceType": "DESKTOP",
-      "fingerprint": "38b0c618baf9f5c0f6b3054205cfba704c24ab3822346e5e5f5392de7774f52c"
+      "fingerprint": "34b8d435d6262d013a1a6f2c26051667809d99342bb663a36eca314b93093ed8"
+    },
+    "node_12553733587043782165": {
+      "title": "All Groups (Web)",
+      "deviceType": "DESKTOP",
+      "fingerprint": "6e89615ec30c2f831976670a6968d2c9f9996e90cd02646510a82ce774dd73ef"
     },
     "node_5468552207579492397": {
       "title": "Bills & Active Groups (Tablet)",
       "deviceType": "TABLET",
-      "fingerprint": "34e1f509bc0317fcd244c8228123b177bb25d00f3a7ff2e6c7014dc559deb0b2"
+      "fingerprint": "05c003cd174e7ae0a46107a5035aaa29c5d550eb4d5ee5399540cd0df5f2e0cc"
     },
     "node_12161212738897319487": {
       "title": "All Groups (Tablet)",
       "deviceType": "TABLET",
-      "fingerprint": "5d74f2be32b92463c2cc60834298109a58ca0427eb582c73593d11b10c84cae0"
+      "fingerprint": "1acc6c89e632279846919220cc9198237eef001b08502160fdb85e74cb1a3e46"
     },
     "node_14090656334695801647": {
       "title": "2. Groups Hub",
       "deviceType": "MOBILE",
       "fingerprint": "ab9d2d6e9e8460c64d938e3047bec70d51998980200f76b902d107a1b01c5ec9"
+    },
+    "node_6072361413579230595": {
+      "title": "All Groups",
+      "deviceType": "MOBILE",
+      "fingerprint": "2c9109416cf08a627b86fddb0280775616d9efb7eae2b8e031ac0d0c6697f460"
     }
   }
 }
