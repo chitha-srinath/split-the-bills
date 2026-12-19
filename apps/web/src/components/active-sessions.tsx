@@ -45,16 +45,18 @@ export function ActiveSessions({ currentToken }: { currentToken: string }) {
             type="button"
             disabled={revoke.isPending}
             onClick={() => revoke.mutate(null)}
-            className="text-xs font-semibold text-destructive disabled:opacity-60"
+            aria-label="Sign out all other devices"
+            className="text-xs font-medium text-destructive disabled:opacity-60"
           >
-            Sign out all other devices
+            <span className="md:hidden">Sign out others</span>
+            <span className="max-md:hidden">Sign out all other devices</span>
           </button>
         )}
       </div>
-      <div className="divide-y divide-border/40 rounded-3xl border border-border/40 bg-surface-container-low px-4 shadow-card-rest">
-        {sessions.isPending && <p className="py-4 text-sm text-muted-foreground">Loading…</p>}
+      <div className="grid gap-3 rounded-3xl border border-border/40 bg-surface-container-low p-4 shadow-card-rest">
+        {sessions.isPending && <p className="text-sm text-muted-foreground">Loading…</p>}
         {sessions.isError && (
-          <p role="alert" className="py-4 text-sm text-destructive">
+          <p role="alert" className="text-sm text-destructive">
             {sessions.error.message}
           </p>
         )}
@@ -62,20 +64,27 @@ export function ActiveSessions({ currentToken }: { currentToken: string }) {
           const current = item.token === currentToken;
           const Icon = deviceIcon(item.userAgent);
           return (
-            <div key={item.id} className="flex items-center gap-3 py-3">
-              <Icon aria-hidden="true" size={20} className="shrink-0 text-primary" />
+            <div
+              key={item.id}
+              className="flex items-center gap-2 border-border/30 [&:not(:first-child)]:border-t [&:not(:first-child)]:pt-2"
+            >
+              <Icon
+                aria-hidden="true"
+                size={20}
+                className={`shrink-0 ${current ? "text-primary" : "text-muted-foreground"}`}
+              />
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-semibold">
                   {describeUserAgent(item.userAgent)}
                 </p>
-                <p className="text-xs text-muted-foreground">
+                <p className="truncate text-sm text-muted-foreground">
                   {current
                     ? "Active now"
                     : `Last active ${new Date(item.updatedAt).toLocaleDateString()}`}
                 </p>
               </div>
               {current ? (
-                <span className="rounded-full bg-success/15 px-3 py-1 text-xs font-semibold text-success">
+                <span className="shrink-0 rounded-full bg-success/15 px-2 py-1 text-xs font-medium text-success md:px-3">
                   Current
                 </span>
               ) : (
@@ -84,7 +93,7 @@ export function ActiveSessions({ currentToken }: { currentToken: string }) {
                   disabled={revoke.isPending}
                   onClick={() => revoke.mutate(item.token)}
                   aria-label={`Sign out ${describeUserAgent(item.userAgent)}`}
-                  className="rounded-full bg-destructive/10 px-3 py-1 text-xs font-semibold text-destructive disabled:opacity-60"
+                  className="shrink-0 rounded-full bg-destructive/10 px-2 py-1 text-xs font-medium text-destructive disabled:opacity-60 md:px-3"
                 >
                   Sign out
                 </button>
