@@ -47,6 +47,7 @@
   --radius-pill: 9999px;
 }
 
+/* surface-container and up are lighter than card, so buttons in those shades stand out on cards. */
 .dark {
   --background: oklch(0.185 0.03 292);
   --foreground: oklch(0.93 0.012 295);
@@ -77,10 +78,10 @@
   --ring: oklch(0.8 0.1 292);
   --surface-container-lowest: oklch(0.13 0.022 292);
   --surface-container-low: oklch(0.17 0.028 292);
-  --surface-container: oklch(0.21 0.034 292);
-  --surface-container-high: oklch(0.25 0.039 292);
-  --surface-container-highest: oklch(0.29 0.044 292);
-  --surface-variant: #453a6b;
+  --surface-container: oklch(0.28 0.042 292);
+  --surface-container-high: oklch(0.31 0.046 292);
+  --surface-container-highest: oklch(0.34 0.05 292);
+  --surface-variant: #403663;
 }
 
 @theme inline {

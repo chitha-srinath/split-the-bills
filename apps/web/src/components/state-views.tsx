@@ -20,7 +20,7 @@ export function LoadingState({ label, children }: { label: string; children: Rea
 
 export function GroupCardSkeleton() {
   return (
-    <div className="flex flex-col gap-3 rounded-3xl border border-border/30 bg-surface-container-low p-3 md:p-4 dark:bg-surface-container">
+    <div className="flex flex-col gap-3 rounded-3xl border border-border/30 bg-surface-container-low p-3 md:p-4">
       <div className="flex items-center justify-between">
         <Bone className="h-5 w-14 rounded-full" />
         <Bone className="size-5 rounded-full" />
@@ -30,8 +30,8 @@ export function GroupCardSkeleton() {
         <Bone className="h-4 w-20 rounded-md" />
       </div>
       <div className="flex -space-x-1">
-        <Bone className="size-7 rounded-full ring-2 ring-surface-container-low dark:ring-surface-container" />
-        <Bone className="size-7 rounded-full ring-2 ring-surface-container-low dark:ring-surface-container" />
+        <Bone className="size-7 rounded-full ring-2 ring-surface-container-low" />
+        <Bone className="size-7 rounded-full ring-2 ring-surface-container-low" />
       </div>
     </div>
   );

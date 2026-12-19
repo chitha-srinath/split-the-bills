@@ -424,7 +424,7 @@ function VerifyEmail({ email }: { email: string }) {
             .catch(() => ({ error: true }));
           setState(result.error ? "failed" : "sent");
         }}
-        className="font-semibold text-primary underline disabled:opacity-50"
+        className="text-left font-semibold text-primary underline disabled:opacity-50"
       >
         Send verification link
       </button>

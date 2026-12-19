@@ -445,6 +445,32 @@
 .split-page button:disabled {
   opacity: 0.5;
 }
+/* Phones: long names wrap instead of pushing the remove button down; a typed share puts the totals on their own line. */
+@media (max-width: 767px) {
+  .split-page .participant-row {
+    flex-wrap: nowrap;
+    gap: 8px;
+  }
+  .split-page .participant-name {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .split-page .participant-row:has(input) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+  }
+  .split-page .participant-row:has(input) > button {
+    grid-area: 1 / 4;
+  }
+  .split-page .participant-row:has(input) > .member-share {
+    grid-area: 2 / 2;
+    justify-self: end;
+  }
+  .split-page .participant-row:has(input) > .participant-amount {
+    grid-area: 2 / 3 / auto / span 2;
+    justify-self: end;
+  }
+}
 @media (min-width: 768px) {
   .split-page {
     max-width: 64rem;

@@ -4,8 +4,8 @@ import { useUpdateProfile } from "../lib/api-client";
 import { authClient, beginAuthSetup, endAuthSetup } from "../lib/auth-client";
 import { isSupportedCurrency, useCurrency } from "../hooks/use-currency";
 import authHero from "../assets/auth-stickers.jpg";
-import { ArrowRight, CircleUserRound, Eye, EyeOff, MailDot, Moon, Sun } from "lucide-react";
-import { useThemeStore } from "../stores/theme-store";
+import { ArrowRight, CircleUserRound, Eye, EyeOff, MailDot } from "lucide-react";
+import { ModeToggle } from "../components/mode-toggle";
 
 export const Route = createFileRoute("/auth")({
   // reset-password sends people back here with ?reset=done.
@@ -20,7 +20,6 @@ export function AuthPageExport() {
 function AuthPage() {
   const navigate = useNavigate();
   const { reset } = Route.useSearch();
-  const { theme, setTheme } = useThemeStore();
   const { currency, setCurrency, supportedCurrencies } = useCurrency();
   const { mutateAsync: updateProfile } = useUpdateProfile();
   const [mode, setMode] = useState<"sign-in" | "sign-up">("sign-in");
@@ -120,19 +119,7 @@ function AuthPage() {
           <img src="/icons/logo.svg" alt="" className="size-10 lg:size-9" />
           <span className="font-display text-xl font-bold">Splinzu</span>
         </div>
-        <button
-          type="button"
-          aria-label="Toggle appearance"
-          aria-pressed={theme === "dark"}
-          onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
-          className="grid size-10 place-items-center rounded-full border border-border/40 bg-surface-container shadow-card-rest lg:size-9"
-        >
-          {theme === "dark" ? (
-            <Sun aria-hidden="true" size={18} />
-          ) : (
-            <Moon aria-hidden="true" size={18} />
-          )}
-        </button>
+        <ModeToggle />
       </header>
       {/* Phone: stacked. Tablet: hero beside the form. Web: a narrower stack, hero row over the form. */}
       <div className="grid gap-6 md:my-auto md:grid-cols-2 lg:mx-auto lg:w-full lg:max-w-3xl lg:grid-cols-1 lg:gap-4">
