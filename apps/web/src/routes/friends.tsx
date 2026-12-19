@@ -13,7 +13,6 @@ import { PENDING_INVITE_KEY } from "../lib/pending-invite";
 import { AddFriendSheet } from "../components/add-friend-sheet";
 import { PageBell } from "../components/notification-bell";
 import { InitialsAvatar } from "../components/initials-avatar";
-import { EmptyState } from "../components/state-views";
 import {
   friendsQueryOptions,
   groupsQueryOptions,
@@ -65,13 +64,14 @@ function FriendsPage() {
   const busy = accept.isPending || remove.isPending;
 
   return (
-    <main className="mx-auto max-w-5xl space-y-6 pb-24 lg:space-y-4">
+    <main className="mx-auto max-w-5xl space-y-6 pb-24 md:space-y-4">
       <header className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="font-display text-2xl font-bold tracking-tight md:text-4xl lg:text-2xl">
-          Friends
-        </h1>
+        <h1 className="font-display text-2xl font-bold tracking-tight">Friends</h1>
         <div className="flex shrink-0 items-center gap-2">
-          <AddFriendSheet initialQuery={addQuery} />
+          <AddFriendSheet
+            initialQuery={addQuery}
+            triggerClassName="inline-flex min-h-10 items-center gap-1 rounded-full bg-primary px-4 text-xs font-medium text-primary-foreground shadow-card-rest md:min-h-11 md:text-sm md:font-semibold"
+          />
           <PageBell />
         </div>
       </header>
@@ -107,13 +107,18 @@ function FriendsPage() {
       )}
 
       {accepted.length === 0 && incoming.length === 0 ? (
-        <EmptyState
-          icon={<Users size={32} aria-hidden="true" />}
-          title="Add friends to split bills with them"
-          body="Find people by their @handle or email. Friends you add to a group can see its bills."
-        >
-          <AddFriendSheet triggerClassName="inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-primary px-6 text-sm font-semibold text-primary-foreground shadow-card-rest" />
-        </EmptyState>
+        <section className="flex min-h-[50dvh] items-center justify-center">
+          <div className="flex w-full flex-col items-center gap-3 rounded-3xl border border-border/40 bg-surface-container-low p-8 text-center shadow-card-rest md:max-w-md">
+            <span className="grid size-12 place-items-center rounded-full bg-surface-container-highest text-muted-foreground">
+              <Users size={24} aria-hidden="true" />
+            </span>
+            <h2 className="text-base text-balance">Add friends to split bills with them</h2>
+            <AddFriendSheet
+              showIcon={false}
+              triggerClassName="inline-flex min-h-11 items-center justify-center rounded-full bg-primary px-6 text-sm font-semibold text-primary-foreground shadow-card-rest"
+            />
+          </div>
+        </section>
       ) : (
         <Section title={`Your friends (${accepted.length})`} wide>
           {accepted.length === 0 ? (
@@ -134,7 +139,7 @@ function FriendsPage() {
                   <DropdownMenu>
                     <DropdownMenuTrigger
                       aria-label={`Options for ${entry.name}`}
-                      className="grid size-10 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-surface-container"
+                      className="grid size-10 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-surface-container-high"
                     >
                       <MoreHorizontal size={18} aria-hidden="true" />
                     </DropdownMenuTrigger>
@@ -176,12 +181,12 @@ function FriendsPage() {
           ))}
           {invited.map((invite) => (
             <div key={invite.id} className={card}>
-              <span className="grid size-10 shrink-0 place-items-center rounded-full bg-surface-container">
+              <span className="grid size-10 shrink-0 place-items-center rounded-full bg-surface-container-high text-muted-foreground">
                 <Mail size={18} aria-hidden="true" />
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block truncate font-display font-semibold">{invite.email}</span>
-                <span className="mt-1 inline-block rounded-full bg-surface-container-high px-2 py-0.5 text-xs text-muted-foreground">
+                <span className="block truncate text-sm">{invite.email}</span>
+                <span className="mt-1 inline-block rounded-full bg-surface-container-high px-2 py-1 text-xs font-medium text-muted-foreground">
                   Pending
                 </span>
               </span>
@@ -192,7 +197,7 @@ function FriendsPage() {
                     onSuccess: () => setMessage(`Invite re-sent to ${invite.email}.`),
                   })
                 }
-                className="min-h-10 rounded-full px-3 text-xs font-semibold text-primary hover:bg-surface-container"
+                className="min-h-10 rounded-full px-2 text-xs font-medium text-primary"
               >
                 Resend
               </button>
@@ -270,8 +275,10 @@ function Section({
 }) {
   return (
     <section className="space-y-2">
-      <h2 className="font-display text-lg font-bold">{title}</h2>
-      <div className={`grid gap-2 md:grid-cols-2 ${wide ? "lg:grid-cols-3" : ""}`}>{children}</div>
+      <h2 className="font-display text-base font-semibold">{title}</h2>
+      <div className={`grid gap-2 md:grid-cols-2 md:gap-3 ${wide ? "lg:grid-cols-3" : ""}`}>
+        {children}
+      </div>
     </section>
   );
 }
@@ -292,7 +299,7 @@ function Person({
     <div className={raised ? `${cardBase} bg-card` : card}>
       <InitialsAvatar name={entry.name} className="size-10 text-xs" />
       <span className="min-w-0 flex-1">
-        <span className="block truncate font-display font-semibold">{entry.name}</span>
+        <span className="block truncate font-display text-base font-semibold">{entry.name}</span>
         <span className="block truncate text-xs text-muted-foreground">
           {[entry.handle, note].filter(Boolean).join(" · ")}
         </span>

@@ -34,23 +34,23 @@ function NotificationsPage() {
 
   return (
     <main className="mx-auto max-w-3xl space-y-4 pb-24">
-      <header className="flex items-center gap-3">
+      <header className="flex items-center gap-2 border-b border-border/30 pb-3 md:gap-3 md:border-0 md:pb-0">
         <button
           type="button"
           aria-label="Back"
           onClick={() => router.history.back()}
-          className="grid size-11 shrink-0 place-items-center rounded-full bg-surface-container"
+          className="grid size-11 shrink-0 place-items-center rounded-full bg-surface-container md:border md:border-border/40 md:shadow-card-rest"
         >
-          <ArrowLeft aria-hidden="true" size={20} />
+          <ArrowLeft aria-hidden="true" size={18} />
         </button>
-        <h1 className="flex-1 font-display text-2xl font-bold tracking-tight md:text-3xl">
+        <h1 className="flex-1 font-display text-xl font-bold tracking-tight md:text-2xl">
           Notifications
         </h1>
         {unread > 0 && (
           <button
             type="button"
             onClick={() => markRead.mutate({})}
-            className="min-h-9 rounded-full bg-surface-container px-4 text-xs font-semibold text-primary"
+            className="min-h-9 rounded-full px-2 text-xs font-medium text-primary md:bg-surface-container md:px-3"
           >
             Mark all as read
           </button>
@@ -63,7 +63,9 @@ function NotificationsPage() {
           Could not load notifications.
         </p>
       ) : (
-        <NotificationList items={items} />
+        <div className="max-w-2xl">
+          <NotificationList items={items} />
+        </div>
       )}
     </main>
   );
