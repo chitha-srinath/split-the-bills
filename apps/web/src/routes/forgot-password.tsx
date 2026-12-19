@@ -36,7 +36,7 @@ function ForgotPasswordPage() {
     <AuthCard
       icon={RotateCcwKey}
       title="Forgot password?"
-      description="Enter the email tied to your Tabby account and we'll send a reset link."
+      description="Enter the email tied to your Splinzu account and we'll send a reset link."
       footer={
         <>
           <Link to="/sign-in-code" className="text-primary">

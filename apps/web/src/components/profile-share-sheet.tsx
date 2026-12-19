@@ -12,7 +12,7 @@ import { useState } from "react";
 import { QrCodeSvg } from "../lib/qr";
 
 // Same deep rust as the bill share QR: readable by cameras in both themes.
-const QR_COLOR = "oklch(0.464628 0.150948 38.35)";
+const QR_COLOR = "oklch(0.5 0.25 281)";
 
 /** Where scanning someone's profile QR lands: their Add friend lookup, prefilled. */
 export function profileLink(handle: string, origin: string) {
@@ -37,7 +37,7 @@ export function ProfileShareSheet({ handle }: { handle: string | null }) {
         <AdaptiveSheetHeader>
           <AdaptiveSheetTitle>{handle}</AdaptiveSheetTitle>
           <AdaptiveSheetDescription>
-            Friends can scan this code or open the link to add you on Tabby.
+            Friends can scan this code or open the link to add you on Splinzu.
           </AdaptiveSheetDescription>
         </AdaptiveSheetHeader>
         <AdaptiveSheetBody className="grid content-start gap-4 pb-6">

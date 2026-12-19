@@ -60,7 +60,7 @@ export function ProfilePage() {
     return (
       <main role="status" className="mx-auto max-w-3xl rounded-3xl border bg-card p-6 text-center">
         <h1 className="text-2xl font-black">User Profile &amp; Settings</h1>
-        <p className="mt-2 text-muted-foreground">Sign in to manage your Tabby profile.</p>
+        <p className="mt-2 text-muted-foreground">Sign in to manage your Splinzu profile.</p>
       </main>
     );
   }
@@ -241,7 +241,7 @@ function IdentityCard({
         />
         <div className="min-w-0">
           <h2 className="truncate font-display text-base font-semibold md:text-xl md:font-bold">
-            {profile.name ?? profile.handle ?? "Tabby member"}
+            {profile.name ?? profile.handle ?? "Splinzu member"}
           </h2>
           {profile.handle && <p className="text-sm text-muted-foreground">{profile.handle}</p>}
           <p className="truncate text-sm text-muted-foreground">

@@ -55,7 +55,7 @@
     position: relative;
     border-radius: 1rem;
     border: 1px solid var(--border);
-    background-color: color-mix(in oklch, var(--card) 85%, transparent);
+    background-color: color-mix(in oklab, var(--card) 85%, transparent);
     backdrop-filter: blur(16px);
     box-shadow: 0 4px 20px -2px rgba(0, 0, 0, 0.05);
     transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
@@ -63,7 +63,7 @@
 
   .dark .bento-card {
     box-shadow: 0 10px 30px -5px rgba(0, 0, 0, 0.35);
-    border-color: color-mix(in oklch, var(--border) 60%, transparent);
+    border-color: color-mix(in oklab, var(--border) 60%, transparent);
   }
 
   .bento-card:hover {
@@ -142,7 +142,7 @@
 }
 .split-card {
   border-radius: 24px;
-  border: 1px solid color-mix(in oklch, var(--border) 40%, transparent);
+  border: 1px solid color-mix(in oklab, var(--border) 40%, transparent);
   background: var(--surface-container-low);
   box-shadow: var(--shadow-card-rest);
   padding: 24px;
@@ -164,7 +164,7 @@
 .payer-pill {
   border: 0;
   border-radius: 999px;
-  background: color-mix(in oklch, var(--primary) 15%, var(--background));
+  background: color-mix(in oklab, var(--primary) 15%, var(--background));
   padding: 6px 12px;
   color: var(--muted-foreground);
   font-size: 12px;
@@ -203,7 +203,7 @@
 .split-field input,
 .select-wrap {
   width: 100%;
-  border: 1px solid color-mix(in oklch, var(--border) 45%, transparent);
+  border: 1px solid color-mix(in oklab, var(--border) 45%, transparent);
   border-radius: 16px;
   background: var(--surface-container-low);
   padding: 11px 14px;
@@ -290,7 +290,7 @@
   align-items: center;
   gap: 12px;
   border-radius: 24px;
-  border: 1px solid color-mix(in oklch, var(--border) 40%, transparent);
+  border: 1px solid color-mix(in oklab, var(--border) 40%, transparent);
   box-shadow: var(--shadow-card-rest);
   background: var(--surface-container-low);
   padding: 12px 14px;
@@ -302,16 +302,16 @@
   border-radius: 50%;
   display: grid;
   place-items: center;
-  background: color-mix(in oklch, var(--primary) 15%, var(--background));
+  background: color-mix(in oklab, var(--primary) 15%, var(--background));
   color: var(--muted-foreground);
   font-size: 12px;
   font-weight: 600;
 }
 .avatar-1 {
-  background: #d7c6a3;
+  background: #d9cfff;
 }
 .avatar-2 {
-  background: #bad0c2;
+  background: #b5f0da;
 }
 .participant-name {
   display: grid;
@@ -328,7 +328,7 @@
   font-weight: 600;
 }
 .participant-amount {
-  border: 1px solid color-mix(in oklch, var(--border) 45%, transparent);
+  border: 1px solid color-mix(in oklab, var(--border) 45%, transparent);
   border-radius: 999px;
   background: var(--card);
   padding: 4px 12px;
@@ -399,7 +399,7 @@
   margin: 0.75rem 0 1rem;
 }
 .split-page .payer-chips button {
-  border: 1px solid color-mix(in oklch, var(--border) 45%, transparent);
+  border: 1px solid color-mix(in oklab, var(--border) 45%, transparent);
   border-radius: 999px;
   padding: 0.375rem 0.875rem;
   font-size: 0.75rem;
@@ -433,7 +433,7 @@
   font-weight: 600;
 }
 .split-page .member-share {
-  border: 1px solid color-mix(in oklch, var(--border) 45%, transparent);
+  border: 1px solid color-mix(in oklab, var(--border) 45%, transparent);
   border-radius: 999px;
   background: var(--card);
   padding: 4px 12px;

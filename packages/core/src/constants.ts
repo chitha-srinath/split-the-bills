@@ -7,7 +7,7 @@ export const DEFAULT_CURRENCY = "USD";
 export const DEFAULT_PROFILE_CURRENCY = "INR";
 
 /** Application name */
-export const APP_NAME = "Tabby";
+export const APP_NAME = "Splinzu";
 
 /** Supported split modes */
 export const SPLIT_MODES = ["equal", "exact", "percentage"] as const;

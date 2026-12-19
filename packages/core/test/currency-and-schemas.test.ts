@@ -321,7 +321,7 @@ describe("ST-002 Currency & Schemas", () => {
   });
 
   it("exports correct branding and currency constants", () => {
-    expect(APP_NAME).toBe("Tabby");
+    expect(APP_NAME).toBe("Splinzu");
     expect(DEFAULT_CURRENCY).toBe("USD");
     expect(SPLIT_MODES).toEqual(["equal", "exact", "percentage"]);
     expect(Object.keys(SUPPORTED_CURRENCIES)).toEqual(

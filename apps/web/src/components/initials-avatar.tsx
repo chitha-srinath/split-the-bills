@@ -11,7 +11,7 @@ export function InitialsAvatar({
   return (
     <span
       aria-hidden="true"
-      className={`grid shrink-0 place-items-center rounded-full bg-[color-mix(in_oklch,var(--primary)_16%,var(--card))] font-semibold text-primary ring-2 ring-card ${className}`}
+      className={`grid shrink-0 place-items-center rounded-full bg-[color-mix(in_oklab,var(--primary)_16%,var(--card))] font-semibold text-primary ring-2 ring-card ${className}`}
     >
       {initials(name)}
     </span>

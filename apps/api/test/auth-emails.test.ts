@@ -28,9 +28,9 @@ describe("auth emails", () => {
     await emails.newSignIn(user, chrome, new Date("2026-12-14T10:00:00Z"));
 
     expect(sent.map((m) => m.subject)).toEqual([
-      "Reset your Tabby password",
-      "Your Tabby sign-in code",
-      "Your Tabby password was updated",
+      "Reset your Splinzu password",
+      "Your Splinzu sign-in code",
+      "Your Splinzu password was updated",
       "New sign-in on Chrome on Windows",
     ]);
     expect(sent[0]!.html).toContain('href="https://api.test/reset/tok"');

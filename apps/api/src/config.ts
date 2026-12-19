@@ -73,7 +73,7 @@ export const envSchema = z
   // Brevo rejects unverified senders, and a rejected send is only logged, so fail at boot instead.
   .refine((env) => !env.BREVO_API_KEY || env.EMAIL_FROM?.includes("@"), {
     path: ["EMAIL_FROM"],
-    message: 'EMAIL_FROM is required with BREVO_API_KEY, e.g. "Tabby <you@your-domain.com>"',
+    message: 'EMAIL_FROM is required with BREVO_API_KEY, e.g. "Splinzu <you@your-domain.com>"',
   })
   .refine(
     (env) =>

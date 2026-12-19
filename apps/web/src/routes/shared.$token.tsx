@@ -120,7 +120,7 @@ function SharedBillView({ bill }: { bill: PublicBillSummary }) {
       </section>
 
       <p className="text-center text-sm text-muted-foreground">
-        Read-only summary · shared securely with Tabby
+        Read-only summary · shared securely with Splinzu
       </p>
     </main>
   );

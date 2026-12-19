@@ -16,7 +16,7 @@ import { shareLinkForToken } from "../lib/share-link";
 
 // The light-theme primary. QR modules stay this deep rust in dark mode too, because the
 // dark-theme primary is too pale for a camera to read against the white tile.
-const QR_COLOR = "oklch(0.464628 0.150948 38.35)";
+const QR_COLOR = "oklch(0.5 0.25 281)";
 
 interface ShareBillSheetProps {
   bill: Pick<Bill, "id" | "title" | "shareToken">;

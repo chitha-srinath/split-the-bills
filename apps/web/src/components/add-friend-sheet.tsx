@@ -168,7 +168,7 @@ function Result({
   const body = (() => {
     switch (lookup.status) {
       case "not_found":
-        return <p className={row}>No one on Tabby has the handle {query}.</p>;
+        return <p className={row}>No one on Splinzu has the handle {query}.</p>;
       case "self":
         return <p className={row}>That's you.</p>;
       case "email":
@@ -178,7 +178,7 @@ function Result({
             <span className="min-w-0 flex-1 break-words">
               {query}
               <span className="block text-xs text-muted-foreground">
-                We'll send a friend request, or an invite if they're not on Tabby yet.
+                We'll send a friend request, or an invite if they're not on Splinzu yet.
               </span>
             </span>
             {action("Send")}

@@ -305,10 +305,10 @@ describe("ST-003: Theme Migration, Pre-Hydration HTML & PWA Manifest/Icons", () 
     });
   });
 
-  describe("4. Tabby document metadata", () => {
-    it("should have title Tabby", () => {
+  describe("4. Splinzu document metadata", () => {
+    it("should have title Splinzu", () => {
       const html = readFileSync(indexHtmlPath, "utf-8");
-      expect(html).toMatch(/<title>Tabby<\/title>/);
+      expect(html).toMatch(/<title>Splinzu<\/title>/);
     });
 
     it("should have mobile viewport meta tag", () => {
@@ -318,9 +318,9 @@ describe("ST-003: Theme Migration, Pre-Hydration HTML & PWA Manifest/Icons", () 
       );
     });
 
-    it("should have theme-color meta tag with #9B2F00", () => {
+    it("should have theme-color meta tag with #5B35F0", () => {
       const html = readFileSync(indexHtmlPath, "utf-8");
-      expect(html).toMatch(/<meta\s+name="theme-color"\s+content="#9B2F00"\s*\/?>/);
+      expect(html).toMatch(/<meta\s+name="theme-color"\s+content="#5B35F0"\s*\/?>/);
     });
 
     it("should have manifest link", () => {
@@ -474,16 +474,16 @@ describe("ST-003: Theme Migration, Pre-Hydration HTML & PWA Manifest/Icons", () 
       expect(existsSync(manifestPath)).toBe(true);
     });
 
-    it("should have name: Tabby", () => {
+    it("should have name: Splinzu", () => {
       expect(existsSync(manifestPath)).toBe(true);
       const manifest = JSON.parse(readFileSync(manifestPath, "utf-8")) as { name: string };
-      expect(manifest.name).toBe("Tabby");
+      expect(manifest.name).toBe("Splinzu");
     });
 
-    it("should have short_name: Tabby", () => {
+    it("should have short_name: Splinzu", () => {
       expect(existsSync(manifestPath)).toBe(true);
       const manifest = JSON.parse(readFileSync(manifestPath, "utf-8")) as { short_name: string };
-      expect(manifest.short_name).toBe("Tabby");
+      expect(manifest.short_name).toBe("Splinzu");
     });
 
     it("should have start_url: /", () => {
@@ -498,18 +498,18 @@ describe("ST-003: Theme Migration, Pre-Hydration HTML & PWA Manifest/Icons", () 
       expect(manifest.display).toBe("standalone");
     });
 
-    it("should have background_color: #FCF9F3", () => {
+    it("should have background_color: #FAF9FF", () => {
       expect(existsSync(manifestPath)).toBe(true);
       const manifest = JSON.parse(readFileSync(manifestPath, "utf-8")) as {
         background_color: string;
       };
-      expect(manifest.background_color).toBe("#FCF9F3");
+      expect(manifest.background_color).toBe("#FAF9FF");
     });
 
-    it("should have theme_color: #9B2F00", () => {
+    it("should have theme_color: #5B35F0", () => {
       expect(existsSync(manifestPath)).toBe(true);
       const manifest = JSON.parse(readFileSync(manifestPath, "utf-8")) as { theme_color: string };
-      expect(manifest.theme_color).toBe("#9B2F00");
+      expect(manifest.theme_color).toBe("#5B35F0");
     });
 
     it("should have 192x192 icon entry with correct properties", () => {

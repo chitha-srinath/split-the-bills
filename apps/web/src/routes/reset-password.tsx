@@ -66,7 +66,7 @@ function ResetPasswordPage() {
     <AuthCard
       icon={RectangleEllipsis}
       title="Set new password"
-      description="Choose a strong password for your Tabby account."
+      description="Choose a strong password for your Splinzu account."
       back={{ to: "/forgot-password", label: "Back" }}
     >
       {done ? (

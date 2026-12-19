@@ -131,7 +131,7 @@ describe("notification email content", () => {
     expect(email.html).toContain("Paid by Ananya · Split equally (25%)");
     expect(email.html).toContain("Total bill");
     expect(email.html).toContain("Your share");
-    expect(email.html).toContain("Sent by Tabby");
+    expect(email.html).toContain("Sent by Splinzu");
   });
 
   it("added to group: owner, member count and member initials", async () => {

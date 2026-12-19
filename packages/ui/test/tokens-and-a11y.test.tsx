@@ -151,22 +151,22 @@ describe("ST-003: Tokens & Accessibility", () => {
       expect(findDuplicateProperties(themeBlock)).toEqual([]);
     });
 
-    it("defines Stitch warm-paper light canvas (#FCF9F3 equivalent)", () => {
+    it("defines the light canvas", () => {
       const bg = parseOklch(rootProps.get("--background")!);
       expect(bg.l).toBeGreaterThanOrEqual(0.97);
       expect(bg.l).toBeLessThanOrEqual(0.99);
     });
 
-    it("defines Stitch dark canvas (#131410 equivalent)", () => {
+    it("defines the dark canvas", () => {
       const bg = parseOklch(darkProps.get("--background")!);
-      expect(bg.l).toBeCloseTo(0.188548, 5);
-      expect(bg.c).toBeCloseTo(0.008041, 5);
+      expect(bg.l).toBeCloseTo(0.185, 5);
+      expect(bg.c).toBeCloseTo(0.03, 5);
     });
 
-    it("defines terracotta primary (#9B2F00 light, #FFB59D dark)", () => {
+    it("defines Splinzu purple as primary", () => {
       const lightPrimary = parseOklch(rootProps.get("--primary")!);
-      expect(lightPrimary.h).toBeGreaterThanOrEqual(20);
-      expect(lightPrimary.h).toBeLessThanOrEqual(40);
+      expect(lightPrimary.h).toBeGreaterThanOrEqual(275);
+      expect(lightPrimary.h).toBeLessThanOrEqual(295);
 
       const darkPrimary = parseOklch(darkProps.get("--primary")!);
       expect(darkPrimary.l).toBeGreaterThanOrEqual(0.78);

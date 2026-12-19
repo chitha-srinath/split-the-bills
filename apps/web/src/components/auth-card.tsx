@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { ArrowLeft, ReceiptText, type LucideIcon } from "lucide-react";
+import { ArrowLeft, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { ModeToggle } from "./mode-toggle";
 
@@ -33,10 +33,8 @@ export function AuthCard({
           <span className="max-md:hidden">{back.label}</span>
         </Link>
         <Link to="/auth" className="flex items-center gap-2 max-lg:hidden">
-          <span className="grid size-9 place-items-center rounded-full bg-primary text-primary-foreground">
-            <ReceiptText aria-hidden="true" size={18} />
-          </span>
-          <span className="font-display text-xl font-bold">Tabby</span>
+          <img src="/icons/logo.svg" alt="" className="size-9" />
+          <span className="font-display text-xl font-bold">Splinzu</span>
         </Link>
         <ModeToggle />
       </header>
@@ -67,7 +65,7 @@ export const authSubmitClass =
 
 /** Auth client calls reject (instead of returning `error`) when the request never reaches the server. */
 export const offlineAuthError = () => ({
-  error: { message: "Couldn't reach Tabby. Check your connection and try again." },
+  error: { message: "Couldn't reach Splinzu. Check your connection and try again." },
 });
 
 /** The green confirmation strip the 1a/1b screens show once the email is sent or the password is saved. */

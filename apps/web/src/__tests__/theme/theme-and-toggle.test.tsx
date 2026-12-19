@@ -51,8 +51,8 @@ afterEach(() => {
 // 1. index.html — title and no-FOUC script
 // ---------------------------------------------------------------------------
 describe("apps/web/index.html entry and no-FOUC script", () => {
-  it("sets <title>Tabby</title> with zero Bill Splitter text", () => {
-    expect(indexHtml).toMatch(/<title>\s*Tabby\s*<\/title>/i);
+  it("sets <title>Splinzu</title> with zero Bill Splitter text", () => {
+    expect(indexHtml).toMatch(/<title>\s*Splinzu\s*<\/title>/i);
     expect(indexHtml).not.toContain("Bill Splitter");
   });
 

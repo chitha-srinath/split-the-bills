@@ -13,16 +13,16 @@ import {
   render,
 } from "@react-email/components";
 
-// Design tokens from the Stitch "Email: …" screens.
+// Layout from the Stitch "Email: …" screens, in the Splinzu palette.
 const c = {
-  primary: "#9B2F00",
-  surface: "#FCF9F3",
+  primary: "#5B35F0",
+  surface: "#FAF9FF",
   card: "#FFFFFF",
-  low: "#F6F3ED",
-  variant: "#FFDBD0",
-  onSurface: "#1C1C18",
-  onVariant: "#59413A",
-  outline: "#EDDAD3",
+  low: "#F4F1FD",
+  variant: "#E6DEFF",
+  onSurface: "#1D1133",
+  onVariant: "#4B4461",
+  outline: "#DDD6F3",
   positive: "#006A4E",
 };
 const body = "Rubik, 'Helvetica Neue', Arial, sans-serif";

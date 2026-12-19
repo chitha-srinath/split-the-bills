@@ -21,12 +21,7 @@ const destinations = [
 function BrandMark({ showName }: { showName: boolean }) {
   return (
     <Link to="/" aria-label={APP_NAME} className="flex items-center gap-2">
-      <span
-        className="grid size-10 place-items-center rounded-full bg-primary text-primary-foreground lg:size-9"
-        aria-hidden="true"
-      >
-        <span className="material-symbols-outlined text-[20px] lg:text-[18px]">receipt_long</span>
-      </span>
+      <img src="/icons/logo.svg" alt="" className="size-10 lg:size-9" />
       {showName && (
         <span className="font-display text-xl font-bold text-foreground">{APP_NAME}</span>
       )}

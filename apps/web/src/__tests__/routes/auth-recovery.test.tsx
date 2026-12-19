@@ -106,7 +106,7 @@ describe("when the server can't be reached", () => {
     await user.type(screen.getByLabelText("Email address"), "alex@campus.edu");
     const send = screen.getAllByRole("button", { name: "Send code" })[0]!;
     await user.click(send);
-    expect(await screen.findByRole("alert")).toHaveTextContent("Couldn't reach Tabby");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Couldn't reach Splinzu");
     expect(send).toBeEnabled();
   });
 });

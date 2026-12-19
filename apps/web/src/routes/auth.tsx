@@ -4,16 +4,7 @@ import { useUpdateProfile } from "../lib/api-client";
 import { authClient, beginAuthSetup, endAuthSetup } from "../lib/auth-client";
 import { isSupportedCurrency, useCurrency } from "../hooks/use-currency";
 import authHero from "../assets/auth-stickers.jpg";
-import {
-  ArrowRight,
-  CircleUserRound,
-  Eye,
-  EyeOff,
-  MailDot,
-  Moon,
-  ReceiptText,
-  Sun,
-} from "lucide-react";
+import { ArrowRight, CircleUserRound, Eye, EyeOff, MailDot, Moon, Sun } from "lucide-react";
 import { useThemeStore } from "../stores/theme-store";
 
 export const Route = createFileRoute("/auth")({
@@ -126,10 +117,8 @@ function AuthPage() {
     <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col gap-6 p-4 md:max-w-3xl md:p-6 lg:max-w-5xl lg:gap-3 lg:py-4">
       <header className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2">
-          <span className="grid size-10 place-items-center rounded-full bg-primary text-primary-foreground lg:size-9">
-            <ReceiptText aria-hidden="true" size={20} />
-          </span>
-          <span className="font-display text-xl font-bold">Tabby</span>
+          <img src="/icons/logo.svg" alt="" className="size-10 lg:size-9" />
+          <span className="font-display text-xl font-bold">Splinzu</span>
           <span className="rounded-full bg-surface-container px-3 py-1 text-xs font-medium text-muted-foreground max-lg:hidden">
             PWA Web App
           </span>
@@ -165,7 +154,7 @@ function AuthPage() {
           </div>
           <div className="space-y-1 p-4 md:space-y-2 md:p-6 lg:p-4">
             <h1 className="font-display text-2xl leading-[30px] font-bold tracking-tight text-balance md:text-4xl md:leading-[42px] lg:text-[32px] lg:leading-9 lg:font-extrabold">
-              Split bills, not friendships.
+              Good times. Even splits.
             </h1>
             <p className="text-sm text-pretty text-muted-foreground md:text-base lg:max-w-prose lg:text-sm">
               <span className="md:hidden">Add groups, log bill items, and settle in one tap.</span>
