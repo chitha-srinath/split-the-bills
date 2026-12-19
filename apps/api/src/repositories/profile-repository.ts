@@ -22,7 +22,7 @@ export class HandleTakenError extends RepositoryValidationError {
   }
 }
 
-/** One file per user, so a new photo replaces the old one. */
+/** One file per user, so a new photo replaces the old one. Renaming "tabby" here would lose saved avatars. */
 export const avatarKey = (userId: string) => `tabby/avatars/${userId}`;
 
 const isHandleConflict = (error: unknown) =>

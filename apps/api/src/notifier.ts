@@ -5,7 +5,7 @@ import {
   type NotificationType,
   type SplitMode,
 } from "@bill-splitter/core";
-import { renderEmail, type TabbyEmailProps } from "./emails/tabby-email.js";
+import { renderEmail, type SplinzuEmailProps } from "./emails/splinzu-email.js";
 import type { NotificationRepository } from "./repositories/notification-repository.js";
 import type { ProfileRepository } from "./repositories/profile-repository.js";
 import type { UserDirectory } from "./repositories/user-directory.js";
@@ -56,7 +56,9 @@ export function createBrevoMailer(
   };
 }
 
-type NotificationEmail = Omit<TabbyEmailProps, "preview" | "name" | "footer"> & { subject: string };
+type NotificationEmail = Omit<SplinzuEmailProps, "preview" | "name" | "footer"> & {
+  subject: string;
+};
 
 /** Email-only details the stored notification doesn't keep. */
 export interface EmailDetails {

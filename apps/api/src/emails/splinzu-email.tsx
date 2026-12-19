@@ -46,7 +46,7 @@ export interface EmailCard {
   row?: { label: string; amount: string; was?: string };
 }
 
-export interface TabbyEmailProps {
+export interface SplinzuEmailProps {
   preview: string;
   /** Recipient's name for "Hi …,"; omitted when unknown (invites, sign-up). */
   name?: string | null;
@@ -79,7 +79,7 @@ const initials = (text: string) => {
 };
 const mono = "'JetBrains Mono', 'Courier New', monospace";
 
-export function TabbyEmail({
+export function SplinzuEmail({
   preview,
   name,
   actor,
@@ -94,7 +94,7 @@ export function TabbyEmail({
   note,
   footer,
   footerLink,
-}: TabbyEmailProps) {
+}: SplinzuEmailProps) {
   const firstName = name?.trim().split(/\s+/)[0];
   const title = heading ?? (firstName ? `Hi ${firstName},` : null);
   const card = cardProp ?? (group ? { title: group } : null);
@@ -448,4 +448,4 @@ function DetailCard({ card }: { card: EmailCard }) {
   );
 }
 
-export const renderEmail = (props: TabbyEmailProps) => render(<TabbyEmail {...props} />);
+export const renderEmail = (props: SplinzuEmailProps) => render(<SplinzuEmail {...props} />);

@@ -13,10 +13,10 @@ const uploaded = { format: "jpg", bytes: 9, width: 3, height: 2, version: 17 };
 
 describe("Cloudinary photo storage", () => {
   it("signs a private, images-only upload without revealing the secret", () => {
-    const { url, fields } = storage.signUpload("tabby/receipts/1");
+    const { url, fields } = storage.signUpload("splinzu/receipts/1");
     expect(url).toBe("https://api.cloudinary.com/v1_1/my-cloud/image/upload");
     expect(fields).toMatchObject({
-      public_id: "tabby/receipts/1",
+      public_id: "splinzu/receipts/1",
       type: "authenticated",
       allowed_formats: "jpg,png,webp",
       // Or a checked receipt could be swapped for a larger file while the signature lasts.
@@ -40,8 +40,8 @@ describe("Cloudinary photo storage", () => {
   });
 
   it("links to a photo through a signed URL", () => {
-    expect(storage.url("tabby/receipts/1", "17")).toMatch(
-      /^https:\/\/res\.cloudinary\.com\/my-cloud\/image\/authenticated\/s--[\w-]{8}--\/v17\/tabby\/receipts\/1$/,
+    expect(storage.url("splinzu/receipts/1", "17")).toMatch(
+      /^https:\/\/res\.cloudinary\.com\/my-cloud\/image\/authenticated\/s--[\w-]{8}--\/v17\/splinzu\/receipts\/1$/,
     );
   });
 

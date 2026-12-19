@@ -18,9 +18,9 @@ services:
     ports:
       - "127.0.0.1:9000:9000"
     environment:
-      VAULTS3_ACCESS_KEY: tabby-local
-      VAULTS3_SECRET_KEY: tabby-local-secret
-      VAULTS3_DEFAULT_BUCKETS: tabby-photos
+      VAULTS3_ACCESS_KEY: splinzu-local
+      VAULTS3_SECRET_KEY: splinzu-local-secret
+      VAULTS3_DEFAULT_BUCKETS: splinzu-photos
     volumes:
       - vaults3_data:/data
       - vaults3_metadata:/metadata

@@ -67,11 +67,11 @@ describe.skipIf(!uri)("photo storage against a real MongoDB", () => {
     const photoId = await upload(bill.id, "u1");
     expect((await bills.finishPhotoUpload(bill.id, "u1", photoId))?.photos).toEqual([photoId]);
     const record = (await BillPhotoModel.findById(photoId).lean())!;
-    expect(record).toMatchObject({ ...meta(photo), storageKey: `tabby/receipts/${photoId}` });
+    expect(record).toMatchObject({ ...meta(photo), storageKey: `splinzu/receipts/${photoId}` });
     expect(record).not.toHaveProperty("data");
     expect(record).not.toHaveProperty("pending");
     expect(await bills.findPhoto(bill.id, photoId)).toEqual({
-      url: `signed:tabby/receipts/${photoId}:receipt`,
+      url: `signed:splinzu/receipts/${photoId}:receipt`,
     });
 
     expect(await bills.removePhoto(bill.id, "someone-else", photoId)).toBeNull();
@@ -146,9 +146,9 @@ describe.skipIf(!uri)("photo storage against a real MongoDB", () => {
     expect(await migratePhotos(storage)).toEqual({ receipts: 1, avatars: 1 });
     expect(await BillPhotoModel.findById(photoId).lean()).not.toHaveProperty("data");
     expect(await bills.findPhoto(bill.id, photoId)).toEqual({
-      url: `signed:tabby/receipts/${photoId}:receipt`,
+      url: `signed:splinzu/receipts/${photoId}:receipt`,
     });
-    expect(files.get(`tabby/receipts/${photoId}`)?.data.toString()).toBe("receipt");
+    expect(files.get(`splinzu/receipts/${photoId}`)?.data.toString()).toBe("receipt");
     expect((await profiles.getOrCreateDefault("u4")).avatar).toBe("signed:tabby/avatars/u4:me");
     expect(await migratePhotos(storage)).toEqual({ receipts: 0, avatars: 0 });
   });

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { renderEmail } from "../src/emails/tabby-email.js";
+import { renderEmail } from "../src/emails/splinzu-email.js";
 import {
   createNotifier,
   createVerificationSender,

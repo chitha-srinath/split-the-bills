@@ -83,7 +83,7 @@ export function carrySettled(before: readonly BillSplit[], after: BillSplit[]): 
 
 /** A signed upload works for an hour; after that an unconfirmed one is abandoned. */
 const UPLOAD_WINDOW_MS = 60 * 60 * 1000;
-export const receiptKey = (photoId: string) => `tabby/receipts/${photoId}`;
+export const receiptKey = (photoId: string) => `splinzu/receipts/${photoId}`;
 
 export interface BillRepository {
   listByUser(userId: string): Promise<Bill[]>;

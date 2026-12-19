@@ -12,10 +12,10 @@ const jpeg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(
 describe.skipIf(!endpoint)("S3 photo storage against a real server", () => {
   const storage = createS3Storage({
     endpoint: endpoint ?? "http://unused",
-    bucket: "tabby-photos",
+    bucket: "splinzu-photos",
     region: "us-east-1",
-    accessKey: "tabby-local",
-    secretKey: "tabby-local-secret",
+    accessKey: "splinzu-local",
+    secretKey: "splinzu-local-secret",
   });
   const key = `test/${randomUUID()}`;
 

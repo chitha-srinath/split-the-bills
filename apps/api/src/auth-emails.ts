@@ -1,5 +1,5 @@
 import { APP_NAME, describeUserAgent } from "@bill-splitter/core";
-import { renderEmail, type TabbyEmailProps } from "./emails/tabby-email.js";
+import { renderEmail, type SplinzuEmailProps } from "./emails/splinzu-email.js";
 import type { SendEmail } from "./notifier.js";
 
 interface Log {
@@ -23,7 +23,7 @@ const when = (date: Date) =>
 /** Emails for the Stitch "Email: …" security designs. Every sender logs failures and never throws. */
 export function createAuthEmails(sendEmail: SendEmail, log: Log, appUrl: string) {
   const security = { footer: `Sent by ${APP_NAME} Security` };
-  async function send(to: string, subject: string, props: Omit<TabbyEmailProps, "preview">) {
+  async function send(to: string, subject: string, props: Omit<SplinzuEmailProps, "preview">) {
     try {
       await sendEmail({ to, subject, html: await renderEmail({ preview: subject, ...props }) });
     } catch (error) {
