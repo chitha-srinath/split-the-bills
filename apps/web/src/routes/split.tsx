@@ -28,6 +28,7 @@ import {
   useUpdateBill,
 } from "../lib/api-client";
 import { ShareBillSheet } from "../components/share-bill-sheet";
+import { showToast } from "../lib/toast";
 import { BillPhotoPicker } from "../components/bill-photos";
 
 export const Route = createFileRoute("/split")({
@@ -258,6 +259,8 @@ export function SplitPage({
       setNewPhotos([]);
       setStoredPhotos(bill.photos ?? []);
       setSavedBill(bill);
+      // Only now: leaving the page on an earlier toast would drop photos still uploading.
+      showToast(editing ? "Bill updated" : "Bill added");
     } catch (c) {
       setError(c instanceof Error ? c.message : "Could not save this split.");
     } finally {

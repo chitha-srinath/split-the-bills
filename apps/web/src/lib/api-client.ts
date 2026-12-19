@@ -172,7 +172,6 @@ export function useCreateBill() {
   return useMutation({
     mutationFn: postBill,
     onSuccess: async () => {
-      showToast("Bill added");
       await Promise.all([
         client.invalidateQueries({ queryKey: ["bills"] }),
         client.invalidateQueries({ queryKey: ["groups"] }),
@@ -218,7 +217,7 @@ const putBill = singleFlight(({ billId, input }: { billId: string; input: Create
   }),
 );
 
-export const useUpdateBill = () => useBillMutation(putBill, "Bill updated");
+export const useUpdateBill = () => useBillMutation(putBill);
 
 const deleteBill = singleFlight((billId: string) =>
   requestJson<{ success: boolean }>(`/api/bills/${encodeURIComponent(billId)}`, {
