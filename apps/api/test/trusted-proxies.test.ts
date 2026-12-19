@@ -23,6 +23,11 @@ it("rate-limits each visitor separately behind Render's proxies, whatever addres
   expect(await signIn(`203.0.113.7, ${proxies}`)).toBe(429);
   // A made-up first address doesn't get the same visitor a fresh limit.
   expect(await signIn(`198.51.100.1, 203.0.113.7, ${proxies}`)).toBe(429);
+  // Nor does sending through a Cloudflare Worker or WARP, which can fake the addresses before it.
+  for (const sender of ["2a06:98c0:3600::103", "104.28.0.1"]) {
+    for (let i = 0; i < 3; i++) await signIn(`198.51.100.${i}, ${sender}, ${proxies}`);
+    expect(await signIn(`198.51.100.9, ${sender}, ${proxies}`)).toBe(429);
+  }
   // Someone else is not locked out.
   expect(await signIn(`203.0.113.8, ${proxies}`)).not.toBe(429);
 });
