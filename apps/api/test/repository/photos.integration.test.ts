@@ -128,10 +128,10 @@ describe.skipIf(!uri)("photo storage against a real MongoDB", () => {
       const { key } = profiles.signAvatarUpload("u3")!.fields;
       files.set(key!, { mime: "image/png", data: Buffer.from(text) });
       const saved = await profiles.finishAvatarUpload("u3");
-      expect(saved.avatar).toBe(`signed:tabby/avatars/u3:${text}`);
+      expect(saved.avatar).toBe(`signed:splinzu/avatars/u3:${text}`);
     }
     const unrelated = await profiles.updateProfile("u3", { autoSplitTaxTip: false });
-    expect(unrelated.avatar).toBe("signed:tabby/avatars/u3:two");
+    expect(unrelated.avatar).toBe("signed:splinzu/avatars/u3:two");
     expect((await profiles.updateProfile("u3", { avatar: null })).avatar).toBeNull();
     expect(files.size).toBe(0);
   });
@@ -149,7 +149,7 @@ describe.skipIf(!uri)("photo storage against a real MongoDB", () => {
       url: `signed:splinzu/receipts/${photoId}:receipt`,
     });
     expect(files.get(`splinzu/receipts/${photoId}`)?.data.toString()).toBe("receipt");
-    expect((await profiles.getOrCreateDefault("u4")).avatar).toBe("signed:tabby/avatars/u4:me");
+    expect((await profiles.getOrCreateDefault("u4")).avatar).toBe("signed:splinzu/avatars/u4:me");
     expect(await migratePhotos(storage)).toEqual({ receipts: 0, avatars: 0 });
   });
 });

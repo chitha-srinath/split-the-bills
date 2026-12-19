@@ -78,7 +78,7 @@ jobs:
     runs-on: ubuntu-latest
     concurrency: render-deploy
     steps:
-      - name: Trigger tabby-api and tabby-web deploys
+      - name: Trigger Splinzu API and web deploys
         env:
           RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
         run: |

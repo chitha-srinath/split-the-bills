@@ -20,7 +20,7 @@ async function logIn(page: Page) {
 
 /** The profile photo on the Profile page (decorative, so found by its URL: stored or inline). */
 const avatar = (page: Page) =>
-  page.getByRole("main").locator('img[src*="/tabby/avatars/"], img[src^="data:image/"]');
+  page.getByRole("main").locator('img[src*="/splinzu/avatars/"], img[src^="data:image/"]');
 
 const expectAvatarLoaded = (page: Page) =>
   expect

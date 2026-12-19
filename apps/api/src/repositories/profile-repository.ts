@@ -22,8 +22,8 @@ export class HandleTakenError extends RepositoryValidationError {
   }
 }
 
-/** One file per user, so a new photo replaces the old one. Renaming "tabby" here would lose saved avatars. */
-export const avatarKey = (userId: string) => `tabby/avatars/${userId}`;
+/** One file per user, so a new photo replaces the old one. Renaming this path would lose saved avatars. */
+export const avatarKey = (userId: string) => `splinzu/avatars/${userId}`;
 
 const isHandleConflict = (error: unknown) =>
   isDuplicateKey(error) && "handle" in ((error as { keyPattern?: object }).keyPattern ?? {});
