@@ -1,5 +1,6 @@
 import {
   computeNetBalanceSummary,
+  roundToCurrency,
   selfOpenShares,
   type Bill,
   type GroupSummary,
@@ -66,7 +67,22 @@ function DashboardPage() {
       />
     );
   const billRows = bills.data ?? [];
-  const summary = computeNetBalanceSummary(billRows, selfAliases, currency);
+  const ownSummary = computeNetBalanceSummary(billRows, selfAliases, currency);
+  // Bills in groups shared with you belong to their owner, so they come as each group's net.
+  const sharedNets = (groups.data ?? [])
+    .filter((group) => group.role === "member")
+    .map((group) => group.netBalanceDisplay);
+  const total = (amounts: number[]) =>
+    roundToCurrency(
+      amounts.reduce((sum, amount) => sum + amount, 0),
+      currency,
+    );
+  const summary = {
+    ...ownSummary,
+    netAmount: total([ownSummary.netAmount, ...sharedNets]),
+    owedToYou: total([ownSummary.owedToYou, ...sharedNets.filter((net) => net > 0)]),
+    youOwe: total([ownSummary.youOwe, ...sharedNets.filter((net) => net < 0).map((net) => -net)]),
+  };
   // "Top amount you owe" first: your debts, largest first, then what friends owe you.
   const open = billRows
     .flatMap((bill) =>
@@ -170,6 +186,7 @@ function DashboardPage() {
       {!brandNew && (
         <OpenBills
           open={open}
+          sharedOpen={sharedNets.some((net) => net !== 0)}
           currency={currency}
           convertAndFormat={convertAndFormat}
           settling={settle.isPending}
@@ -344,12 +361,15 @@ function RecentGroups({
 
 function OpenBills({
   open,
+  sharedOpen,
   currency,
   convertAndFormat,
   settling,
   onSettle,
 }: {
   open: OpenShare[];
+  /** A group shared with you still has a balance, which only its owner can settle. */
+  sharedOpen: boolean;
   currency: string;
   convertAndFormat: CurrencyTools["convertAndFormat"];
   settling: boolean;
@@ -369,7 +389,9 @@ function OpenBills({
       </div>
       {open.length === 0 ? (
         <p className="rounded-3xl border border-border/40 bg-surface-container-low p-6">
-          Nothing open. Nice work.
+          {sharedOpen
+            ? "Nothing to settle here. Your shared groups are settled by their owners."
+            : "Nothing open. Nice work."}
         </p>
       ) : (
         <div className="grid gap-3 md:grid-cols-2">

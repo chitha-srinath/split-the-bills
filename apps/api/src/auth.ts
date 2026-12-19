@@ -10,6 +10,7 @@ import {
 } from "./auth-emails.js";
 import { clientOrigins, env } from "./config.js";
 import { createBrevoMailer, createVerificationSender } from "./notifier.js";
+import { TRUSTED_PROXIES } from "./trusted-proxies.js";
 
 // Runs before Fastify's logger exists, so it logs to the console.
 const log = {
@@ -27,6 +28,7 @@ export const auth = betterAuth({
   secret: env.BETTER_AUTH_SECRET,
   baseURL: env.BETTER_AUTH_URL,
   trustedOrigins: clientOrigins,
+  advanced: { ipAddress: { trustedProxies: TRUSTED_PROXIES } },
   emailAndPassword: {
     enabled: true,
     resetPasswordTokenExpiresIn: RESET_LINK_MINUTES * 60,

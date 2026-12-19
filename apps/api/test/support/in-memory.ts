@@ -154,7 +154,11 @@ export class InMemoryBillRepository implements BillRepository {
       currency,
       paidBy: input.paidBy,
       splitMode: input.splitMode,
-      splits: carrySettled(before.splits ?? [], computeBillSplits({ ...input, currency })),
+      splits: carrySettled(before, {
+        paidBy: input.paidBy,
+        currency,
+        splits: computeBillSplits({ ...input, currency }),
+      }),
       group: input.group ?? null,
       category: input.category,
       updatedAt: new Date(),

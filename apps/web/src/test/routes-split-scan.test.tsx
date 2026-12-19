@@ -73,6 +73,11 @@ vi.mock("../hooks/use-self-aliases", () => ({
   },
 }));
 
+// jsdom can't decode images.
+vi.mock("../lib/image", () => ({
+  imageFileToDataUrl: async () => "data:image/jpeg;base64,AAAA",
+}));
+
 import { SplitPage } from "../routes/split";
 
 function createTestQueryClient(): QueryClient {
@@ -458,6 +463,37 @@ describe("ST-011 SplitPage RTL suite", () => {
       expect(screen.getByRole("alert")).toHaveTextContent("API unavailable");
     });
     expect(screen.getByRole("button", { name: /save bill/i })).toBeEnabled();
+  });
+
+  it("4b. saving again after a photo failed updates the bill instead of adding it twice", async () => {
+    const user = userEvent.setup();
+    const calls: string[] = [];
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      const request = input instanceof Request ? input : new Request(input, init);
+      const call = `${request.method} ${new URL(request.url).pathname}`;
+      const firstUpload = call.endsWith("/photos/upload") && !calls.includes(call);
+      calls.push(call);
+      if (firstUpload) return Response.json({ error: "Storage is down" }, { status: 500 });
+      return Response.json(
+        call.endsWith("/photos/upload") ? { upload: null } : { id: "bill-new", photos: [] },
+      );
+    });
+    renderWithQuery(<SplitPage />);
+    await user.type(screen.getByLabelText(/description/i), "Dinner");
+    await user.type(screen.getByLabelText(/^amount$/i), "40");
+    await user.upload(
+      screen.getByLabelText(/upload bill images/i),
+      new File(["x"], "receipt.jpg", { type: "image/jpeg" }),
+    );
+    await screen.findByRole("img", { name: "New receipt photo 1" });
+
+    await user.click(screen.getByRole("button", { name: /save bill/i }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Storage is down");
+    await user.click(screen.getByRole("button", { name: /save bill/i }));
+    await waitFor(() => expect(calls).toContain("POST /api/bills/bill-new/photos"));
+
+    expect(mockMutateAsync).toHaveBeenCalledTimes(1);
+    expect(calls).toContain("PUT /api/bills/bill-new");
   });
 
   it("6c. /split removes a participant and refuses a name that differs only in case", async () => {

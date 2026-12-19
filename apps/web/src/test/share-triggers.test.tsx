@@ -63,7 +63,7 @@ const GROUP = {
   transfers: [{ currency: "USD", from: "Ravi", to: "Maya", amount: 20 }],
 };
 
-function mockApi(group: object = GROUP) {
+function mockApi(group: object = GROUP, groups: object[] = [GROUP]) {
   vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
     const { url } = await toFetchCall(input);
     const body = url.includes("/api/bills")
@@ -71,7 +71,7 @@ function mockApi(group: object = GROUP) {
       : url.includes(`/api/groups/${encodeURIComponent(GROUP_ID)}`)
         ? { group, bills: [BILL] }
         : url.includes("/api/groups")
-          ? [GROUP]
+          ? groups
           : { userId: "user-1", handle: null, defaultCurrency: "USD", autoSplitTaxTip: true };
     return new Response(JSON.stringify(body), { headers: { "Content-Type": "application/json" } });
   });
@@ -102,6 +102,16 @@ describe("Share bill triggers", () => {
     ).toBeVisible();
     expect(screen.queryByRole("button", { name: "Share Ichiran dinner" })).toBeNull();
     expect(screen.queryByRole("button", { name: /^remind/i })).toBeNull();
+  });
+
+  it("home counts what you owe in groups shared with you", async () => {
+    mockApi(GROUP, [GROUP, { ...GROUP, id: "s-1", role: "member", netBalanceDisplay: -50 }]);
+    renderRoute(HomeRoute);
+
+    expect(await screen.findByText(/Friends owe you/)).toHaveTextContent(
+      "Friends owe you $20.00 · You owe $50.00",
+    );
+    expect(screen.getByText("-$30.00")).toBeInTheDocument();
   });
 
   it("group bill rows offer a full Share bill button", async () => {

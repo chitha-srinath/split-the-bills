@@ -73,11 +73,18 @@ export function toPublicBillSummary(bill: Bill): PublicBillSummary {
   };
 }
 
-/** Splits for an edited bill: a share stays settled only if its person and amount are unchanged. */
-export function carrySettled(before: readonly BillSplit[], after: BillSplit[]): BillSplit[] {
-  return after.map((split) => {
-    const old = before.find((s) => s.participant === split.participant);
-    return { ...split, settled: Boolean(old?.settled && old.amount === split.amount) };
+/**
+ * Splits for an edited bill: a share stays settled only if its person and amount are unchanged,
+ * and the money still goes to the same payer in the same currency.
+ */
+export function carrySettled(
+  before: Bill,
+  after: { paidBy: string; currency: string; splits: BillSplit[] },
+): BillSplit[] {
+  const sameDebt = before.paidBy === after.paidBy && before.currency === after.currency;
+  return after.splits.map((split) => {
+    const old = before.splits?.find((s) => s.participant === split.participant);
+    return { ...split, settled: Boolean(sameDebt && old?.settled && old.amount === split.amount) };
   });
 }
 
@@ -213,10 +220,11 @@ export class MongooseBillRepository implements BillRepository {
     if (!before) return null;
     const currency = input.currency ?? DEFAULT_CURRENCY;
     const splitMode = input.splitMode ?? "equal";
-    const splits = carrySettled(
-      before.splits ?? [],
-      computeBillSplits({ ...input, currency, splitMode }),
-    );
+    const splits = carrySettled(before, {
+      paidBy: input.paidBy,
+      currency,
+      splits: computeBillSplits({ ...input, currency, splitMode }),
+    });
     const { category } = input;
     const doc = await this.billModel
       .findOneAndUpdate(

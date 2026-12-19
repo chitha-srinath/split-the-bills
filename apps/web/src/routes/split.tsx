@@ -122,6 +122,8 @@ export function SplitPage({
   const [newPhotos, setNewPhotos] = useState<string[]>([]);
   const [error, setError] = useState("");
   const [savedBill, setSavedBill] = useState<Bill | null>(null);
+  // A new bill saved without all its photos: saving again must update it, not add it twice.
+  const [unfinishedId, setUnfinishedId] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   useEffect(() => {
     if (!editing)
@@ -240,8 +242,9 @@ export function SplitPage({
     try {
       setError("");
       setPending(true);
-      let bill = editing
-        ? await updateBill.mutateAsync({ billId: editing.id, input: parsed.data })
+      const existingId = editing?.id ?? unfinishedId;
+      let bill = existingId
+        ? await updateBill.mutateAsync({ billId: existingId, input: parsed.data })
         : await createBill.mutateAsync(parsed.data);
       // Photos go up after the bill exists; a failed one leaves the bill saved and says so.
       for (const [index, dataUrl] of newPhotos.entries()) {
@@ -249,6 +252,8 @@ export function SplitPage({
           bill = await addPhoto.mutateAsync({ billId: bill.id, dataUrl });
         } catch (c) {
           setNewPhotos(newPhotos.slice(index));
+          setStoredPhotos(bill.photos ?? []);
+          setUnfinishedId(bill.id);
           setSavedBill(bill);
           setError(
             `Bill saved, but a photo didn't upload: ${c instanceof Error ? c.message : "try again"}.`,
@@ -256,6 +261,7 @@ export function SplitPage({
           return;
         }
       }
+      setUnfinishedId(null);
       setNewPhotos([]);
       setStoredPhotos(bill.photos ?? []);
       setSavedBill(bill);

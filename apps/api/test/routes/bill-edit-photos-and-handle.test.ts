@@ -7,6 +7,7 @@ import {
 } from "@bill-splitter/core";
 import { buildApp } from "../../src/app.js";
 import { authRoute } from "../../src/routes/auth.js";
+import { BILL_EMAIL_DAILY_LIMIT } from "../../src/routes/bills.js";
 import {
   InMemoryBillRepository,
   InMemoryGroupRepository,
@@ -152,6 +153,35 @@ describe("PUT /bills/:id", () => {
     expect(same.splits?.find((s) => s.participant === "Bob")?.settled).toBe(true);
     const changed = (await as("alice").put(`/api/bills/${bill.id}`, edit())).json<Bill>();
     expect(changed.splits?.find((s) => s.participant === "Bob")?.settled).toBe(false);
+  });
+
+  it.each([{ paidBy: "Bob" }, { currency: "EUR" }])(
+    "reopens settled shares and tells members when the debt itself changes: %o",
+    async (change) => {
+      const { as, social, bill } = await setup();
+      for (const participant of ["Alice", "Bob"])
+        await as("alice").patch(`/api/bills/${bill.id}/settle`, { participant });
+      const changed = (
+        await as("alice").put(`/api/bills/${bill.id}`, edit({ totalAmount: 100, ...change }))
+      ).json<Bill>();
+      expect(changed.splits?.map((s) => s.settled)).toEqual([false, false]);
+      expect(
+        social.notificationRepository.items.filter((n) => n.type === "bill_updated"),
+      ).toHaveLength(1);
+    },
+  );
+
+  it("stops emailing after the sender's daily limit but keeps notifying in the app", async () => {
+    const { as, social, bill } = await setup();
+    const billEmails = () =>
+      social.emails.filter((e) => /^(New bill|Bill updated)/.test(e.subject));
+    // setup() already added one bill.
+    for (let i = 0; i < BILL_EMAIL_DAILY_LIMIT + 2; i++)
+      await as("alice").put(`/api/bills/${bill.id}`, edit({ title: `Dinner ${i}` }));
+    expect(billEmails()).toHaveLength(BILL_EMAIL_DAILY_LIMIT);
+    expect(
+      social.notificationRepository.items.filter((n) => n.type === "bill_updated"),
+    ).toHaveLength(BILL_EMAIL_DAILY_LIMIT + 2);
   });
 
   it("rejects invalid data and other users' bills", async () => {

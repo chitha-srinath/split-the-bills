@@ -71,6 +71,8 @@ export interface EmailDetails {
   members?: string[];
   /** bill_updated: receipt photos on the bill before the edit. */
   previousPhotoCount?: number;
+  /** Store the notification but send no email. */
+  inAppOnly?: boolean;
 }
 
 const firstName = (name: string) => name.trim().split(/\s+/)[0] ?? name;
@@ -290,6 +292,7 @@ export function createNotifier(deps: {
       try {
         // A fixed number of queries however many recipients: one write, then two batched reads.
         await notificationRepository.create(userIds, type, data);
+        if (details?.inAppOnly) return;
         const email = emailFor(type, data, appUrl, details);
         const [optOuts, people] = await Promise.all([
           profileRepository.emailOptOuts(userIds),
