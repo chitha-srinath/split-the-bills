@@ -4,6 +4,7 @@ import {
   SUPPORTED_CURRENCIES,
   type SupportedCurrencyCode,
 } from "@bill-splitter/core";
+import type { PhotoFile } from "../photo-storage.js";
 
 const { Schema } = mongoose;
 
@@ -15,7 +16,10 @@ export interface ProfileDocument {
   defaultCurrency: SupportedCurrencyCode;
   autoSplitTaxTip: boolean;
   emailNotifications: boolean;
+  /** A data URL, when there is no photo storage. */
   avatar: string | null;
+  /** The photo in storage, under avatarKey(userId). */
+  avatarFile?: PhotoFile | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -57,6 +61,12 @@ export const profileSchema = new Schema<ProfileDocument>(
     },
     emailNotifications: { type: Boolean, default: true },
     avatar: { type: String, default: null },
+    avatarFile: {
+      type: new Schema<PhotoFile>(
+        { mime: String, bytes: Number, width: Number, height: Number, version: String },
+        { _id: false },
+      ),
+    },
   },
   { timestamps: true },
 );

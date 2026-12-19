@@ -18,8 +18,14 @@ async function logIn(page: Page) {
   await expect(page).toHaveURL(/\/$/);
 }
 
-/** The profile photo on the Profile page (decorative, so found by its data URL). */
-const avatar = (page: Page) => page.getByRole("main").locator('img[src^="data:image/"]');
+/** The profile photo on the Profile page (decorative, so found by its URL: stored or inline). */
+const avatar = (page: Page) =>
+  page.getByRole("main").locator('img[src*="/tabby/avatars/"], img[src^="data:image/"]');
+
+const expectAvatarLoaded = (page: Page) =>
+  expect
+    .poll(() => avatar(page).evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth))
+    .toBeGreaterThan(0);
 
 test("a profile photo can be added, survives a reload, and can be deleted", async ({ page }) => {
   test.setTimeout(90_000);
@@ -34,11 +40,11 @@ test("a profile photo can be added, survives a reload, and can be deleted", asyn
   }
 
   await page.getByLabel("Edit photo").setInputFiles(PHOTO);
-  await expect(avatar(page)).toHaveAttribute("src", /^data:image\/jpeg;base64,/);
+  await expectAvatarLoaded(page);
   await expect(page.getByRole("button", { name: "Delete photo" })).toBeVisible();
 
   await page.reload();
-  await expect(avatar(page)).toHaveAttribute("src", /^data:image\/jpeg;base64,/);
+  await expectAvatarLoaded(page);
 
   await page.getByRole("button", { name: "Delete photo" }).click();
   await expect(avatar(page)).toHaveCount(0);

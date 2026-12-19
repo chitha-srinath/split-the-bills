@@ -15,6 +15,7 @@ import type {} from "../types/fastify.js";
 import { type BillRepository, RepositoryValidationError } from "../repositories/bill-repository.js";
 import type { GroupRepository } from "../repositories/group-repository.js";
 import type { Notifier } from "../notifier.js";
+import { parseImageDataUrl } from "../photo-storage.js";
 import { sharedGroupId } from "./groups.js";
 import { z } from "zod";
 
@@ -184,30 +185,54 @@ export async function billsRoute(app: FastifyInstance, options: BillsRouteOption
     }
   });
 
+  // shortcut: count-then-write, so parallel uploads can pass the cap by a few; fine for a soft quota.
+  const atPhotoQuota = async (userId: string) =>
+    (await billRepository.countPhotos(userId)) >= MAX_USER_PHOTOS;
+  const quotaError = {
+    error: `You've stored ${MAX_USER_PHOTOS} receipt photos. Remove some to add more.`,
+  };
+  async function sendPhotoNotAdded(billId: string, userId: string, reply: FastifyReply) {
+    const bill = await billRepository.findOwnedById(billId, userId);
+    if (!bill) return reply.status(404).send({ error: "Bill not found" });
+    return (bill.photos?.length ?? 0) >= MAX_BILL_PHOTOS
+      ? reply.status(409).send({ error: `A bill can have up to ${MAX_BILL_PHOTOS} photos.` })
+      : reply.status(404).send({ error: "Photo not found" });
+  }
+
   app.post<{ Params: { id: string }; Body: unknown }>(
     "/bills/:id/photos",
     { bodyLimit: Math.ceil((MAX_BILL_PHOTO_BYTES * 4) / 3) + 1024 },
     async (request, reply) => {
       const parsed = photoInput.safeParse(request.body);
       if (!parsed.success) return sendInvalidBillData(reply, parsed.error.issues);
-      const [, mime, base64] = /^data:(image\/[a-z]+);base64,(.*)$/.exec(parsed.data.dataUrl)!;
-      const data = Buffer.from(base64!, "base64");
-      if (data.length > MAX_BILL_PHOTO_BYTES)
+      const photo = parseImageDataUrl(parsed.data.dataUrl);
+      if (photo.data.length > MAX_BILL_PHOTO_BYTES)
         return reply.status(413).send({ error: "Photo is too large" });
-      // shortcut: count-then-write, so parallel uploads can pass the cap by a few; fine for a soft quota.
-      if ((await billRepository.countPhotos(request.userId)) >= MAX_USER_PHOTOS)
-        return reply.status(409).send({
-          error: `You've stored ${MAX_USER_PHOTOS} receipt photos. Remove some to add more.`,
-        });
-      const bill = await billRepository.addPhoto(request.params.id, request.userId, {
-        mime: mime!,
-        data,
-      });
+      if (await atPhotoQuota(request.userId)) return reply.status(409).send(quotaError);
+      const bill = await billRepository.addPhoto(request.params.id, request.userId, photo);
       if (bill) return reply.status(201).send(bill);
-      const exists = await billRepository.findOwnedById(request.params.id, request.userId);
-      return exists
-        ? reply.status(409).send({ error: `A bill can have up to ${MAX_BILL_PHOTOS} photos.` })
-        : reply.status(404).send({ error: "Bill not found" });
+      return sendPhotoNotAdded(request.params.id, request.userId, reply);
+    },
+  );
+
+  // With photo storage the browser asks for a signed upload, sends the photo straight to storage,
+  // then PUTs to put it on the bill. Without storage `upload` is null and it uses the POST above.
+  app.post<{ Params: { id: string } }>("/bills/:id/photos/upload", async (request, reply) => {
+    if (await atPhotoQuota(request.userId)) return reply.status(409).send(quotaError);
+    const started = await billRepository.startPhotoUpload(request.params.id, request.userId);
+    return started ?? reply.status(404).send({ error: "Bill not found" });
+  });
+
+  app.put<{ Params: { id: string; photoId: string } }>(
+    "/bills/:id/photos/:photoId",
+    async (request, reply) => {
+      const { id, photoId } = request.params;
+      try {
+        const bill = await billRepository.finishPhotoUpload(id, request.userId, photoId);
+        return bill ?? (await sendPhotoNotAdded(id, request.userId, reply));
+      } catch (error) {
+        return handleRepositoryError(reply, error);
+      }
     },
   );
 
@@ -228,6 +253,8 @@ export async function billsRoute(app: FastifyInstance, options: BillsRouteOption
         ? await billRepository.findPhoto(request.params.id, request.params.photoId)
         : null;
       if (!photo) return reply.status(404).send({ error: "Photo not found" });
+      if ("url" in photo)
+        return reply.header("Cache-Control", "private, max-age=3600").redirect(photo.url);
       return reply
         .header("Content-Type", photo.mime)
         .header("Cache-Control", "private, max-age=86400, immutable")

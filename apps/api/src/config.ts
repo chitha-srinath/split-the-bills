@@ -52,6 +52,10 @@ export const envSchema = z
     BREVO_API_KEY: z.string().min(1).optional(),
     // Must be a sender verified in Brevo; required with BREVO_API_KEY (refine below).
     EMAIL_FROM: z.string().trim().optional(),
+    // Optional: without them, photos are kept in MongoDB. All three or none (refine below).
+    CLOUDINARY_CLOUD_NAME: z.string().trim().min(1).optional(),
+    CLOUDINARY_API_KEY: z.string().trim().min(1).optional(),
+    CLOUDINARY_API_SECRET: z.string().trim().min(1).optional(),
   })
   // Logged-only email in production silently breaks sign-up verification and invites.
   .refine((env) => env.NODE_ENV !== "production" || env.BREVO_API_KEY, {
@@ -63,7 +67,18 @@ export const envSchema = z
   .refine((env) => !env.BREVO_API_KEY || env.EMAIL_FROM?.includes("@"), {
     path: ["EMAIL_FROM"],
     message: 'EMAIL_FROM is required with BREVO_API_KEY, e.g. "Tabby <you@your-domain.com>"',
-  });
+  })
+  // A missing one would silently keep new photos in MongoDB.
+  .refine(
+    (env) =>
+      new Set([!env.CLOUDINARY_CLOUD_NAME, !env.CLOUDINARY_API_KEY, !env.CLOUDINARY_API_SECRET])
+        .size === 1,
+    {
+      path: ["CLOUDINARY_CLOUD_NAME"],
+      message:
+        "Set all of CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY and CLOUDINARY_API_SECRET, or none",
+    },
+  );
 
 export type Env = z.infer<typeof envSchema>;
 
@@ -84,3 +99,12 @@ export const clientOrigins = (env.CLIENT_ORIGINS ?? env.CLIENT_ORIGIN)
   .split(",")
   .map((origin) => origin.trim().replace(/\/$/, ""))
   .filter(Boolean);
+
+export const cloudinaryConfig =
+  env.CLOUDINARY_CLOUD_NAME && env.CLOUDINARY_API_KEY && env.CLOUDINARY_API_SECRET
+    ? {
+        cloudName: env.CLOUDINARY_CLOUD_NAME,
+        apiKey: env.CLOUDINARY_API_KEY,
+        apiSecret: env.CLOUDINARY_API_SECRET,
+      }
+    : undefined;

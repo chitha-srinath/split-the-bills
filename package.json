@@ -11,6 +11,7 @@
     "dev:api": "turbo run dev --filter=@bill-splitter/api",
     "demo:seed": "pnpm --filter @bill-splitter/api demo:seed",
     "demo:clear": "pnpm --filter @bill-splitter/api demo:clear",
+    "photos:migrate": "pnpm --filter @bill-splitter/api photos:migrate",
     "build": "turbo run build",
     "build:web": "turbo run build --filter=@bill-splitter/web",
     "build:api": "turbo run build --filter=@bill-splitter/api",

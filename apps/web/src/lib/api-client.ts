@@ -14,6 +14,7 @@ import type {
   FriendsResponse,
   GroupDetail,
   NotificationsResponse,
+  PhotoUpload,
   GroupSummary,
   ProfileResponse,
   PublicBillSummary,
@@ -22,6 +23,7 @@ import type {
   SupportedCurrencyCode,
   UpdateProfileInput,
 } from "@bill-splitter/core";
+import { getApiBaseUrl } from "./api-base";
 import { geoCurrency } from "./geo-currency";
 import { http } from "./http";
 import { showToast } from "./toast";
@@ -227,13 +229,29 @@ const deleteBill = singleFlight((billId: string) =>
 
 export const useDeleteBill = () => useBillMutation(deleteBill, "Bill deleted");
 
-export const useAddBillPhoto = () =>
-  useBillMutation(({ billId, dataUrl }: { billId: string; dataUrl: string }) =>
-    requestJson<Bill>(`/api/bills/${encodeURIComponent(billId)}/photos`, {
-      method: "POST",
-      body: JSON.stringify({ dataUrl }),
-    }),
+/** Sends a photo straight to photo storage. No cookies: storage is another site. */
+async function uploadPhoto({ url, fields }: PhotoUpload, dataUrl: string): Promise<void> {
+  const form = new FormData();
+  for (const [name, value] of Object.entries(fields)) form.set(name, value);
+  form.set("file", dataUrl);
+  const response = await fetch(url, { method: "POST", body: form });
+  if (!response.ok) throw new Error(`The photo didn't upload (${response.status}). Try again.`);
+}
+
+async function addBillPhoto({ billId, dataUrl }: { billId: string; dataUrl: string }) {
+  const photos = `/api/bills/${encodeURIComponent(billId)}/photos`;
+  const started = await requestJson<{ photoId: string; upload: PhotoUpload } | { upload: null }>(
+    `${photos}/upload`,
+    // An empty JSON body: Fastify rejects a POST that declares a type but sends no body.
+    { method: "POST", body: "{}" },
   );
+  if (!started.upload)
+    return requestJson<Bill>(photos, { method: "POST", body: JSON.stringify({ dataUrl }) });
+  await uploadPhoto(started.upload, dataUrl);
+  return requestJson<Bill>(`${photos}/${started.photoId}`, { method: "PUT", body: "{}" });
+}
+
+export const useAddBillPhoto = () => useBillMutation(addBillPhoto);
 
 export const useRemoveBillPhoto = () =>
   useBillMutation(({ billId, photoId }: { billId: string; photoId: string }) =>
@@ -243,14 +261,9 @@ export const useRemoveBillPhoto = () =>
     ),
   );
 
-/** A receipt photo's bytes: fetched with the session cookie, which a cross-origin <img> may not send. */
-export async function fetchBillPhoto(billId: string, photoId: string): Promise<Blob> {
-  const response = await http.get<Blob>(
-    `/api/bills/${encodeURIComponent(billId)}/photos/${encodeURIComponent(photoId)}`,
-    { responseType: "blob" },
-  );
-  return response.data;
-}
+/** A receipt photo's address; the API checks access, then sends the photo or redirects to it. */
+export const billPhotoUrl = (billId: string, photoId: string) =>
+  `${getApiBaseUrl()}/api/bills/${encodeURIComponent(billId)}/photos/${encodeURIComponent(photoId)}`;
 
 export interface SettleBillVariables extends SettleBillInput {
   billId: string;
@@ -299,11 +312,23 @@ export function useShareBill() {
 export function useUpdateProfile() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (input: UpdateProfileInput) =>
-      requestJson<ProfileResponse>("/api/profile", {
+    mutationFn: async (input: UpdateProfileInput) => {
+      // A new photo is only ever saved on its own (ProfilePhotoControls).
+      if (input.avatar) {
+        const { upload } = await requestJson<{ upload: PhotoUpload | null }>(
+          "/api/profile/avatar/upload",
+          { method: "POST", body: "{}" },
+        );
+        if (upload) {
+          await uploadPhoto(upload, input.avatar);
+          return requestJson<ProfileResponse>("/api/profile/avatar", { method: "PUT", body: "{}" });
+        }
+      }
+      return requestJson<ProfileResponse>("/api/profile", {
         method: "PATCH",
         body: JSON.stringify(input),
-      }),
+      });
+    },
     onSuccess: async () => {
       await Promise.all([
         client.invalidateQueries({ queryKey: ["profile"] }),

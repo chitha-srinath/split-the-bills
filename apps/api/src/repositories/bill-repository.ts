@@ -1,8 +1,9 @@
 import { randomBytes } from "node:crypto";
-import mongoose, { type Model } from "mongoose";
+import mongoose, { type Model, type QueryFilter } from "mongoose";
 import {
   BILL_CATEGORIES,
   DEFAULT_CURRENCY,
+  MAX_BILL_PHOTO_BYTES,
   MAX_BILL_PHOTOS,
   computeBillSplits,
   normalizeLegacyBill,
@@ -12,12 +13,14 @@ import {
   type BillSplit,
   type CreateBillInput,
   type LegacyBillRecord,
+  type PhotoUpload,
   type PublicBillSummary,
   type SettleBillInput,
   type ShareBillInput,
 } from "@bill-splitter/core";
 import { BillModel, type BillDocument } from "../models/bill.js";
 import { BillPhotoModel, type BillPhotoDocument } from "../models/bill-photo.js";
+import type { PhotoStorage, StoredPhoto } from "../photo-storage.js";
 
 const { isValidObjectId } = mongoose;
 
@@ -78,10 +81,9 @@ export function carrySettled(before: readonly BillSplit[], after: BillSplit[]): 
   });
 }
 
-export interface BillPhoto {
-  mime: string;
-  data: Buffer;
-}
+/** A signed upload works for an hour; after that an unconfirmed one is abandoned. */
+const UPLOAD_WINDOW_MS = 60 * 60 * 1000;
+export const receiptKey = (photoId: string) => `tabby/receipts/${photoId}`;
 
 export interface BillRepository {
   listByUser(userId: string): Promise<Bill[]>;
@@ -102,8 +104,16 @@ export interface BillRepository {
   /** Any user's bill, with its owner: for checking a group member's read access. */
   findWithOwner(id: string): Promise<{ bill: Bill; ownerId: string } | null>;
   /** Adds a photo to the owner's bill; null when the bill isn't theirs or already has the most. */
-  addPhoto(id: string, userId: string, photo: BillPhoto): Promise<Bill | null>;
-  findPhoto(billId: string, photoId: string): Promise<BillPhoto | null>;
+  addPhoto(id: string, userId: string, photo: StoredPhoto): Promise<Bill | null>;
+  /** Signs a browser upload for the owner's bill (null if it isn't); `upload` is null without photo storage. */
+  startPhotoUpload(
+    id: string,
+    userId: string,
+  ): Promise<{ photoId: string; upload: PhotoUpload } | { upload: null } | null>;
+  /** Adds an uploaded photo to the bill; null when there is no such upload or the bill is full. */
+  finishPhotoUpload(id: string, userId: string, photoId: string): Promise<Bill | null>;
+  /** The photo's bytes, or a signed link when it is in photo storage. */
+  findPhoto(billId: string, photoId: string): Promise<StoredPhoto | { url: string } | null>;
   /** Photos the user has stored across all their bills. */
   countPhotos(userId: string): Promise<number>;
   removePhoto(id: string, userId: string, photoId: string): Promise<Bill | null>;
@@ -117,6 +127,8 @@ export class MongooseBillRepository implements BillRepository {
   constructor(
     private readonly billModel: Model<BillDocument> = BillModel,
     private readonly photoModel: Model<BillPhotoDocument> = BillPhotoModel,
+    /** Without one, photo bytes stay in MongoDB. */
+    private readonly photoStorage?: PhotoStorage,
   ) {}
 
   async listByUser(userId: string): Promise<Bill[]> {
@@ -239,10 +251,46 @@ export class MongooseBillRepository implements BillRepository {
     return doc ? { bill: toBill(doc), ownerId: doc.userId } : null;
   }
 
-  async addPhoto(id: string, userId: string, photo: BillPhoto): Promise<Bill | null> {
+  async addPhoto(id: string, userId: string, photo: StoredPhoto): Promise<Bill | null> {
     if (!isValidObjectId(id) || !(await this.billModel.exists({ _id: id, userId }))) return null;
     const stored = await this.photoModel.create({ billId: id, userId, ...photo });
-    const photoId = String(stored._id);
+    return this.attachPhoto(id, userId, String(stored._id));
+  }
+
+  async startPhotoUpload(id: string, userId: string) {
+    if (!isValidObjectId(id) || !(await this.billModel.exists({ _id: id, userId }))) return null;
+    if (!this.photoStorage) return { upload: null };
+    await this.deletePhotos({ userId, pending: true, createdAt: { $lt: this.uploadDeadline() } });
+    const photoId = String(new mongoose.Types.ObjectId());
+    const storageKey = receiptKey(photoId);
+    await this.photoModel.create({ _id: photoId, billId: id, userId, storageKey, pending: true });
+    return { photoId, upload: this.photoStorage.signUpload(storageKey) };
+  }
+
+  async finishPhotoUpload(id: string, userId: string, photoId: string): Promise<Bill | null> {
+    if (!isValidObjectId(id) || !isValidObjectId(photoId)) return null;
+    const mine = { _id: photoId, billId: id, userId, pending: true };
+    const photo = await this.photoModel.findOne(mine).lean();
+    if (!photo) return null;
+    const file = await this.requireStorage().find(photo.storageKey!);
+    if (!file) throw new RepositoryValidationError("The photo didn't upload. Try again.");
+    if (file.bytes > MAX_BILL_PHOTO_BYTES) {
+      await this.deletePhotos(mine);
+      throw new RepositoryValidationError("Photo is too large");
+    }
+    const { modifiedCount } = await this.photoModel.updateOne(mine, {
+      $set: file,
+      $unset: { pending: 1 },
+    });
+    return modifiedCount ? this.attachPhoto(id, userId, photoId) : null;
+  }
+
+  private uploadDeadline() {
+    return new Date(Date.now() - UPLOAD_WINDOW_MS);
+  }
+
+  /** Lists a saved photo on its bill; deletes it and returns null when the bill is full or gone. */
+  private async attachPhoto(id: string, userId: string, photoId: string): Promise<Bill | null> {
     // The size check and the push are one write, so two uploads at once can't pass the limit.
     const doc = await this.billModel
       .findOneAndUpdate(
@@ -251,25 +299,30 @@ export class MongooseBillRepository implements BillRepository {
         { returnDocument: "after" },
       )
       .lean();
-    if (!doc) await this.photoModel.deleteOne({ _id: stored._id });
+    if (!doc) await this.deletePhotos({ _id: photoId });
     return doc ? toBill(doc) : null;
   }
 
-  async findPhoto(billId: string, photoId: string): Promise<BillPhoto | null> {
+  async findPhoto(billId: string, photoId: string): Promise<StoredPhoto | { url: string } | null> {
     if (!isValidObjectId(photoId)) return null;
     const doc = await this.photoModel.findOne({ _id: photoId, billId }).lean();
     if (!doc) return null;
+    if (doc.storageKey) return { url: this.requireStorage().url(doc.storageKey, doc.version!) };
     // lean() returns BSON Binary rather than a Buffer.
     const raw = doc.data as unknown as Uint8Array | { buffer: Uint8Array };
-    return { mime: doc.mime, data: Buffer.from(raw instanceof Uint8Array ? raw : raw.buffer) };
+    return { mime: doc.mime!, data: Buffer.from(raw instanceof Uint8Array ? raw : raw.buffer) };
   }
 
   countPhotos(userId: string): Promise<number> {
-    return this.photoModel.countDocuments({ userId }).exec();
+    const abandoned = { pending: true, createdAt: { $lt: this.uploadDeadline() } };
+    return this.photoModel.countDocuments({ userId, $nor: [abandoned] }).exec();
   }
 
   async removePhoto(id: string, userId: string, photoId: string): Promise<Bill | null> {
     if (!isValidObjectId(id) || !isValidObjectId(photoId)) return null;
+    if (!(await this.billModel.exists({ _id: id, userId }))) return null;
+    // The file first: if that fails, the photo is still on the bill to remove again.
+    await this.deletePhotos({ _id: photoId, billId: id });
     const doc = await this.billModel
       .findOneAndUpdate(
         { _id: id, userId },
@@ -277,9 +330,22 @@ export class MongooseBillRepository implements BillRepository {
         { returnDocument: "after" },
       )
       .lean();
-    if (!doc) return null;
-    await this.photoModel.deleteOne({ _id: photoId, billId: id });
-    return toBill(doc);
+    return doc ? toBill(doc) : null;
+  }
+
+  /** Deletes the matching photos' stored files, then their records. */
+  private async deletePhotos(filter: QueryFilter<BillPhotoDocument>): Promise<void> {
+    const stored = await this.photoModel
+      .find({ ...filter, storageKey: { $type: "string" } }, { storageKey: 1 })
+      .lean();
+    await Promise.all(stored.map((photo) => this.requireStorage().delete(photo.storageKey!)));
+    await this.photoModel.deleteMany(filter);
+  }
+
+  private requireStorage(): PhotoStorage {
+    if (!this.photoStorage)
+      throw new Error("This photo is in photo storage, but CLOUDINARY_* is not set");
+    return this.photoStorage;
   }
 
   async toggleSettle(id: string, userId: string, input: SettleBillInput): Promise<Bill | null> {
@@ -355,7 +421,7 @@ export class MongooseBillRepository implements BillRepository {
     if (!(await this.billModel.exists({ _id: id, userId }))) return false;
     // Photos first: if the bill delete then fails, the bill is still there to delete again,
     // while photos left behind without a bill would count toward the user's quota forever.
-    await this.photoModel.deleteMany({ billId: id });
+    await this.deletePhotos({ billId: id });
     return Boolean(await this.billModel.findOneAndDelete({ _id: id, userId }));
   }
 

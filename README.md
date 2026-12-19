@@ -57,6 +57,14 @@ Friend requests and group invites are emailed through [Brevo](https://www.brevo.
 `BREVO_API_KEY` is set (sender: `EMAIL_FROM`, a verified Brevo sender and required with the key; links point at `CLIENT_ORIGIN`); without it the
 API logs each email instead of sending it.
 
+Receipt and profile photos are stored in [Cloudinary](https://cloudinary.com) when
+`CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY` and `CLOUDINARY_API_SECRET` are set, and in MongoDB
+without them. The API checks access and signs; browsers then upload to and load from Cloudinary
+directly, and MongoDB keeps only each photo's metadata.
+After setting the variables, run `pnpm photos:migrate` once to move the photos already in MongoDB.
+Don't unset them afterwards: photos in Cloudinary can't be shown without them.
+To use another provider, implement `PhotoStorage` in `apps/api/src/photo-storage.ts`.
+
 ### Development
 
 ```bash

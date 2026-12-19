@@ -422,10 +422,18 @@ describe("ST-004 — API data layer & BillRepository", () => {
         findOneAndDelete: vi.fn().mockResolvedValue({ _id: VALID_ID }),
       } as unknown as Model<BillDocument>;
       const photoModel = {
+        find: vi.fn().mockReturnValue(lean([{ storageKey: "key-1" }])),
         deleteMany: vi.fn().mockResolvedValue({ deletedCount: 2 }),
       } as unknown as Model<BillPhotoDocument>;
+      const photoStorage = {
+        signUpload: vi.fn(),
+        find: vi.fn(),
+        put: vi.fn(),
+        url: vi.fn(),
+        delete: vi.fn(),
+      };
 
-      const repo = new MongooseBillRepository(mockModel, photoModel);
+      const repo = new MongooseBillRepository(mockModel, photoModel, photoStorage);
 
       expect(await repo.deleteOwned("invalid-id", "user-1")).toBe(false);
       expect(mockModel.findOneAndDelete).not.toHaveBeenCalled();
@@ -433,7 +441,8 @@ describe("ST-004 — API data layer & BillRepository", () => {
       const deleted = await repo.deleteOwned(VALID_ID, "user-1");
       expect(mockModel.findOneAndDelete).toHaveBeenCalledWith({ _id: VALID_ID, userId: "user-1" });
       expect(deleted).toBe(true);
-      // The bill's receipt photos go with it.
+      // The bill's receipt photos go with it, stored files included.
+      expect(photoStorage.delete).toHaveBeenCalledWith("key-1");
       expect(photoModel.deleteMany).toHaveBeenCalledWith({ billId: VALID_ID });
       // Photos go first, so a failed bill delete never strands photos that count toward the quota.
       expect(vi.mocked(photoModel.deleteMany).mock.invocationCallOrder[0]).toBeLessThan(

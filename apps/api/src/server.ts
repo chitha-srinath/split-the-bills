@@ -7,19 +7,20 @@ import { MongooseGroupRepository } from "./repositories/group-repository.js";
 import { MongooseFriendRepository } from "./repositories/friend-repository.js";
 import { MongooseNotificationRepository } from "./repositories/notification-repository.js";
 import { MongoUserDirectory } from "./repositories/user-directory.js";
+import { createCloudinaryStorage } from "./photo-storage.js";
 import { createNotifier, createBrevoMailer } from "./notifier.js";
 
 async function runProduction(): Promise<void> {
-  const [{ clientOrigins, env }, { auth, authClient }, database, { authRoute }] = await Promise.all(
-    [
+  const [{ clientOrigins, cloudinaryConfig, env }, { auth, authClient }, database, { authRoute }] =
+    await Promise.all([
       import("./config.js"),
       import("./auth.js"),
       import("./database.js"),
       import("./routes/auth.js"),
-    ],
-  );
+    ]);
 
-  const profileRepository = new MongooseProfileRepository();
+  const photoStorage = cloudinaryConfig ? createCloudinaryStorage(cloudinaryConfig) : undefined;
+  const profileRepository = new MongooseProfileRepository(undefined, photoStorage);
   const notificationRepository = new MongooseNotificationRepository();
   const userDirectory = new MongoUserDirectory(authClient.db());
   // Fastify's logger exists only after buildApp, so the notifier logs through this forwarder.
@@ -37,7 +38,7 @@ async function runProduction(): Promise<void> {
   });
   const app = await buildApp({
     corsOrigin: clientOrigins,
-    billRepository: new MongooseBillRepository(),
+    billRepository: new MongooseBillRepository(undefined, undefined, photoStorage),
     profileRepository,
     groupRepository: new MongooseGroupRepository(),
     friendRepository: new MongooseFriendRepository(),

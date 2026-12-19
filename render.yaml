@@ -24,6 +24,13 @@ services:
         sync: false
       - key: EMAIL_FROM
         sync: false
+      # Unset = photos are kept in MongoDB.
+      - key: CLOUDINARY_CLOUD_NAME
+        sync: false
+      - key: CLOUDINARY_API_KEY
+        sync: false
+      - key: CLOUDINARY_API_SECRET
+        sync: false
 
   - type: web
     name: tabby-web

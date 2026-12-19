@@ -109,9 +109,15 @@ export interface UserProfilePreferences {
   defaultCurrency: SupportedCurrencyCode;
   autoSplitTaxTip: boolean;
   emailNotifications: boolean;
-  /** Small JPEG/PNG/WebP data URL, or null for initials. */
+  /** An image URL (a small data URL without photo storage), or null for initials. */
   avatar: string | null;
   updatedAt: string;
+}
+
+/** Permission to send one photo straight to photo storage: POST `fields` plus the `file` to `url`. */
+export interface PhotoUpload {
+  url: string;
+  fields: Record<string, string>;
 }
 
 export type ProfileResponse = UserProfilePreferences & {

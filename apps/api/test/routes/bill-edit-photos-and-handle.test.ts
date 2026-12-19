@@ -178,6 +178,14 @@ describe("bill photos", () => {
     expect((await as("bob").get(url)).statusCode).toBe(200);
     expect((await as("cy").get(url)).statusCode).toBe(404);
 
+    // A photo in photo storage is a redirect, and still only for people with access.
+    const find = vi
+      .spyOn(InMemoryBillRepository.prototype, "findPhoto")
+      .mockResolvedValue({ url: "https://photos.example/signed" });
+    expect((await as("bob").get(url)).headers.location).toBe("https://photos.example/signed");
+    expect((await as("cy").get(url)).statusCode).toBe(404);
+    find.mockRestore();
+
     expect((await as("bob").delete(url)).statusCode).toBe(404);
     const removed = await as("alice").delete(url);
     expect(removed.json<Bill>().photos ?? []).toEqual([]);

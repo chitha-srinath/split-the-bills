@@ -34,6 +34,14 @@ describe("EMAIL_FROM", () => {
   });
 });
 
+describe("CLOUDINARY_*", () => {
+  it("is all or nothing, so photos never silently stay in MongoDB", () => {
+    const some = { ...base, CLOUDINARY_CLOUD_NAME: "cloud", CLOUDINARY_API_KEY: "key" };
+    expect(envSchema.safeParse(some).success).toBe(false);
+    expect(envSchema.safeParse({ ...some, CLOUDINARY_API_SECRET: "secret" }).success).toBe(true);
+  });
+});
+
 describe("BREVO_API_KEY", () => {
   it("is required in production, so email is never silently off there", () => {
     const result = envSchema.safeParse({ ...base, NODE_ENV: "production" });

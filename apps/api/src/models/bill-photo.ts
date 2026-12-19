@@ -2,13 +2,20 @@ import mongoose, { type Model } from "mongoose";
 
 const { Schema } = mongoose;
 
-/** A receipt photo. Kept out of the bill document so bill lists never carry image bytes. */
+/** A receipt photo: metadata of a file in photo storage, or the bytes themselves without one. */
 export interface BillPhotoDocument {
   billId: string;
   /** The bill owner's id; older photos have none. */
   userId?: string;
-  mime: string;
-  data: Buffer;
+  data?: Buffer;
+  storageKey?: string;
+  /** Set from signing an upload until the file is confirmed to be in storage. */
+  pending?: boolean;
+  mime?: string;
+  bytes?: number;
+  width?: number;
+  height?: number;
+  version?: string;
   createdAt: Date;
 }
 
@@ -16,8 +23,14 @@ export const billPhotoSchema = new Schema<BillPhotoDocument>(
   {
     billId: { type: String, required: true, index: true },
     userId: { type: String, index: true },
-    mime: { type: String, required: true },
-    data: { type: Buffer, required: true },
+    data: { type: Buffer },
+    storageKey: { type: String },
+    pending: { type: Boolean },
+    mime: { type: String },
+    bytes: { type: Number },
+    width: { type: Number },
+    height: { type: Number },
+    version: { type: String },
   },
   { timestamps: { createdAt: true, updatedAt: false } },
 );

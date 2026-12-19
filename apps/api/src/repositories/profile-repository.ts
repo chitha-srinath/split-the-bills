@@ -1,12 +1,15 @@
 import type { Model } from "mongoose";
 import {
   DEFAULT_CURRENCY,
+  MAX_BILL_PHOTO_BYTES,
   SUPPORTED_CURRENCIES,
+  type PhotoUpload,
   type SupportedCurrencyCode,
   type UpdateProfileInput,
   type UserProfilePreferences,
 } from "@bill-splitter/core";
 import { normalizeHandle, ProfileModel, type ProfileDocument } from "../models/profile.js";
+import type { PhotoFile, PhotoStorage } from "../photo-storage.js";
 import { RepositoryValidationError } from "./bill-repository.js";
 import { isDuplicateKey } from "./mongo-errors.js";
 
@@ -18,6 +21,9 @@ export class HandleTakenError extends RepositoryValidationError {
     super("That handle is taken", [{ path: "handle", message: "That handle is taken" }]);
   }
 }
+
+/** One file per user, so a new photo replaces the old one. */
+export const avatarKey = (userId: string) => `tabby/avatars/${userId}`;
 
 const isHandleConflict = (error: unknown) =>
   isDuplicateKey(error) && "handle" in ((error as { keyPattern?: object }).keyPattern ?? {});
@@ -56,12 +62,27 @@ export interface ProfileRepository {
     currency?: SupportedCurrencyCode | null,
   ): Promise<UserProfilePreferences>;
   updateProfile(userId: string, input: UpdateProfileInput): Promise<UserProfilePreferences>;
+  /** Signs a browser upload of the user's photo; null without photo storage. */
+  signAvatarUpload(userId: string): PhotoUpload | null;
+  /** Makes the uploaded photo the user's photo. */
+  finishAvatarUpload(userId: string): Promise<UserProfilePreferences>;
   /** Which of these users turned email notifications off (no profile yet means on). */
   emailOptOuts(userIds: string[]): Promise<Set<string>>;
 }
 
 export class MongooseProfileRepository implements ProfileRepository {
-  constructor(private readonly profileModel: Model<ProfileDocument> = ProfileModel) {}
+  constructor(
+    private readonly profileModel: Model<ProfileDocument> = ProfileModel,
+    /** Without one, the photo stays in the profile as a data URL. */
+    private readonly photoStorage?: PhotoStorage,
+  ) {}
+
+  private toPreferences(doc: ProfileDocument): UserProfilePreferences {
+    const preferences = toUserProfilePreferences(doc);
+    if (!doc.avatarFile || !this.photoStorage) return preferences;
+    const avatar = this.photoStorage.url(avatarKey(doc.userId), doc.avatarFile.version);
+    return { ...preferences, avatar };
+  }
 
   async getOrCreateDefault(
     userId: string,
@@ -85,12 +106,12 @@ export class MongooseProfileRepository implements ProfileRepository {
         throw new Error("Failed to load or initialize profile");
       }
 
-      return toUserProfilePreferences(doc as ProfileDocument);
+      return this.toPreferences(doc as ProfileDocument);
     } catch (error) {
       if (isDuplicateKey(error)) {
         const existing = await this.profileModel.findOne({ userId: userId }).lean();
         if (existing) {
-          return toUserProfilePreferences(existing as ProfileDocument);
+          return this.toPreferences(existing as ProfileDocument);
         }
       }
       throw error;
@@ -105,15 +126,45 @@ export class MongooseProfileRepository implements ProfileRepository {
     return new Set(docs.map((doc) => doc.userId));
   }
 
+  signAvatarUpload(userId: string): PhotoUpload | null {
+    return this.photoStorage?.signUpload(avatarKey(userId)) ?? null;
+  }
+
+  async finishAvatarUpload(userId: string): Promise<UserProfilePreferences> {
+    const file = await this.photoStorage?.find(avatarKey(userId));
+    if (!file) throw new RepositoryValidationError("The photo didn't upload. Try again.");
+    if (file.bytes > MAX_BILL_PHOTO_BYTES) {
+      await this.updateProfile(userId, { avatar: null });
+      throw new RepositoryValidationError("Photo is too large");
+    }
+    return this.saveProfile(userId, { avatar: null }, file);
+  }
+
   async updateProfile(userId: string, input: UpdateProfileInput): Promise<UserProfilePreferences> {
+    const saved = await this.saveProfile(userId, input);
+    if (input.avatar !== undefined) await this.photoStorage?.delete(avatarKey(userId));
+    return saved;
+  }
+
+  private async saveProfile(
+    userId: string,
+    input: UpdateProfileInput,
+    avatarFile: PhotoFile | null = null,
+  ): Promise<UserProfilePreferences> {
     const setFields: Partial<
       Pick<
         ProfileDocument,
-        "handle" | "defaultCurrency" | "autoSplitTaxTip" | "emailNotifications" | "avatar"
+        | "handle"
+        | "defaultCurrency"
+        | "autoSplitTaxTip"
+        | "emailNotifications"
+        | "avatar"
+        | "avatarFile"
       >
     > = {};
     if (input.avatar !== undefined) {
       setFields.avatar = input.avatar;
+      setFields.avatarFile = avatarFile;
     }
     if (input.handle !== undefined) {
       setFields.handle = normalizeHandle(input.handle);
@@ -147,7 +198,7 @@ export class MongooseProfileRepository implements ProfileRepository {
         throw new Error("Failed to update profile");
       }
 
-      return toUserProfilePreferences(doc as ProfileDocument);
+      return this.toPreferences(doc as ProfileDocument);
     } catch (error) {
       if (isHandleConflict(error)) throw new HandleTakenError();
       if (isDuplicateKey(error)) {
@@ -162,7 +213,7 @@ export class MongooseProfileRepository implements ProfileRepository {
                 .lean()
             : await this.profileModel.findOne({ userId: userId }).lean();
         if (retryDoc) {
-          return toUserProfilePreferences(retryDoc as ProfileDocument);
+          return this.toPreferences(retryDoc as ProfileDocument);
         }
       }
       throw error;

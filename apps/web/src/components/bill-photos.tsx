@@ -1,8 +1,7 @@
 import { MAX_BILL_PHOTOS } from "@bill-splitter/core";
-import { useQuery } from "@tanstack/react-query";
 import { ImagePlus, X } from "lucide-react";
-import { useEffect, useState } from "react";
-import { fetchBillPhoto } from "../lib/api-client";
+import { useState } from "react";
+import { billPhotoUrl } from "../lib/api-client";
 import { imageFileToDataUrl } from "../lib/image";
 
 // Big enough to read a receipt, small enough to stay well under the API's per-photo limit.
@@ -20,34 +19,14 @@ export function BillPhoto({
   label: string;
   className?: string;
 }) {
-  const photo = useQuery({
-    queryKey: ["bill-photo", billId, photoId],
-    queryFn: () => fetchBillPhoto(billId, photoId),
-    staleTime: Infinity,
-  });
-  // The effect that revokes the object URL also creates it, so React re-running effects
-  // (StrictMode, remounts) never leaves the <img> pointing at a revoked URL.
-  const [url, setUrl] = useState<string | null>(null);
-  useEffect(() => {
-    if (!photo.data) return;
-    const next = URL.createObjectURL(photo.data);
-    setUrl(next);
-    return () => {
-      URL.revokeObjectURL(next);
-      setUrl(null);
-    };
-  }, [photo.data]);
-  const box = `${className} shrink-0 overflow-hidden rounded-2xl border border-border/40 bg-surface-container`;
-  if (!url)
-    return (
-      <span
-        role="img"
-        aria-label={photo.isError ? `${label} (couldn't load)` : `${label} (loading)`}
-        className={`${box} ${photo.isError ? "" : "animate-pulse"}`}
-      />
-    );
+  const url = billPhotoUrl(billId, photoId);
   return (
-    <a href={url} target="_blank" rel="noreferrer" className={box}>
+    <a
+      href={url}
+      target="_blank"
+      rel="noreferrer"
+      className={`${className} shrink-0 overflow-hidden rounded-2xl border border-border/40 bg-surface-container`}
+    >
       <img src={url} alt={label} className="size-full object-cover" />
     </a>
   );

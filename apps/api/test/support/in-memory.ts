@@ -27,10 +27,10 @@ import {
   RepositoryValidationError,
   carrySettled,
   toBill,
-  type BillPhoto,
   toPublicBillSummary,
   type BillRepository,
 } from "../../src/repositories/bill-repository.js";
+import type { StoredPhoto } from "../../src/photo-storage.js";
 import type { GroupRepository, SavedGroup } from "../../src/repositories/group-repository.js";
 import {
   hashToken,
@@ -58,7 +58,7 @@ const read = (record: StoredBill) => toBill(record);
 
 export class InMemoryBillRepository implements BillRepository {
   private readonly storage = new Map<string, StoredBill>();
-  private readonly photos = new Map<string, BillPhoto & { billId: string; userId: string }>();
+  private readonly photos = new Map<string, StoredPhoto & { billId: string; userId: string }>();
 
   private owned(id: string, userId: string): StoredBill | null {
     const record = isObjectId(id) ? this.storage.get(id) : undefined;
@@ -167,7 +167,7 @@ export class InMemoryBillRepository implements BillRepository {
     return record ? { bill: read(record), ownerId: record.userId } : null;
   }
 
-  async addPhoto(id: string, userId: string, photo: BillPhoto) {
+  async addPhoto(id: string, userId: string, photo: StoredPhoto) {
     const record = this.owned(id, userId);
     if (!record || (record.photos?.length ?? 0) >= MAX_BILL_PHOTOS) return null;
     const photoId = randomBytes(12).toString("hex");
@@ -176,7 +176,16 @@ export class InMemoryBillRepository implements BillRepository {
     return read(record);
   }
 
-  async findPhoto(billId: string, photoId: string) {
+  // No photo storage here: photos are posted to the API, as in local development.
+  async startPhotoUpload(id: string, userId: string) {
+    return this.owned(id, userId) ? { upload: null } : null;
+  }
+
+  async finishPhotoUpload(): Promise<Bill | null> {
+    return null;
+  }
+
+  async findPhoto(billId: string, photoId: string): Promise<StoredPhoto | { url: string } | null> {
     const photo = this.photos.get(photoId);
     return photo?.billId === billId ? { mime: photo.mime, data: photo.data } : null;
   }
@@ -258,6 +267,14 @@ export class InMemoryProfileRepository implements ProfileRepository {
     if (input.avatar !== undefined) record.avatar = input.avatar;
     record.updatedAt = new Date();
     return toUserProfilePreferences(record);
+  }
+
+  signAvatarUpload() {
+    return null;
+  }
+
+  async finishAvatarUpload(): Promise<UserProfilePreferences> {
+    throw new RepositoryValidationError("The photo didn't upload. Try again.");
   }
 
   async emailOptOuts(userIds: string[]): Promise<Set<string>> {
