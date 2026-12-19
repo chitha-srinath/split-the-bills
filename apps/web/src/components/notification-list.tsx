@@ -72,8 +72,8 @@ export function NotificationList({
             key={item.id}
             className={
               dense
-                ? `flex gap-2 p-3 ${item.read ? "" : "bg-surface-container-highest/35"}`
-                : `flex gap-3 rounded-3xl border p-3 ${item.read ? "border-border/35 bg-surface-container-low" : "border-border/45 bg-surface-container-highest/35"}`
+                ? `flex gap-2 p-3 ${item.read ? "" : "bg-surface-variant/35"}`
+                : `flex gap-3 rounded-3xl border p-3 ${item.read ? "border-border/35 bg-surface-container-low" : "border-border/45 bg-surface-variant/35"}`
             }
           >
             <span

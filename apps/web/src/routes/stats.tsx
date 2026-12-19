@@ -146,7 +146,7 @@ export function StatsPage() {
                 type="button"
                 aria-pressed={range === value}
                 onClick={() => setRange(value)}
-                className="min-h-11 rounded-full border border-border/45 bg-card px-4 text-xs font-medium shadow-card-rest md:min-h-9 md:border-transparent md:bg-surface-container md:px-3 md:shadow-none aria-pressed:border-transparent aria-pressed:bg-primary aria-pressed:text-primary-foreground aria-pressed:shadow-[0_1px_3px_rgb(28_28_24/0.08)]"
+                className="min-h-11 rounded-full border border-border/45 bg-card px-4 text-xs font-medium shadow-card-rest md:min-h-9 md:border-transparent md:bg-surface-container md:px-3 md:shadow-none aria-pressed:border-transparent aria-pressed:bg-primary aria-pressed:text-primary-foreground aria-pressed:shadow-pill"
               >
                 {analyticsRangeLabel(value)}
               </button>

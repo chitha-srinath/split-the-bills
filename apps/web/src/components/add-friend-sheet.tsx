@@ -81,7 +81,7 @@ export function AddFriendSheet({
           </AdaptiveSheetTitle>
         </AdaptiveSheetHeader>
         <AdaptiveSheetBody className="grid content-start gap-3 pb-6">
-          {/* Enter (or the keyboard's search key) looks up: Stitch shows no submit button. */}
+          {/* Stitch shows no submit button; a small inset one keeps lookup discoverable without Enter. */}
           <form onSubmit={search} className="relative">
             <label htmlFor="add-friend-query" className="sr-only">
               Friend's @handle or email
@@ -99,8 +99,14 @@ export function AddFriendSheet({
               maxLength={254}
               autoComplete="off"
               enterKeyHint="search"
-              className="min-h-12 w-full rounded-2xl border border-border/45 bg-surface-container-low pr-3 pl-10 text-sm placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
+              className="min-h-12 w-full rounded-2xl border border-border/45 bg-surface-container-low pr-24 pl-10 text-sm placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
             />
+            <button
+              type="submit"
+              className="absolute top-1/2 right-1.5 min-h-9 -translate-y-1/2 rounded-xl px-3 text-sm font-semibold text-primary hover:bg-surface-container-high focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
+            >
+              Look up
+            </button>
           </form>
           {lookup.isFetching && (
             <p role="status" className="text-sm text-muted-foreground">

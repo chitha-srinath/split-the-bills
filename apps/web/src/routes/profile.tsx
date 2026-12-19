@@ -326,7 +326,7 @@ function ThemeSwitch({ theme, onToggle }: { theme: string; onToggle: () => void 
           Switch between light and dark theme
         </span>
       </span>
-      <span className="shrink-0 rounded-full bg-primary px-3 py-1 text-xs font-medium capitalize text-primary-foreground shadow-[0_1px_3px_rgb(28_28_24/0.08)] md:px-4">
+      <span className="shrink-0 rounded-full bg-primary px-3 py-1 text-xs font-medium capitalize text-primary-foreground shadow-pill md:px-4">
         {theme}
       </span>
     </button>

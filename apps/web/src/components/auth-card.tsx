@@ -41,7 +41,7 @@ export function AuthCard({
         <ModeToggle />
       </header>
       <section className="m-auto flex w-full flex-col gap-4 rounded-3xl border border-border/45 bg-card p-6 shadow-card-elevated md:max-w-lg lg:max-w-md">
-        <span className="grid size-14 place-items-center rounded-2xl bg-primary/12 text-primary">
+        <span className="grid size-14 place-items-center rounded-2xl bg-surface-variant text-primary">
           <Icon aria-hidden="true" size={28} />
         </span>
         <div className="space-y-1">
