@@ -90,7 +90,7 @@ function DashboardPage() {
             <span className="lg:hidden">Bills &amp; squads</span>
             <span className="max-lg:hidden">Bills &amp; active squads</span>
           </h1>
-          <p className="text-sm text-muted-foreground">
+          <p className="text-sm text-muted-foreground max-lg:hidden">
             Real-time balances across your friend groups
           </p>
         </div>
@@ -135,7 +135,21 @@ function DashboardPage() {
           <EmptyState
             icon={<UserPlus size={32} aria-hidden="true" />}
             title="No groups or bills yet"
-            body="Create your first group to start splitting dinner, rent, or trips with friends."
+            body={
+              <>
+                <span className="md:hidden">
+                  Create your first group to start splitting dinner, rent, or trips with friends.
+                </span>
+                <span className="max-md:hidden lg:hidden">
+                  Start a group for dinners, shared rent, or weekend trips. Split equally or by
+                  custom amounts in seconds.
+                </span>
+                <span className="max-lg:hidden">
+                  Create your first group to track shared dinners, rent, or trips. Everyone stays in
+                  sync with zero spreadsheets.
+                </span>
+              </>
+            }
           >
             <Link
               to="/groups/new"

@@ -281,6 +281,7 @@ export function SplitPage({
     <main className="split-page">
       <form noValidate onSubmit={submit}>
         <SplitHeader
+          symbol={symbol}
           editing={Boolean(editing)}
           onBack={() => void (editing ? window.history.back() : navigate({ to: "/" }))}
         />
@@ -451,7 +452,15 @@ function remainingText(
   return `${Math.round((100 - percentSum) * 100) / 100}% left`;
 }
 
-function SplitHeader({ onBack, editing }: { onBack: () => void; editing: boolean }) {
+function SplitHeader({
+  onBack,
+  editing,
+  symbol,
+}: {
+  onBack: () => void;
+  editing: boolean;
+  symbol: string;
+}) {
   return (
     <header className="split-header">
       <button type="button" aria-label="Back" onClick={onBack}>
@@ -471,7 +480,7 @@ function SplitHeader({ onBack, editing }: { onBack: () => void; editing: boolean
         <p>
           <span className="md:hidden">Split a bill</span>
           <span className="max-md:hidden lg:hidden">
-            Split equally or unequally by percentage (%) or amount ($)
+            Split equally or unequally by percentage (%) or amount ({symbol})
           </span>
           <span className="max-lg:hidden">
             Select who paid and split equally or unequally by amount or percentage
@@ -539,7 +548,7 @@ function BillDetailsCard({
         <span>Description</span>
         <input
           aria-label="Description"
-          placeholder="What was it for?"
+          placeholder="What was this for?"
           value={title}
           onChange={(e) => onTitle(e.target.value)}
         />

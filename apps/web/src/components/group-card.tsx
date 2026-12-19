@@ -27,6 +27,9 @@ export function GroupCard({
   const settled = net === 0 && group.billCount > 0;
   // You owe here: how long the balance has been open, from the newest bill.
   const due = net < 0 && group.lastActivityAt ? `Due ${shortAge(group.lastActivityAt)}` : null;
+  // Home keeps a settled group's plain item count; only All Groups calls it settled.
+  const status = due ?? (settled && showAge ? "Settled" : null);
+  const age = showAge && group.lastActivityAt ? shortAge(group.lastActivityAt) : null;
   const items = `${group.billCount} ${group.billCount === 1 ? "item" : "items"}`;
   const tone = net > 0 ? "text-success" : net < 0 ? "text-primary" : "text-muted-foreground";
   const href = {
@@ -65,14 +68,12 @@ export function GroupCard({
         <span
           className={`rounded-full px-2 py-1 text-xs font-medium ${net < 0 ? "bg-primary/15 text-primary" : net > 0 ? "bg-success/15 text-success" : "bg-surface-container-high text-muted-foreground"}`}
         >
-          {due ? (
+          {status ? (
             <>
-              {/* Stitch web prefixes the item count: "5 items · Due 3d". */}
-              <span className="max-lg:hidden">{items} · </span>
-              {due}
+              {/* Stitch All Groups, tablet and web: "5 items · Due 3d". */}
+              {showAge && <span className="max-md:hidden">{items} · </span>}
+              {status}
             </>
-          ) : settled && showAge ? (
-            "Settled"
           ) : (
             items
           )}
@@ -90,12 +91,13 @@ export function GroupCard({
       </div>
       <div className="flex items-center justify-between gap-2">
         <MemberStack members={group.members} />
-        {showAge && group.lastActivityAt && (
+        {age && (
           <time
             dateTime={group.lastActivityAt}
             className="text-xs font-medium text-muted-foreground"
           >
-            {shortAge(group.lastActivityAt)}
+            {age}
+            {age !== "now" && <span className="max-md:hidden"> ago</span>}
           </time>
         )}
       </div>

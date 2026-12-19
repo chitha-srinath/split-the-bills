@@ -157,10 +157,8 @@ function AuthPage() {
               Good times. Even splits.
             </h1>
             <p className="text-sm text-pretty text-muted-foreground md:text-base lg:max-w-prose lg:text-sm">
-              <span className="md:hidden">Add groups, log bill items, and settle in one tap.</span>
-              <span className="max-md:hidden lg:hidden">
-                Scan receipts, track group trips, and settle in one tap.
-              </span>
+              {/* Stitch tablet says "Scan receipts…"; receipt scan was removed, so it shares the phone line. */}
+              <span className="lg:hidden">Add groups, log bill items, and settle in one tap.</span>
               <span className="max-lg:hidden">
                 Built for Gen Z squads—add groups, split bills equally or by % and amount, and
                 settle up in one tap across mobile, tablet, and web.

@@ -42,12 +42,14 @@ describe("GroupCard (Stitch All Groups)", () => {
     );
     expect(screen.getByText(/5 items ·/)).toBeInTheDocument();
     expect(screen.getByText(/Due/)).toBeInTheDocument();
+    // Just added: "now", never "now ago".
+    expect(screen.getByText("now")).toHaveTextContent(/^now$/);
   });
 
   it("a settled group says Settled on All Groups and its item count on Home", () => {
     const settled = { ...base, netBalanceDisplay: 0 };
     const { unmount } = render(<GroupCard group={settled} format={format} showAge />);
-    expect(screen.getByText("Settled")).toBeInTheDocument();
+    expect(screen.getByText("Settled")).toHaveTextContent("5 items · Settled");
     unmount();
     render(<GroupCard group={settled} format={format} />);
     expect(screen.getByText("5 items")).toBeInTheDocument();

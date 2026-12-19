@@ -93,7 +93,7 @@ export function EmptyState({
 }: {
   icon: ReactNode;
   title: string;
-  body: string;
+  body: ReactNode;
   children: ReactNode;
 }) {
   return (
@@ -101,7 +101,7 @@ export function EmptyState({
       <span className="grid size-16 place-items-center rounded-2xl bg-surface-container-high text-primary">
         {icon}
       </span>
-      <div className="max-w-xs space-y-1">
+      <div className="max-w-xs space-y-1 md:max-w-md">
         <h2 className="font-display text-xl font-bold">{title}</h2>
         <p className="text-sm text-muted-foreground">{body}</p>
       </div>

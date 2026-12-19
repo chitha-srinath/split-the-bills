@@ -129,7 +129,8 @@ function CreateGroupPage() {
               <span className="max-lg:hidden"> &amp; add users</span>
             </h1>
             <p className="text-xs font-medium text-muted-foreground md:text-sm md:font-normal">
-              <span className="lg:hidden">Name your group and add all members</span>
+              <span className="md:hidden">Name &amp; add members</span>
+              <span className="max-md:hidden lg:hidden">Name your group and add all members</span>
               <span className="max-lg:hidden">
                 Set the group name and pick everyone who splits bills here
               </span>
