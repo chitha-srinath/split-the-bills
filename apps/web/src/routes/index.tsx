@@ -6,13 +6,12 @@ import {
 } from "@bill-splitter/core";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowRight, Plus, ScanLine, UserPlus } from "lucide-react";
+import { ArrowRight, Plus, UserPlus } from "lucide-react";
 import { AddFriendSheet } from "../components/add-friend-sheet";
 import { AmountText } from "../components/amount-text";
 import { GroupCard } from "../components/group-card";
 import { InitialsAvatar } from "../components/initials-avatar";
 import { PageBell } from "../components/notification-bell";
-import { ShareBillSheet } from "../components/share-bill-sheet";
 import {
   Bone,
   EmptyState,
@@ -28,7 +27,6 @@ import {
   billsQueryOptions,
   groupsQueryOptions,
   profileQueryOptions,
-  useRemindBill,
   useSettleBill,
 } from "../lib/api-client";
 import { authClient } from "../lib/auth-client";
@@ -351,14 +349,6 @@ function OpenBills({
         </h2>
         <div className="flex items-center gap-3">
           <span className="text-xs font-semibold text-muted-foreground">Tap to settle</span>
-          {/* Only the phone needs this: tablet and desktop nav already link to Scan. */}
-          <Link
-            to="/scan"
-            className="inline-flex min-h-9 md:hidden items-center gap-1 rounded-full bg-surface-container-high px-3 text-xs font-semibold"
-          >
-            <ScanLine size={16} aria-hidden="true" />
-            Itemize a receipt
-          </Link>
         </div>
       </div>
       {open.length === 0 ? (
@@ -391,10 +381,6 @@ function OpenBills({
                   <AmountText className="text-sm font-medium text-success">
                     +{convertAndFormat(split.amount, bill.currency ?? currency)}
                   </AmountText>
-                )}
-                <ShareBillSheet bill={bill} variant="icon" />
-                {owed && bill.group && (
-                  <RemindButton billId={bill.id} participant={split.participant} />
                 )}
                 <button
                   type="button"
@@ -464,34 +450,5 @@ function DashboardSkeleton({ label }: { label: string }) {
         </div>
       </section>
     </LoadingState>
-  );
-}
-
-/** Emails a linked friend about their unsettled share; group bills only, since links live on groups. */
-function RemindButton({ billId, participant }: { billId: string; participant: string }) {
-  const remind = useRemindBill();
-  if (remind.isSuccess)
-    return (
-      <span role="status" className="text-xs font-semibold text-success">
-        Reminded
-      </span>
-    );
-  return (
-    <>
-      {remind.isError && (
-        <span role="alert" className="max-w-48 text-right text-xs text-destructive">
-          {remind.error.message}
-        </span>
-      )}
-      <button
-        type="button"
-        aria-label={`Remind ${participant}`}
-        disabled={remind.isPending}
-        onClick={() => remind.mutate({ billId, participant })}
-        className="min-h-11 rounded-full bg-surface-container-high px-4 text-sm font-semibold disabled:opacity-60"
-      >
-        Remind
-      </button>
-    </>
   );
 }

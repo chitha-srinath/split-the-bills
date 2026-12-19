@@ -93,17 +93,15 @@ afterEach(() => {
 });
 
 describe("Share bill triggers", () => {
-  it("home rows offer an icon share next to Settle that opens the bill's sheet", async () => {
-    const user = userEvent.setup();
+  it("home rows offer Settle but no share or remind, as in Stitch", async () => {
     mockApi();
     renderRoute(HomeRoute);
 
-    const share = await screen.findByRole("button", { name: "Share Ichiran dinner" });
-    expect(screen.getByRole("button", { name: /settle ichiran dinner for ravi/i })).toBeVisible();
-
-    await user.click(share);
-    const sheet = await screen.findByRole("dialog");
-    expect(within(sheet).getByRole("heading", { name: "Ichiran dinner" })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("button", { name: /settle ichiran dinner for ravi/i }),
+    ).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Share Ichiran dinner" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^remind/i })).toBeNull();
   });
 
   it("group bill rows offer a full Share bill button", async () => {

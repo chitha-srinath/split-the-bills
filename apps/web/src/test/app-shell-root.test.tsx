@@ -8,7 +8,7 @@ describe("ST-013 responsive shell and root seam", () => {
       path.resolve(process.cwd(), "src/components/app-shell.tsx"),
       "utf8",
     );
-    for (const path of ['to: "/"', 'to: "/stats"', 'to: "/scan"', 'to: "/profile"'])
+    for (const path of ['to: "/"', 'to: "/stats"', 'to: "/friends"', 'to: "/profile"'])
       expect(source).toContain(path);
     // Adding a bill starts from Groups (home, ledger), not from the primary nav.
     expect(source).not.toContain('to: "/split"');

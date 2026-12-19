@@ -38,7 +38,6 @@ export function ProfilePage() {
 
   const [handle, setHandle] = useState("");
   const [defaultCurrency, setDefaultCurrency] = useState<SupportedCurrencyCode>("USD");
-  const [autoSplitTaxTip, setAutoSplitTaxTip] = useState(false);
   const [emailNotifications, setEmailNotifications] = useState(true);
   const [savedMessage, setSavedMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -50,7 +49,6 @@ export function ProfilePage() {
     seeded.current = true;
     setHandle(query.data.handle ?? "");
     setDefaultCurrency(query.data.defaultCurrency);
-    setAutoSplitTaxTip(query.data.autoSplitTaxTip);
     setEmailNotifications(query.data.emailNotifications ?? true);
     hydrateDefaultCurrency(query.data.defaultCurrency);
   }, [query.data, hydrateDefaultCurrency]);
@@ -94,7 +92,6 @@ export function ProfilePage() {
       // The API adds the "@"; an empty field clears the handle.
       handle: handle.trim() || null,
       defaultCurrency,
-      autoSplitTaxTip,
     };
 
     const parsed = updateProfileSchema.safeParse(payload);
@@ -119,10 +116,7 @@ export function ProfilePage() {
     });
   }
 
-  function saveSetting(
-    change: { autoSplitTaxTip: boolean } | { emailNotifications: boolean },
-    revert: () => void,
-  ) {
+  function saveSetting(change: { emailNotifications: boolean }, revert: () => void) {
     setErrorMessage(null);
     setSavedMessage(null);
     updateProfile.mutate(change, {
@@ -172,21 +166,6 @@ export function ProfilePage() {
               <ThemeSwitch
                 theme={theme}
                 onToggle={() => setTheme(theme === "dark" ? "light" : "dark")}
-              />
-              <SettingToggle
-                title="Auto-split tax & tip"
-                description={
-                  <>
-                    <span className="md:hidden">Proportional on itemized bills</span>
-                    <span className="max-md:hidden">Proportional on scanned receipts</span>
-                  </>
-                }
-                checked={autoSplitTaxTip}
-                disabled={updateProfile.isPending}
-                onChange={(next) => {
-                  setAutoSplitTaxTip(next);
-                  saveSetting({ autoSplitTaxTip: next }, () => setAutoSplitTaxTip(!next));
-                }}
               />
               <SettingToggle
                 title="Email notifications"

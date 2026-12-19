@@ -212,31 +212,30 @@ export function StatsPage() {
             {...categories}
             className="grid items-center gap-4 sm:grid-cols-2 [&_svg]:mx-auto [&_svg]:size-36 lg:[&_svg]:size-40"
           />
-          <details className="text-sm">
-            <summary className="cursor-pointer text-xs font-semibold text-muted-foreground">
-              Category amounts
-            </summary>
-            <dl className="mt-3 grid gap-2 text-sm">
-              <div className="flex items-center justify-between rounded-xl bg-card px-3 py-2">
-                <dt className="font-semibold">Dining &amp; Boba</dt>
+          {/* Not in Stitch visually; screen readers still get the chart's amounts. */}
+          <div className="sr-only">
+            <h3>Category amounts</h3>
+            <dl>
+              <div>
+                <dt>Dining &amp; Boba</dt>
                 <dd>
                   <AmountText>{format(categories.dining)}</AmountText>
                 </dd>
               </div>
-              <div className="flex items-center justify-between rounded-xl bg-card px-3 py-2">
-                <dt className="font-semibold">Transit &amp; Rail</dt>
+              <div>
+                <dt>Transit &amp; Rail</dt>
                 <dd>
                   <AmountText>{format(categories.transit)}</AmountText>
                 </dd>
               </div>
-              <div className="flex items-center justify-between rounded-xl bg-card px-3 py-2">
-                <dt className="font-semibold">Stays &amp; Bills</dt>
+              <div>
+                <dt>Stays &amp; Bills</dt>
                 <dd>
                   <AmountText>{format(categories.staysOther)}</AmountText>
                 </dd>
               </div>
             </dl>
-          </details>
+          </div>
         </section>
         <section className="flex flex-wrap items-center gap-3 rounded-3xl border border-border/40 bg-surface-container-low p-6 shadow-card-rest lg:col-start-3 lg:row-start-1 lg:gap-2 lg:p-4">
           <PartnerBody partner={partner} />

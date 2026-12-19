@@ -105,9 +105,4 @@ describe("ShareBillSheet", () => {
     await waitFor(() => expect(within(sheet).getByText(LINK)).toBeInTheDocument());
     expect(await shareCalls(fetchSpy)).toHaveLength(2);
   });
-
-  it("labels the icon trigger with the bill name", () => {
-    renderSheet(<ShareBillSheet bill={BILL} variant="icon" />);
-    expect(screen.getByRole("button", { name: "Share Ichiran dinner" })).toBeInTheDocument();
-  });
 });

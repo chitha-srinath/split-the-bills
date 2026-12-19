@@ -587,7 +587,6 @@ describe("ST-012 Stitch analytics, profile, and public-share routes", () => {
     expect(patchPayloads[0]).toEqual({
       handle: "new_handle", // the API adds the "@"
       defaultCurrency: "JPY",
-      autoSplitTaxTip: false,
     });
     expect(localStorage.getItem(CURRENCY_STORAGE_KEY)).toBeNull(); // only a resolved save picks
 
@@ -628,39 +627,6 @@ describe("ST-012 Stitch analytics, profile, and public-share routes", () => {
       expect(screen.getByRole("alert")).toHaveTextContent("Handle already taken");
     });
     expect(localStorage.getItem(CURRENCY_STORAGE_KEY)).toBe("JPY");
-  });
-
-  it("6b. saves auto-split tax & tip on toggle and reverts it when the save fails", async () => {
-    const user = userEvent.setup();
-    const patchPayloads: UpdateProfileInput[] = [];
-    let failPatch = false;
-    vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
-      const { url, method, body } = await toFetchCall(input, init);
-      if (url.endsWith("/api/profile") && method === "PATCH") {
-        patchPayloads.push(JSON.parse(body ?? "{}") as UpdateProfileInput);
-        return failPatch
-          ? createJsonResponse({ error: "Server down" }, 500)
-          : createJsonResponse({ ...MOCK_PROFILE, autoSplitTaxTip: true });
-      }
-      return createJsonResponse({ ...MOCK_PROFILE, autoSplitTaxTip: false });
-    });
-
-    renderWithQueryClient(<ProfilePage />);
-    const taxCheckbox = (await screen.findByLabelText(/tax/i)) as HTMLInputElement;
-    const handleInput = screen.getByLabelText(/handle/i);
-    await user.clear(handleInput);
-    await user.type(handleInput, "unsaved_edit");
-
-    await user.click(taxCheckbox);
-    await waitFor(() => expect(patchPayloads).toEqual([{ autoSplitTaxTip: true }]));
-    await waitFor(() => expect(taxCheckbox).not.toBeDisabled());
-    expect(taxCheckbox.checked).toBe(true);
-    expect(handleInput).toHaveValue("unsaved_edit");
-
-    failPatch = true;
-    await user.click(taxCheckbox);
-    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Server down"));
-    expect(taxCheckbox.checked).toBe(true);
   });
 
   it("7. toggles light/dark via splitly-theme without creating the legacy theme key", async () => {

@@ -14,7 +14,6 @@ import { ConnectionToasts, Toasts } from "./state-views";
 const destinations = [
   { label: "Groups", wideLabel: "Groups & Bills", to: "/", icon: "grid_view" },
   { label: "Stats", wideLabel: "Spend Stats", to: "/stats", icon: "bar_chart" },
-  { label: "Scan", wideLabel: "Itemized split", to: "/scan", icon: "document_scanner" },
   { label: "Friends", wideLabel: "Friends", to: "/friends", icon: "group" },
   { label: "Profile", wideLabel: "Profile & Settings", to: "/profile", icon: "person" },
 ] as const;
@@ -61,31 +60,28 @@ function Navigation({ region }: { region: "mobile" | "tablet" | "desktop" }) {
           <BrandMark showName={region === "desktop"} />
         </div>
       )}
-      {/* The phone dock keeps the Stitch four tabs; Scan stays a link on the home screen. */}
-      {destinations
-        .filter(({ to }) => region !== "mobile" || to !== "/scan")
-        .map(({ label, wideLabel, to, icon }) => (
-          <Link
-            key={to}
-            to={to}
-            aria-current={isActive(to) ? "page" : undefined}
-            className={`flex items-center justify-center gap-1 rounded-full font-semibold focus-visible:outline-2 ${region === "desktop" ? "min-h-10 justify-start gap-2 px-3 py-2 text-sm" : "min-h-11 flex-col px-2 py-1 text-[11px]"} ${
-              !isActive(to)
-                ? "text-muted-foreground hover:bg-surface-container"
-                : region === "desktop"
-                  ? "bg-primary text-primary-foreground"
-                  : "text-primary [&_.material-symbols-outlined]:[font-variation-settings:'FILL'_1]"
-            }`}
+      {destinations.map(({ label, wideLabel, to, icon }) => (
+        <Link
+          key={to}
+          to={to}
+          aria-current={isActive(to) ? "page" : undefined}
+          className={`flex items-center justify-center gap-1 rounded-full font-semibold focus-visible:outline-2 ${region === "desktop" ? "min-h-10 justify-start gap-2 px-3 py-2 text-sm" : "min-h-11 flex-col px-2 py-1 text-[11px]"} ${
+            !isActive(to)
+              ? "text-muted-foreground hover:bg-surface-container"
+              : region === "desktop"
+                ? "bg-primary text-primary-foreground"
+                : "text-primary [&_.material-symbols-outlined]:[font-variation-settings:'FILL'_1]"
+          }`}
+        >
+          <span
+            className={`material-symbols-outlined ${region === "desktop" ? "text-[18px]" : "text-[20px]"}`}
+            aria-hidden="true"
           >
-            <span
-              className={`material-symbols-outlined ${region === "desktop" ? "text-[18px]" : "text-[20px]"}`}
-              aria-hidden="true"
-            >
-              {icon}
-            </span>
-            <span>{region === "desktop" ? wideLabel : label}</span>
-          </Link>
-        ))}
+            {icon}
+          </span>
+          <span>{region === "desktop" ? wideLabel : label}</span>
+        </Link>
+      ))}
       {region !== "mobile" && (
         <div
           className={`mt-auto flex items-center gap-2 ${region === "desktop" ? "flex-wrap justify-between border-t border-surface-container-high pt-3" : "flex-col"}`}

@@ -5,7 +5,7 @@ test.describe("public and protected route smoke", () => {
     await page.goto("/auth");
     await expect(page.getByText("Split bills, not friendships.")).toBeVisible();
 
-    for (const route of ["/", "/stats", "/scan", "/profile", "/split"]) {
+    for (const route of ["/", "/stats", "/profile", "/split"]) {
       await page.goto(route);
       await expect(page).toHaveURL(/\/auth$/);
       await expect(page.getByText("Split bills, not friendships.")).toBeVisible();

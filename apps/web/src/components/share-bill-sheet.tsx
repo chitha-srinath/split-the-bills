@@ -20,11 +20,9 @@ const QR_COLOR = "oklch(0.464628 0.150948 38.35)";
 
 interface ShareBillSheetProps {
   bill: Pick<Bill, "id" | "title" | "shareToken">;
-  /** "icon" for dense rows where Share is a secondary action. */
-  variant?: "button" | "icon";
 }
 
-export function ShareBillSheet({ bill, variant = "button" }: ShareBillSheetProps) {
+export function ShareBillSheet({ bill }: ShareBillSheetProps) {
   const shareBill = useShareBill();
   const [token, setToken] = useState<string | null>(bill.shareToken ?? null);
   const [copied, setCopied] = useState(false);
@@ -74,19 +72,10 @@ export function ShareBillSheet({ bill, variant = "button" }: ShareBillSheetProps
 
   return (
     <AdaptiveSheet onOpenChange={handleOpenChange}>
-      {variant === "icon" ? (
-        <AdaptiveSheetTrigger
-          aria-label={`Share ${bill.title}`}
-          className="grid size-11 shrink-0 place-items-center rounded-full bg-surface-container-high text-foreground"
-        >
-          <Share2 size={18} aria-hidden="true" />
-        </AdaptiveSheetTrigger>
-      ) : (
-        <AdaptiveSheetTrigger className="inline-flex min-h-11 items-center gap-2 rounded-full bg-surface-container-high px-4 text-sm font-semibold text-foreground">
-          <Share2 size={18} aria-hidden="true" />
-          Share bill
-        </AdaptiveSheetTrigger>
-      )}
+      <AdaptiveSheetTrigger className="inline-flex min-h-11 items-center gap-2 rounded-full bg-surface-container-high px-4 text-sm font-semibold text-foreground">
+        <Share2 size={18} aria-hidden="true" />
+        Share bill
+      </AdaptiveSheetTrigger>
       <AdaptiveSheetContent>
         <AdaptiveSheetHeader>
           <AdaptiveSheetTitle>{bill.title}</AdaptiveSheetTitle>

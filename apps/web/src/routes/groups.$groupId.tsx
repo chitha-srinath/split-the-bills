@@ -1,9 +1,4 @@
-import {
-  selfOpenShares,
-  type Bill,
-  type GroupSummary,
-  type NetTransfer,
-} from "@bill-splitter/core";
+import { selfOpenShares, type Bill, type GroupSummary } from "@bill-splitter/core";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import {
@@ -21,7 +16,7 @@ import {
 import { useState } from "react";
 import { AmountText } from "../components/amount-text";
 import { BillPhotoStrip } from "../components/bill-photos";
-import { GroupAccess, LeaveGroupMenu, SharedGroupBanner } from "../components/group-access";
+import { LeaveGroupMenu, SharedGroupBanner } from "../components/group-access";
 import { Bone, ErrorState, LoadingState } from "../components/state-views";
 import { agoLabel, dayLabel } from "../lib/time";
 import { InitialsAvatar } from "../components/initials-avatar";
@@ -131,7 +126,6 @@ function GroupLedgerPage() {
           format={format}
           readOnly={readOnly}
         />
-        <SimplifiedDebt transfers={transfers} format={format} />
       </div>
     </main>
   );
@@ -228,7 +222,6 @@ function LedgerHeader({
         <AddBillLink groupId={group.id} className="lg:hidden" />
         <MemberAvatars members={group.members} className="max-lg:hidden" />
       </section>
-      <GroupAccess group={group} />
     </header>
   );
 }
@@ -315,41 +308,6 @@ function LedgerBills({
               formatAmount={format}
               readOnly={readOnly}
             />
-          ))}
-        </div>
-      )}
-    </section>
-  );
-}
-
-function SimplifiedDebt({
-  transfers,
-  format,
-}: {
-  transfers: readonly NetTransfer[];
-  format: Format;
-}) {
-  return (
-    <section>
-      <h2 className="mb-3 font-display text-xl font-bold">Simplified debt</h2>
-      {transfers.length === 0 ? (
-        <p className="rounded-3xl border border-border/40 bg-surface-container-low p-5">
-          Everyone is settled.
-        </p>
-      ) : (
-        <div className="grid gap-2">
-          {transfers.map((transfer) => (
-            <p
-              key={`${transfer.currency}-${transfer.from}-${transfer.to}`}
-              className="flex items-center justify-between gap-2 rounded-3xl border border-border/40 bg-surface-container-low p-4 shadow-card-rest"
-            >
-              <span className="font-semibold">
-                {transfer.from} → {transfer.to}
-              </span>
-              <AmountText className="text-sm">
-                {format(transfer.amount, transfer.currency)}
-              </AmountText>
-            </p>
           ))}
         </div>
       )}

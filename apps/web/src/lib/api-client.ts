@@ -13,7 +13,6 @@ import type {
   FriendLookup,
   FriendsResponse,
   GroupDetail,
-  MemberLink,
   NotificationsResponse,
   GroupSummary,
   ProfileResponse,
@@ -396,14 +395,6 @@ export const useClaimInvite = () =>
     }),
   );
 
-export const useLinkGroupMember = () =>
-  useFriendsMutation(({ groupId, ...link }: { groupId: string } & Partial<MemberLink>) =>
-    requestJson<{ memberLinks: MemberLink[] }>(
-      `/api/groups/${encodeURIComponent(groupId)}/members`,
-      { method: "POST", body: JSON.stringify(link) },
-    ),
-  );
-
 /** Owner removes a friend's access; passing your own id leaves a shared group. */
 export const useUnlinkGroupMember = () =>
   useFriendsMutation(({ groupId, userId }: { groupId: string; userId: string }) =>
@@ -434,16 +425,5 @@ export function friendLookupQueryOptions(query: string) {
         : skipToken,
     retry: false,
     staleTime: 60_000,
-  });
-}
-
-/** Notifies a linked participant who still owes on one of your bills. */
-export function useRemindBill() {
-  return useMutation({
-    mutationFn: ({ billId, participant }: { billId: string; participant: string }) =>
-      requestJson<{ status: string }>(`/api/bills/${encodeURIComponent(billId)}/remind`, {
-        method: "POST",
-        body: JSON.stringify({ participant }),
-      }),
   });
 }

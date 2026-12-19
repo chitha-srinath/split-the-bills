@@ -70,21 +70,6 @@
     border-color: var(--border);
     transform: translateY(-1px);
   }
-
-  /* App Shell */
-  .app-main {
-    flex: 1 1 auto;
-    width: min(100%, 1280px);
-    min-height: 0;
-    margin: 0 auto;
-    padding: 2.5rem 1.5rem 5rem 1.5rem;
-  }
-
-  @media (min-width: 768px) {
-    .app-main {
-      padding: 3rem 2rem;
-    }
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
