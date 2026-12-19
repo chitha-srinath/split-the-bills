@@ -9,7 +9,6 @@ import {
   type SupportedCurrencyCode,
 } from "@bill-splitter/core";
 import { ActiveSessions } from "../components/active-sessions";
-import { Passkeys } from "../components/passkeys";
 import { PageBell } from "../components/notification-bell";
 import { ProfileAvatar, ProfilePhotoControls } from "../components/profile-photo";
 import { ProfileShareSheet } from "../components/profile-share-sheet";
@@ -159,7 +158,6 @@ export function ProfilePage() {
         />
         <div className="space-y-6 md:space-y-4">
           <ActiveSessions currentToken={session.session.token} />
-          <Passkeys />
           <section className="grid gap-3 lg:gap-2" aria-label="Preferences">
             <h2 className="font-display text-base font-semibold">Preferences</h2>
             <div className="grid gap-4 rounded-3xl border border-border/40 bg-surface-container-low p-4 shadow-card-rest lg:gap-3">

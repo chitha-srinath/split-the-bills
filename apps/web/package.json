@@ -15,7 +15,6 @@
     "clean": "rimraf dist"
   },
   "dependencies": {
-    "@better-auth/passkey": "1.7.28",
     "@bill-splitter/core": "workspace:*",
     "@bill-splitter/ui": "workspace:*",
     "@fontsource/plus-jakarta-sans": "^5.3.0",

@@ -17,12 +17,10 @@
   },
   "dependencies": {
     "@better-auth/mongo-adapter": "^1.7.28",
-    "@better-auth/passkey": "1.7.28",
     "@bill-splitter/core": "workspace:*",
     "@dotenvx/dotenvx": "^2.38.2",
     "@fastify/cors": "^11.4.3",
     "@react-email/components": "^1.0.12",
-    "@simplewebauthn/server": "^13.3.3",
     "better-auth": "^1.7.28",
     "fastify": "^5.12.8",
     "mongodb": "^7.9.1",

@@ -9,14 +9,12 @@ import {
   CircleUserRound,
   Eye,
   EyeOff,
-  Fingerprint,
   MailDot,
   Moon,
   ReceiptText,
   Sun,
 } from "lucide-react";
 import { useThemeStore } from "../stores/theme-store";
-import { passkeysSupported } from "../components/passkeys";
 
 export const Route = createFileRoute("/auth")({
   // reset-password sends people back here with ?reset=done.
@@ -99,20 +97,6 @@ function AuthPage() {
     } catch (cause) {
       if (mode === "sign-up" && !signUpSucceeded) endAuthSetup();
       setError(cause instanceof Error ? cause.message : "Authentication failed");
-    } finally {
-      setPending(false);
-    }
-  }
-
-  async function faceId() {
-    setPending(true);
-    setError("");
-    try {
-      const result = await authClient.signIn.passkey();
-      if (result.error) throw new Error(result.error.message ?? "Face ID sign-in failed");
-      await navigate({ to: "/" });
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Face ID sign-in failed");
     } finally {
       setPending(false);
     }
@@ -322,18 +306,6 @@ function AuthPage() {
                 {!pending && <ArrowRight aria-hidden="true" size={18} />}
               </button>
             </form>
-            {mode === "sign-in" && passkeysSupported() && (
-              <button
-                type="button"
-                disabled={pending}
-                onClick={() => void faceId()}
-                className="inline-flex min-h-11 w-full items-center justify-center gap-1 rounded-full border border-border/40 bg-surface-container-low text-xs font-medium lg:min-h-8"
-              >
-                <Fingerprint aria-hidden="true" size={18} className="lg:size-4" />
-                Log in with <span className="lg:hidden">Face ID</span>
-                <span className="max-lg:hidden">Passkey</span>
-              </button>
-            )}
             <Link
               to="/sign-in-code"
               className="inline-flex min-h-11 w-full items-center justify-center gap-1 rounded-full border border-border/40 bg-surface-container-low text-xs font-medium lg:min-h-8"
