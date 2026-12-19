@@ -104,7 +104,7 @@ function AdaptiveSheetClose(props: React.ComponentProps<"button">) {
 }
 
 type AdaptiveSheetContentProps = React.ComponentProps<"div"> & {
-  side?: "top" | "right" | "bottom" | "left";
+  side?: "top" | "right" | "bottom" | "left" | "center";
   showCloseButton?: boolean;
 };
 

@@ -90,7 +90,7 @@ export function BillPhotoPicker({
         <h2 id="bill-photos-title">Bill photos</h2>
         <span className="text-xs text-muted-foreground">Optional · 1 or more</span>
       </div>
-      <div className="flex flex-wrap gap-3">
+      <div className="mt-2 flex flex-wrap gap-3">
         {billId &&
           stored.map((photoId, index) => (
             <span key={photoId} className="relative">
@@ -123,8 +123,8 @@ export function BillPhotoPicker({
           </span>
         ))}
         {room > 0 && (
-          <label className="flex min-h-14 cursor-pointer items-center gap-2 rounded-2xl border border-dashed border-border px-4 text-sm font-semibold text-primary focus-within:ring-2 focus-within:ring-primary">
-            <ImagePlus size={20} aria-hidden="true" />
+          <label className="flex min-h-14 flex-1 cursor-pointer items-center justify-center gap-2 rounded-2xl border border-dashed border-border bg-card px-4 text-xs font-semibold focus-within:ring-2 focus-within:ring-primary">
+            <ImagePlus size={20} aria-hidden="true" className="text-primary" />
             Upload bill images
             <input
               type="file"

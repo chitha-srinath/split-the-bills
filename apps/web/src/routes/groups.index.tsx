@@ -88,7 +88,7 @@ function AllGroupsPage() {
             <ArrowLeft size={18} />
           </Link>
           <div className="min-w-0">
-            <h1 className="font-display text-2xl font-bold tracking-tight md:text-4xl lg:text-2xl">
+            <h1 className="font-display text-xl font-bold tracking-tight md:text-2xl">
               All groups
             </h1>
             <p className="text-sm text-muted-foreground">
@@ -112,7 +112,7 @@ function AllGroupsPage() {
         aria-label="Search, filter and sort groups"
         className="flex flex-wrap items-center gap-2 rounded-3xl border border-border/40 bg-surface-container-low p-4 shadow-card-rest md:gap-3"
       >
-        <label className="relative min-w-40 flex-1 md:max-w-sm">
+        <label className="relative min-w-32 flex-1 md:max-w-sm">
           <span className="sr-only">Search groups</span>
           <Search
             size={18}
@@ -129,7 +129,7 @@ function AllGroupsPage() {
         </label>
         {/* Stitch mobile: search and sort share a row, filters wrap below. */}
         <div
-          className="flex flex-wrap gap-2 max-md:order-last max-md:basis-full"
+          className="flex flex-wrap gap-1 lg:gap-2 max-md:order-last max-md:basis-full"
           role="group"
           aria-label="Filter groups by balance"
         >
@@ -139,7 +139,7 @@ function AllGroupsPage() {
               type="button"
               onClick={() => setFilter(value)}
               aria-pressed={filter === value}
-              className={`min-h-11 rounded-full px-4 text-xs font-semibold lg:min-h-9 ${filter === value ? "bg-primary text-primary-foreground shadow-card-rest" : field}`}
+              className={`min-h-11 rounded-full px-3 text-xs font-semibold lg:min-h-9 lg:px-4 ${filter === value ? "bg-primary text-primary-foreground shadow-card-rest" : field}`}
             >
               {value === "All" ? `All (${all.length})` : value}
             </button>
@@ -150,7 +150,7 @@ function AllGroupsPage() {
           <select
             value={sort}
             onChange={(event) => setSort(event.target.value as keyof typeof sorts)}
-            className={`min-h-11 rounded-full px-4 text-xs font-semibold text-foreground lg:min-h-9 ${field}`}
+            className={`min-h-11 rounded-full px-3 text-xs font-semibold text-foreground max-lg:w-36 lg:min-h-9 lg:px-4 ${field}`}
           >
             {Object.entries(sorts).map(([value, label]) => (
               <option key={value} value={value}>
@@ -192,7 +192,7 @@ function AllGroupsPage() {
           ({ title, list }) =>
             list.length > 0 && (
               <section key={title} className="space-y-3">
-                <h2 className="font-display text-lg font-semibold">{title}</h2>
+                <h2 className="font-display text-base font-semibold">{title}</h2>
                 <div
                   className={`grid gap-3 lg:grid-cols-3 ${title === "Shared with you" ? "md:grid-cols-2" : "grid-cols-2"}`}
                 >

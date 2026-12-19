@@ -74,7 +74,7 @@ export function AddFriendSheet({
         {showIcon && <UserPlus aria-hidden="true" size={16} />}
         Add friend
       </AdaptiveSheetTrigger>
-      <AdaptiveSheetContent>
+      <AdaptiveSheetContent side="center">
         <AdaptiveSheetHeader>
           <AdaptiveSheetTitle className="font-display text-xl font-bold max-md:text-left">
             Add a friend

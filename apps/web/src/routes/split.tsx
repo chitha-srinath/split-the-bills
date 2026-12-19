@@ -322,6 +322,7 @@ export function SplitPage({
           totalText={
             formError ? format(total, currency) : `Matches ${format(total, currency)} · 100%`
           }
+          matches={!formError}
           mode={mode}
           onMode={setMode}
           onSplitBy={switchTo}
@@ -602,6 +603,7 @@ function PayerModeCard({
   paidBy,
   onPayer,
   totalText,
+  matches,
   mode,
   onMode,
   onSplitBy,
@@ -611,6 +613,8 @@ function PayerModeCard({
   paidBy: string;
   onPayer: (name: string) => void;
   totalText: string;
+  /** The shares add up to the bill, so the total shows as a green badge. */
+  matches: boolean;
   mode: SplitMode;
   onMode: (mode: SplitMode) => void;
   onSplitBy: (mode: "exact" | "percentage") => void;
@@ -637,9 +641,9 @@ function PayerModeCard({
           </button>
         ))}
       </div>
-      <div className="split-label-row">
+      <div className="split-label-row split-type-row">
         <h2>Split type</h2>
-        <span>{totalText}</span>
+        <span className={matches ? "split-total split-matches" : "split-total"}>{totalText}</span>
       </div>
       <div className="mode-tabs">
         {(["Equal", "Unequal"] as const).map((v) => {
@@ -728,9 +732,9 @@ function ParticipantsSection({
           <UserRoundPlus size={16} /> Add
         </button>
       </div>
-      {participants.map((p, i) => (
+      {participants.map((p) => (
         <div className="participant-row" key={p}>
-          <div className={`avatar avatar-${i}`}>
+          <div className="avatar">
             {p
               .split(" ")
               .map((x) => x[0])

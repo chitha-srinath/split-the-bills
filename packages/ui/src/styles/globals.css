@@ -139,8 +139,9 @@
   --shadow-pill: 0 1px 3px rgb(28 28 24 / 0.08);
 }
 
-/* Loading placeholder: a sweep tinted from currentColor, so it reads on page surfaces and on the primary hero. */
-@utility shimmer {
+/* Not "shimmer": shadcn/tailwind.css has a text utility by that name whose clipping hides the box.
+   Loading placeholder: a sweep tinted from currentColor, so it reads on page surfaces and on the primary hero. */
+@utility shimmer-box {
   background-image: linear-gradient(
     90deg,
     color-mix(in oklab, currentColor 8%, transparent) 25%,

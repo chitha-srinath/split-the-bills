@@ -189,7 +189,7 @@ export function ProfilePage() {
             />
           </section>
         </div>
-        <SignOutButton className="order-last w-full shadow-card-rest lg:hidden" />
+        <SignOutButton className="order-last w-full shadow-card-rest md:w-fit lg:hidden" />
       </div>
     </main>
   );

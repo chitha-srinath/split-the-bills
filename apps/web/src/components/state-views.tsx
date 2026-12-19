@@ -5,7 +5,7 @@ import { dismissToast, toastStore } from "../lib/toast";
 
 /** One shimmering placeholder block. */
 export function Bone({ className = "" }: { className?: string }) {
-  return <div aria-hidden="true" className={`shimmer ${className}`} />;
+  return <div aria-hidden="true" className={`shimmer-box ${className}`} />;
 }
 
 /** Announces the loading state once; the bones inside are decorative. */
@@ -97,7 +97,7 @@ export function EmptyState({
   children: ReactNode;
 }) {
   return (
-    <section className="flex min-h-80 flex-col items-center justify-center gap-4 rounded-3xl border border-border/40 bg-card p-6 text-center shadow-card-rest">
+    <section className="flex min-h-[50dvh] flex-col items-center justify-center gap-4 rounded-3xl border border-border/40 bg-card p-6 text-center shadow-card-rest">
       <span className="grid size-16 place-items-center rounded-2xl bg-surface-container-high text-primary">
         {icon}
       </span>

@@ -37,7 +37,7 @@ export function GroupCard({
     params: { groupId: group.id || toGroupId(group.name) },
   } as const;
   const cardClass =
-    "flex min-w-0 flex-col justify-between rounded-3xl border border-border/40 bg-surface-container-low p-4 shadow-card-rest transition-colors hover:bg-surface-container-lowest md:p-6 lg:p-4";
+    "flex min-w-0 flex-col justify-between rounded-3xl border border-border/40 bg-surface-container-low p-3 shadow-card-rest transition-colors hover:bg-surface-container-lowest md:p-4";
   // Stitch "Shared with you" card: owner on top, your side of the balance beside the members.
   if (group.role === "member") {
     const owner = group.ownerName ?? "a friend";
@@ -53,7 +53,7 @@ export function GroupCard({
         <div className="flex items-center justify-between gap-2">
           <div className="min-w-0">
             <h3 className="break-words font-display text-base font-semibold">{group.name}</h3>
-            <AmountText className={`mt-1 block text-sm font-semibold md:text-base ${tone}`}>
+            <AmountText className={`mt-1 block text-sm font-semibold lg:text-xl ${tone}`}>
               {net < 0 ? `You owe ${format(-net)}` : net > 0 ? `Owed ${format(net)}` : format(0)}
             </AmountText>
           </div>
@@ -63,7 +63,7 @@ export function GroupCard({
     );
   }
   return (
-    <Link {...href} className={`${cardClass} gap-4 lg:gap-3`}>
+    <Link {...href} className={`${cardClass} gap-3`}>
       <div className="flex w-full items-center justify-between gap-1">
         <span
           className={`rounded-full px-2 py-1 text-xs font-medium ${net < 0 ? "bg-primary/15 text-primary" : net > 0 ? "bg-success/15 text-success" : "bg-surface-container-high text-muted-foreground"}`}
@@ -81,10 +81,8 @@ export function GroupCard({
         <Icon size={20} className="text-muted-foreground" aria-hidden="true" />
       </div>
       <div>
-        <h3 className="break-words font-display text-base font-semibold md:text-xl md:font-bold lg:text-base lg:font-semibold">
-          {group.name}
-        </h3>
-        <AmountText className={`mt-1 block text-sm font-semibold md:text-xl ${tone}`}>
+        <h3 className="break-words font-display text-base font-semibold">{group.name}</h3>
+        <AmountText className={`mt-1 block text-sm font-semibold lg:text-xl ${tone}`}>
           {net > 0 ? "+" : ""}
           {format(net)}
         </AmountText>

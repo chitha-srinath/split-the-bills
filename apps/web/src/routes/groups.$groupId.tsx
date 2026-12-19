@@ -160,7 +160,9 @@ function LedgerHeader({
               <ArrowLeft size={18} aria-hidden="true" />
             </Link>
             <div className="min-w-0">
-              <h1 className="font-display text-2xl font-bold tracking-tight">{group.name}</h1>
+              <h1 className="font-display text-xl font-bold tracking-tight md:text-2xl">
+                {group.name}
+              </h1>
               <p className="text-xs font-medium text-muted-foreground">
                 Shared group · {group.members.length}{" "}
                 {group.members.length === 1 ? "member" : "members"}
@@ -192,9 +194,7 @@ function LedgerHeader({
     <header className="flex flex-col gap-4 rounded-3xl border border-border/40 bg-card p-6 shadow-card-elevated lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
-          <h1 className="font-display text-2xl font-bold tracking-tight md:text-4xl lg:text-2xl">
-            {group.name}
-          </h1>
+          <h1 className="font-display text-2xl font-bold tracking-tight">{group.name}</h1>
           <p className="mt-1 text-sm text-muted-foreground">
             {group.billCount} bill items · Total spend {format(group.totalSpendDisplay)}
           </p>
@@ -206,7 +206,7 @@ function LedgerHeader({
           <PageBell />
         </div>
       </div>
-      <section className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-border/35 bg-surface-container-low p-3 lg:rounded-3xl lg:border-border/45 lg:bg-card lg:p-4 lg:shadow-card-elevated">
+      <section className="flex items-center justify-between gap-2 rounded-2xl border border-border/35 bg-surface-container-low p-3 lg:rounded-3xl lg:border-border/45 lg:bg-card lg:p-4 lg:shadow-card-elevated">
         <div className="min-w-0">
           <h2 className="text-xs font-medium text-muted-foreground">Group balance</h2>
           <p className={`font-display font-semibold ${tone} lg:flex lg:flex-col-reverse lg:gap-1`}>
@@ -243,7 +243,7 @@ function AddBillLink({ groupId, className }: { groupId: string; className: strin
     <Link
       to="/split"
       search={{ groupId }}
-      className={`inline-flex min-h-11 items-center gap-1 rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-card-rest lg:min-h-10 ${className}`}
+      className={`inline-flex min-h-11 shrink-0 items-center gap-1 rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-card-rest lg:min-h-10 ${className}`}
     >
       <Plus size={16} />
       Add bill
@@ -273,7 +273,7 @@ function LedgerBills({
   return (
     <section>
       {readOnly ? (
-        <h2 className="mb-3 font-display text-lg font-semibold">Bills ({visible.length})</h2>
+        <h2 className="mb-3 font-display text-base font-semibold">Bills ({visible.length})</h2>
       ) : (
         <div className="mb-4 flex flex-wrap gap-2" role="group" aria-label="Ledger filters">
           {(["All", "Owed to you", "You owe"] as const).map((value) => (

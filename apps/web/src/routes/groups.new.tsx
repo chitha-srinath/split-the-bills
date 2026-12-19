@@ -124,7 +124,7 @@ function CreateGroupPage() {
             <ArrowLeft size={20} />
           </Link>
           <div className="min-w-0 flex-1">
-            <h1 className="font-display text-xl font-bold tracking-tight md:text-4xl lg:text-2xl">
+            <h1 className="font-display text-xl font-bold tracking-tight md:text-2xl">
               Create group
               <span className="max-lg:hidden"> &amp; add users</span>
             </h1>
@@ -183,7 +183,7 @@ function CreateGroupPage() {
           {/* Stitch: the Members heading sits above an unboxed section; only the chip input is a card. */}
           <section className="space-y-4">
             <div className="flex items-center justify-between gap-3">
-              <h2 className="font-display text-2xl font-bold">Members</h2>
+              <h2 className="font-display text-xl font-bold">Members</h2>
               <span className="text-xs font-semibold text-success">{selected.length} added</span>
             </div>
             <div className="space-y-3 rounded-3xl border border-border/45 bg-card p-4 shadow-card-rest">
@@ -307,7 +307,7 @@ function CreateGroupPage() {
             </p>
             {friendsToAdd.length > 0 && (
               <div className="space-y-2">
-                <h3 className="font-display text-lg font-semibold">Friends</h3>
+                <h3 className="font-display text-base font-semibold">Friends</h3>
                 <ul className="grid gap-2 md:grid-cols-2">
                   {friendsToAdd.map(([member, friend]) => (
                     <li

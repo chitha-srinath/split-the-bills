@@ -164,7 +164,7 @@
 .payer-pill {
   border: 0;
   border-radius: 999px;
-  background: color-mix(in oklab, var(--primary) 15%, var(--background));
+  background: var(--surface-container-high);
   padding: 6px 12px;
   color: var(--muted-foreground);
   font-size: 12px;
@@ -172,6 +172,13 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
+}
+.split-label-row .payer-pill,
+.split-label-row .split-matches {
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--success) 15%, transparent);
+  padding: 4px 8px;
+  color: var(--success);
 }
 .amount-input {
   display: flex;
@@ -302,16 +309,10 @@
   border-radius: 50%;
   display: grid;
   place-items: center;
-  background: color-mix(in oklab, var(--primary) 15%, var(--background));
+  background: var(--surface-variant);
   color: var(--muted-foreground);
   font-size: 12px;
   font-weight: 600;
-}
-.avatar-1 {
-  background: #d9cfff;
-}
-.avatar-2 {
-  background: #b5f0da;
 }
 .participant-name {
   display: grid;
@@ -459,8 +460,8 @@
     grid-column: 1/-1;
   }
   .split-page .split-header h1 {
-    font-size: 2.25rem;
-    line-height: 2.625rem;
+    font-size: 1.5rem;
+    line-height: 1.875rem;
     letter-spacing: -0.01em;
   }
   .split-page .amount-card {
@@ -532,6 +533,37 @@
   .split-page .split-dock > div {
     display: none;
   }
+  /* Stitch tablet and web: payer chips beside "Who paid", then compact toggles and the total in one row. */
+  .split-page .mode-card {
+    display: grid;
+    grid-template-columns: auto auto 1fr;
+    align-items: center;
+    gap: 12px;
+  }
+  .split-page .payer-chips {
+    grid-column: 2 / -1;
+    justify-content: flex-end;
+    margin: 0;
+  }
+  .split-page .split-type-row {
+    display: contents;
+  }
+  .split-page .split-type-row h2 {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+  .split-page .split-total {
+    grid-area: 2 / 3;
+    justify-self: end;
+  }
+  .split-page .mode-tabs {
+    grid-row: 2;
+    margin: 0;
+  }
+  .split-page .mode-tabs button {
+    padding-inline: 14px;
+    white-space: nowrap;
+  }
 }
 
 /* Desktop density (Stitch web): headline-lg-mobile title, tighter cards and rows,
@@ -545,10 +577,6 @@
   .split-page .participants-section {
     grid-column: 1;
     grid-row: auto;
-  }
-  .split-page .split-header h1 {
-    font-size: 1.5rem;
-    line-height: 1.875rem;
   }
   .split-page .split-card {
     padding: 16px;

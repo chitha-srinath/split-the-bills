@@ -78,7 +78,7 @@ describe("Loading, empty and error states", () => {
     const status = screen.getByRole("status");
     expect(status).toHaveAttribute("aria-busy", "true");
     expect(status).toHaveTextContent("Loading your workspace…");
-    expect(status.querySelectorAll(".shimmer").length).toBeGreaterThan(0);
+    expect(status.querySelectorAll(".shimmer-box").length).toBeGreaterThan(0);
   });
 
   it("home error offers a retry that reloads the workspace", async () => {

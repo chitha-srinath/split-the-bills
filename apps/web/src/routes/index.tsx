@@ -86,7 +86,7 @@ function DashboardPage() {
     <main className="mx-auto max-w-5xl space-y-6 pb-24 lg:space-y-4">
       <header className="flex flex-wrap items-center justify-between gap-4 max-md:sr-only">
         <div>
-          <h1 className="font-display text-4xl font-bold tracking-tight lg:text-2xl">
+          <h1 className="font-display text-2xl font-bold tracking-tight">
             <span className="lg:hidden">Bills &amp; squads</span>
             <span className="max-lg:hidden">Bills &amp; active squads</span>
           </h1>
@@ -307,7 +307,7 @@ function RecentGroups({
   return (
     <section className="min-w-0">
       <div className="mb-3 flex items-center justify-between gap-2">
-        <h2 className="font-display text-2xl font-bold lg:text-lg lg:font-semibold">
+        <h2 className="font-display text-xl font-bold lg:text-base lg:font-semibold">
           Recent groups
         </h2>
         <div className="flex items-center gap-2">
@@ -358,11 +358,13 @@ function OpenBills({
   return (
     <section>
       <div className="mb-3 flex items-center justify-between gap-4">
-        <h2 className="font-display text-2xl font-bold lg:text-lg lg:font-semibold">
+        <h2 className="font-display text-xl font-bold lg:text-base lg:font-semibold">
           Top amount you owe &amp; IOUs
         </h2>
         <div className="flex items-center gap-3">
-          <span className="text-xs font-semibold text-muted-foreground">Tap to settle</span>
+          <span className="text-xs font-semibold whitespace-nowrap text-muted-foreground">
+            Tap to settle
+          </span>
         </div>
       </div>
       {open.length === 0 ? (
@@ -376,7 +378,7 @@ function OpenBills({
               key={`${bill.id}-${split.participant}`}
               className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-border/40 bg-surface-container-low p-4 shadow-card-rest lg:p-3"
             >
-              <div className="flex min-w-0 flex-1 basis-56 items-center gap-3">
+              <div className="flex min-w-0 flex-1 basis-44 items-center gap-3">
                 <InitialsAvatar
                   name={owed ? split.participant : (bill.paidBy ?? "?")}
                   className="size-11 text-sm lg:size-10"
@@ -424,8 +426,8 @@ function DashboardSkeleton({ label }: { label: string }) {
   return (
     <LoadingState label={label}>
       <div className="space-y-2 max-md:hidden">
-        <Bone className="h-9 w-72 max-w-full rounded-lg lg:h-7" />
-        <Bone className="h-4 w-80 max-w-full rounded-full" />
+        <Bone className="h-7 w-72 max-w-full rounded-lg" />
+        <Bone className="h-4 w-80 max-w-full rounded-full max-lg:hidden" />
       </div>
       <section className="flex flex-col gap-5 rounded-3xl bg-primary p-6 text-primary-foreground shadow-card-elevated md:flex-row md:items-center md:justify-between lg:p-4">
         <div className="space-y-4">
@@ -447,14 +449,14 @@ function DashboardSkeleton({ label }: { label: string }) {
       </section>
       <section className="space-y-3">
         <Bone className="h-6 w-40 rounded-lg" />
-        <div className="grid gap-3 lg:grid-cols-2">
+        <div className="grid gap-3 md:grid-cols-2">
           {[0, 1].map((row) => (
             <div
               key={row}
-              className="flex items-center gap-3 rounded-3xl border border-border/30 bg-surface-container-low p-4"
+              className="flex min-w-0 items-center gap-3 rounded-3xl border border-border/30 bg-surface-container-low p-4"
             >
               <Bone className="size-11 shrink-0 rounded-full" />
-              <div className="flex-1 space-y-1.5">
+              <div className="min-w-0 flex-1 space-y-1.5">
                 <Bone className="h-5 w-32 rounded-md" />
                 <Bone className="h-4 w-48 max-w-full rounded-md" />
               </div>
