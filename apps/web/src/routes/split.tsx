@@ -358,13 +358,7 @@ export function SplitPage({
             ))}
           </section>
         </div>
-        <SplitStatus
-          error={error}
-          formError={formError}
-          mode={mode}
-          savedBill={savedBill}
-          editing={Boolean(editing)}
-        />
+        <SplitStatus error={error} formError={formError} mode={mode} savedBill={savedBill} />
         {editing && (
           <button
             type="button"
@@ -612,10 +606,7 @@ function PayerModeCard({
 }) {
   return (
     <section className="split-card mode-card">
-      <div className="split-label-row">
-        <h2>Who paid</h2>
-        <span className="payer-pill">Paid by {paidBy}</span>
-      </div>
+      <h2>Who paid</h2>
       <div className="payer-chips">
         {participants.map((name) => (
           <button
@@ -761,13 +752,11 @@ function SplitStatus({
   formError,
   mode,
   savedBill,
-  editing,
 }: {
   error: string;
   formError: string;
   mode: SplitMode;
   savedBill: Bill | null;
-  editing: boolean;
 }) {
   return (
     <>
@@ -780,8 +769,8 @@ function SplitStatus({
         </p>
       )}
       {savedBill && (
+        // The "Bill added/updated" toast announces success; only the share action stays inline.
         <div className="flex flex-wrap items-center gap-3">
-          <p role="status">{editing ? "Bill updated." : "Split saved."}</p>
           <ShareBillSheet bill={savedBill} />
         </div>
       )}

@@ -16,8 +16,8 @@ test("demo user can log in, split a group bill, share it, and view analytics", a
   await expect(page.getByText(/Net balance/i)).toBeVisible();
   await expect(page.getByRole("main")).toHaveCount(1);
 
-  await page.goto("/split");
   const displayCurrency = await page.getByLabel("Display currency").first().inputValue();
+  await page.goto("/split");
   await expect(page.getByLabel("Currency", { exact: true })).toHaveValue(displayCurrency);
 
   const title = `Playwright dinner ${Date.now()}`;
@@ -31,7 +31,7 @@ test("demo user can log in, split a group bill, share it, and view analytics", a
   }
   await page.getByLabel("Category").selectOption("dining");
   await page.getByRole("button", { name: "Save bill", exact: true }).click();
-  await expect(page.getByRole("status")).toHaveText(/split saved/i);
+  await expect(page.getByRole("status").filter({ hasText: "Bill added" })).toBeVisible();
 
   await page.getByRole("button", { name: "Share bill" }).click();
   const link = (await page.locator("code").filter({ hasText: "/shared/" }).textContent()) ?? "";

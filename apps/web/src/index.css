@@ -175,8 +175,7 @@
   justify-content: space-between;
   gap: 8px;
 }
-.currency-pill,
-.payer-pill {
+.currency-pill {
   border: 0;
   border-radius: 999px;
   background: color-mix(in oklch, var(--primary) 15%, var(--background));

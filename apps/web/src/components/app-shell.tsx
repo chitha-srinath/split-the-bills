@@ -35,40 +35,6 @@ function BrandMark({ showName }: { showName: boolean }) {
   );
 }
 
-function CurrencyPill({
-  className = "",
-  compact = false,
-}: {
-  className?: string;
-  compact?: boolean;
-}) {
-  const { currency, setCurrency, supportedCurrencies } = useCurrency();
-  return (
-    <label
-      className={`flex min-h-11 items-center gap-1 rounded-full bg-surface-container px-3 text-xs font-semibold ${className}`}
-    >
-      {!compact && (
-        <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-          currency_exchange
-        </span>
-      )}
-      <span className="sr-only">Display currency</span>
-      <select
-        aria-label="Display currency"
-        value={currency}
-        onChange={(event) => setCurrency(event.target.value)}
-        className="min-h-11 min-w-0 bg-transparent font-semibold outline-none"
-      >
-        {supportedCurrencies.map((item) => (
-          <option key={item.code} value={item.code}>
-            {item.code}
-          </option>
-        ))}
-      </select>
-    </label>
-  );
-}
-
 function Navigation({ region }: { region: "mobile" | "tablet" | "desktop" }) {
   const { data: session } = authClient.useSession();
   const profile = useQuery(profileQueryOptions(session?.user?.id));
@@ -124,10 +90,6 @@ function Navigation({ region }: { region: "mobile" | "tablet" | "desktop" }) {
         <div
           className={`mt-auto flex items-center gap-2 ${region === "desktop" ? "flex-wrap justify-between border-t border-surface-container-high pt-3" : "flex-col"}`}
         >
-          <CurrencyPill
-            compact={region === "tablet"}
-            className={region === "tablet" ? "px-2" : "w-full"}
-          />
           {region === "desktop" && (
             <Link to="/profile" className="flex min-w-0 items-center gap-2">
               <InitialsAvatar name={who.replace(/^@/, "")} className="size-8 text-xs" />
@@ -166,7 +128,6 @@ export function AppShell() {
           <div className="mr-auto">
             <BrandMark showName />
           </div>
-          <CurrencyPill />
           <NotificationBell variant="link" />
           <ModeToggle />
           <Link to="/profile" aria-label="Profile">

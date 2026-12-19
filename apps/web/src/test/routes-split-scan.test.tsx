@@ -477,10 +477,7 @@ describe("ST-011 SplitPage and ScanPage RTL suite", () => {
     expect(createBillSchema.safeParse(payload).success).toBe(true);
 
     deferred.resolve({ id: "bill-1", title: "Kyoto Hotel", shareToken: null });
-    await waitFor(() => {
-      expect(screen.getByRole("status")).toHaveTextContent(/split saved/i);
-    });
-    expect(screen.getByRole("button", { name: "Share bill" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Share bill" })).toBeInTheDocument();
 
     // Mutation error visibility
     mockMutateAsync.mockRejectedValueOnce(new Error("API unavailable"));

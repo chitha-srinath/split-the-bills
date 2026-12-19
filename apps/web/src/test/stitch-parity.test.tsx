@@ -123,7 +123,7 @@ describe("editing a bill", () => {
       splitMode: "exact",
       group: "Goa Trip",
     });
-    expect(await screen.findByText("Bill updated.")).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Share bill" })).toBeInTheDocument();
   });
 
   it("offers the optional bill photo upload", () => {

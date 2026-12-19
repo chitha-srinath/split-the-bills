@@ -48,7 +48,7 @@ test("a bill keeps its receipt photo, and editing it updates the ledger", async 
   await page.getByLabel("Upload bill images").setInputFiles(RECEIPT);
   await expect(page.getByRole("img", { name: "New receipt photo 1" })).toBeVisible();
   await page.getByRole("button", { name: "Save bill", exact: true }).click();
-  await expect(page.getByRole("status")).toHaveText(/split saved/i);
+  await expect(page.getByRole("status").filter({ hasText: "Bill added" })).toBeVisible();
 
   // The ledger row shows the stored photo, fetched from the API.
   await page.goto(ledgerUrl);
@@ -69,7 +69,7 @@ test("a bill keeps its receipt photo, and editing it updates the ledger", async 
   await page.getByRole("button", { name: "Remove receipt photo 1" }).click();
   await expect(page.getByRole("img", { name: "Receipt photo 1", exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Save changes", exact: true }).click();
-  await expect(page.getByRole("status")).toHaveText("Bill updated.");
+  await expect(page.getByRole("status").filter({ hasText: "Bill updated" })).toBeVisible();
 
   // The ledger shows the new title and total, and no photo.
   await page.goto(ledgerUrl);
