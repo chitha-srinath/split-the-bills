@@ -7,7 +7,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   SUPPORTED_CURRENCIES,
   computeBillSplits,
-  computeItemizedSplits,
   createBillSchema,
   formatCurrency,
   isSelfParticipant,
@@ -460,27 +459,6 @@ describe("ST-011 SplitPage RTL suite", () => {
     });
     expect(screen.getByRole("button", { name: /save bill/i })).toBeEnabled();
   });
-
-  async function fillItems(
-    user: ReturnType<typeof userEvent.setup>,
-    items: ReadonlyArray<readonly [string, string]>,
-  ) {
-    for (const [index, [name, amount]] of items.entries()) {
-      if (index > 0) await user.click(screen.getByRole("button", { name: "Add item" }));
-      // Paste instead of typing per character: four items typed key by key nears the 5s limit.
-      await user.click(screen.getByLabelText(`Item ${index + 1} name`));
-      await user.paste(name);
-      await user.click(screen.getByLabelText(`Item ${index + 1} amount`));
-      await user.paste(amount);
-    }
-  }
-
-  const ICHIRAN = [
-    ["Tonkotsu Ramen", "1200"],
-    ["Tonkotsu Ramen", "1200"],
-    ["Gyoza", "2000"],
-    ["Edamame", "2000"],
-  ] as const;
 
   it("6c. /split removes a participant and refuses a name that differs only in case", async () => {
     const user = userEvent.setup();
