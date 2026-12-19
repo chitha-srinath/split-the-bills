@@ -11,7 +11,10 @@ export default defineConfig({
   testDir: "./e2e",
   fullyParallel: true,
   // A deployed API rate-limits sign-in; every test logs in, so remote runs go one at a time.
-  workers: process.env.PLAYWRIGHT_BASE_URL ? 1 : undefined,
+  // Locally two: more overload the dev server and the photo uploads time out.
+  workers: process.env.PLAYWRIGHT_BASE_URL ? 1 : 2,
+  // Photos make a real round trip to storage, about 3s on an idle machine.
+  expect: { timeout: 20_000 },
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
   reporter: "list",

@@ -63,8 +63,9 @@ test.describe("profile Share", () => {
   }) => {
     test.setTimeout(90_000);
     await logIn(page);
+    // From the API: the @handle field is blank for a moment after the page appears.
+    const handle: string = (await (await page.request.get("/api/profile")).json()).handle ?? "";
     await page.goto("/profile");
-    const handle = await page.getByLabel("@handle").inputValue();
     // The seeded demo user is @aarav; an E2E_EMAIL account may have no handle, and this
     // test doesn't claim one on someone's real account.
     test.skip(!handle, "this account has no @handle to share");
