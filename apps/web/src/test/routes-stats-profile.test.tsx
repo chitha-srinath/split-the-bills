@@ -282,7 +282,7 @@ describe("ST-012 Stitch analytics, profile, and public-share routes", () => {
       if (url.endsWith("/api/bills")) {
         return createJsonResponse({ bills: MOCK_BILLS });
       }
-      if (url.endsWith("/api/profile")) {
+      if (url.includes("/api/profile")) {
         return createJsonResponse(MOCK_PROFILE);
       }
       return createJsonResponse({ error: "Unexpected route" }, 404);
@@ -336,7 +336,7 @@ describe("ST-012 Stitch analytics, profile, and public-share routes", () => {
       if (url.endsWith("/api/bills")) {
         return createJsonResponse({ bills: MOCK_BILLS });
       }
-      if (url.endsWith("/api/profile")) {
+      if (url.includes("/api/profile")) {
         return createJsonResponse(MOCK_PROFILE);
       }
       return createJsonResponse({ error: "Unexpected route" }, 404);
@@ -403,7 +403,7 @@ describe("ST-012 Stitch analytics, profile, and public-share routes", () => {
       if (url.endsWith("/api/bills")) {
         return createJsonResponse({ bills: MOCK_BILLS });
       }
-      if (url.endsWith("/api/profile")) {
+      if (url.includes("/api/profile")) {
         return createJsonResponse(MOCK_PROFILE);
       }
       return createJsonResponse({ error: "Unexpected route" }, 404);
@@ -454,7 +454,7 @@ describe("ST-012 Stitch analytics, profile, and public-share routes", () => {
     const billsDeferred = createDeferred<Response>();
     const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
       const { url } = await toFetchCall(input);
-      if (url.endsWith("/api/profile")) {
+      if (url.includes("/api/profile")) {
         return createJsonResponse(MOCK_PROFILE);
       }
       return billsDeferred.promise;
@@ -466,7 +466,7 @@ describe("ST-012 Stitch analytics, profile, and public-share routes", () => {
 
     fetchSpy.mockImplementation(async (input) => {
       const { url } = await toFetchCall(input);
-      if (url.endsWith("/api/profile")) {
+      if (url.includes("/api/profile")) {
         return createJsonResponse(MOCK_PROFILE);
       }
       return createJsonResponse({ error: "Server exploded" }, 500);
@@ -479,7 +479,7 @@ describe("ST-012 Stitch analytics, profile, and public-share routes", () => {
 
     fetchSpy.mockImplementation(async (input) => {
       const { url } = await toFetchCall(input);
-      if (url.endsWith("/api/profile")) {
+      if (url.includes("/api/profile")) {
         return createJsonResponse(MOCK_PROFILE);
       }
       return createJsonResponse({ bills: [] });
@@ -510,7 +510,7 @@ describe("ST-012 Stitch analytics, profile, and public-share routes", () => {
 
     vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
       const { url } = await toFetchCall(input);
-      if (url.endsWith("/api/profile")) {
+      if (url.includes("/api/profile")) {
         return createJsonResponse(MOCK_PROFILE);
       }
       return createJsonResponse({ error: "Not found" }, 404);
@@ -553,10 +553,10 @@ describe("ST-012 Stitch analytics, profile, and public-share routes", () => {
 
     vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
       const { url, method, body } = await toFetchCall(input, init);
-      if (url.endsWith("/api/profile") && method === "GET") {
+      if (url.includes("/api/profile") && method === "GET") {
         return createJsonResponse(currentProfile);
       }
-      if (url.endsWith("/api/profile") && method === "PATCH") {
+      if (url.includes("/api/profile") && method === "PATCH") {
         const parsed = JSON.parse(body ?? "{}") as UpdateProfileInput;
         patchPayloads.push(parsed);
         return patchDeferred.promise;
@@ -612,7 +612,7 @@ describe("ST-012 Stitch analytics, profile, and public-share routes", () => {
 
     vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
       const { url, method } = await toFetchCall(input, init);
-      if (url.endsWith("/api/profile") && method === "PATCH") {
+      if (url.includes("/api/profile") && method === "PATCH") {
         return createJsonResponse({ error: "Handle already taken" }, 409);
       }
       return createJsonResponse(currentProfile);

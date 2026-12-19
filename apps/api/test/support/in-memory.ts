@@ -3,6 +3,7 @@
 import { randomBytes } from "node:crypto";
 import {
   DEFAULT_CURRENCY,
+  DEFAULT_PROFILE_CURRENCY,
   MAX_BILL_PHOTOS,
   computeBillSplits,
   roundToCurrency,
@@ -16,6 +17,7 @@ import {
   type PublicBillSummary,
   type SettleBillInput,
   type ShareBillInput,
+  type SupportedCurrencyCode,
   type UpdateProfileInput,
   type UserProfilePreferences,
 } from "@bill-splitter/core";
@@ -231,8 +233,11 @@ export class InMemoryBillRepository implements BillRepository {
 export class InMemoryProfileRepository implements ProfileRepository {
   private readonly storage = new Map<string, ProfileDocument>();
 
-  async getOrCreateDefault(userId: string): Promise<UserProfilePreferences> {
-    return toUserProfilePreferences(this.record(userId));
+  async getOrCreateDefault(
+    userId: string,
+    currency?: SupportedCurrencyCode | null,
+  ): Promise<UserProfilePreferences> {
+    return toUserProfilePreferences(this.record(userId, currency));
   }
 
   async updateProfile(userId: string, input: UpdateProfileInput): Promise<UserProfilePreferences> {
@@ -259,14 +264,14 @@ export class InMemoryProfileRepository implements ProfileRepository {
     return new Set(userIds.filter((id) => this.storage.get(id)?.emailNotifications === false));
   }
 
-  private record(userId: string): ProfileDocument {
+  private record(userId: string, currency?: SupportedCurrencyCode | null): ProfileDocument {
     let record = this.storage.get(userId);
     if (!record) {
       const now = new Date();
       record = {
         userId,
         handle: null,
-        defaultCurrency: DEFAULT_CURRENCY,
+        defaultCurrency: currency ?? DEFAULT_PROFILE_CURRENCY,
         autoSplitTaxTip: true,
         avatar: null,
         emailNotifications: true,

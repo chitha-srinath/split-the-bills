@@ -22,6 +22,7 @@ import type {
   SupportedCurrencyCode,
   UpdateProfileInput,
 } from "@bill-splitter/core";
+import { geoCurrency } from "./geo-currency";
 import { http } from "./http";
 import { showToast } from "./toast";
 
@@ -111,7 +112,10 @@ export function profileQueryOptions(userId: string | null | undefined) {
   const normalizedUserId = normalizeOptionalString(userId);
   return queryOptions({
     queryKey: ["profile", normalizedUserId] as const,
-    queryFn: normalizedUserId ? () => requestJson<ProfileResponse>("/api/profile") : skipToken,
+    // The currency is only used when this request creates the profile (first Google or email-code sign-in).
+    queryFn: normalizedUserId
+      ? () => requestJson<ProfileResponse>(`/api/profile?currency=${geoCurrency()}`)
+      : skipToken,
   });
 }
 

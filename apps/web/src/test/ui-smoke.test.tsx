@@ -363,7 +363,7 @@ describe("ST-006: Web API Client, Currency Precedence & Intl Formatters", () => 
     );
     expect((await fetchCalls(fetchSpy))[3]).toEqual(
       expect.objectContaining({
-        url: "/api/profile",
+        url: "/api/profile?currency=USD",
         credentials: "include",
       }),
     );

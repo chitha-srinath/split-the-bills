@@ -50,7 +50,11 @@ export function toUserProfilePreferences(
 
 /** Callers pass input already parsed by `updateProfileSchema` (the PATCH /profile route does). */
 export interface ProfileRepository {
-  getOrCreateDefault(userId: string): Promise<UserProfilePreferences>;
+  /** `currency` only applies when this call creates the profile. */
+  getOrCreateDefault(
+    userId: string,
+    currency?: SupportedCurrencyCode | null,
+  ): Promise<UserProfilePreferences>;
   updateProfile(userId: string, input: UpdateProfileInput): Promise<UserProfilePreferences>;
   /** Which of these users turned email notifications off (no profile yet means on). */
   emailOptOuts(userIds: string[]): Promise<Set<string>>;
@@ -59,13 +63,16 @@ export interface ProfileRepository {
 export class MongooseProfileRepository implements ProfileRepository {
   constructor(private readonly profileModel: Model<ProfileDocument> = ProfileModel) {}
 
-  async getOrCreateDefault(userId: string): Promise<UserProfilePreferences> {
+  async getOrCreateDefault(
+    userId: string,
+    currency?: SupportedCurrencyCode | null,
+  ): Promise<UserProfilePreferences> {
     try {
       const doc = await this.profileModel
         .findOneAndUpdate(
           { userId: userId },
           // setDefaultsOnInsert fills every other field from the schema's defaults.
-          { $setOnInsert: { userId: userId } },
+          { $setOnInsert: { userId: userId, ...(currency && { defaultCurrency: currency }) } },
           {
             upsert: true,
             returnDocument: "after",

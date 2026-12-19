@@ -140,8 +140,12 @@ export async function groupsRoute(app: FastifyInstance, options: GroupsRouteOpti
   });
 
   async function currencyFor(request: Request) {
-    const profile = await profileRepository.getOrCreateDefault(request.userId);
-    return { profile, currency: resolveCurrency(request.query.currency, profile.defaultCurrency) };
+    const requested = parseCurrency(request.query.currency);
+    const profile = await profileRepository.getOrCreateDefault(request.userId, requested);
+    return {
+      profile,
+      currency: request.query.currency === undefined ? profile.defaultCurrency : requested,
+    };
   }
 
   /** Every group the user owns, with totals in the requested (or default) currency. */
@@ -300,11 +304,8 @@ export async function groupsRoute(app: FastifyInstance, options: GroupsRouteOpti
   );
 }
 
-function resolveCurrency(
-  explicit: string | undefined,
-  fallback: SupportedCurrencyCode,
-): SupportedCurrencyCode | null {
-  if (explicit === undefined) return fallback;
-  if (typeof explicit !== "string" || explicit.length === 0) return null;
-  return Object.hasOwn(SUPPORTED_CURRENCIES, explicit) ? (explicit as SupportedCurrencyCode) : null;
+export function parseCurrency(code: unknown): SupportedCurrencyCode | null {
+  return typeof code === "string" && Object.hasOwn(SUPPORTED_CURRENCIES, code)
+    ? (code as SupportedCurrencyCode)
+    : null;
 }

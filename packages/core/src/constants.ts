@@ -1,7 +1,10 @@
 import type { CurrencyMetadata, SupportedCurrencyCode } from "./types.js";
 
-/** Default currency symbol */
+/** What a bill stored without a currency is read as; changing it would revalue old bills. */
 export const DEFAULT_CURRENCY = "USD";
+
+/** Starting currency for a new user whose country is unknown. */
+export const DEFAULT_PROFILE_CURRENCY = "INR";
 
 /** Application name */
 export const APP_NAME = "Tabby";

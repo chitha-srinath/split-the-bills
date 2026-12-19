@@ -2,6 +2,7 @@ import { updateProfileSchema } from "@bill-splitter/core";
 import type { FastifyInstance, FastifyPluginOptions } from "fastify";
 import { z } from "zod";
 import type { RequireAuth } from "../plugins/require-auth.js";
+import { parseCurrency } from "./groups.js";
 import { HandleTakenError, type ProfileRepository } from "../repositories/profile-repository.js";
 
 export interface ProfileRouteOptions extends FastifyPluginOptions {
@@ -16,8 +17,11 @@ export async function profileRoute(app: FastifyInstance, options: ProfileRouteOp
 
   app.addHook("preHandler", requireAuth);
 
-  app.get("/profile", async (request) => {
-    const profile = await profileRepository.getOrCreateDefault(request.userId);
+  app.get<{ Querystring: { currency?: string } }>("/profile", async (request) => {
+    const profile = await profileRepository.getOrCreateDefault(
+      request.userId,
+      parseCurrency(request.query.currency),
+    );
     return {
       ...profile,
       name: request.userName,

@@ -121,14 +121,18 @@ describe.skipIf(!uri)("social repositories against a real MongoDB", () => {
   it("stores new profiles with every schema default filled in", async () => {
     const profiles = new MongooseProfileRepository();
     await profiles.getOrCreateDefault("fresh-a");
+    await profiles.getOrCreateDefault("fresh-c", "GBP");
+    // Only the creating call sets it; later visits from another country change nothing.
+    await profiles.getOrCreateDefault("fresh-c", "JPY");
     await profiles.updateProfile("fresh-b", { defaultCurrency: "KRW" });
     const stored = await ProfileModel.find({ userId: /^fresh-/ })
       .sort({ userId: 1 })
       .lean();
     const defaults = { handle: null, autoSplitTaxTip: true, emailNotifications: true };
     expect(stored).toMatchObject([
-      { userId: "fresh-a", defaultCurrency: "USD", ...defaults },
+      { userId: "fresh-a", defaultCurrency: "INR", ...defaults },
       { userId: "fresh-b", defaultCurrency: "KRW", ...defaults },
+      { userId: "fresh-c", defaultCurrency: "GBP", ...defaults },
     ]);
   });
 

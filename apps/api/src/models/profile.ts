@@ -1,6 +1,6 @@
 import mongoose, { type Model } from "mongoose";
 import {
-  DEFAULT_CURRENCY,
+  DEFAULT_PROFILE_CURRENCY,
   SUPPORTED_CURRENCIES,
   type SupportedCurrencyCode,
 } from "@bill-splitter/core";
@@ -48,7 +48,7 @@ export const profileSchema = new Schema<ProfileDocument>(
       type: String,
       enum: CURRENCY_CODES,
       required: true,
-      default: DEFAULT_CURRENCY,
+      default: DEFAULT_PROFILE_CURRENCY,
     },
     autoSplitTaxTip: {
       type: Boolean,

@@ -138,7 +138,7 @@ describe("ST-005 — Profile model and ProfileRepository", () => {
       const defaultsDoc = new ProfileModel({ userId: "user-1" });
       expect(defaultsDoc.validateSync()).toBeUndefined();
       expect(defaultsDoc.handle).toBeNull();
-      expect(defaultsDoc.defaultCurrency).toBe(DEFAULT_CURRENCY);
+      expect(defaultsDoc.defaultCurrency).toBe("INR");
       expect(defaultsDoc.autoSplitTaxTip).toBe(true);
 
       expect(normalizeHandle(null)).toBeNull();

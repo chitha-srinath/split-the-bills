@@ -45,6 +45,27 @@ describe("ST-009 groups/profile composition", () => {
     await app.close();
   }, 30_000);
 
+  it("starts a new profile in the caller's currency, else rupees, and never changes it later", async () => {
+    const start = async (...urls: string[]) => {
+      const app = await buildApp({
+        groupRepository: new InMemoryGroupRepository(),
+        ...socialDeps(),
+        corsOrigin: false,
+        billRepository: new InMemoryBillRepository(),
+        profileRepository: new InMemoryProfileRepository(),
+        getSession: authenticatedSession,
+      });
+      for (const url of urls) await app.inject({ method: "GET", url });
+      const { defaultCurrency } = (await app.inject({ method: "GET", url: "/api/profile" })).json();
+      await app.close();
+      return defaultCurrency;
+    };
+    expect(await start()).toBe("INR");
+    expect(await start("/api/profile?currency=XXX")).toBe("INR");
+    expect(await start("/api/profile?currency=GBP", "/api/profile?currency=JPY")).toBe("GBP");
+    expect(await start("/api/groups?currency=EUR")).toBe("EUR");
+  });
+
   it("provisions and updates an exact identity-composed profile", async () => {
     const profiles = new InMemoryProfileRepository();
     const app = await buildApp({

@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 import {
-  DEFAULT_CURRENCY,
   SUPPORTED_CURRENCIES,
   convertCurrency,
   formatCurrency,
   type CurrencyMetadata,
   type SupportedCurrencyCode,
 } from "@bill-splitter/core";
+import { geoCurrency } from "../lib/geo-currency";
 
 const STORAGE_KEY = "splitly_currency";
 // The profile's default lives in its own key so it never counts as the user's pick: a pick wins,
@@ -49,11 +49,11 @@ function writeStored(key: string, code: SupportedCurrencyCode): void {
   }
 }
 
-/** The user's pick, else the profile default, else the app default. */
+/** The user's pick, else the profile default, else the currency of the country they are in. */
 function currencyFromStorage(): { currency: SupportedCurrencyCode; hasExplicitSelection: boolean } {
   const picked = readStored(STORAGE_KEY);
   return {
-    currency: picked ?? readStored(DEFAULT_KEY) ?? DEFAULT_CURRENCY,
+    currency: picked ?? readStored(DEFAULT_KEY) ?? geoCurrency(),
     hasExplicitSelection: picked !== null,
   };
 }
