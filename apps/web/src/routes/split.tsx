@@ -372,7 +372,7 @@ export function SplitPage({
             disabled={saving || deleteBill.isPending}
             className="min-h-11 rounded-full border border-destructive px-4 text-sm font-semibold text-destructive"
           >
-            {deleteBill.isPending ? "Deletingâ€¦" : "Delete bill"}
+            {deleteBill.isPending ? "Deleting…" : "Delete bill"}
           </button>
         )}
         <SplitDock

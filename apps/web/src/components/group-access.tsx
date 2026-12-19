@@ -65,7 +65,11 @@ export function GroupAccess({ group }: { group: GroupSummary }) {
             event.preventDefault();
             if (!chosen) return;
             link.mutate(
-              { groupId: group.id, userId: chosen.userId, name: asName || chosen.name },
+              {
+                groupId: group.id,
+                userId: chosen.userId,
+                name: asName || chosen.name,
+              },
               { onSuccess: () => (setFriendId(""), setAsName(NEW_MEMBER)) },
             );
           }}
@@ -128,10 +132,10 @@ export function GroupAccess({ group }: { group: GroupSummary }) {
 /** Member view: who runs the group. */
 export function SharedGroupBanner({ group }: { group: GroupSummary }) {
   return (
-    <p className="flex items-start gap-2 rounded-2xl bg-surface-container p-3 text-sm">
-      <Info size={18} aria-hidden="true" className="mt-0.5 shrink-0 text-primary" />
+    <p className="flex items-center gap-2 rounded-2xl border border-border/40 bg-surface-container-low px-3 py-2 text-sm text-muted-foreground">
+      <Info size={18} aria-hidden="true" className="shrink-0" />
       <span>
-        <b>{group.ownerName ?? "A friend"}</b> manages this group. You can view bills and balances.
+        {group.ownerName ?? "A friend"} manages this group. You can view bills and balances.
       </span>
     </p>
   );

@@ -32,7 +32,9 @@ import { useSelfAliases } from "../hooks/use-self-aliases";
 import { groupQueryOptions } from "../lib/api-client";
 import { authClient } from "../lib/auth-client";
 
-export const Route = createFileRoute("/groups/$groupId")({ component: GroupLedgerPage });
+export const Route = createFileRoute("/groups/$groupId")({
+  component: GroupLedgerPage,
+});
 type Filter = "All" | "Owed to you" | "You owe";
 
 const categoryIcons: Record<string, LucideIcon> = {
@@ -68,7 +70,9 @@ function GroupLedgerPage() {
   const { data: session } = authClient.useSession();
   const { currency, format } = useCurrency();
   const own = useSelfAliases();
-  const query = useQuery({ ...groupQueryOptions(session?.user?.id, groupId, currency) });
+  const query = useQuery({
+    ...groupQueryOptions(session?.user?.id, groupId, currency),
+  });
   const [filter, setFilter] = useState<Filter>("All");
   if (!groupId) return <p role="alert">Missing group.</p>;
   if (query.isPending)
@@ -145,72 +149,97 @@ function LedgerHeader({
   format: Format;
 }) {
   const net = group.netBalanceDisplay;
+  const tone = net > 0 ? "text-success" : net < 0 ? "text-primary" : "";
+  // Stitch member view: plain header, banner, then a separate balance card with the owner's avatar.
+  if (readOnly)
+    return (
+      <header className="flex flex-col gap-4">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-3">
+            <Link
+              to="/groups"
+              aria-label="Back to all groups"
+              className="grid size-10 shrink-0 place-items-center rounded-full border border-border/40 bg-surface-container shadow-card-rest"
+            >
+              <ArrowLeft size={18} aria-hidden="true" />
+            </Link>
+            <div className="min-w-0">
+              <h1 className="font-display text-2xl font-bold tracking-tight">{group.name}</h1>
+              <p className="text-xs font-medium text-muted-foreground">
+                Shared group · {group.members.length}{" "}
+                {group.members.length === 1 ? "member" : "members"}
+              </p>
+            </div>
+          </div>
+          <div className="flex shrink-0 items-center gap-2">
+            <LeaveGroupMenu group={group} />
+            <PageBell />
+          </div>
+        </div>
+        <SharedGroupBanner group={group} />
+        <section className="flex items-center justify-between gap-3 rounded-3xl border border-border/45 bg-card p-6 shadow-card-elevated">
+          <div className="min-w-0">
+            <h2 className="text-xs font-medium text-muted-foreground">Your balance</h2>
+            <p className={`mt-1 font-display text-xl font-bold ${tone}`}>
+              {sentence} <AmountText>{format(Math.abs(net))}</AmountText>
+            </p>
+          </div>
+          {group.ownerName && (
+            <span role="img" aria-label={group.ownerName} title={group.ownerName}>
+              <InitialsAvatar name={group.ownerName} className="size-10 text-xs" />
+            </span>
+          )}
+        </section>
+      </header>
+    );
   return (
-    <header className="flex flex-col gap-4 rounded-3xl border border-border/40 bg-card p-6 shadow-card-elevated lg:gap-4 lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none">
+    <header className="flex flex-col gap-4 rounded-3xl border border-border/40 bg-card p-6 shadow-card-elevated lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none">
       <div className="flex items-start justify-between gap-3">
-        {readOnly && (
-          <Link
-            to="/groups"
-            aria-label="Back to all groups"
-            className="grid size-10 shrink-0 place-items-center rounded-full border border-border/40 bg-surface-container shadow-card-rest"
-          >
-            <ArrowLeft size={18} aria-hidden="true" />
-          </Link>
-        )}
         <div className="min-w-0 flex-1">
           <h1 className="font-display text-2xl font-bold tracking-tight md:text-4xl lg:text-2xl">
             {group.name}
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            {readOnly
-              ? `Shared group · ${group.members.length} ${group.members.length === 1 ? "member" : "members"}`
-              : `${group.billCount} bill items · Total spend ${format(group.totalSpendDisplay)}`}
+            {group.billCount} bill items · Total spend {format(group.totalSpendDisplay)}
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-2">
-          <div className="flex -space-x-1">
-            {group.members.map((member) => (
-              <span key={member} title={member} aria-label={member} role="img">
-                <InitialsAvatar name={member} className="size-8 text-xs lg:size-7" />
-              </span>
-            ))}
-          </div>
-          {readOnly && <LeaveGroupMenu group={group} />}
-          {!readOnly && <AddBillLink groupId={group.id} className="max-lg:hidden" />}
+          {/* Stitch web moves the member avatars into the balance card. */}
+          <MemberAvatars members={group.members} className="lg:hidden" />
+          <AddBillLink groupId={group.id} className="max-lg:hidden" />
           <PageBell />
         </div>
       </div>
-      {readOnly && <SharedGroupBanner group={group} />}
       <section className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-border/35 bg-surface-container-low p-3 lg:rounded-3xl lg:border-border/45 lg:bg-card lg:p-4 lg:shadow-card-elevated">
         <div className="min-w-0">
-          <h2 className="text-xs font-medium text-muted-foreground">
-            {readOnly ? "Your balance" : "Group balance"}
-          </h2>
-          <p
-            className={`font-display font-semibold ${net > 0 ? "text-success" : net < 0 ? "text-primary" : ""} ${readOnly ? "lg:text-xl" : "lg:flex lg:flex-col-reverse lg:gap-1"}`}
-          >
-            <span
-              className={
-                readOnly ? "" : "lg:font-body lg:text-sm lg:font-normal lg:text-muted-foreground"
-              }
-            >
+          <h2 className="text-xs font-medium text-muted-foreground">Group balance</h2>
+          <p className={`font-display font-semibold ${tone} lg:flex lg:flex-col-reverse lg:gap-1`}>
+            <span className="lg:font-body lg:text-sm lg:font-normal lg:text-muted-foreground">
               {sentence}
             </span>{" "}
-            <AmountText
-              className={
-                readOnly
-                  ? ""
-                  : "lg:font-display lg:text-[32px] lg:leading-9 lg:font-extrabold lg:tracking-tight"
-              }
-            >
+            <AmountText className="lg:font-display lg:text-[32px] lg:leading-9 lg:font-extrabold lg:tracking-tight">
+              {net > 0 && <span className="max-lg:hidden">+</span>}
               {format(Math.abs(net))}
             </AmountText>
           </p>
         </div>
-        {!readOnly && <AddBillLink groupId={group.id} className="lg:hidden" />}
+        <AddBillLink groupId={group.id} className="lg:hidden" />
+        <MemberAvatars members={group.members} className="max-lg:hidden" />
       </section>
-      {!readOnly && <GroupAccess group={group} />}
+      <GroupAccess group={group} />
     </header>
+  );
+}
+
+function MemberAvatars({ members, className }: { members: readonly string[]; className: string }) {
+  return (
+    <div className={`flex -space-x-2 ${className}`}>
+      {members.map((member) => (
+        <span key={member} title={member} aria-label={member} role="img">
+          <InitialsAvatar name={member} className="size-8 text-xs" />
+        </span>
+      ))}
+    </div>
   );
 }
 
@@ -249,7 +278,7 @@ function LedgerBills({
   return (
     <section>
       {readOnly ? (
-        <h2 className="mb-3 font-display text-xl font-bold">Bills ({visible.length})</h2>
+        <h2 className="mb-3 font-display text-lg font-semibold">Bills ({visible.length})</h2>
       ) : (
         <div className="mb-4 flex flex-wrap gap-2" role="group" aria-label="Ledger filters">
           {(["All", "Owed to you", "You owe"] as const).map((value) => (
@@ -358,7 +387,7 @@ function BillRow({
   return (
     <article className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-border/40 bg-surface-container-low p-4 shadow-card-rest lg:p-3">
       <div className="flex min-w-0 flex-1 basis-56 items-center gap-3">
-        <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-primary/15 text-foreground lg:size-9">
+        <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-surface-container-highest text-muted-foreground lg:size-9">
           <Icon size={20} aria-hidden="true" className="lg:size-[18px]" />
         </span>
         <div className="min-w-0">
