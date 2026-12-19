@@ -85,21 +85,32 @@ export async function billsRoute(app: FastifyInstance, options: BillsRouteOption
     const links = group.memberLinks.filter((link) => !only || only(link.name));
     await Promise.all(
       links.map((link) =>
-        notifier.notify([link.userId], type, {
-          fromName: fromName ?? "A friend",
-          groupName: group.name,
-          groupId: sharedGroupId(group.id),
-          billTitle: bill.title,
-          amount: bill.splits?.find((split) => split.participant === link.name)?.amount,
-          ...(before
-            ? {
-                previousAmount: before.splits?.find((split) => split.participant === link.name)
-                  ?.amount,
-                photoCount: bill.photos?.length ?? 0,
-              }
-            : {}),
-          currency: bill.currency,
-        }),
+        notifier.notify(
+          [link.userId],
+          type,
+          {
+            fromName: fromName ?? "A friend",
+            groupName: group.name,
+            groupId: sharedGroupId(group.id),
+            billTitle: bill.title,
+            amount: bill.splits?.find((split) => split.participant === link.name)?.amount,
+            ...(before
+              ? {
+                  previousAmount: before.splits?.find((split) => split.participant === link.name)
+                    ?.amount,
+                  photoCount: bill.photos?.length ?? 0,
+                }
+              : {}),
+            currency: bill.currency,
+          },
+          {
+            totalAmount: bill.totalAmount,
+            paidBy: bill.paidBy,
+            splitMode: bill.splitMode,
+            participant: link.name,
+            previousPhotoCount: before?.photos?.length ?? 0,
+          },
+        ),
       ),
     );
     return links.length;

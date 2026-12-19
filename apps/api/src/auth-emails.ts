@@ -22,7 +22,7 @@ const when = (date: Date) =>
 
 /** Emails for the Stitch "Email: …" security designs. Every sender logs failures and never throws. */
 export function createAuthEmails(sendEmail: SendEmail, log: Log, appUrl: string) {
-  const security = { footer: `Sent by ${APP_NAME} Security.` };
+  const security = { footer: `Sent by ${APP_NAME} Security` };
   async function send(to: string, subject: string, props: Omit<TabbyEmailProps, "preview">) {
     try {
       await sendEmail({ to, subject, html: await renderEmail({ preview: subject, ...props }) });
@@ -56,6 +56,7 @@ export function createAuthEmails(sendEmail: SendEmail, log: Log, appUrl: string)
         card: { title: describeUserAgent(userAgent), subtitle: when(new Date()), mark: "✓" },
         action: "Sign in",
         url: `${appUrl}/auth`,
+        secondaryLink: { label: "Review active sessions", url: `${appUrl}/profile#sessions` },
         footerLink: { label: "Didn't do this? Reset now", url: `${appUrl}/forgot-password` },
       }),
 
