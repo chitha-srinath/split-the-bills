@@ -151,6 +151,20 @@ describe("friends", () => {
     });
   });
 
+  it("answers an email with an account like one without, but still sends the request", async () => {
+    const { as } = await setup();
+    const sent = await as("alice").post("/api/friends", { query: "Bob@Example.com" });
+    expect(sent.statusCode).toBe(201);
+    expect(sent.json()).toEqual({ status: "invited" });
+    expect((await as("bob").get("/api/friends")).json<FriendsResponse>().incoming).toMatchObject([
+      { userId: "u-alice" },
+    ]);
+    // Unverified senders get the same 403 for both, so it can't be used to probe either.
+    expect((await as("nova").post("/api/friends", { query: "bob@example.com" })).statusCode).toBe(
+      403,
+    );
+  });
+
   it("only lets users with a verified email send invite emails", async () => {
     const { as, social } = await setup();
     const sent = await as("nova").post("/api/friends", { query: "stranger@example.com" });
@@ -339,6 +353,24 @@ describe("shared groups", () => {
     expect(types.slice(0, 2)).toEqual(["bill_settled", "payment_reminder"]);
     // Settled shares owe nothing, so there is nothing to remind about.
     expect((await remind("Bob")).statusCode).toBe(400);
+  });
+
+  it("matches a bill's participant to the linked member name ignoring case", async () => {
+    const { as, befriend, social } = await setup();
+    await befriend("alice", "bob");
+    await as("alice").post("/api/groups", trip);
+    const bill = (
+      await as("alice").post("/api/bills", {
+        ...dinner,
+        participants: ["Alice", "bob", "Cy"],
+      })
+    ).json<{ id: string }>();
+    expect(social.emails.at(-1)?.subject).toBe("New bill: Dinner ($30.00 your share)");
+    const remind = (participant: string) =>
+      as("alice").post(`/api/bills/${bill.id}/remind`, { participant });
+    expect((await remind("bob")).statusCode).toBe(200);
+    // One daily cooldown per person, however the name is spelled.
+    expect((await remind("BOB")).statusCode).toBe(429);
   });
 
   it("owner links a friend to an existing bill-only group, and can unlink them", async () => {

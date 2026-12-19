@@ -30,19 +30,6 @@ function normalizeCategory(category: unknown): BillCategory | undefined {
   return VALID_BILL_CATEGORIES.has(category) ? (category as BillCategory) : undefined;
 }
 
-function assertValidOptionalCategory(category: unknown): BillCategory | undefined {
-  if (category === undefined) {
-    return undefined;
-  }
-  const normalized = normalizeCategory(category);
-  if (!normalized) {
-    throw new RepositoryValidationError("Invalid bill category", [
-      { path: "category", message: "Category must be a valid bill category" },
-    ]);
-  }
-  return normalized;
-}
-
 export class RepositoryValidationError extends Error {
   readonly issues?: Array<{ path: string; message: string }>;
 
@@ -185,7 +172,7 @@ export class MongooseBillRepository implements BillRepository {
     );
     const group = input.group ?? null;
     const shareToken = null;
-    const category = assertValidOptionalCategory(input.category);
+    const { category } = input;
 
     const doc = await this.billModel.create({
       userId,
@@ -218,7 +205,7 @@ export class MongooseBillRepository implements BillRepository {
       before.splits ?? [],
       computeBillSplits({ ...input, currency, splitMode }),
     );
-    const category = assertValidOptionalCategory(input.category);
+    const { category } = input;
     const doc = await this.billModel
       .findOneAndUpdate(
         { _id: id, userId },
@@ -365,9 +352,11 @@ export class MongooseBillRepository implements BillRepository {
     if (!isValidObjectId(id)) {
       return false;
     }
-    const deleted = await this.billModel.findOneAndDelete({ _id: id, userId });
-    if (deleted) await this.photoModel.deleteMany({ billId: id });
-    return Boolean(deleted);
+    if (!(await this.billModel.exists({ _id: id, userId }))) return false;
+    // Photos first: if the bill delete then fails, the bill is still there to delete again,
+    // while photos left behind without a bill would count toward the user's quota forever.
+    await this.photoModel.deleteMany({ billId: id });
+    return Boolean(await this.billModel.findOneAndDelete({ _id: id, userId }));
   }
 
   async findByShareToken(token: string): Promise<PublicBillSummary | null> {

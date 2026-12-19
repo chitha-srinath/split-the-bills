@@ -115,10 +115,12 @@ export async function friendsRoute(app: FastifyInstance, options: FriendsRouteOp
       ? await userDirectory.findByEmail(email)
       : await userDirectory.findByHandle(query);
     const me = request.userId;
+    const existing =
+      target && target.userId !== me ? await friendRepository.between(me, target.userId) : null;
 
-    if (!target) {
-      if (!email)
-        return reply.status(404).send({ error: `No one on the app has the handle ${query}.` });
+    // An email with no connection gets the same reply whether or not it has an account,
+    // like the lookup preview, so it never reveals who is on the app.
+    if (email && !existing && target?.userId !== me) {
       if (email === request.userEmail?.toLowerCase())
         return reply.status(400).send({ error: "That's your own email." });
       // Sign-up needs no email check, so unverified accounts could mass-mail strangers from our sender.
@@ -127,14 +129,25 @@ export async function friendsRoute(app: FastifyInstance, options: FriendsRouteOp
           error:
             "Inviting by email needs a verified email. Verify yours from your Profile, or add them by @handle.",
         });
-      const token = await friendRepository.invite(me, email);
-      await notifier.invite(email, await myName(request), token);
+      if (target) {
+        // Null means a request between the two appeared meanwhile; the reply stays the same.
+        const row = await friendRepository.request(me, target.userId);
+        if (row)
+          await notifier.notify([target.userId], "friend_request", {
+            fromName: await myName(request),
+            friendshipId: row.id,
+          });
+      } else {
+        const token = await friendRepository.invite(me, email);
+        await notifier.invite(email, await myName(request), token);
+      }
       return reply.status(201).send({ status: "invited" });
     }
+    if (!target)
+      return reply.status(404).send({ error: `No one on the app has the handle ${query}.` });
     if (target.userId === me) return reply.status(400).send({ error: "You can't add yourself." });
 
     const person = { userId: target.userId, name: target.name, handle: target.handle };
-    const existing = await friendRepository.between(me, target.userId);
     if (existing?.status === "accepted")
       return reply.status(409).send({ error: `You're already friends with ${target.name}.` });
     if (existing?.requesterId === me)

@@ -12,15 +12,6 @@ import { isDuplicateKey } from "./mongo-errors.js";
 
 export { RepositoryValidationError };
 
-function requireValidUserId(userId: string): string {
-  if (typeof userId !== "string" || userId.trim().length === 0) {
-    throw new RepositoryValidationError("User ID is required", [
-      { path: "userId", message: "User ID is required" },
-    ]);
-  }
-  return userId.trim();
-}
-
 /** Thrown when another profile already uses the handle (any letter case). */
 export class HandleTakenError extends RepositoryValidationError {
   constructor() {
@@ -69,13 +60,12 @@ export class MongooseProfileRepository implements ProfileRepository {
   constructor(private readonly profileModel: Model<ProfileDocument> = ProfileModel) {}
 
   async getOrCreateDefault(userId: string): Promise<UserProfilePreferences> {
-    const normalizedUserId = requireValidUserId(userId);
     try {
       const doc = await this.profileModel
         .findOneAndUpdate(
-          { userId: normalizedUserId },
+          { userId: userId },
           // setDefaultsOnInsert fills every other field from the schema's defaults.
-          { $setOnInsert: { userId: normalizedUserId } },
+          { $setOnInsert: { userId: userId } },
           {
             upsert: true,
             returnDocument: "after",
@@ -91,7 +81,7 @@ export class MongooseProfileRepository implements ProfileRepository {
       return toUserProfilePreferences(doc as ProfileDocument);
     } catch (error) {
       if (isDuplicateKey(error)) {
-        const existing = await this.profileModel.findOne({ userId: normalizedUserId }).lean();
+        const existing = await this.profileModel.findOne({ userId: userId }).lean();
         if (existing) {
           return toUserProfilePreferences(existing as ProfileDocument);
         }
@@ -109,8 +99,6 @@ export class MongooseProfileRepository implements ProfileRepository {
   }
 
   async updateProfile(userId: string, input: UpdateProfileInput): Promise<UserProfilePreferences> {
-    const normalizedUserId = requireValidUserId(userId);
-
     const setFields: Partial<
       Pick<
         ProfileDocument,
@@ -134,13 +122,13 @@ export class MongooseProfileRepository implements ProfileRepository {
     }
 
     // Fields not being set come from the schema's defaults (setDefaultsOnInsert).
-    const setOnInsert = { $setOnInsert: { userId: normalizedUserId } };
+    const setOnInsert = { $setOnInsert: { userId: userId } };
     const updateDoc =
       Object.keys(setFields).length > 0 ? { $set: setFields, ...setOnInsert } : setOnInsert;
 
     try {
       const doc = await this.profileModel
-        .findOneAndUpdate({ userId: normalizedUserId }, updateDoc, {
+        .findOneAndUpdate({ userId: userId }, updateDoc, {
           upsert: true,
           returnDocument: "after",
           setDefaultsOnInsert: true,
@@ -160,12 +148,12 @@ export class MongooseProfileRepository implements ProfileRepository {
           Object.keys(setFields).length > 0
             ? await this.profileModel
                 .findOneAndUpdate(
-                  { userId: normalizedUserId },
+                  { userId: userId },
                   { $set: setFields },
                   { returnDocument: "after", runValidators: true },
                 )
                 .lean()
-            : await this.profileModel.findOne({ userId: normalizedUserId }).lean();
+            : await this.profileModel.findOne({ userId: userId }).lean();
         if (retryDoc) {
           return toUserProfilePreferences(retryDoc as ProfileDocument);
         }

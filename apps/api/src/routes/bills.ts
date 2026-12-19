@@ -28,6 +28,10 @@ const photoInput = z.strictObject({
 });
 /** One reminder per person per bill a day, so the Remind button can't be used to flood an inbox. */
 export const REMIND_COOLDOWN_MS = 24 * 60 * 60 * 1000;
+/** Names match ignoring case and outer spaces, like the balance math in core. */
+const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+const shareOf = (bill: Bill, name: string) =>
+  bill.splits?.find((split) => sameName(split.participant, name))?.amount;
 
 export interface BillsRouteOptions extends FastifyPluginOptions {
   billRepository: BillRepository;
@@ -67,6 +71,12 @@ export async function billsRoute(app: FastifyInstance, options: BillsRouteOption
   /** Milliseconds left before `key` may notify again; 0 or less means now. */
   const coolingDown = (key: string) =>
     (lastNotified.get(key) ?? -Infinity) + REMIND_COOLDOWN_MS - Date.now();
+  /** Records a notification and drops expired entries, so the map stays bounded. */
+  const markNotified = (key: string) => {
+    const now = Date.now();
+    for (const [k, at] of lastNotified) if (now - at >= REMIND_COOLDOWN_MS) lastNotified.delete(k);
+    lastNotified.set(key, now);
+  };
 
   /**
    * Notifies the group members linked to a bill, each with their own share.
@@ -93,11 +103,10 @@ export async function billsRoute(app: FastifyInstance, options: BillsRouteOption
             groupName: group.name,
             groupId: sharedGroupId(group.id),
             billTitle: bill.title,
-            amount: bill.splits?.find((split) => split.participant === link.name)?.amount,
+            amount: shareOf(bill, link.name),
             ...(before
               ? {
-                  previousAmount: before.splits?.find((split) => split.participant === link.name)
-                    ?.amount,
+                  previousAmount: shareOf(before, link.name),
                   photoCount: bill.photos?.length ?? 0,
                 }
               : {}),
@@ -156,8 +165,6 @@ export async function billsRoute(app: FastifyInstance, options: BillsRouteOption
       const { before, after } = updated;
       // A change everyone sees emails everyone; otherwise only the people whose share moved,
       // so a save that changed nothing emails no one.
-      const shareOf = (bill: Bill, name: string) =>
-        bill.splits?.find((split) => split.participant === name)?.amount;
       const changedForAll =
         before.title !== after.title ||
         before.totalAmount !== after.totalAmount ||
@@ -260,16 +267,16 @@ export async function billsRoute(app: FastifyInstance, options: BillsRouteOption
         }
         const participant = result.data.participant.trim();
         // Same daily limit as reminders, so toggling settled can't flood an inbox.
-        const key = `settled:${bill.id}:${participant}`;
+        const key = `settled:${bill.id}:${participant.toLowerCase()}`;
         if (result.data.settled && coolingDown(key) <= 0) {
           const sent = await notifyMembers(
             request.userId,
             request.userName,
             bill,
             "bill_settled",
-            (name) => name === participant,
+            (name) => sameName(name, participant),
           );
-          if (sent) lastNotified.set(key, Date.now());
+          if (sent) markNotified(key);
         }
         return bill;
       } catch (error) {
@@ -287,12 +294,12 @@ export async function billsRoute(app: FastifyInstance, options: BillsRouteOption
       const bill = await billRepository.findOwnedById(request.params.id, request.userId);
       if (!bill) return reply.status(404).send({ error: "Bill not found" });
       const { participant } = parsed.data;
-      const split = bill.splits?.find((s) => s.participant === participant);
+      const split = bill.splits?.find((s) => sameName(s.participant, participant));
       if (!split || split.settled || split.amount <= 0)
         return reply
           .status(400)
           .send({ error: `${participant} doesn't owe anything on this bill.` });
-      const key = `${bill.id}:${participant}`;
+      const key = `${bill.id}:${participant.trim().toLowerCase()}`;
       const wait = coolingDown(key);
       if (wait > 0) {
         reply.header("Retry-After", String(Math.ceil(wait / 1000)));
@@ -305,13 +312,13 @@ export async function billsRoute(app: FastifyInstance, options: BillsRouteOption
         request.userName,
         bill,
         "payment_reminder",
-        (name) => name === participant,
+        (name) => sameName(name, participant),
       );
       if (!sent)
         return reply.status(409).send({
           error: `${participant} isn't linked to a friend's account, so there's no one to remind.`,
         });
-      lastNotified.set(key, Date.now());
+      markNotified(key);
       return { status: "reminded" };
     },
   );

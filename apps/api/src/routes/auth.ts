@@ -1,3 +1,4 @@
+import { fromNodeHeaders } from "better-auth/node";
 import type { FastifyInstance, FastifyPluginOptions } from "fastify";
 
 export interface AuthRouteOptions extends FastifyPluginOptions {
@@ -19,18 +20,7 @@ export async function authRoute(app: FastifyInstance, options: AuthRouteOptions)
     async handler(request, reply) {
       const url = new URL(request.url, `http://${request.headers.host ?? "localhost"}`);
 
-      const headers = new Headers();
-      for (const [key, value] of Object.entries(request.headers)) {
-        if (value !== undefined) {
-          if (Array.isArray(value)) {
-            for (const v of value) {
-              headers.append(key, v);
-            }
-          } else {
-            headers.set(key, value);
-          }
-        }
-      }
+      const headers = fromNodeHeaders(request.headers);
 
       let payload = request.body;
       const identifier = (payload as { email?: unknown } | null)?.email;

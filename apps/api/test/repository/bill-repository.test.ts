@@ -12,7 +12,7 @@ import {
   toPublicBillSummary,
   MongooseBillRepository,
 } from "../../src/repositories/bill-repository.js";
-import { BILL_CATEGORIES, type BillCategory } from "@bill-splitter/core";
+import { BILL_CATEGORIES } from "@bill-splitter/core";
 
 const VALID_ID = "507f1f77bcf86cd799439011";
 
@@ -418,6 +418,7 @@ describe("ST-004 — API data layer & BillRepository", () => {
 
     it("deleteOwned removes doc and returns boolean", async () => {
       const mockModel = {
+        exists: vi.fn().mockResolvedValue({ _id: VALID_ID }),
         findOneAndDelete: vi.fn().mockResolvedValue({ _id: VALID_ID }),
       } as unknown as Model<BillDocument>;
       const photoModel = {
@@ -434,6 +435,10 @@ describe("ST-004 — API data layer & BillRepository", () => {
       expect(deleted).toBe(true);
       // The bill's receipt photos go with it.
       expect(photoModel.deleteMany).toHaveBeenCalledWith({ billId: VALID_ID });
+      // Photos go first, so a failed bill delete never strands photos that count toward the quota.
+      expect(vi.mocked(photoModel.deleteMany).mock.invocationCallOrder[0]).toBeLessThan(
+        vi.mocked(mockModel.findOneAndDelete).mock.invocationCallOrder[0]!,
+      );
     });
 
     it("listByUser queries by userId and normalizes every bill", async () => {
@@ -735,51 +740,6 @@ describe("ST-005 — Node 24 ESM compatibility and additive category persistence
       expect(shared?.category).toBe("transit");
       expect("userId" in (shared ?? {})).toBe(false);
       expect("shareToken" in (shared ?? {})).toBe(false);
-    });
-
-    it("throws RepositoryValidationError on invalid category during create", async () => {
-      const existingDoc = {
-        _id: VALID_ID,
-        userId: "user-1",
-        title: "Lunch",
-        totalAmount: 30,
-        participants: ["Alice", "Bob"],
-        splitAmount: 15,
-        currency: "USD",
-        paidBy: "Alice",
-        splitMode: "equal" as const,
-        splits: [
-          { participant: "Alice", amount: 15, settled: false },
-          { participant: "Bob", amount: 15, settled: false },
-        ],
-        group: null,
-        shareToken: null,
-        category: "dining" as const,
-        createdAt: new Date("2026-12-05T00:00:00.000Z"),
-        updatedAt: new Date("2026-12-05T00:00:00.000Z"),
-        save: vi.fn().mockResolvedValue(undefined),
-      };
-      const createMock = vi.fn();
-      const mockModel = {
-        create: createMock,
-        findOne: vi.fn().mockResolvedValue(existingDoc),
-      } as unknown as Model<BillDocument>;
-
-      const repo = new MongooseBillRepository(mockModel);
-
-      await expect(
-        repo.create("user-1", {
-          title: "Invalid",
-          totalAmount: 20,
-          currency: "USD",
-          participants: ["Alice"],
-          paidBy: "Alice",
-          splitMode: "equal",
-          group: null,
-          category: "gadgets" as unknown as BillCategory,
-        }),
-      ).rejects.toThrow(RepositoryValidationError);
-      expect(createMock).not.toHaveBeenCalled();
     });
 
     it("hydrates the category in findOwnedById, toggleSettle, and setShareToken", async () => {

@@ -18,7 +18,6 @@ import {
 } from "../../src/models/profile.js";
 import {
   type ProfileRepository,
-  RepositoryValidationError,
   toUserProfilePreferences,
   MongooseProfileRepository,
 } from "../../src/repositories/profile-repository.js";
@@ -348,21 +347,6 @@ describe("ST-005 — Profile model and ProfileRepository", () => {
       });
       expect("name" in result).toBe(false);
       expect("email" in result).toBe(false);
-    });
-
-    it("rejects a blank user id without persisting", async () => {
-      const findOneAndUpdateMock = vi.fn();
-      const mockModel = {
-        findOneAndUpdate: findOneAndUpdateMock,
-      } as unknown as Model<ProfileDocument>;
-      const repo = new MongooseProfileRepository(mockModel);
-
-      await expect(repo.getOrCreateDefault("   ")).rejects.toThrow(RepositoryValidationError);
-      await expect(repo.updateProfile("   ", { handle: "maya" })).rejects.toThrow(
-        RepositoryValidationError,
-      );
-
-      expect(findOneAndUpdateMock).not.toHaveBeenCalled();
     });
 
     it("updateProfile isolates single-field partial upserts between $set and $setOnInsert", async () => {

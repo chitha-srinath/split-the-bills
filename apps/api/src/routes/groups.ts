@@ -148,6 +148,7 @@ export async function groupsRoute(app: FastifyInstance, options: GroupsRouteOpti
   async function loadOwnGroups(request: Request) {
     const { profile, currency } = await currencyFor(request);
     if (!currency) return null;
+    // shortcut: loads every bill the user has on each request; page or pre-aggregate past a few thousand bills.
     const bills = await billRepository.listByUser(request.userId);
     const selfAliases = resolveSelfAliases({ userName: request.userName, handle: profile.handle });
     const groups = mergeGroups(
