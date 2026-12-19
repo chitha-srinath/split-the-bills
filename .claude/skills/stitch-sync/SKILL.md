@@ -7,7 +7,7 @@ description: Check the Google Stitch project for changed or new screens and disp
 
 Stitch has no webhooks, so this skill polls: each run compares Stitch with a saved snapshot and dispatches an agent only when something changed. Run it on a loop to get near-instant sync.
 
-All Stitch access goes through `stitch.mjs` (next to this file). It reads `GOOGLE_STITCH_API_KEY` from the environment or the repo's `.env`, so it works without the `stitch` MCP server loaded. Snapshot: `.claude/stitch-sync/state.json` (project `902564303508199472`, "Bill splitter").
+All Stitch access goes through `stitch.mjs` (next to this file). It reads `GOOGLE_STITCH_API_KEY` from the environment or the repo's `.env`, so it works without the `stitch` MCP server loaded. Snapshot: `.claude/stitch-sync/state.json` (project `902564303508199472`, "Splinzu").
 
 ## Steps
 
