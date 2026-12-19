@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { CreditCard, LogOut, User, Wallet } from "lucide-react";
+import { LogOut, User } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import {
   SUPPORTED_CURRENCIES,
@@ -166,7 +166,6 @@ export function ProfilePage() {
         <div className="space-y-6 md:space-y-4">
           <ActiveSessions currentToken={session.session.token} />
           <Passkeys />
-          <PayoutRails />
           <section className="grid gap-3 lg:gap-2" aria-label="Preferences">
             <h2 className="font-display text-base font-semibold">Preferences</h2>
             <div className="grid gap-4 rounded-3xl border border-border/40 bg-surface-container-low p-4 shadow-card-rest lg:gap-3">
@@ -282,35 +281,6 @@ function IdentityCard({
         className="col-span-2 flex gap-2 border-t border-border/30 pt-2 md:border-0 md:pt-0 lg:contents"
       />
       {signOut}
-    </section>
-  );
-}
-
-function PayoutRails() {
-  return (
-    <section className="grid grid-cols-2 gap-3 lg:gap-2" aria-label="Payout rails">
-      <h2 className="col-span-2 font-display text-base font-semibold">Payout rails</h2>
-
-      {(
-        [
-          { name: "Apple Pay", Icon: CreditCard },
-          { name: "Wise", Icon: Wallet },
-        ] as const
-      ).map(({ name, Icon }) => (
-        <button
-          key={name}
-          type="button"
-          disabled
-          aria-disabled="true"
-          className="flex min-h-14 flex-wrap items-center justify-between gap-1 rounded-3xl border border-border/40 bg-surface-container-low px-4 py-3 text-left shadow-card-rest lg:min-h-12 lg:p-3"
-        >
-          <span className="flex items-center gap-2 text-sm font-semibold">
-            <Icon className="size-4" aria-hidden="true" />
-            {name}
-          </span>
-          <span className="text-xs font-medium text-muted-foreground">Coming soon</span>
-        </button>
-      ))}
     </section>
   );
 }

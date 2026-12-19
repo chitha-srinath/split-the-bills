@@ -721,19 +721,14 @@ describe("ST-012 Stitch analytics, profile, and public-share routes", () => {
     expect(screen.queryByRole("button", { name: /send verification link/i })).toBeNull();
   });
 
-  it("9. disables Apple Pay and Wise payout rails as Coming soon and invokes signOut", async () => {
+  it("9. shows no dead payout rails and invokes signOut", async () => {
     const user = userEvent.setup();
     vi.spyOn(globalThis, "fetch").mockResolvedValue(createJsonResponse(MOCK_PROFILE));
 
     renderWithQueryClient(<ProfilePage />);
 
-    const applePay = await screen.findByRole("button", { name: /apple pay/i });
-    const wise = screen.getByRole("button", { name: /wise/i });
-
-    expect(applePay).toBeDisabled();
-    expect(applePay).toHaveTextContent("Coming soon");
-    expect(wise).toBeDisabled();
-    expect(wise).toHaveTextContent("Coming soon");
+    await screen.findByRole("button", { name: /save profile/i });
+    expect(screen.queryByRole("region", { name: /payout rails/i })).toBeNull();
 
     // One Sign out below the settings (mobile/tablet), one in the identity card (desktop); CSS shows one.
     const signOutButtons = screen.getAllByRole("button", { name: /^sign out$/i });

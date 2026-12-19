@@ -351,9 +351,10 @@ function OpenBills({
         </h2>
         <div className="flex items-center gap-3">
           <span className="text-xs font-semibold text-muted-foreground">Tap to settle</span>
+          {/* Only the phone needs this: tablet and desktop nav already link to Scan. */}
           <Link
             to="/scan"
-            className="inline-flex min-h-9 items-center gap-1 rounded-full bg-surface-container-high px-3 text-xs font-semibold"
+            className="inline-flex min-h-9 md:hidden items-center gap-1 rounded-full bg-surface-container-high px-3 text-xs font-semibold"
           >
             <ScanLine size={16} aria-hidden="true" />
             Itemize a receipt
@@ -385,12 +386,12 @@ function OpenBills({
                 </div>
               </div>
               <div className="ml-auto flex items-center gap-2">
-                <AmountText
-                  className={`text-sm font-medium ${owed ? "text-success" : "text-primary"}`}
-                >
-                  {owed ? "+" : "-"}
-                  {convertAndFormat(split.amount, bill.currency ?? currency)}
-                </AmountText>
+                {/* Rows you owe show the amount on the Pay button, as in Stitch. */}
+                {owed && (
+                  <AmountText className="text-sm font-medium text-success">
+                    +{convertAndFormat(split.amount, bill.currency ?? currency)}
+                  </AmountText>
+                )}
                 <ShareBillSheet bill={bill} variant="icon" />
                 {owed && bill.group && (
                   <RemindButton billId={bill.id} participant={split.participant} />

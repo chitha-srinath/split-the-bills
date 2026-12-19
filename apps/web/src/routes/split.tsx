@@ -606,7 +606,13 @@ function PayerModeCard({
 }) {
   return (
     <section className="split-card mode-card">
-      <h2>Who paid</h2>
+      <div className="split-label-row">
+        <h2>Who paid</h2>
+        {/* Only the phone Stitch screen has this badge; wider screens rely on the chips. */}
+        <span className="md:hidden">
+          <span className="payer-pill">Paid by {paidBy}</span>
+        </span>
+      </div>
       <div className="payer-chips">
         {participants.map((name) => (
           <button
