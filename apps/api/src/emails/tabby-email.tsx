@@ -278,29 +278,14 @@ export function TabbyEmail({
             <table role="presentation" cellPadding={0} cellSpacing={0} width="100%">
               <tbody>
                 <tr>
-                  <td
-                    style={{
-                      fontSize: "12px",
-                      lineHeight: "16px",
-                      color: c.onVariant,
-                    }}
-                  >
+                  <td style={{ fontSize: "12px", lineHeight: "16px", color: c.onVariant }}>
                     {footer}
                   </td>
                   {footerLink && (
-                    <td
-                      style={{
-                        fontSize: "12px",
-                        lineHeight: "16px",
-                        textAlign: "right",
-                      }}
-                    >
+                    <td style={{ fontSize: "12px", lineHeight: "16px", textAlign: "right" }}>
                       <Link
                         href={footerLink.url}
-                        style={{
-                          color: c.primary,
-                          textDecoration: "underline",
-                        }}
+                        style={{ color: c.primary, textDecoration: "underline" }}
                       >
                         {footerLink.label}
                       </Link>
@@ -347,23 +332,11 @@ function DetailCard({ card }: { card: EmailCard }) {
               {card.mark ?? initials(card.title)}
             </td>
             <td style={{ paddingLeft: "12px" }}>
-              <div
-                style={{
-                  fontFamily: headline,
-                  fontSize: "16px",
-                  fontWeight: 600,
-                }}
-              >
+              <div style={{ fontFamily: headline, fontSize: "16px", fontWeight: 600 }}>
                 {card.title}
               </div>
               {card.subtitle && (
-                <div
-                  style={{
-                    fontSize: "12px",
-                    fontWeight: 500,
-                    color: c.onVariant,
-                  }}
-                >
+                <div style={{ fontSize: "12px", fontWeight: 500, color: c.onVariant }}>
                   {card.subtitle}
                 </div>
               )}
@@ -418,13 +391,7 @@ function DetailCard({ card }: { card: EmailCard }) {
                   </div>
                 )}
                 {card.amount && card.amountLabel && (
-                  <div
-                    style={{
-                      fontSize: "12px",
-                      fontWeight: 500,
-                      color: c.onVariant,
-                    }}
-                  >
+                  <div style={{ fontSize: "12px", fontWeight: 500, color: c.onVariant }}>
                     {card.amountLabel}
                   </div>
                 )}
@@ -453,13 +420,7 @@ function DetailCard({ card }: { card: EmailCard }) {
               >
                 {card.row.label}
               </td>
-              <td
-                style={{
-                  paddingTop: "12px",
-                  textAlign: "right",
-                  whiteSpace: "nowrap",
-                }}
-              >
+              <td style={{ paddingTop: "12px", textAlign: "right", whiteSpace: "nowrap" }}>
                 {card.row.was && (
                   <span
                     style={{
@@ -474,12 +435,7 @@ function DetailCard({ card }: { card: EmailCard }) {
                   </span>
                 )}
                 <span
-                  style={{
-                    fontFamily: mono,
-                    fontSize: "20px",
-                    fontWeight: 700,
-                    color: c.primary,
-                  }}
+                  style={{ fontFamily: mono, fontSize: "20px", fontWeight: 700, color: c.primary }}
                 >
                   {card.row.amount}
                 </span>

@@ -49,12 +49,7 @@ export function createBrevoMailer(
         "Content-Type": "application/json",
         Accept: "application/json",
       },
-      body: JSON.stringify({
-        sender,
-        to: [{ email: to }],
-        subject,
-        htmlContent: html,
-      }),
+      body: JSON.stringify({ sender, to: [{ email: to }], subject, htmlContent: html }),
       signal: AbortSignal.timeout(10_000),
     });
     if (!response.ok) throw new Error(`Brevo ${response.status}: ${await response.text()}`);
@@ -310,10 +305,7 @@ export function createNotifier(deps: {
                 preview: email.subject,
                 name: person?.name,
                 footer: `Sent by ${APP_NAME}`,
-                footerLink: {
-                  label: "Turn off email notifications",
-                  url: `${appUrl}/profile`,
-                },
+                footerLink: { label: "Turn off email notifications", url: `${appUrl}/profile` },
               })
                 .then((html) => sendEmail({ to, subject: email.subject, html }))
                 .catch((error: unknown) =>

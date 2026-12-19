@@ -25,11 +25,7 @@ export function createAuthEmails(sendEmail: SendEmail, log: Log, appUrl: string)
   const security = { footer: `Sent by ${APP_NAME} Security` };
   async function send(to: string, subject: string, props: Omit<TabbyEmailProps, "preview">) {
     try {
-      await sendEmail({
-        to,
-        subject,
-        html: await renderEmail({ preview: subject, ...props }),
-      });
+      await sendEmail({ to, subject, html: await renderEmail({ preview: subject, ...props }) });
     } catch (error) {
       log.error(error, `"${subject}" email failed`);
     }
@@ -49,10 +45,7 @@ export function createAuthEmails(sendEmail: SendEmail, log: Log, appUrl: string)
         action: "Reset password",
         url,
         note: "Didn't ask to reset your password? No changes were made to your account—you can ignore this email.",
-        footerLink: {
-          label: "Request another link",
-          url: `${appUrl}/forgot-password`,
-        },
+        footerLink: { label: "Request another link", url: `${appUrl}/forgot-password` },
       }),
 
     passwordUpdated: ({ user }: { user: Person }, userAgent?: string | null) =>
@@ -60,21 +53,11 @@ export function createAuthEmails(sendEmail: SendEmail, log: Log, appUrl: string)
         ...security,
         heading: "Password updated",
         message: `Your ${APP_NAME} password was changed just now. All other active sessions have been signed out for your protection.`,
-        card: {
-          title: describeUserAgent(userAgent),
-          subtitle: when(new Date()),
-          mark: "✓",
-        },
+        card: { title: describeUserAgent(userAgent), subtitle: when(new Date()), mark: "✓" },
         action: "Sign in",
         url: `${appUrl}/auth`,
-        secondaryLink: {
-          label: "Review active sessions",
-          url: `${appUrl}/profile#sessions`,
-        },
-        footerLink: {
-          label: "Didn't do this? Reset now",
-          url: `${appUrl}/forgot-password`,
-        },
+        secondaryLink: { label: "Review active sessions", url: `${appUrl}/profile#sessions` },
+        footerLink: { label: "Didn't do this? Reset now", url: `${appUrl}/forgot-password` },
       }),
 
     signInCode: (email: string, otp: string) =>
@@ -88,10 +71,7 @@ export function createAuthEmails(sendEmail: SendEmail, log: Log, appUrl: string)
           caption: `Expires in ${SIGN_IN_CODE_MINUTES} minutes`,
         },
         note: "If you didn't request this code, you can safely ignore this email. Never share your sign-in code with anyone.",
-        footerLink: {
-          label: "Open sign-in screen",
-          url: `${appUrl}/sign-in-code`,
-        },
+        footerLink: { label: "Open sign-in screen", url: `${appUrl}/sign-in-code` },
       }),
 
     newSignIn: (user: Person, userAgent: string | null | undefined, at: Date) => {
@@ -103,10 +83,7 @@ export function createAuthEmails(sendEmail: SendEmail, log: Log, appUrl: string)
         card: { title: device, subtitle: when(at), mark: "⌂" },
         action: "Review active sessions",
         url: `${appUrl}/profile#sessions`,
-        footerLink: {
-          label: "Not you? Secure account",
-          url: `${appUrl}/forgot-password`,
-        },
+        footerLink: { label: "Not you? Secure account", url: `${appUrl}/forgot-password` },
       });
     },
   };

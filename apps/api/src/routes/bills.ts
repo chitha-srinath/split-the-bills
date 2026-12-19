@@ -296,9 +296,9 @@ export async function billsRoute(app: FastifyInstance, options: BillsRouteOption
       const wait = coolingDown(key);
       if (wait > 0) {
         reply.header("Retry-After", String(Math.ceil(wait / 1000)));
-        return reply.status(429).send({
-          error: `You already reminded ${participant} today. Try again tomorrow.`,
-        });
+        return reply
+          .status(429)
+          .send({ error: `You already reminded ${participant} today. Try again tomorrow.` });
       }
       const sent = await notifyMembers(
         request.userId,
