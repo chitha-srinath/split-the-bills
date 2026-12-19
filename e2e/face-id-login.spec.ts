@@ -22,7 +22,10 @@ async function addVirtualFaceId(page: Page) {
 
 /** Removes every passkey on the account, so runs don't pile them up. */
 async function removePasskeys(page: Page, origin: string) {
+  // An empty list and a still-loading one look the same, so wait for the list to arrive.
+  const listed = page.waitForResponse((r) => r.url().includes("/passkey/list-user-passkeys"));
   await page.goto(`${origin}/profile`);
+  await listed;
   const section = page.getByRole("region", { name: "Face ID & passkeys" });
   await expect(section.getByRole("button", { name: /Set up Face ID/ })).toBeVisible();
   const remove = section.getByRole("button", { name: /^Remove / });

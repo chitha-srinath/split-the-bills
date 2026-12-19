@@ -359,7 +359,8 @@ function CreateGroupPage() {
             )}
           </section>
         </div>
-        <div className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] -mx-4 flex flex-wrap items-center justify-between gap-3 border-t border-border/35 bg-card/95 px-4 py-4 shadow-dock backdrop-blur-md md:hidden">
+        {/* Sticky offsets count from inside the shell scroller's pb-20, so 4.5rem nav − 5rem padding. */}
+        <div className="sticky bottom-[calc(env(safe-area-inset-bottom)-0.5rem)] -mx-4 flex flex-wrap items-center justify-between gap-3 border-t border-border/35 bg-card/95 px-4 py-4 shadow-dock backdrop-blur-md md:hidden">
           <span>
             <span className="block text-xs font-medium text-muted-foreground">Ready to split</span>
             <span className="font-display font-semibold">{memberCount}</span>
