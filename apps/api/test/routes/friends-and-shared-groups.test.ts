@@ -387,15 +387,57 @@ describe("shared groups", () => {
     const edited = await as("bob").put(`/api/bills/${bill.id}`, { ...taxi, totalAmount: 60 });
     expect(edited.json()).toMatchObject({ totalAmount: 60, groupOwnerId: "u-alice" });
     expect((await as("bob").delete(`/api/bills/${bill.id}`)).statusCode).toBe(200);
-    const left = (await as("bob").post("/api/bills", taxi)).json<Bill>();
 
     // Members can't change the group itself, and leaving ends adding bills to it.
     const addMember = `/api/groups/${shared.id}/members`;
     expect((await as("bob").post(addMember, { userId: "u-alice" })).statusCode).toBe(404);
     await as("bob").delete(`/api/groups/${shared.id}/members/u-bob`);
     expect((await as("bob").post("/api/bills", taxi)).statusCode).toBe(404);
-    // It also ends changes to bills already there, including moving them out.
+  });
+
+  it("hands a departing member's bills to the group's owner", async () => {
+    const { as, befriend } = await setup();
+    await befriend("alice", "bob");
+    const own = (await as("alice").post("/api/groups", trip)).json<GroupSummary>();
+    const join = async () =>
+      (await as("bob").get("/api/groups")).json<GroupSummary[]>().find((g) => g.role === "member")!
+        .id;
+    const addTaxi = async (sharedGroupId: string) =>
+      (
+        await as("bob").post("/api/bills", { ...dinner, title: "Taxi", sharedGroupId })
+      ).json<Bill>();
+    const unfriend = async () => {
+      const [friend] = (await as("alice").get("/api/friends")).json<FriendsResponse>().friends;
+      await as("alice").delete(`/api/friends/${friend!.id}`);
+    };
+    const ways = [
+      (id: string) => as("bob").delete(`/api/groups/${id}/members/u-bob`),
+      () => as("alice").delete(`/api/groups/${own.id}/members/u-bob`),
+      unfriend,
+    ];
+    for (const leave of ways) {
+      const id = await join();
+      const bill = await addTaxi(id);
+      await leave(id);
+      const url = `/api/bills/${bill.id}`;
+      expect((await as("bob").delete(url)).statusCode).toBe(404);
+      const edited = await as("alice").put(url, { ...dinner, title: "Taxi, fixed" });
+      expect(edited.json()).toMatchObject({ title: "Taxi, fixed", createdBy: "u-alice" });
+      expect((await as("alice").delete(url)).statusCode).toBe(200);
+      await as("alice").post(`/api/groups/${own.id}/members`, { userId: "u-bob" });
+    }
+  });
+
+  it("refuses changes to a bill whose creator lost access before it was handed over", async () => {
+    const { as, befriend, groupRepository } = await setup();
+    await befriend("alice", "bob");
+    await as("alice").post("/api/groups", trip);
+    const { id } = (await as("bob").get("/api/groups")).json<GroupSummary[]>()[0]!;
+    const taxi = { ...dinner, title: "Taxi", sharedGroupId: id };
+    const left = (await as("bob").post("/api/bills", taxi)).json<Bill>();
+    await groupRepository.unlinkMember(id.slice(2), "u-bob");
     const url = `/api/bills/${left.id}`;
+    const photo = { dataUrl: "data:image/png;base64,iVBORw0KGgo=" };
     const afterLeaving = await Promise.all([
       as("bob").put(url, dinner),
       as("bob").patch(`${url}/settle`, { participant: "Alice", settled: true }),

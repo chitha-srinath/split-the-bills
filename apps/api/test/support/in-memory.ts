@@ -242,6 +242,16 @@ export class InMemoryBillRepository implements BillRepository {
     return this.owned(id, userId) ? this.storage.delete(id) : false;
   }
 
+  async handOver(memberId: string, ownerId: string, group?: string) {
+    for (const bill of this.storage.values()) {
+      if (bill.userId !== memberId || bill.groupOwnerId !== ownerId) continue;
+      if (group !== undefined && bill.group !== group.trim()) continue;
+      Object.assign(bill, { userId: ownerId, groupOwnerId: null });
+      for (const photo of this.photos.values())
+        if (photo.billId === bill._id) photo.userId = ownerId;
+    }
+  }
+
   async findByShareToken(token: string): Promise<PublicBillSummary | null> {
     if (!/^[A-Za-z0-9_-]{16,64}$/.test(token)) return null;
     const record = [...this.storage.values()].find((r) => r.shareToken === token);

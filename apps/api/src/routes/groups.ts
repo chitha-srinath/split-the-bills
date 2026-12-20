@@ -298,13 +298,16 @@ export async function groupsRoute(app: FastifyInstance, options: GroupsRouteOpti
     async (request, reply) => {
       const { groupId, userId: target } = request.params;
       const sharedMatch = SHARED_ID.exec(groupId);
-      let docId: string | undefined;
+      let group: SavedGroup | null | undefined;
       if (sharedMatch) {
-        if (target === request.userId) docId = sharedMatch[1];
+        if (target === request.userId)
+          group = await groupRepository.findShared(sharedMatch[1]!, target);
       } else {
-        docId = (await ownGroup(request.userId, groupId))?.saved?.id;
+        group = (await ownGroup(request.userId, groupId))?.saved;
       }
-      if (!docId || !(await groupRepository.unlinkMember(docId, target)))
+      // Before unlinking: if either write fails, the member is still there to remove again.
+      if (group) await billRepository.handOver(target, group.ownerId, group.name);
+      if (!group || !(await groupRepository.unlinkMember(group.id, target)))
         return reply.status(404).send({ error: "Member not found" });
       return reply.status(204).send();
     },

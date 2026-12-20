@@ -43,7 +43,12 @@ export function LeaveGroupMenu({ group }: { group: GroupSummary }) {
             variant="destructive"
             className="min-h-11 gap-2"
             onClick={() => {
-              if (!session || !confirm(`Leave ${group.name}? You'll lose access to its bills.`))
+              if (
+                !session ||
+                !confirm(
+                  `Leave ${group.name}? You'll lose access to its bills, and ${group.ownerName ?? "the group's owner"} takes over any you added.`,
+                )
+              )
                 return;
               // mutateAsync, not mutate's onSuccess: the refetch after leaving 404s this group and
               // unmounts the menu, which would drop a per-call onSuccess before it navigates.

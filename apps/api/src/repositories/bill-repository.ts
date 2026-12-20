@@ -139,6 +139,11 @@ export interface BillRepository {
   toggleSettle(id: string, userId: string, input: SettleBillInput): Promise<Bill | null>;
   setShareToken(id: string, userId: string, input: ShareBillInput): Promise<Bill | null>;
   deleteOwned(id: string, userId: string): Promise<boolean>;
+  /**
+   * Makes the group's owner the creator of every bill a departing member added there (to all of
+   * the owner's groups without `group`), so someone can still change them. Safe to repeat.
+   */
+  handOver(memberId: string, ownerId: string, group?: string): Promise<void>;
   findByShareToken(token: string): Promise<PublicBillSummary | null>;
 }
 
@@ -462,6 +467,22 @@ export class MongooseBillRepository implements BillRepository {
     // while photos left behind without a bill would count toward the user's quota forever.
     await this.deletePhotos({ billId: id });
     return Boolean(await this.billModel.findOneAndDelete({ _id: id, userId }));
+  }
+
+  async handOver(memberId: string, ownerId: string, group?: string): Promise<void> {
+    const left = {
+      userId: memberId,
+      groupOwnerId: ownerId,
+      ...(group === undefined ? {} : { group: group.trim() }),
+    };
+    const ids = await this.billModel.distinct("_id", left);
+    if (ids.length === 0) return;
+    // Photos first: if the bill update then fails, the bills still match and a retry finishes.
+    await this.photoModel.updateMany(
+      { billId: { $in: ids.map(String) } },
+      { $set: { userId: ownerId } },
+    );
+    await this.billModel.updateMany(left, { $set: { userId: ownerId, groupOwnerId: null } });
   }
 
   async findByShareToken(token: string): Promise<PublicBillSummary | null> {

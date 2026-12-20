@@ -148,6 +148,24 @@ describe.skipIf(!uri)("MongooseBillRepository against a real MongoDB", () => {
     expect((await repo.groupNames("m-bob")).sort()).toEqual(["Solo", "Villa"]);
   });
 
+  it("hands a member's bills in one group over to its owner, photos included", async () => {
+    const add = (group: string) => repo.create("h-bob", { ...dinner, group }, "h-alice");
+    const bill = await add("Villa");
+    const other = await add("Flat");
+    await repo.addPhoto(bill.id, "h-bob", { mime: "image/png", data: Buffer.from("x") });
+
+    await repo.handOver("h-bob", "h-alice", "Villa");
+    const mine = await repo.findOwnedById(bill.id, "h-alice");
+    expect(mine).toMatchObject({ createdBy: "h-alice", group: "Villa" });
+    expect(mine?.groupOwnerId).toBeUndefined();
+    expect([await repo.countPhotos("h-bob"), await repo.countPhotos("h-alice")]).toEqual([0, 1]);
+    expect(await repo.findOwnedById(other.id, "h-bob")).not.toBeNull();
+
+    await repo.handOver("h-bob", "h-alice");
+    expect(await repo.findOwnedById(other.id, "h-alice")).not.toBeNull();
+    expect(await repo.deleteOwned(bill.id, "h-alice")).toBe(true);
+  });
+
   it("keeps, rotates, and stops a share link", async () => {
     const bill = await repo.create("u1", dinner);
 
