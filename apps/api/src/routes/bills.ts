@@ -125,8 +125,6 @@ export async function billsRoute(app: FastifyInstance, options: BillsRouteOption
       .filter((link) => link.userId !== userId)
       .map((link) => ({ ...link, groupId: sharedGroupId(group.id) }));
     if (ownerId !== userId) {
-      // Someone who left the group can no longer notify it.
-      if (people.length === group.memberLinks.length) return 0;
       // Owners aren't linked to a member name; find them on the bill by their name or handle.
       const owner = (await userDirectory.describe([ownerId])).get(ownerId);
       const aliases = resolveSelfAliases({ userName: owner?.name, handle: owner?.handle });
@@ -180,6 +178,18 @@ export async function billsRoute(app: FastifyInstance, options: BillsRouteOption
   }
 
   app.addHook("preHandler", requireAuth);
+
+  // Leaving a shared group ends changes to the bills you added there: they count in its balances.
+  app.addHook<{ Params: { id?: string } }>("preHandler", async (request, reply) => {
+    const { id } = request.params;
+    if (request.method === "GET" || request.method === "HEAD" || !id) return;
+    const found = await billRepository.findWithOwner(id);
+    // Other people's bills are refused by each route's own ownership check.
+    if (!found?.bill.groupOwnerId || found.ownerId !== request.userId) return;
+    const group = await groupRepository.findOwned(found.bill.groupOwnerId, found.bill.group ?? "");
+    if (!group?.memberLinks.some((link) => link.userId === request.userId))
+      return reply.status(403).send({ error: "You're no longer in this bill's group." });
+  });
 
   app.get("/bills", async (request) => ({
     bills: (await billRepository.listByUser(request.userId)).map((bill) =>

@@ -387,12 +387,24 @@ describe("shared groups", () => {
     const edited = await as("bob").put(`/api/bills/${bill.id}`, { ...taxi, totalAmount: 60 });
     expect(edited.json()).toMatchObject({ totalAmount: 60, groupOwnerId: "u-alice" });
     expect((await as("bob").delete(`/api/bills/${bill.id}`)).statusCode).toBe(200);
+    const left = (await as("bob").post("/api/bills", taxi)).json<Bill>();
 
     // Members can't change the group itself, and leaving ends adding bills to it.
     const addMember = `/api/groups/${shared.id}/members`;
     expect((await as("bob").post(addMember, { userId: "u-alice" })).statusCode).toBe(404);
     await as("bob").delete(`/api/groups/${shared.id}/members/u-bob`);
     expect((await as("bob").post("/api/bills", taxi)).statusCode).toBe(404);
+    // It also ends changes to bills already there, including moving them out.
+    const url = `/api/bills/${left.id}`;
+    const afterLeaving = await Promise.all([
+      as("bob").put(url, dinner),
+      as("bob").patch(`${url}/settle`, { participant: "Alice", settled: true }),
+      as("bob").post(`${url}/remind`, { participant: "Alice" }),
+      as("bob").post(`${url}/share`, { enabled: true }),
+      as("bob").post(`${url}/photos`, photo),
+      as("bob").delete(url),
+    ]);
+    expect(afterLeaving.map((r) => r.statusCode)).toEqual([403, 403, 403, 403, 403, 403]);
   });
 
   it("reminds and confirms settling with linked members only", async () => {
