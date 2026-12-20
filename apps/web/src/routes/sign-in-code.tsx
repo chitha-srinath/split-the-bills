@@ -136,7 +136,7 @@ function SignInCodePage() {
               {Array.from({ length: CODE_LENGTH }, (_, index) => (
                 <span
                   key={index}
-                  className={`grid h-12 place-items-center rounded-2xl border bg-surface-container-low font-mono text-sm font-medium text-foreground md:h-14 lg:h-12 ring-primary ${index === Math.min(code.length, CODE_LENGTH - 1) ? "border-primary" : "border-border/40"}`}
+                  className={`grid h-12 place-items-center rounded-2xl border bg-surface-container-low font-mono text-sm font-medium text-foreground md:h-14 lg:h-12 ring-primary ${index === Math.min(code.length, CODE_LENGTH - 1) ? "border-primary" : "border-input"}`}
                 >
                   {code[index] ?? ""}
                 </span>

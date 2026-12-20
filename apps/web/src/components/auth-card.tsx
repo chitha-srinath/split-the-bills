@@ -58,7 +58,7 @@ export function AuthCard({
 }
 
 export const authFieldClass =
-  "mt-1 min-h-11 w-full rounded-2xl border-0 bg-surface-container-low px-4 text-sm font-normal text-foreground focus:ring-2 focus:ring-primary lg:min-h-9 lg:px-3";
+  "mt-1 min-h-11 w-full rounded-2xl border border-input bg-surface-container-low px-4 text-sm font-normal text-foreground focus:ring-2 focus:ring-primary lg:min-h-9 lg:px-3";
 export const authLabelClass = "block text-xs font-medium text-muted-foreground";
 export const authSubmitClass =
   "inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-primary text-sm font-semibold text-primary-foreground shadow-card-rest disabled:opacity-60 lg:min-h-9";

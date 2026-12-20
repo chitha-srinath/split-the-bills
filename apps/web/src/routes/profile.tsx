@@ -322,7 +322,7 @@ function SettingToggle({
 }
 
 const fieldClass =
-  "min-h-11 rounded-2xl border border-border/45 bg-surface-container-low px-4 font-normal";
+  "min-h-11 rounded-2xl border border-input bg-surface-container-low px-4 font-normal";
 
 function ProfileForm({
   onSubmit,

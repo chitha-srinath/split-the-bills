@@ -368,6 +368,7 @@ describe("ST-003: Tokens & Accessibility", () => {
       ["--ring", "--card"],
       ["--input", "--background"],
       ["--input", "--card"],
+      ["--input", "--surface-container-low"],
     ] as const;
 
     describe("normal text WCAG AA (>= 4.5:1) in :root", () => {

@@ -209,7 +209,7 @@
 .split-field input,
 .select-wrap {
   width: 100%;
-  border: 1px solid color-mix(in oklab, var(--border) 45%, transparent);
+  border: 1px solid var(--input);
   border-radius: 16px;
   background: var(--surface-container-low);
   padding: 11px 14px;
@@ -232,8 +232,13 @@
   border: 0;
   background: transparent;
   appearance: none;
+  outline: none;
   color: inherit;
   font: inherit;
+}
+.select-wrap:has(select:focus-visible) {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
 }
 .mode-card {
   background: var(--surface-container-low);
@@ -282,7 +287,7 @@
 }
 .add-participant input {
   flex: 1;
-  border: 0;
+  border: 1px solid var(--input);
   border-radius: 12px;
   background: var(--surface-container);
   padding: 10px 12px;
@@ -414,6 +419,7 @@
 }
 .split-page .participant-row input {
   width: 5rem;
+  border: 1px solid var(--input);
   background: var(--card);
   border-radius: 0.5rem;
   padding: 0.5rem;

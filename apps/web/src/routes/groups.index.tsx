@@ -75,7 +75,7 @@ function AllGroupsPage() {
   if (sort === "balance") visible.sort((a, b) => b.netBalanceDisplay - a.netBalanceDisplay);
   if (sort === "name") visible.sort((a, b) => a.name.localeCompare(b.name));
   if (sort === "items") visible.sort((a, b) => b.billCount - a.billCount);
-  const field = "border border-border/40 bg-card shadow-card-rest";
+  const field = "border bg-card shadow-card-rest";
   return (
     <main className="mx-auto max-w-5xl space-y-6 pb-24 lg:space-y-4">
       <header className="flex flex-wrap items-center justify-between gap-4">
@@ -124,7 +124,7 @@ function AllGroupsPage() {
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder="Search groups…"
-            className={`min-h-11 w-full rounded-full pr-4 pl-9 text-sm lg:min-h-10 ${field}`}
+            className={`min-h-11 w-full rounded-full pr-4 pl-9 text-sm lg:min-h-10 ${field} border-input`}
           />
         </label>
         {/* Stitch mobile: search and sort share a row, filters wrap below. */}
@@ -139,7 +139,7 @@ function AllGroupsPage() {
               type="button"
               onClick={() => setFilter(value)}
               aria-pressed={filter === value}
-              className={`min-h-11 rounded-full px-3 text-xs font-semibold lg:min-h-9 lg:px-4 ${filter === value ? "bg-primary text-primary-foreground shadow-card-rest" : field}`}
+              className={`min-h-11 rounded-full px-3 text-xs font-semibold lg:min-h-9 lg:px-4 ${filter === value ? "bg-primary text-primary-foreground shadow-card-rest" : `${field} border-border/40`}`}
             >
               {value === "All" ? `All (${all.length})` : value}
             </button>
@@ -150,7 +150,7 @@ function AllGroupsPage() {
           <select
             value={sort}
             onChange={(event) => setSort(event.target.value as keyof typeof sorts)}
-            className={`min-h-11 rounded-full px-3 text-xs font-semibold text-foreground max-lg:w-36 lg:min-h-9 lg:px-4 ${field}`}
+            className={`min-h-11 rounded-full px-3 text-xs font-semibold text-foreground max-lg:w-36 lg:min-h-9 lg:px-4 ${field} border-input`}
           >
             {Object.entries(sorts).map(([value, label]) => (
               <option key={value} value={value}>

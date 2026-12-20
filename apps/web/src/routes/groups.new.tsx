@@ -153,7 +153,7 @@ function CreateGroupPage() {
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="e.g. Weekend Coffee"
-                className="min-h-12 w-full rounded-2xl border border-border/45 bg-surface-container-low px-4 font-display text-base font-semibold text-foreground"
+                className="min-h-12 w-full rounded-2xl border border-input bg-surface-container-low px-4 font-display text-base font-semibold text-foreground"
               />
             </label>
             <fieldset>
@@ -245,7 +245,7 @@ function CreateGroupPage() {
                             : omit(links, linking),
                         )
                       }
-                      className="min-h-11 min-w-0 flex-1 rounded-2xl border border-border/45 bg-card px-3 text-sm font-normal"
+                      className="min-h-11 min-w-0 flex-1 rounded-2xl border border-input bg-card px-3 text-sm font-normal"
                     >
                       <option value="">Not linked</option>
                       {friendList
@@ -283,7 +283,7 @@ function CreateGroupPage() {
                     }
                   }}
                   placeholder="Type a name or search friends..."
-                  className="min-h-11 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring rounded-xl px-1"
+                  className="min-h-11 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring rounded-xl border border-input px-3"
                 />
                 <button
                   type="button"

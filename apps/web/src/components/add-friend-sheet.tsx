@@ -99,7 +99,7 @@ export function AddFriendSheet({
               maxLength={254}
               autoComplete="off"
               enterKeyHint="search"
-              className="min-h-12 w-full rounded-2xl border border-border/45 bg-surface-container-low pr-24 pl-10 text-sm placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
+              className="min-h-12 w-full rounded-2xl border border-input bg-surface-container-low pr-24 pl-10 text-sm placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
             />
             <button
               type="submit"
