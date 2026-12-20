@@ -87,6 +87,26 @@ describe("ShareBillSheet", () => {
     expect(await shareCalls(fetchSpy)).toEqual([{ enabled: true }, { enabled: false }]);
   });
 
+  it("warns when sharing could not be stopped, until a retry works", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(jsonResponse({ error: "Server error" }, 500))
+      .mockResolvedValueOnce(jsonResponse(BILL));
+    renderSheet(<ShareBillSheet bill={{ ...BILL, shareToken: TOKEN }} />);
+
+    await user.click(screen.getByRole("button", { name: "Share bill" }));
+    const sheet = await screen.findByRole("dialog");
+    await user.click(within(sheet).getByRole("button", { name: "Stop sharing" }));
+    expect(await within(sheet).findByRole("alert")).toHaveTextContent(
+      "Couldn't stop sharing. The link may still work, so please try again.",
+    );
+    expect(within(sheet).getByText(LINK)).toBeInTheDocument();
+
+    await user.click(within(sheet).getByRole("button", { name: "Stop sharing" }));
+    expect(await within(sheet).findByText("Sharing stopped.")).toBeInTheDocument();
+    expect(within(sheet).queryByRole("alert")).not.toBeInTheDocument();
+  });
+
   it("explains a failed link and lets the user try again", async () => {
     const user = userEvent.setup();
     const fetchSpy = vi
