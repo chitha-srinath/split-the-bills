@@ -146,7 +146,8 @@ function FriendsPage() {
                     <DropdownMenuContent align="end">
                       <DropdownMenuItem
                         disabled={busy}
-                        className="min-h-11 gap-2 text-destructive"
+                        variant="destructive"
+                        className="min-h-11 gap-2"
                         onClick={() => {
                           if (
                             confirm(

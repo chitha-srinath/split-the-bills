@@ -39,7 +39,8 @@ export function LeaveGroupMenu({ group }: { group: GroupSummary }) {
         <DropdownMenuContent align="end">
           <DropdownMenuItem
             disabled={leave.isPending || !session}
-            className="min-h-11 gap-2 text-destructive"
+            variant="destructive"
+            className="min-h-11 gap-2"
             onClick={() => {
               if (!session || !confirm(`Leave ${group.name}? You'll lose access to its bills.`))
                 return;
