@@ -39,6 +39,8 @@ export function ShareBillSheet({ bill }: ShareBillSheetProps) {
   function handleOpenChange(open: boolean) {
     if (!open) return;
     setCopied(false);
+    // A request still running or waiting for a connection must keep reporting here; reset() would drop it.
+    if (shareBill.isPending) return;
     setStopped(false);
     shareBill.reset();
     // Re-read the bill's token: another sheet for the same bill may have stopped sharing.

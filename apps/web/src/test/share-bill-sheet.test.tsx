@@ -127,6 +127,28 @@ describe("ShareBillSheet", () => {
     expect(await shareCalls(fetchSpy)).toEqual([{ enabled: false }]);
   });
 
+  it("keeps a waiting stop request when the sheet is closed and reopened", async () => {
+    const user = userEvent.setup();
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(jsonResponse(BILL));
+    renderSheet(<ShareBillSheet bill={{ ...BILL, shareToken: TOKEN }} />);
+
+    await user.click(screen.getByRole("button", { name: "Share bill" }));
+    onlineManager.setOnline(false);
+    await user.click(await screen.findByRole("button", { name: "Stop sharing" }));
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+
+    await user.click(screen.getByRole("button", { name: "Share bill" }));
+    const sheet = await screen.findByRole("dialog");
+    expect(within(sheet).getByRole("status")).toHaveTextContent("You're offline.");
+    expect(within(sheet).getByRole("button", { name: "Stop sharing" })).toBeDisabled();
+
+    onlineManager.setOnline(true);
+    expect(await within(sheet).findByText("Sharing stopped.")).toBeInTheDocument();
+    expect(within(sheet).queryByText(LINK)).not.toBeInTheDocument();
+    expect(await shareCalls(fetchSpy)).toEqual([{ enabled: false }]);
+  });
+
   it("says the link is created on reconnect when the user is offline", async () => {
     const user = userEvent.setup();
     const fetchSpy = vi
