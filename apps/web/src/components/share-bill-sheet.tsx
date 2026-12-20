@@ -44,10 +44,7 @@ export function ShareBillSheet({ bill }: ShareBillSheetProps) {
     setStopped(false);
     shareBill.reset();
     // Re-read the bill's token: another sheet for the same bill may have stopped sharing.
-    // Creating is safe to repeat; the API returns the existing link instead of a new one.
-    const current = bill.shareToken ?? null;
-    setToken(current);
-    if (!current) createLink();
+    setToken(bill.shareToken ?? null);
   }
 
   function stopSharing() {
@@ -82,7 +79,7 @@ export function ShareBillSheet({ bill }: ShareBillSheetProps) {
         <AdaptiveSheetHeader>
           <AdaptiveSheetTitle>{bill.title}</AdaptiveSheetTitle>
           <AdaptiveSheetDescription>
-            Anyone with this link can see who owes what. They can't change anything.
+            Anyone with the link can see who owes what. They can't change anything.
           </AdaptiveSheetDescription>
         </AdaptiveSheetHeader>
         <AdaptiveSheetBody className="grid content-start gap-4 pb-6">
@@ -147,12 +144,20 @@ export function ShareBillSheet({ bill }: ShareBillSheetProps) {
                 Try again
               </button>
             </div>
-          ) : (
+          ) : shareBill.isPending ? (
             <p role="status" className="text-center text-muted-foreground">
               {shareBill.isPaused
                 ? "You're offline. Your link will appear when you reconnect."
                 : "Creating link…"}
             </p>
+          ) : (
+            <button
+              type="button"
+              onClick={createLink}
+              className="min-h-11 rounded-full bg-primary px-4 font-bold text-primary-foreground"
+            >
+              Create link
+            </button>
           )}
         </AdaptiveSheetBody>
       </AdaptiveSheetContent>

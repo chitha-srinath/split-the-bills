@@ -34,6 +34,7 @@ test("demo user can log in, split a group bill, share it, and view analytics", a
   await expect(page.getByRole("status").filter({ hasText: "Bill added" })).toBeVisible();
 
   await page.getByRole("button", { name: "Share bill" }).click();
+  await page.getByRole("button", { name: "Create link" }).click();
   const link = (await page.locator("code").filter({ hasText: "/shared/" }).textContent()) ?? "";
   const guest = await browser.newPage();
   await guest.goto(link);

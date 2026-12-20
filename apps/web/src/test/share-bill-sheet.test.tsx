@@ -56,7 +56,7 @@ describe("ShareBillSheet", () => {
     expect(within(sheet).getByRole("heading", { name: "Ichiran dinner" })).toBeInTheDocument();
     expect(
       within(sheet).getByText(
-        "Anyone with this link can see who owes what. They can't change anything.",
+        "Anyone with the link can see who owes what. They can't change anything.",
       ),
     ).toBeInTheDocument();
     expect(within(sheet).getByRole("img", { name: `QR code for ${LINK}` })).toBeInTheDocument();
@@ -68,7 +68,7 @@ describe("ShareBillSheet", () => {
     expect(within(sheet).getByRole("button", { name: "Link copied" })).toBeInTheDocument();
   });
 
-  it("creates a link when the bill has none, then stops sharing", async () => {
+  it("creates a link only when asked, then stops sharing", async () => {
     const user = userEvent.setup();
     const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
       const { body } = await toFetchCall(input, init);
@@ -78,6 +78,9 @@ describe("ShareBillSheet", () => {
 
     await user.click(screen.getByRole("button", { name: "Share bill" }));
     const sheet = await screen.findByRole("dialog");
+    expect(await shareCalls(fetchSpy)).toEqual([]);
+
+    await user.click(within(sheet).getByRole("button", { name: "Create link" }));
     expect(await within(sheet).findByText(LINK)).toBeInTheDocument();
     expect(await shareCalls(fetchSpy)).toEqual([{ enabled: true }]);
 
@@ -159,6 +162,7 @@ describe("ShareBillSheet", () => {
     onlineManager.setOnline(false);
     await user.click(screen.getByRole("button", { name: "Share bill" }));
     const sheet = await screen.findByRole("dialog");
+    await user.click(within(sheet).getByRole("button", { name: "Create link" }));
     expect(
       await within(sheet).findByText("You're offline. Your link will appear when you reconnect."),
     ).toBeInTheDocument();
@@ -178,6 +182,7 @@ describe("ShareBillSheet", () => {
 
     await user.click(screen.getByRole("button", { name: "Share bill" }));
     const sheet = await screen.findByRole("dialog");
+    await user.click(within(sheet).getByRole("button", { name: "Create link" }));
     expect(await within(sheet).findByRole("alert")).toHaveTextContent(
       "Couldn't create a link: Bill not found",
     );
