@@ -1,4 +1,4 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { onlineManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
@@ -30,6 +30,7 @@ async function shareCalls(fetchSpy: { mock: { calls: Parameters<typeof fetch>[] 
 }
 
 afterEach(() => {
+  onlineManager.setOnline(true);
   vi.restoreAllMocks();
 });
 
@@ -105,6 +106,25 @@ describe("ShareBillSheet", () => {
     await user.click(within(sheet).getByRole("button", { name: "Stop sharing" }));
     expect(await within(sheet).findByText("Sharing stopped.")).toBeInTheDocument();
     expect(within(sheet).queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("says sharing stops on reconnect when the user is offline", async () => {
+    const user = userEvent.setup();
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(jsonResponse(BILL));
+    renderSheet(<ShareBillSheet bill={{ ...BILL, shareToken: TOKEN }} />);
+
+    await user.click(screen.getByRole("button", { name: "Share bill" }));
+    const sheet = await screen.findByRole("dialog");
+    onlineManager.setOnline(false);
+    await user.click(within(sheet).getByRole("button", { name: "Stop sharing" }));
+    expect(await within(sheet).findByRole("status")).toHaveTextContent(
+      "You're offline. Sharing will stop when you reconnect, so keep the app open.",
+    );
+    expect(fetchSpy).not.toHaveBeenCalled();
+
+    onlineManager.setOnline(true);
+    expect(await within(sheet).findByText("Sharing stopped.")).toBeInTheDocument();
+    expect(await shareCalls(fetchSpy)).toEqual([{ enabled: false }]);
   });
 
   it("explains a failed link and lets the user try again", async () => {

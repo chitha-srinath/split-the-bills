@@ -117,6 +117,11 @@ export function ShareBillSheet({ bill }: ShareBillSheetProps) {
               >
                 Stop sharing
               </button>
+              {shareBill.isPaused && (
+                <p role="status" className="text-center text-muted-foreground">
+                  You're offline. Sharing will stop when you reconnect, so keep the app open.
+                </p>
+              )}
               {shareBill.isError && (
                 <p role="alert" className="text-center text-destructive">
                   Couldn't stop sharing. The link may still work, so please try again.
