@@ -482,7 +482,10 @@ export class MongooseBillRepository implements BillRepository {
       { billId: { $in: ids.map(String) } },
       { $set: { userId: ownerId } },
     );
-    await this.billModel.updateMany(left, { $set: { userId: ownerId, groupOwnerId: null } });
+    // The departing member knows the share link, so it stops working with their access.
+    await this.billModel.updateMany(left, {
+      $set: { userId: ownerId, groupOwnerId: null, shareToken: null },
+    });
   }
 
   async findByShareToken(token: string): Promise<PublicBillSummary | null> {

@@ -154,7 +154,10 @@ describe.skipIf(!uri)("MongooseBillRepository against a real MongoDB", () => {
     const other = await add("Flat");
     await repo.addPhoto(bill.id, "h-bob", { mime: "image/png", data: Buffer.from("x") });
 
+    const shared = await repo.setShareToken(bill.id, "h-bob", { enabled: true });
+
     await repo.handOver("h-bob", "h-alice", "Villa");
+    expect(await repo.findByShareToken(shared!.shareToken!)).toBeNull();
     const mine = await repo.findOwnedById(bill.id, "h-alice");
     expect(mine).toMatchObject({ createdBy: "h-alice", group: "Villa" });
     expect(mine?.groupOwnerId).toBeUndefined();

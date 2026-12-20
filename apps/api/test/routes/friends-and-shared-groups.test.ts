@@ -418,8 +418,11 @@ describe("shared groups", () => {
     for (const leave of ways) {
       const id = await join();
       const bill = await addTaxi(id);
-      await leave(id);
       const url = `/api/bills/${bill.id}`;
+      const { shareToken } = (await as("bob").post(`${url}/share`, { enabled: true })).json<Bill>();
+      expect((await as("bob").get(`/api/shared/${shareToken}`)).statusCode).toBe(200);
+      await leave(id);
+      expect((await as("bob").get(`/api/shared/${shareToken}`)).statusCode).toBe(404);
       expect((await as("bob").delete(url)).statusCode).toBe(404);
       const edited = await as("alice").put(url, { ...dinner, title: "Taxi, fixed" });
       expect(edited.json()).toMatchObject({ title: "Taxi, fixed", createdBy: "u-alice" });

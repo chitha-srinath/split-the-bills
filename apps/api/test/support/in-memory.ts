@@ -246,7 +246,7 @@ export class InMemoryBillRepository implements BillRepository {
     for (const bill of this.storage.values()) {
       if (bill.userId !== memberId || bill.groupOwnerId !== ownerId) continue;
       if (group !== undefined && bill.group !== group.trim()) continue;
-      Object.assign(bill, { userId: ownerId, groupOwnerId: null });
+      Object.assign(bill, { userId: ownerId, groupOwnerId: null, shareToken: null });
       for (const photo of this.photos.values())
         if (photo.billId === bill._id) photo.userId = ownerId;
     }
