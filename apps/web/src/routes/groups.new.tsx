@@ -233,8 +233,8 @@ function CreateGroupPage() {
                 })}
               </ul>
               {linking && (
-                <div className="flex flex-wrap items-center gap-2 rounded-2xl bg-surface-container-low p-3">
-                  <label className="flex min-w-0 flex-1 items-center gap-2 text-xs font-semibold">
+                <div className="flex flex-wrap items-end gap-2 rounded-2xl bg-surface-container-low p-3 md:items-center">
+                  <label className="flex min-w-0 flex-1 flex-col gap-1 text-xs font-semibold md:flex-row md:items-center md:gap-2">
                     Link {linking} to friend…
                     <select
                       value={customLinks[linking] ?? ""}
