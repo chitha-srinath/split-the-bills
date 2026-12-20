@@ -183,7 +183,13 @@
 .amount-input {
   display: flex;
   align-items: baseline;
+  align-self: start;
   gap: 4px;
+  border-radius: 12px;
+}
+.amount-input:has(input:focus-visible) {
+  outline: 2px solid var(--ring);
+  outline-offset: 4px;
 }
 .amount-input span {
   color: var(--muted-foreground);
@@ -194,6 +200,7 @@
 .amount-input input {
   width: 100%;
   border: 0;
+  outline: none;
   background: transparent;
   padding: 0;
   color: var(--foreground);
