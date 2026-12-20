@@ -518,11 +518,13 @@ describe("ST-011 SplitPage RTL suite", () => {
     });
   });
 
-  it("6d. /split only offers groups the user owns; shared groups are read-only", () => {
+  it("6d. /split files a bill in a shared group by id, as the member name you're linked to", async () => {
+    const user = userEvent.setup();
     const group = (name: string, role: "owner" | "member") => ({
-      id: name,
+      id: role === "member" ? "s-0123456789abcdef01234567" : name,
       name,
-      members: ["Friend"],
+      members: ["Friend", "Mayu"],
+      ...(role === "member" ? { ownerName: "Ravi", selfName: "Mayu" } : {}),
       currencies: [],
       billCount: 0,
       netBalanceDisplay: 0,
@@ -531,10 +533,25 @@ describe("ST-011 SplitPage RTL suite", () => {
       role,
     });
     renderWithQuery(
-      <SplitPage groups={[group("Flat 4B", "owner"), group("Goa Trip", "member")]} />,
+      <SplitPage groups={[group("Goa Trip", "owner"), group("Goa Trip", "member")]} />,
     );
     const options = within(screen.getByLabelText(/squad selector/i)).getAllByRole("option");
-    expect(options.map((option) => option.textContent)).toEqual(["No group", "Flat 4B"]);
+    expect(options.map((option) => option.textContent)).toEqual([
+      "No group",
+      "Goa Trip",
+      "Goa Trip (Ravi)",
+    ]);
+    await user.selectOptions(screen.getByLabelText(/squad selector/i), "Goa Trip (Ravi)");
+    await user.type(screen.getByLabelText("Amount"), "30");
+    await user.type(screen.getByLabelText("Description"), "Taxi");
+    await user.click(screen.getByRole("button", { name: /save bill/i }));
+    await waitFor(() => expect(mockMutateAsync).toHaveBeenCalledTimes(1));
+    expect(mockMutateAsync.mock.calls[0]?.[0]).toMatchObject({
+      group: "Goa Trip",
+      sharedGroupId: "s-0123456789abcdef01234567",
+      participants: ["Mayu", "Friend"],
+      paidBy: "Mayu",
+    });
   });
 
   it("6e. /split keeps one self entry when a group lists you under other aliases", async () => {

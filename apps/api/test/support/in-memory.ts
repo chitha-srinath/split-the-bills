@@ -82,7 +82,7 @@ export class InMemoryBillRepository implements BillRepository {
 
   async listByUser(userId: string): Promise<Bill[]> {
     return [...this.storage.values()]
-      .filter((record) => record.userId === userId)
+      .filter((record) => record.userId === userId || record.groupOwnerId === userId)
       .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
       .map(read);
   }
@@ -93,21 +93,25 @@ export class InMemoryBillRepository implements BillRepository {
     );
     return groups.map(({ ownerId, name }) =>
       records
-        .filter((record) => record.userId === ownerId && record.group?.trim() === name.trim())
+        .filter(
+          (record) =>
+            (record.groupOwnerId ?? record.userId) === ownerId &&
+            record.group?.trim() === name.trim(),
+        )
         .map(read),
     );
   }
 
   async groupNames(userId: string): Promise<string[]> {
     const names = [...this.storage.values()]
-      .filter((record) => record.userId === userId)
+      .filter((record) => record.userId === userId && !record.groupOwnerId)
       .map((record) => record.group?.trim() ?? "");
     return [...new Set(names.filter(Boolean))];
   }
 
   async hasGroup(userId: string, group: string): Promise<boolean> {
     return [...this.storage.values()].some(
-      (r) => r.userId === userId && r.group?.trim() === group.trim(),
+      (r) => r.userId === userId && !r.groupOwnerId && r.group?.trim() === group.trim(),
     );
   }
 
@@ -116,13 +120,14 @@ export class InMemoryBillRepository implements BillRepository {
     return record ? read(record) : null;
   }
 
-  async create(userId: string, input: CreateBillInput): Promise<Bill> {
+  async create(userId: string, input: CreateBillInput, groupOwnerId?: string): Promise<Bill> {
     const id = randomBytes(12).toString("hex");
     const currency = input.currency ?? DEFAULT_CURRENCY;
     const now = new Date();
     const record: StoredBill = {
       _id: id,
       userId,
+      groupOwnerId,
       title: input.title,
       totalAmount: input.totalAmount,
       participants: [...input.participants],
@@ -141,7 +146,7 @@ export class InMemoryBillRepository implements BillRepository {
     return read(record);
   }
 
-  async update(id: string, userId: string, input: CreateBillInput) {
+  async update(id: string, userId: string, input: CreateBillInput, groupOwnerId?: string) {
     const record = this.owned(id, userId);
     if (!record) return null;
     const before = read(record);
@@ -160,6 +165,7 @@ export class InMemoryBillRepository implements BillRepository {
         splits: computeBillSplits({ ...input, currency }),
       }),
       group: input.group ?? null,
+      groupOwnerId,
       category: input.category,
       updatedAt: new Date(),
     });

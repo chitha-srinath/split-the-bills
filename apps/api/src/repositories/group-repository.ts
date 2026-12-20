@@ -28,7 +28,7 @@ export const GroupModel =
   (mongoose.models.Group as Model<GroupDocument> | undefined) ??
   mongoose.model<GroupDocument>("Group", schema);
 
-/** A stored group. `ownerId` owns its bills; linked members may only read it. */
+/** A stored group. Only `ownerId` may change it; linked members may view it and add bills. */
 export interface SavedGroup extends CreateGroupInput {
   id: string;
   ownerId: string;

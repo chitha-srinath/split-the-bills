@@ -256,6 +256,18 @@ export function isSelfParticipant(
   return matchesAliasSet(participantName, aliasSet);
 }
 
+/** Only the person who added a bill can change it. */
+export const canEditBill = (bill: Bill, userId: string | undefined): boolean =>
+  (bill.createdBy ?? userId) === userId;
+
+/** False for a bill the user added to a group someone else owns; that group's balance covers it. */
+export const isOwnLedgerBill = (bill: Bill, userId: string | undefined): boolean =>
+  (bill.groupOwnerId ?? userId) === userId;
+
+/** True for the shared group (as its member sees it) that a member's bill is filed in. */
+export const isBillsSharedGroup = (group: GroupSummary, bill: Bill): boolean =>
+  group.role === "member" && group.ownerId === bill.groupOwnerId && group.name === bill.group;
+
 /**
  * Build a collision-resistant, URL-safe identifier (`<slug>~<fnv1a8>`) from a group display name.
  */

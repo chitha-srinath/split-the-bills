@@ -1,5 +1,8 @@
 import {
+  canEditBill,
   computeNetBalanceSummary,
+  isBillsSharedGroup,
+  isOwnLedgerBill,
   roundToCurrency,
   selfOpenShares,
   type Bill,
@@ -67,8 +70,13 @@ function DashboardPage() {
       />
     );
   const billRows = bills.data ?? [];
-  const ownSummary = computeNetBalanceSummary(billRows, selfAliases, currency);
-  // Bills in groups shared with you belong to their owner, so they come as each group's net.
+  const userId = session.user.id;
+  const ownSummary = computeNetBalanceSummary(
+    billRows.filter((bill) => isOwnLedgerBill(bill, userId)),
+    selfAliases,
+    currency,
+  );
+  // Groups shared with you come as each group's net, which covers the bills you added there.
   const sharedNets = (groups.data ?? [])
     .filter((group) => group.role === "member")
     .map((group) => group.netBalanceDisplay);
@@ -84,14 +92,22 @@ function DashboardPage() {
     youOwe: total([ownSummary.youOwe, ...sharedNets.filter((net) => net < 0).map((net) => -net)]),
   };
   // "Top amount you owe" first: your debts, largest first, then what friends owe you.
+  const aliasesFor = (bill: Bill) => {
+    if (isOwnLedgerBill(bill, userId)) return selfAliases;
+    // In a shared group, "you" is the member name its owner linked you to.
+    const group = groups.data?.find((g) => isBillsSharedGroup(g, bill));
+    return group?.selfName ? [group.selfName] : null;
+  };
   const open = billRows
-    .flatMap((bill) =>
-      selfOpenShares(bill, selfAliases).map(({ split, owedToYou }) => ({
+    .flatMap((bill) => {
+      const aliases = aliasesFor(bill);
+      if (!aliases) return []; // you left that group
+      return selfOpenShares(bill, aliases).map(({ split, owedToYou }) => ({
         bill,
         split,
         owedToYou,
-      })),
-    )
+      }));
+    })
     .sort(
       (a, b) =>
         Number(a.owedToYou) - Number(b.owedToYou) ||
@@ -186,6 +202,7 @@ function DashboardPage() {
       {!brandNew && (
         <OpenBills
           open={open}
+          userId={userId}
           sharedOpen={sharedNets.some((net) => net !== 0)}
           currency={currency}
           convertAndFormat={convertAndFormat}
@@ -362,6 +379,7 @@ function RecentGroups({
 
 function OpenBills({
   open,
+  userId,
   sharedOpen,
   currency,
   convertAndFormat,
@@ -369,7 +387,8 @@ function OpenBills({
   onSettle,
 }: {
   open: OpenShare[];
-  /** A group shared with you still has a balance, which only its owner can settle. */
+  userId: string;
+  /** A group shared with you still has a balance, from bills others added. */
   sharedOpen: boolean;
   currency: string;
   convertAndFormat: CurrencyTools["convertAndFormat"];
@@ -391,7 +410,7 @@ function OpenBills({
       {open.length === 0 ? (
         <p className="rounded-3xl border border-border/40 bg-surface-container-low p-6">
           {sharedOpen
-            ? "Nothing to settle here. Your shared groups are settled by their owners."
+            ? "Nothing to settle here. Bills in shared groups are settled by whoever added them."
             : "Nothing open. Nice work."}
         </p>
       ) : (
@@ -416,26 +435,31 @@ function OpenBills({
               </div>
               <div className="ml-auto flex items-center gap-2">
                 {/* Rows you owe show the amount on the Pay button, as in Stitch. */}
-                {owed && (
-                  <AmountText className="text-sm font-medium text-success">
-                    +{convertAndFormat(split.amount, bill.currency ?? currency)}
+                {(owed || !canEditBill(bill, userId)) && (
+                  <AmountText
+                    className={`text-sm font-medium ${owed ? "text-success" : "text-primary"}`}
+                  >
+                    {owed ? "+" : "-"}
+                    {convertAndFormat(split.amount, bill.currency ?? currency)}
                   </AmountText>
                 )}
-                <button
-                  type="button"
-                  aria-label={
-                    owed
-                      ? `Settle ${bill.title} for ${split.participant}`
-                      : `Settle ${bill.title} with ${bill.paidBy}`
-                  }
-                  disabled={settling}
-                  onClick={() => onSettle(bill.id, split.participant)}
-                  className="min-h-11 rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground"
-                >
-                  {owed
-                    ? "Settle"
-                    : `Pay ${convertAndFormat(split.amount, bill.currency ?? currency)}`}
-                </button>
+                {canEditBill(bill, userId) && (
+                  <button
+                    type="button"
+                    aria-label={
+                      owed
+                        ? `Settle ${bill.title} for ${split.participant}`
+                        : `Settle ${bill.title} with ${bill.paidBy}`
+                    }
+                    disabled={settling}
+                    onClick={() => onSettle(bill.id, split.participant)}
+                    className="min-h-11 rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground"
+                  >
+                    {owed
+                      ? "Settle"
+                      : `Pay ${convertAndFormat(split.amount, bill.currency ?? currency)}`}
+                  </button>
+                )}
               </div>
             </article>
           ))}

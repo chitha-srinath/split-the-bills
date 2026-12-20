@@ -67,6 +67,7 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
     prefix: "/api",
     billRepository,
     groupRepository,
+    userDirectory,
     notifier,
     requireAuth,
   });

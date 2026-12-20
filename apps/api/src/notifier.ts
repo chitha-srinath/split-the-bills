@@ -117,7 +117,7 @@ function emailFor(
       return {
         subject: `${first} added you to ${data.groupName}`,
         actor,
-        message: "added you to a shared group so you can view bills and track balances.",
+        message: "added you to a shared group so you can add bills and track balances.",
         card: {
           title: data.groupName ?? "Group",
           subtitle: [

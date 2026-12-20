@@ -63,13 +63,13 @@ const GROUP = {
   transfers: [{ currency: "USD", from: "Ravi", to: "Maya", amount: 20 }],
 };
 
-function mockApi(group: object = GROUP, groups: object[] = [GROUP]) {
+function mockApi(group: object = GROUP, groups: object[] = [GROUP], bill: object = BILL) {
   vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
     const { url } = await toFetchCall(input);
     const body = url.includes("/api/bills")
-      ? { bills: [BILL] }
+      ? { bills: [bill] }
       : url.includes(`/api/groups/${encodeURIComponent(GROUP_ID)}`)
-        ? { group, bills: [BILL] }
+        ? { group, bills: [bill] }
         : url.includes("/api/groups")
           ? groups
           : { userId: "user-1", handle: null, defaultCurrency: "USD", autoSplitTaxTip: true };
@@ -124,14 +124,10 @@ describe("Share bill triggers", () => {
     expect(within(sheet).getByRole("heading", { name: "Ichiran dinner" })).toBeInTheDocument();
   });
 
-  it("a group shared with you reads from your side and offers no edits", async () => {
-    mockApi({
-      ...GROUP,
-      netBalanceDisplay: -20,
-      role: "member",
-      ownerName: "Maya",
-      selfName: "Ravi",
-    });
+  const SHARED = { ...GROUP, netBalanceDisplay: -20, role: "member", ownerName: "Maya" };
+
+  it("a group shared with you offers Add bill, but no edits on others' bills", async () => {
+    mockApi({ ...SHARED, selfName: "Ravi" }, [GROUP], { ...BILL, createdBy: "owner" });
     renderRoute(GroupRoute);
 
     expect(await screen.findByText(/manages this group/)).toHaveTextContent(
@@ -141,7 +137,34 @@ describe("Share bill triggers", () => {
     await userEvent.click(screen.getByRole("button", { name: "Group options" }));
     expect(await screen.findByRole("menuitem", { name: "Leave group" })).toBeVisible();
     expect(screen.queryByRole("button", { name: "Share bill" })).not.toBeInTheDocument();
-    expect(screen.queryByText("Add bill")).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /^edit/i })).not.toBeInTheDocument();
+    expect(screen.getAllByText("Add bill").length).toBeGreaterThan(0);
     expect(screen.queryByText("Friends with access")).not.toBeInTheDocument();
+  });
+
+  it("the person who added a bill to a shared group can change it there", async () => {
+    mockApi({ ...SHARED, selfName: "Ravi" }, [GROUP], { ...BILL, createdBy: "user-1" });
+    renderRoute(GroupRoute);
+    expect(await screen.findByRole("button", { name: "Share bill" })).toBeVisible();
+  });
+
+  it("home shows a bill a member added to your group, without Settle", async () => {
+    mockApi(GROUP, [GROUP], { ...BILL, createdBy: "ravi", groupOwnerId: "user-1" });
+    renderRoute(HomeRoute);
+    expect(await screen.findByText(/Ravi owes you/)).toBeVisible();
+    expect(screen.queryByRole("button", { name: /settle ichiran/i })).toBeNull();
+  });
+
+  it("home lets you settle a bill you added to a shared group, counting it once", async () => {
+    mockApi(
+      GROUP,
+      [{ ...SHARED, name: BILL.group, ownerId: "ravi", selfName: "Maya", netBalanceDisplay: 20 }],
+      { ...BILL, createdBy: "user-1", groupOwnerId: "ravi" },
+    );
+    renderRoute(HomeRoute);
+    expect(
+      await screen.findByRole("button", { name: /settle ichiran dinner for ravi/i }),
+    ).toBeVisible();
+    expect(screen.getByText(/Friends owe you/)).toHaveTextContent("Friends owe you $20.00");
   });
 });

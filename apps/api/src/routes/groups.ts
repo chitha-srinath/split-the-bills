@@ -2,6 +2,7 @@ import type { FastifyInstance, FastifyPluginOptions, FastifyRequest } from "fast
 import type { RequireAuth } from "../plugins/require-auth.js";
 import {
   GROUP_CATEGORIES,
+  isOwnLedgerBill,
   resolveSelfAliases,
   summarizeGroups,
   SUPPORTED_CURRENCIES,
@@ -15,7 +16,7 @@ import {
 import { z } from "zod";
 import type { Notifier } from "../notifier.js";
 import type { GroupRepository, SavedGroup } from "../repositories/group-repository.js";
-import type { BillRepository } from "../repositories/bill-repository.js";
+import { hideShareToken, type BillRepository } from "../repositories/bill-repository.js";
 import type { FriendRepository } from "../repositories/friend-repository.js";
 import type { ProfileRepository } from "../repositories/profile-repository.js";
 import type { UserDirectory } from "../repositories/user-directory.js";
@@ -156,10 +157,14 @@ export async function groupsRoute(app: FastifyInstance, options: GroupsRouteOpti
     const bills = await billRepository.listByUser(request.userId);
     const selfAliases = resolveSelfAliases({ userName: request.userName, handle: profile.handle });
     const groups = mergeGroups(
-      summarizeGroups(bills, selfAliases, currency),
+      summarizeGroups(
+        bills.filter((bill) => isOwnLedgerBill(bill, request.userId)),
+        selfAliases,
+        currency,
+      ),
       await groupRepository.list(request.userId),
     ).map((group): GroupSummary => ({ ...group, role: "owner" }));
-    return { groups, bills, currency };
+    return { groups, currency };
   }
 
   /**
@@ -182,11 +187,10 @@ export async function groupsRoute(app: FastifyInstance, options: GroupsRouteOpti
     me: string,
     currency: SupportedCurrencyCode,
     ownerName: string | null,
-    ownerBills: Bill[],
+    groupBills: Bill[],
   ): { group: GroupSummary; bills: Bill[] } {
     const selfName = group.memberLinks.find((link) => link.userId === me)!.name;
-    // Share links belong to the owner; members only read.
-    const bills = ownerBills.map((bill) => ({ ...bill, shareToken: null }));
+    const bills = groupBills.map((bill) => hideShareToken(bill, me));
     const summary = mergeGroups(summarizeGroups(bills, [selfName], currency), [group])[0]!;
     return {
       group: {
@@ -259,11 +263,14 @@ export async function groupsRoute(app: FastifyInstance, options: GroupsRouteOpti
         summarizeGroups(groupBills, selfAliases, currency),
         saved ? [saved] : [],
       )[0]!;
-      return { group: { ...summary, role: "owner" }, bills: groupBills };
+      return {
+        group: { ...summary, role: "owner" },
+        bills: groupBills.map((bill) => hideShareToken(bill, request.userId)),
+      };
     },
   );
 
-  /** Owner gives a friend read access, linked to a member name (the friend's name by default). */
+  /** Owner gives a friend access, linked to a member name (the friend's name by default). */
   app.post<{ Params: { groupId: string }; Body: unknown }>(
     "/groups/:groupId/members",
     async (request, reply) => {

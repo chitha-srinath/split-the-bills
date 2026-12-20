@@ -125,6 +125,29 @@ describe.skipIf(!uri)("MongooseBillRepository against a real MongoDB", () => {
     expect(await repo.listGroups([])).toEqual([]);
   });
 
+  it("files a member's bill under the group's owner, and only the member can change it", async () => {
+    const taxi = { ...dinner, title: "Taxi", group: "Villa" };
+    const bill = await repo.create("m-bob", taxi, "m-alice");
+    await repo.create("m-bob", { ...taxi, title: "Own" }); // Bob's own group with the same name
+
+    const titles = (bills: { title: string }[] = []) => bills.map((b) => b.title).sort();
+    const [alices, bobs] = await repo.listGroups([
+      { ownerId: "m-alice", name: "Villa" },
+      { ownerId: "m-bob", name: "Villa" },
+    ]);
+    expect(titles(alices)).toEqual(["Taxi"]);
+    expect(titles(bobs)).toEqual(["Own"]);
+    expect(titles(await repo.listByUser("m-alice"))).toEqual(["Taxi"]);
+    expect(titles(await repo.listByUser("m-bob"))).toEqual(["Own", "Taxi"]);
+    expect(await repo.hasGroup("m-alice", "Villa")).toBe(false);
+
+    expect(await repo.update(bill.id, "m-alice", taxi)).toBeNull();
+    expect(await repo.deleteOwned(bill.id, "m-alice")).toBe(false);
+    const moved = await repo.update(bill.id, "m-bob", { ...taxi, group: "Solo" });
+    expect(moved?.after.groupOwnerId).toBeUndefined();
+    expect((await repo.groupNames("m-bob")).sort()).toEqual(["Solo", "Villa"]);
+  });
+
   it("keeps, rotates, and stops a share link", async () => {
     const bill = await repo.create("u1", dinner);
 

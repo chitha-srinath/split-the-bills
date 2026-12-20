@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { BarChart3, Users } from "lucide-react";
 import {
   computeSpendAnalytics,
+  isOwnLedgerBill,
   type AnalyticsRange,
   type SpendAnalyticsSummary,
 } from "@bill-splitter/core";
@@ -64,7 +65,10 @@ export function buildCategoryTotals(categories: SpendAnalyticsSummary["categorie
 
 export function StatsPage() {
   const { data: session, isPending: sessionPending } = authClient.useSession();
-  const query = useQuery({ ...billsQueryOptions(session?.user?.id) });
+  const query = useQuery({
+    ...billsQueryOptions(session?.user?.id),
+    select: (bills) => bills.filter((bill) => isOwnLedgerBill(bill, session?.user?.id)),
+  });
   const { currency, setCurrency, supportedCurrencies, format } = useCurrency();
   const { selfAliases } = useSelfAliases();
   const [range, setRange] = useState<AnalyticsRange>("month");

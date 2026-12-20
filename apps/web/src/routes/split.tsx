@@ -4,6 +4,7 @@ import {
   billCategorySchema,
   computeBillSplits,
   createBillSchema,
+  isBillsSharedGroup,
   roundToCurrency,
   type Bill,
   type BillCategory,
@@ -46,9 +47,15 @@ function SplitRoute() {
   const bill = useQuery(billQueryOptions(session?.user?.id, billId));
   if (billId && bill.isPending) return <p role="status">Loading bill…</p>;
   if (billId && !bill.data) return <p role="alert">Could not load this bill.</p>;
-  if (groupId && groups.isLoading) return <p role="status">Loading group…</p>;
-  const selected = groups.data?.find((group) => group.id === groupId && group.role !== "member");
-  if (groupId && !selected) return <p role="alert">Could not load the selected group.</p>;
+  const sharedOwner = bill.data?.groupOwnerId;
+  const inSharedGroup = Boolean(sharedOwner && sharedOwner !== session?.user?.id);
+  if ((groupId || inSharedGroup) && groups.isLoading) return <p role="status">Loading group…</p>;
+  const selected = groups.data?.find((group) =>
+    bill.data ? inSharedGroup && isBillsSharedGroup(group, bill.data) : group.id === groupId,
+  );
+  // Without its group, saving would silently move the bill out of it.
+  if ((groupId || inSharedGroup) && !selected)
+    return <p role="alert">Could not load the selected group.</p>;
   return (
     <SplitPage
       key={`${groupId ?? ""}:${billId ?? ""}`}
@@ -58,6 +65,9 @@ function SplitRoute() {
     />
   );
 }
+
+/** Your own groups are filed by name; a shared one by id, as its name may match one of yours. */
+const groupValue = (group: GroupSummary) => (group.role === "member" ? group.id : group.name);
 
 /** Typed shares for a stored bill, so editing starts from what was saved. */
 function storedShares(bill: Bill | undefined, key: "amount" | "percentage") {
@@ -79,15 +89,17 @@ export function SplitPage({
   editing?: Bill;
 }) {
   const navigate = useNavigate();
-  // Bills belong to the group's owner; a member's bill would land in a private copy of the group.
-  const ownGroups = groups.filter((group) => group.role !== "member");
   const { creatorName, isSelf } = useSelfAliases();
   const { currency: preferredCurrency, format } = useCurrency();
   // A group may already list you under another alias (e.g. your handle); keep its name, don't add yourself twice.
-  const groupParticipants = (members: string[]) => [
-    members.find(isSelf) ?? creatorName,
-    ...new Set(members.filter((m) => !isSelf(m))),
-  ];
+  const groupParticipants = ({ members, selfName }: GroupSummary) => {
+    // In a group shared with you, "you" is the member name its owner linked you to.
+    const isMe = selfName === undefined ? isSelf : (m: string) => m === selfName;
+    return [
+      selfName ?? members.find(isSelf) ?? creatorName,
+      ...new Set(members.filter((m) => !isMe(m))),
+    ];
+  };
   const createBill = useCreateBill();
   const updateBill = useUpdateBill();
   const addPhoto = useAddBillPhoto();
@@ -102,14 +114,17 @@ export function SplitPage({
       : null,
   );
   const currency = pickedCurrency ?? preferredCurrency;
-  const [group, setGroup] = useState(editing?.group ?? initialGroup?.name ?? "");
+  const [group, setGroup] = useState(
+    initialGroup ? groupValue(initialGroup) : (editing?.group ?? ""),
+  );
+  const sharedGroup = groups.find((item) => item.role === "member" && item.id === group);
   const [category, setCategory] = useState<BillCategory>(editing?.category ?? "dining");
   const [mode, setMode] = useState<SplitMode>(editing?.splitMode ?? "equal");
   const [participants, setParticipants] = useState<string[]>(() =>
     editing
       ? [...editing.participants]
       : initialGroup
-        ? groupParticipants(initialGroup.members)
+        ? groupParticipants(initialGroup)
         : [creatorName || "You", "Friend"],
   );
   const [pickedPayer, setPaidBy] = useState(editing?.paidBy ?? (creatorName || "You"));
@@ -132,7 +147,7 @@ export function SplitPage({
   // A removed payer falls back to you (or the creator) without an effect round-trip.
   const paidBy = participants.includes(pickedPayer)
     ? pickedPayer
-    : (participants.find(isSelf) ?? creatorName);
+    : (sharedGroup?.selfName ?? participants.find(isSelf) ?? creatorName);
   const total = roundToCurrency(Number(amount) || 0, currency);
   const exactSum = participants.reduce((s, p) => s + (Number(exact[p]) || 0), 0);
   const percentSum = participants.reduce((s, p) => s + (Number(percent[p]) || 0), 0);
@@ -202,11 +217,11 @@ export function SplitPage({
     setExact(drop);
     setPercent(drop);
   };
-  const pickGroup = (name: string) => {
-    setGroup(name);
-    const selected = ownGroups.find((item) => item.name === name);
+  const pickGroup = (value: string) => {
+    setGroup(value);
+    const selected = groups.find((item) => groupValue(item) === value);
     if (selected) {
-      const next = groupParticipants(selected.members);
+      const next = groupParticipants(selected);
       setParticipants(next);
       setPaidBy(next[0]);
       setExact({});
@@ -232,7 +247,8 @@ export function SplitPage({
       participants,
       splitMode: mode,
       splits,
-      group: group.trim() || null,
+      group: sharedGroup?.name ?? (group.trim() || null),
+      sharedGroupId: sharedGroup?.id,
       category,
     });
     if (!parsed.success) {
@@ -300,7 +316,7 @@ export function SplitPage({
           onTitle={setTitle}
           group={group}
           onGroup={pickGroup}
-          groups={ownGroups}
+          groups={groups}
           category={category}
           onCategory={setCategory}
         />
@@ -523,7 +539,7 @@ function BillDetailsCard({
   title: string;
   onTitle: (value: string) => void;
   group: string;
-  onGroup: (name: string) => void;
+  onGroup: (value: string) => void;
   groups: GroupSummary[];
   category: BillCategory;
   onCategory: (category: BillCategory) => void;
@@ -576,8 +592,10 @@ function BillDetailsCard({
             >
               <option value="">No group</option>
               {groups.map((item) => (
-                <option key={item.id} value={item.name}>
-                  {item.name}
+                <option key={item.id} value={groupValue(item)}>
+                  {item.role === "member"
+                    ? `${item.name} (${item.ownerName ?? "shared"})`
+                    : item.name}
                 </option>
               ))}
             </select>

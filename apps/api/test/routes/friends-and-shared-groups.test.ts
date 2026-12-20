@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type {
+  Bill,
   FriendsResponse,
   GroupDetail,
   GroupSummary,
@@ -60,6 +61,8 @@ async function setup() {
         ...(payload ? { payload } : {}),
       }),
     delete: (url: string) => app.inject({ method: "DELETE", url, headers: { "x-user": who } }),
+    put: (url: string, payload: object) =>
+      app.inject({ method: "PUT", url, headers: { "x-user": who }, payload }),
     patch: (url: string, payload: object) =>
       app.inject({ method: "PATCH", url, headers: { "x-user": who }, payload }),
   });
@@ -302,7 +305,7 @@ describe("shared groups", () => {
     // Same id, not a member: indistinguishable from a missing group.
     expect((await as("cy").get(`/api/groups/${shared.id}`)).statusCode).toBe(404);
     expect((await as("cy").get("/api/groups")).json<GroupSummary[]>()).toEqual([]);
-    // Members read only: the owner's bills stay unreachable for writes.
+    // Members can't change a bill someone else added.
     expect(
       (await as("bob").patch(`/api/bills/${bill.id}/settle`, { participant: "Bob", settled: true }))
         .statusCode,
@@ -317,6 +320,79 @@ describe("shared groups", () => {
         "New bill: Dinner ($30.00 your share)",
       ]),
     );
+  });
+
+  it("lets members add bills that only they can change, and nobody outside the group", async () => {
+    const { as, befriend } = await setup();
+    await befriend("alice", "bob");
+    await befriend("alice", "cy");
+    const links = [...trip.memberLinks, { name: "Cy", userId: "u-cy" }];
+    await as("alice").post("/api/groups", { ...trip, memberLinks: links });
+    const own = (await as("alice").get("/api/groups")).json<GroupSummary[]>()[0]!;
+    const shared = (await as("bob").get("/api/groups")).json<GroupSummary[]>()[0]!;
+    const taxi = { ...dinner, title: "Taxi", paidBy: "Bob", sharedGroupId: shared.id };
+
+    expect((await as("nova").post("/api/bills", taxi)).statusCode).toBe(404);
+    expect(
+      (await as("bob").post("/api/bills", { ...taxi, sharedGroupId: own.id })).statusCode,
+    ).toBe(400);
+    // The group's stored name wins over whatever was sent.
+    const added = await as("bob").post("/api/bills", { ...taxi, group: "Elsewhere" });
+    expect(added.statusCode).toBe(201);
+    const bill = added.json<Bill>();
+    expect(bill).toMatchObject({ group: "Goa Trip", createdBy: "u-bob", groupOwnerId: "u-alice" });
+    const photo = { dataUrl: "data:image/png;base64,iVBORw0KGgo=" };
+    const withPhoto = (await as("bob").post(`/api/bills/${bill.id}/photos`, photo)).json<Bill>();
+    await as("bob").post(`/api/bills/${bill.id}/share`, { enabled: true });
+
+    // The owner is told with their own share and a link to their view of the group.
+    expect((await notificationsOf(as("alice"))).notifications[0]).toMatchObject({
+      type: "bill_added",
+      data: { fromName: "Bob", amount: 30, groupId: own.id },
+    });
+
+    // Everyone in the group sees it; only Bob sees its share link, and it isn't a group of his own.
+    const views = [
+      { who: "alice", id: own.id, net: -30 },
+      { who: "bob", id: shared.id, net: 60 },
+      { who: "cy", id: shared.id, net: -30 },
+    ] as const;
+    for (const { who, id, net } of views) {
+      const { group, bills } = (
+        await as(who).get(`/api/groups/${id}?currency=USD`)
+      ).json<GroupDetail>();
+      expect(bills.map((b) => [b.title, b.shareToken !== null])).toEqual([["Taxi", who === "bob"]]);
+      expect(group.netBalanceDisplay).toBe(net);
+      const image = await as(who).get(`/api/bills/${bill.id}/photos/${withPhoto.photos![0]}`);
+      expect(image.statusCode).toBe(200);
+    }
+    expect((await as("bob").get("/api/groups")).json<GroupSummary[]>()).toHaveLength(1);
+    const aliceBills = (await as("alice").get("/api/bills")).json<{ bills: Bill[] }>().bills;
+    expect(aliceBills).toMatchObject([{ title: "Taxi", shareToken: null }]);
+
+    // Not even the group's owner can change or delete it.
+    for (const who of ["alice", "cy", "nova"] as const) {
+      const attempts = await Promise.all([
+        as(who).put(`/api/bills/${bill.id}`, { ...dinner, title: "Mine now" }),
+        as(who).patch(`/api/bills/${bill.id}/settle`, { participant: "Alice", settled: true }),
+        as(who).post(`/api/bills/${bill.id}/share`, { enabled: true }),
+        as(who).delete(`/api/bills/${bill.id}`),
+      ]);
+      expect(attempts.map((r) => r.statusCode)).toEqual([404, 404, 404, 404]);
+    }
+
+    // The creator can do all of it, and can reach the owner with a reminder.
+    const remind = `/api/bills/${bill.id}/remind`;
+    expect((await as("bob").post(remind, { participant: "Alice" })).statusCode).toBe(200);
+    const edited = await as("bob").put(`/api/bills/${bill.id}`, { ...taxi, totalAmount: 60 });
+    expect(edited.json()).toMatchObject({ totalAmount: 60, groupOwnerId: "u-alice" });
+    expect((await as("bob").delete(`/api/bills/${bill.id}`)).statusCode).toBe(200);
+
+    // Members can't change the group itself, and leaving ends adding bills to it.
+    const addMember = `/api/groups/${shared.id}/members`;
+    expect((await as("bob").post(addMember, { userId: "u-alice" })).statusCode).toBe(404);
+    await as("bob").delete(`/api/groups/${shared.id}/members/u-bob`);
+    expect((await as("bob").post("/api/bills", taxi)).statusCode).toBe(404);
   });
 
   it("reminds and confirms settling with linked members only", async () => {

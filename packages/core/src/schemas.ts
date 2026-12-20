@@ -100,6 +100,11 @@ export const createBillSchema = z
       .nullable()
       .optional()
       .transform((v) => (v && v.length > 0 ? v : null)),
+    /** Files the bill in a group shared with you ("s-…" id) instead of one of your own by name. */
+    sharedGroupId: z
+      .string()
+      .regex(/^s-[0-9a-f]{24}$/, "Group not found")
+      .optional(),
     splits: z.array(billSplitInputSchema).max(MAX_PARTICIPANTS, MANY_PARTICIPANTS).optional(),
     category: billCategorySchema.optional(),
   })

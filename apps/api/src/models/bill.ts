@@ -10,7 +10,10 @@ import {
 const { Schema } = mongoose;
 
 export interface BillDocument {
+  /** Who added the bill; only they can change it. */
   userId: string;
+  /** The group's owner, when the bill is in a group someone else owns. */
+  groupOwnerId?: string | null;
   title: string;
   totalAmount: number;
   participants: string[];
@@ -40,6 +43,7 @@ const billSplitSchema = new Schema<BillSplit>(
 export const billSchema = new Schema<BillDocument>(
   {
     userId: { type: String, required: true },
+    groupOwnerId: { type: String },
     title: { type: String, required: true, trim: true },
     totalAmount: { type: Number, required: true, min: 0 },
     participants: { type: [String], required: true },
@@ -58,6 +62,10 @@ export const billSchema = new Schema<BillDocument>(
 
 billSchema.index({ userId: 1, createdAt: -1 });
 billSchema.index({ userId: 1, group: 1, createdAt: -1 });
+billSchema.index(
+  { groupOwnerId: 1, group: 1, createdAt: -1 },
+  { partialFilterExpression: { groupOwnerId: { $type: "string" } } },
+);
 billSchema.index(
   { shareToken: 1 },
   { unique: true, partialFilterExpression: { shareToken: { $type: "string" } } },

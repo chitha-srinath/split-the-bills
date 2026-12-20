@@ -16,7 +16,8 @@ export function SharedGroupBanner({ group }: { group: GroupSummary }) {
     <p className="flex items-center gap-2 rounded-2xl border border-border/40 bg-surface-container-low px-3 py-2 text-sm text-muted-foreground">
       <Info size={18} aria-hidden="true" className="shrink-0" />
       <span>
-        {group.ownerName ?? "A friend"} manages this group. You can view bills and balances.
+        {group.ownerName ?? "A friend"} manages this group. You can add bills and change the ones
+        you added.
       </span>
     </p>
   );

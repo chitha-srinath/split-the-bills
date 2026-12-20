@@ -1,19 +1,28 @@
 import {
   type Bill,
+  type CreateBillInput,
   type NotificationType,
   IMAGE_DATA_URL,
   MAX_BILL_PHOTO_BYTES,
   MAX_BILL_PHOTOS,
   MAX_USER_PHOTOS,
   createBillSchema,
+  isSelfParticipant,
+  resolveSelfAliases,
   settleBillSchema,
   shareBillSchema,
+  toGroupId,
 } from "@bill-splitter/core";
 import type { FastifyInstance, FastifyPluginOptions, FastifyReply } from "fastify";
 import type { RequireAuth } from "../plugins/require-auth.js";
 import type {} from "../types/fastify.js";
-import { type BillRepository, RepositoryValidationError } from "../repositories/bill-repository.js";
+import {
+  type BillRepository,
+  hideShareToken,
+  RepositoryValidationError,
+} from "../repositories/bill-repository.js";
 import type { GroupRepository } from "../repositories/group-repository.js";
+import type { UserDirectory } from "../repositories/user-directory.js";
 import type { Notifier } from "../notifier.js";
 import { parseImageDataUrl } from "../photo-storage.js";
 import { sharedGroupId } from "./groups.js";
@@ -42,6 +51,7 @@ const shareOf = (bill: Bill, name: string) =>
 export interface BillsRouteOptions extends FastifyPluginOptions {
   billRepository: BillRepository;
   groupRepository: GroupRepository;
+  userDirectory: UserDirectory;
   notifier: Notifier;
   requireAuth: RequireAuth;
 }
@@ -70,7 +80,7 @@ function handleRepositoryError(reply: FastifyReply, error: unknown) {
 }
 
 export async function billsRoute(app: FastifyInstance, options: BillsRouteOptions) {
-  const { billRepository, groupRepository, notifier, requireAuth } = options;
+  const { billRepository, groupRepository, userDirectory, notifier, requireAuth } = options;
   // shortcut: per-process memory, so cooldowns reset on restart and are per instance; store the
   // last reminder on the split when the API runs on several instances.
   const lastNotified = new Map<string, number>();
@@ -97,7 +107,7 @@ export async function billsRoute(app: FastifyInstance, options: BillsRouteOption
   };
 
   /**
-   * Notifies the group members linked to a bill, each with their own share.
+   * Notifies everyone else with access to the bill's group, each with their own share.
    * `only` picks which member names to notify (default: all); returns how many were notified.
    */
   async function notifyMembers(
@@ -108,9 +118,22 @@ export async function billsRoute(app: FastifyInstance, options: BillsRouteOption
     only?: (name: string) => boolean,
     before?: Bill,
   ) {
-    const group = bill.group ? await groupRepository.findOwned(userId, bill.group) : null;
+    const ownerId = bill.groupOwnerId ?? userId;
+    const group = bill.group ? await groupRepository.findOwned(ownerId, bill.group) : null;
     if (!group) return 0;
-    const links = group.memberLinks.filter((link) => !only || only(link.name));
+    const people = group.memberLinks
+      .filter((link) => link.userId !== userId)
+      .map((link) => ({ ...link, groupId: sharedGroupId(group.id) }));
+    if (ownerId !== userId) {
+      // Someone who left the group can no longer notify it.
+      if (people.length === group.memberLinks.length) return 0;
+      // Owners aren't linked to a member name; find them on the bill by their name or handle.
+      const owner = (await userDirectory.describe([ownerId])).get(ownerId);
+      const aliases = resolveSelfAliases({ userName: owner?.name, handle: owner?.handle });
+      const name = bill.participants.find((p) => isSelfParticipant(p, aliases)) ?? "";
+      people.push({ userId: ownerId, name, groupId: toGroupId(group.name) });
+    }
+    const links = people.filter((person) => !only || only(person.name));
     await Promise.all(
       links.map((link) =>
         notifier.notify(
@@ -119,7 +142,7 @@ export async function billsRoute(app: FastifyInstance, options: BillsRouteOption
           {
             fromName: fromName ?? "A friend",
             groupName: group.name,
-            groupId: sharedGroupId(group.id),
+            groupId: link.groupId,
             billTitle: bill.title,
             amount: shareOf(bill, link.name),
             ...(before
@@ -146,10 +169,22 @@ export async function billsRoute(app: FastifyInstance, options: BillsRouteOption
     return links.length;
   }
 
+  /**
+   * The bill with its group resolved: a shared group must have the user as a member, and then
+   * its stored name and owner win over whatever was sent. Null when they aren't a member.
+   */
+  async function fileInGroup(userId: string, { sharedGroupId, ...input }: CreateBillInput) {
+    if (!sharedGroupId) return { input };
+    const group = await groupRepository.findShared(sharedGroupId.slice(2), userId);
+    return group && { input: { ...input, group: group.name }, groupOwnerId: group.ownerId };
+  }
+
   app.addHook("preHandler", requireAuth);
 
   app.get("/bills", async (request) => ({
-    bills: await billRepository.listByUser(request.userId),
+    bills: (await billRepository.listByUser(request.userId)).map((bill) =>
+      hideShareToken(bill, request.userId),
+    ),
   }));
 
   app.get<{ Params: { id: string } }>("/bills/:id", async (request, reply) => {
@@ -167,7 +202,9 @@ export async function billsRoute(app: FastifyInstance, options: BillsRouteOption
     }
 
     try {
-      const bill = await billRepository.create(request.userId, result.data);
+      const filed = await fileInGroup(request.userId, result.data);
+      if (!filed) return reply.status(404).send({ error: "Group not found" });
+      const bill = await billRepository.create(request.userId, filed.input, filed.groupOwnerId);
       await notifyMembers(request.userId, request.userName, bill, "bill_added");
       return reply.status(201).send(bill);
     } catch (error) {
@@ -181,7 +218,14 @@ export async function billsRoute(app: FastifyInstance, options: BillsRouteOption
       return sendInvalidBillData(reply, result.error.issues);
     }
     try {
-      const updated = await billRepository.update(request.params.id, request.userId, result.data);
+      const filed = await fileInGroup(request.userId, result.data);
+      if (!filed) return reply.status(404).send({ error: "Group not found" });
+      const updated = await billRepository.update(
+        request.params.id,
+        request.userId,
+        filed.input,
+        filed.groupOwnerId,
+      );
       if (!updated) return reply.status(404).send({ error: "Bill not found" });
       const { before, after } = updated;
       // A change everyone sees emails everyone; otherwise only the people whose share moved,
@@ -191,7 +235,8 @@ export async function billsRoute(app: FastifyInstance, options: BillsRouteOption
         before.totalAmount !== after.totalAmount ||
         before.currency !== after.currency ||
         before.paidBy !== after.paidBy ||
-        before.group !== after.group;
+        before.group !== after.group ||
+        before.groupOwnerId !== after.groupOwnerId;
       await notifyMembers(
         request.userId,
         request.userName,
@@ -257,17 +302,20 @@ export async function billsRoute(app: FastifyInstance, options: BillsRouteOption
     },
   );
 
-  // The owner, or a friend the owner linked to the bill's group, can view its photos.
+  // Whoever added the bill, and everyone with access to its group, can view its photos.
   app.get<{ Params: { id: string; photoId: string } }>(
     "/bills/:id/photos/:photoId",
     async (request, reply) => {
       const found = await billRepository.findWithOwner(request.params.id);
+      const groupOwnerId = found?.bill.groupOwnerId ?? found?.ownerId;
       const allowed =
         found &&
+        groupOwnerId &&
         found.bill.photos?.includes(request.params.photoId) &&
         (found.ownerId === request.userId ||
+          groupOwnerId === request.userId ||
           (found.bill.group &&
-            (await groupRepository.findOwned(found.ownerId, found.bill.group))?.memberLinks.some(
+            (await groupRepository.findOwned(groupOwnerId, found.bill.group))?.memberLinks.some(
               (link) => link.userId === request.userId,
             )));
       const photo = allowed

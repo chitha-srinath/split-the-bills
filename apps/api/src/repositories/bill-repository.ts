@@ -47,14 +47,23 @@ export class RepositoryValidationError extends Error {
 type StoredBill = Omit<LegacyBillRecord, "id"> & {
   _id: unknown;
   userId?: string;
+  groupOwnerId?: string | null;
   updatedAt?: Date;
 };
 
 export function toBill(document: StoredBill): Bill {
   // An unknown stored category is dropped rather than shown.
   const category = normalizeCategory(document.category);
-  return normalizeLegacyBill({ ...document, id: String(document._id), category });
+  return {
+    ...normalizeLegacyBill({ ...document, id: String(document._id), category }),
+    ...(document.userId ? { createdBy: document.userId } : {}),
+    ...(document.groupOwnerId ? { groupOwnerId: document.groupOwnerId } : {}),
+  };
 }
+
+/** Share links belong to whoever added the bill; nobody else in the group sees them. */
+export const hideShareToken = (bill: Bill, viewerId: string): Bill =>
+  bill.createdBy === viewerId ? bill : { ...bill, shareToken: null };
 
 export function toPublicBillSummary(bill: Bill): PublicBillSummary {
   return {
@@ -93,22 +102,25 @@ const UPLOAD_WINDOW_MS = 60 * 60 * 1000;
 export const receiptKey = (photoId: string) => `splinzu/receipts/${photoId}`;
 
 export interface BillRepository {
+  /** Bills the user added, plus bills others added to the user's own groups, newest first. */
   listByUser(userId: string): Promise<Bill[]>;
-  /** Each group's bills (only its owner's), newest first: one list per input, in input order. */
+  /** Each group's bills, whoever added them, newest first: one list per input, in input order. */
   listGroups(groups: ReadonlyArray<{ ownerId: string; name: string }>): Promise<Bill[][]>;
-  /** True when any of the user's bills is filed under this group name. */
+  /** True when any of the user's bills is filed under their own group with this name. */
   hasGroup(userId: string, group: string): Promise<boolean>;
-  /** Every distinct group name on the user's bills. */
+  /** Every distinct name of the user's own groups on their bills. */
   groupNames(userId: string): Promise<string[]>;
   findOwnedById(id: string, userId: string): Promise<Bill | null>;
-  create(userId: string, input: CreateBillInput): Promise<Bill>;
+  /** `groupOwnerId`: set when `input.group` belongs to someone else. */
+  create(userId: string, input: CreateBillInput, groupOwnerId?: string): Promise<Bill>;
   /** Replaces the bill's details; returns the bill before and after, or null if not the owner's. */
   update(
     id: string,
     userId: string,
     input: CreateBillInput,
+    groupOwnerId?: string,
   ): Promise<{ before: Bill; after: Bill } | null>;
-  /** Any user's bill, with its owner: for checking a group member's read access. */
+  /** Any user's bill, with who added it: for checking a group member's read access. */
   findWithOwner(id: string): Promise<{ bill: Bill; ownerId: string } | null>;
   /** Adds a photo to the owner's bill; null when the bill isn't theirs or already has the most. */
   addPhoto(id: string, userId: string, photo: StoredPhoto): Promise<Bill | null>;
@@ -139,30 +151,46 @@ export class MongooseBillRepository implements BillRepository {
   ) {}
 
   async listByUser(userId: string): Promise<Bill[]> {
-    const documents = await this.billModel.find({ userId }).sort({ createdAt: -1 }).lean();
+    const documents = await this.billModel
+      .find({ $or: [{ userId }, { groupOwnerId: userId }] })
+      .sort({ createdAt: -1 })
+      .lean();
     return documents.map(toBill);
   }
 
   async listGroups(groups: ReadonlyArray<{ ownerId: string; name: string }>): Promise<Bill[][]> {
     if (groups.length === 0) return [];
-    // One query for every group; each $or branch uses the { userId, group, createdAt } index.
+    // One query for every group; each $or branch uses a { userId or groupOwnerId, group, createdAt } index.
     const key = (ownerId: string, name: string) => `${ownerId}\u0000${name}`;
     const pairs = groups.map((g) => ({ userId: g.ownerId, group: g.name.trim() }));
     const lists = new Map(pairs.map((p) => [key(p.userId, p.group), [] as Bill[]]));
-    const documents = await this.billModel.find({ $or: pairs }).sort({ createdAt: -1 }).lean();
+    const documents = await this.billModel
+      .find({
+        $or: pairs.flatMap(({ userId, group }) => [
+          { userId, group, groupOwnerId: null },
+          { groupOwnerId: userId, group },
+        ]),
+      })
+      .sort({ createdAt: -1 })
+      .lean();
     for (const doc of documents) {
-      lists.get(key(doc.userId, doc.group ?? ""))?.push(toBill(doc));
+      lists.get(key(doc.groupOwnerId ?? doc.userId, doc.group ?? ""))?.push(toBill(doc));
     }
     return pairs.map((p) => lists.get(key(p.userId, p.group))!);
   }
 
   async hasGroup(userId: string, group: string): Promise<boolean> {
     // Stored group names are trimmed on write, so an exact match is enough.
-    return (await this.billModel.exists({ userId, group: group.trim() })) !== null;
+    const own = { userId, group: group.trim(), groupOwnerId: null };
+    return (await this.billModel.exists(own)) !== null;
   }
 
   async groupNames(userId: string): Promise<string[]> {
-    const names = await this.billModel.distinct("group", { userId, group: { $type: "string" } });
+    const names = await this.billModel.distinct("group", {
+      userId,
+      group: { $type: "string" },
+      groupOwnerId: null,
+    });
     return names.filter((name): name is string => typeof name === "string" && name.length > 0);
   }
 
@@ -174,7 +202,7 @@ export class MongooseBillRepository implements BillRepository {
     return doc ? toBill(doc) : null;
   }
 
-  async create(userId: string, input: CreateBillInput): Promise<Bill> {
+  async create(userId: string, input: CreateBillInput, groupOwnerId?: string): Promise<Bill> {
     const currency = input.currency ?? DEFAULT_CURRENCY;
     const splitMode = input.splitMode ?? "equal";
     const splits = computeBillSplits({
@@ -205,6 +233,7 @@ export class MongooseBillRepository implements BillRepository {
       splits,
       group,
       shareToken,
+      ...(groupOwnerId ? { groupOwnerId } : {}),
       ...(category !== undefined ? { category } : {}),
     });
 
@@ -215,6 +244,7 @@ export class MongooseBillRepository implements BillRepository {
     id: string,
     userId: string,
     input: CreateBillInput,
+    groupOwnerId?: string,
   ): Promise<{ before: Bill; after: Bill } | null> {
     const before = await this.findOwnedById(id, userId);
     if (!before) return null;
@@ -243,6 +273,7 @@ export class MongooseBillRepository implements BillRepository {
             splitMode,
             splits,
             group: input.group ?? null,
+            groupOwnerId: groupOwnerId ?? null,
             ...(category !== undefined ? { category } : {}),
           },
           ...(category === undefined ? { $unset: { category: 1 } } : {}),

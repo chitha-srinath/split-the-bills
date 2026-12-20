@@ -52,6 +52,10 @@ export interface Bill {
   category?: BillCategory;
   /** Ids of receipt photos, served by GET /bills/:id/photos/:photoId. */
   photos?: string[];
+  /** User id of who added the bill: the only person who can change or delete it. */
+  createdBy?: string;
+  /** Set when the bill was added to a group someone else owns: that owner's user id. */
+  groupOwnerId?: string;
   createdAt: string;
 }
 
@@ -126,7 +130,7 @@ export type ProfileResponse = UserProfilePreferences & {
 };
 
 export type GroupCategory = (typeof GROUP_CATEGORIES)[number];
-/** A group member name tied to a friend's account, which gives that friend read access. */
+/** A group member name tied to a friend's account, so they can view the group and add bills to it. */
 export interface MemberLink {
   name: string;
   userId: string;
@@ -150,7 +154,7 @@ export interface GroupSummary {
   netBalanceDisplay: number;
   transfers: NetTransfer[];
   memberLinks?: MemberLink[];
-  /** "member" for a group another user owns and shared with you (read-only). */
+  /** "member" for a group another user owns: you can add bills, but not change the group. */
   role?: "owner" | "member";
   /** For a member: the owner's user id. */
   ownerId?: string;

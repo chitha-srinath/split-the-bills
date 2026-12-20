@@ -1,4 +1,4 @@
-import { selfOpenShares, type Bill, type GroupSummary } from "@bill-splitter/core";
+import { canEditBill, selfOpenShares, type Bill, type GroupSummary } from "@bill-splitter/core";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import {
@@ -125,6 +125,7 @@ function GroupLedgerPage() {
           isSelf={isSelf}
           format={format}
           readOnly={readOnly}
+          userId={session?.user?.id}
         />
       </div>
     </main>
@@ -170,6 +171,7 @@ function LedgerHeader({
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-2">
+            <AddBillLink groupId={group.id} className="max-lg:hidden" />
             <LeaveGroupMenu group={group} />
             <PageBell />
           </div>
@@ -182,8 +184,14 @@ function LedgerHeader({
               {sentence} <AmountText>{format(Math.abs(net))}</AmountText>
             </p>
           </div>
+          <AddBillLink groupId={group.id} className="lg:hidden" />
           {group.ownerName && (
-            <span role="img" aria-label={group.ownerName} title={group.ownerName}>
+            <span
+              role="img"
+              aria-label={group.ownerName}
+              title={group.ownerName}
+              className="max-sm:hidden"
+            >
               <InitialsAvatar name={group.ownerName} className="size-10 text-xs" />
             </span>
           )}
@@ -261,6 +269,7 @@ function LedgerBills({
   isSelf,
   format,
   readOnly,
+  userId,
 }: {
   filter: Filter;
   onFilter: (filter: Filter) => void;
@@ -270,6 +279,7 @@ function LedgerBills({
   isSelf: (name: string) => boolean;
   format: Format;
   readOnly: boolean;
+  userId: string | undefined;
 }) {
   return (
     <section>
@@ -308,6 +318,7 @@ function LedgerBills({
               isSelf={isSelf}
               formatAmount={format}
               readOnly={readOnly}
+              canEdit={canEditBill(bill, userId)}
             />
           ))}
         </div>
@@ -336,12 +347,14 @@ function BillRow({
   isSelf,
   formatAmount,
   readOnly,
+  canEdit,
 }: {
   bill: Bill;
   aliases: readonly string[];
   isSelf: (name: string) => boolean;
   formatAmount: (amount: number, currency: string) => string;
   readOnly: boolean;
+  canEdit: boolean;
 }) {
   const balance = billBalance(bill, aliases);
   const Icon = categoryIcons[bill.category ?? ""] ?? Receipt;
@@ -371,7 +384,7 @@ function BillRow({
             {readOnly ? agoLabel(bill.createdAt) : dayLabel(bill.createdAt)}
           </time>
         </div>
-        {!readOnly && (
+        {canEdit && (
           <>
             <Link
               to="/split"

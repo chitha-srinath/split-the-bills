@@ -53,7 +53,7 @@ function buildTestApp(
     ...(prefix ? { prefix } : {}),
     billRepository,
     groupRepository: new InMemoryGroupRepository(),
-    notifier: socialDeps().notifier,
+    ...socialDeps(),
     requireAuth,
   });
   app.register(publicBillsRoute, { ...(prefix ? { prefix } : {}), billRepository });
