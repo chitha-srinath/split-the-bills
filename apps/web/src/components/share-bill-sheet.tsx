@@ -147,7 +147,9 @@ export function ShareBillSheet({ bill }: ShareBillSheetProps) {
             </div>
           ) : (
             <p role="status" className="text-center text-muted-foreground">
-              Creating link…
+              {shareBill.isPaused
+                ? "You're offline. Your link will appear when you reconnect."
+                : "Creating link…"}
             </p>
           )}
         </AdaptiveSheetBody>

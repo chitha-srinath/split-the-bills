@@ -127,6 +127,25 @@ describe("ShareBillSheet", () => {
     expect(await shareCalls(fetchSpy)).toEqual([{ enabled: false }]);
   });
 
+  it("says the link is created on reconnect when the user is offline", async () => {
+    const user = userEvent.setup();
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValue(jsonResponse({ ...BILL, shareToken: TOKEN }));
+    renderSheet(<ShareBillSheet bill={BILL} />);
+
+    onlineManager.setOnline(false);
+    await user.click(screen.getByRole("button", { name: "Share bill" }));
+    const sheet = await screen.findByRole("dialog");
+    expect(
+      await within(sheet).findByText("You're offline. Your link will appear when you reconnect."),
+    ).toBeInTheDocument();
+    expect(fetchSpy).not.toHaveBeenCalled();
+
+    onlineManager.setOnline(true);
+    expect(await within(sheet).findByText(LINK)).toBeInTheDocument();
+  });
+
   it("explains a failed link and lets the user try again", async () => {
     const user = userEvent.setup();
     const fetchSpy = vi
