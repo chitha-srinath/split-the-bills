@@ -143,7 +143,7 @@ function FriendsPage() {
                     >
                       <MoreHorizontal size={18} aria-hidden="true" />
                     </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
+                    <DropdownMenuContent align="end" className="w-max">
                       <DropdownMenuItem
                         disabled={busy}
                         variant="destructive"
