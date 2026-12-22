@@ -779,7 +779,9 @@ function ParticipantsSection({
           </div>
           <div className="participant-name">
             <strong>{p}</strong>
-            <span>{p === paidBy ? "Paid" : "Owes"}</span>
+            <span className={p === paidBy ? "paid" : undefined}>
+              {p === paidBy ? "Paid" : "Owes"}
+            </span>
           </div>
           {mode !== "equal" && (
             <input

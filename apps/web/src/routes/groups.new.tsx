@@ -269,7 +269,7 @@ function CreateGroupPage() {
                   </button>
                 </div>
               )}
-              <div className="flex gap-1 border-t border-border/30 pt-3">
+              <div className="flex gap-1">
                 <input
                   aria-label="Member name"
                   maxLength={100}
