@@ -132,6 +132,14 @@ function emailFor(
         url: groupUrl,
       };
     }
+    case "removed_from_group":
+      return {
+        subject: `${first} removed you from ${data.groupName}`,
+        actor,
+        message: `removed you from ${data.groupName}. You can no longer see its bills.`,
+        action: "View your groups",
+        url: `${appUrl}/groups`,
+      };
     case "bill_added": {
       const { totalAmount, splitMode } = details;
       const percent =

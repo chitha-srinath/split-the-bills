@@ -487,7 +487,7 @@ describe("shared groups", () => {
   });
 
   it("owner links a friend to an existing bill-only group, and can unlink them", async () => {
-    const { as, befriend } = await setup();
+    const { as, befriend, social } = await setup();
     await befriend("alice", "cy");
     await as("alice").post("/api/bills", dinner);
     const own = (await as("alice").get("/api/groups")).json<GroupSummary[]>()[0]!;
@@ -507,6 +507,14 @@ describe("shared groups", () => {
 
     expect((await as("alice").delete(`/api/groups/${own.id}/members/u-cy`)).statusCode).toBe(204);
     expect((await as("cy").get("/api/groups")).json<GroupSummary[]>()).toEqual([]);
+    expect((await notificationsOf(as("cy"))).notifications[0]).toMatchObject({
+      type: "removed_from_group",
+      data: { fromName: "Alice", groupName: "Goa Trip" },
+    });
+    expect(social.emails.at(-1)).toMatchObject({
+      to: "cy@example.com",
+      subject: "Alice removed you from Goa Trip",
+    });
   });
 
   it("one group's page and member changes read only that group's bills", async () => {
@@ -546,6 +554,8 @@ describe("shared groups", () => {
     expect((await as("bob").delete(`/api/groups/${id}/members/u-cy`)).statusCode).toBe(404);
     expect((await as("bob").delete(`/api/groups/${id}/members/u-bob`)).statusCode).toBe(204);
     expect((await as("bob").get(`/api/groups/${id}`)).statusCode).toBe(404);
+    const types = (await notificationsOf(as("bob"))).notifications.map((n) => n.type);
+    expect(types).not.toContain("removed_from_group");
     expect((await as("cy").get(`/api/groups/${id}`)).statusCode).toBe(200);
   });
 });

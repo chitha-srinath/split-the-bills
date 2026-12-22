@@ -323,6 +323,12 @@ export async function groupsRoute(app: FastifyInstance, options: GroupsRouteOpti
       if (group) await billRepository.handOver(target, group.ownerId, group.name);
       if (!group || !(await groupRepository.unlinkMember(group.id, target)))
         return reply.status(404).send({ error: "Member not found" });
+      // No groupId: the link would only lead to "Group not found".
+      if (target !== request.userId)
+        await notifier.notify([target], "removed_from_group", {
+          fromName: request.userName ?? "A friend",
+          groupName: group.name,
+        });
       return reply.status(204).send();
     },
   );

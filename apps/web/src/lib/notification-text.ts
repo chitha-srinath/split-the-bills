@@ -9,6 +9,8 @@ export function notificationText({ type, data }: AppNotification): string {
       return `${data.fromName} accepted your friend request`;
     case "added_to_group":
       return `${data.fromName} added you to ${data.groupName}`;
+    case "removed_from_group":
+      return `${data.fromName} removed you from ${data.groupName}`;
     case "bill_added":
       return `New bill in ${data.groupName}: ${data.billTitle}${share(data)}`;
     case "bill_updated":

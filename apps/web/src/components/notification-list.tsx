@@ -7,6 +7,7 @@ import {
   FilePenLine,
   ReceiptText,
   UserCheck,
+  UserMinus,
   UserPlus,
   Users,
   type LucideIcon,
@@ -20,6 +21,7 @@ const ICONS: Record<NotificationType, LucideIcon> = {
   friend_request: UserPlus,
   friend_accepted: UserCheck,
   added_to_group: Users,
+  removed_from_group: UserMinus,
   bill_added: ReceiptText,
   bill_updated: FilePenLine,
   bill_settled: CircleCheck,
@@ -64,7 +66,7 @@ export function NotificationList({
           void navigate(
             item.data.groupId
               ? { to: "/groups/$groupId", params: { groupId: item.data.groupId } }
-              : { to: "/friends" },
+              : { to: item.type === "removed_from_group" ? "/groups" : "/friends" },
           );
         };
         return (

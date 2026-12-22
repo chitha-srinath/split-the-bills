@@ -213,6 +213,7 @@ export const NOTIFICATION_TYPES = [
   "friend_request",
   "friend_accepted",
   "added_to_group",
+  "removed_from_group",
   "bill_added",
   "bill_updated",
   "bill_settled",

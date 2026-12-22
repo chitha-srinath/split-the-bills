@@ -178,7 +178,7 @@ export function AddMemberSheet({ group }: { group: GroupSummary }) {
                       onClick={() => {
                         if (
                           window.confirm(
-                            `Remove ${member.name} from ${group.name}? They'll lose access to its bills, and you take over any they added. Their name stays on the bills.`,
+                            `Remove ${member.name} from ${group.name}? They'll be notified and lose access to its bills, and you take over any they added. Their name stays on the bills.`,
                           )
                         )
                           unlink.mutate({ groupId: group.id, userId: member.userId });
