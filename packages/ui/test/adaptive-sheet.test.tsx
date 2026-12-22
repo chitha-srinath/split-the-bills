@@ -141,6 +141,28 @@ describe("AdaptiveSheet", () => {
       expect(document.body.querySelector('[data-slot="sheet-content"]')).not.toBeInTheDocument();
     });
 
+    it("uses the drawer up to a custom drawerBelow width", () => {
+      setViewport(1023);
+      const sheet = (
+        <AdaptiveSheet open drawerBelow={1024}>
+          <AdaptiveSheetContent>
+            <AdaptiveSheetTitle>Tablet title</AdaptiveSheetTitle>
+          </AdaptiveSheetContent>
+        </AdaptiveSheet>
+      );
+      render(sheet);
+      expect(document.body.querySelector('[data-slot="drawer-popup"]')).toBeInTheDocument();
+
+      act(() => {
+        window.innerWidth = 1024;
+        for (const listener of mediaListeners) {
+          listener();
+        }
+      });
+      expect(document.body.querySelector('[data-slot="sheet-content"]')).toBeInTheDocument();
+      expect(document.body.querySelector('[data-slot="drawer-popup"]')).not.toBeInTheDocument();
+    });
+
     it("triggers onOpenChange when trigger is clicked", async () => {
       const user = userEvent.setup();
       const onOpenChange = vi.fn();

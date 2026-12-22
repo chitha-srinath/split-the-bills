@@ -43,6 +43,8 @@ type AdaptiveSheetProps = {
   onOpenChange?: (open: boolean) => void;
   defaultOpen?: boolean;
   modal?: boolean;
+  /** Viewport width in px below which this is a bottom drawer. Default 768. */
+  drawerBelow?: number;
   showSwipeHandle?: boolean;
   swipeDirection?: "down" | "up" | "left" | "right";
   children?: React.ReactNode;
@@ -53,11 +55,12 @@ function AdaptiveSheet({
   onOpenChange,
   defaultOpen,
   modal = true,
+  drawerBelow,
   showSwipeHandle = true,
   swipeDirection = "down",
   children,
 }: AdaptiveSheetProps) {
-  const isMobile = useIsMobile();
+  const isMobile = useIsMobile(drawerBelow);
   const contextValue = React.useMemo(() => ({ isMobile }), [isMobile]);
   const handleOpenChange = onOpenChange
     ? (nextOpen: boolean) => {

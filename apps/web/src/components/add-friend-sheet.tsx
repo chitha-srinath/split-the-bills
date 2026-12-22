@@ -1,6 +1,7 @@
 import {
   AdaptiveSheet,
   AdaptiveSheetBody,
+  AdaptiveSheetClose,
   AdaptiveSheetContent,
   AdaptiveSheetHeader,
   AdaptiveSheetTitle,
@@ -8,7 +9,7 @@ import {
 } from "@bill-splitter/ui/components/adaptive-sheet";
 import type { FriendLookup } from "@bill-splitter/core";
 import { useQuery } from "@tanstack/react-query";
-import { Search, UserPlus } from "lucide-react";
+import { Search, UserPlus, X } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { friendLookupQueryOptions, useAddFriend } from "../lib/api-client";
 import { InitialsAvatar } from "./initials-avatar";
@@ -17,7 +18,7 @@ const row =
   "flex min-h-14 items-center gap-2 rounded-3xl border border-border/40 bg-surface-container-low p-3 text-sm";
 const pill = "shrink-0 rounded-full px-3 py-2 text-xs font-medium";
 
-/** Stitch "Add a Friend": a dialog on wide screens, a bottom sheet on phones. */
+/** Stitch "Add a Friend": a right side sheet on desktop, a bottom sheet on phones and tablets. */
 export function AddFriendSheet({
   triggerClassName = "inline-flex min-h-11 items-center gap-2 rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-card-rest",
   initialQuery = "",
@@ -59,6 +60,7 @@ export function AddFriendSheet({
 
   return (
     <AdaptiveSheet
+      drawerBelow={1024}
       open={open}
       onOpenChange={(next) => {
         setOpen(next);
@@ -74,13 +76,16 @@ export function AddFriendSheet({
         {showIcon && <UserPlus aria-hidden="true" size={16} />}
         Add friend
       </AdaptiveSheetTrigger>
-      <AdaptiveSheetContent side="center">
-        <AdaptiveSheetHeader>
-          <AdaptiveSheetTitle className="font-display text-xl font-bold max-md:text-left">
+      <AdaptiveSheetContent
+        showCloseButton={false}
+        className="max-lg:mx-auto max-lg:max-w-2xl lg:gap-1 lg:rounded-l-3xl data-[side=right]:sm:max-w-md data-[swipe-direction=down]:rounded-t-3xl"
+      >
+        <AdaptiveSheetHeader className="md:px-6 lg:pt-6 lg:pb-0">
+          <AdaptiveSheetTitle className="text-left font-display text-xl leading-8 font-bold">
             Add a friend
           </AdaptiveSheetTitle>
         </AdaptiveSheetHeader>
-        <AdaptiveSheetBody className="grid content-start gap-3 pb-6">
+        <AdaptiveSheetBody className="grid content-start gap-3 pb-6 md:px-6">
           {/* Stitch shows no submit button; a small inset one keeps lookup discoverable without Enter. */}
           <form onSubmit={search} className="relative">
             <label htmlFor="add-friend-query" className="sr-only">
@@ -133,6 +138,13 @@ export function AddFriendSheet({
             </p>
           )}
         </AdaptiveSheetBody>
+        {/* Last in the DOM so opening the sheet focuses the search field, not Close. */}
+        <AdaptiveSheetClose
+          aria-label="Close"
+          className="absolute top-7 right-4 flex size-8 items-center justify-center rounded-full bg-surface-container after:absolute after:-inset-1.5 md:right-6 lg:top-6 focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
+        >
+          <X aria-hidden="true" size={18} />
+        </AdaptiveSheetClose>
       </AdaptiveSheetContent>
     </AdaptiveSheet>
   );
