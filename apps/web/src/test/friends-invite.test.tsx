@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ComponentType, ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -91,6 +91,29 @@ describe("an opened invite link", () => {
     expect(
       await screen.findByText("This invite link has expired or was already used."),
     ).toBeInTheDocument();
+  });
+});
+
+describe("the header's Add friend button", () => {
+  const friend = { id: "f-1", userId: "user-2", name: "Priya", handle: "@priya" };
+  const headerButton = async (friends: object[]) => {
+    localStorage.clear();
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) =>
+      new URL((input as Request).url).pathname === "/api/friends"
+        ? json({ friends, incoming: [], outgoing: [], invited: [] })
+        : json([]),
+    );
+    renderFriends();
+    const heading = await screen.findByRole("heading", { name: "Friends" });
+    return within(heading.closest("header")!).getByRole("button", { name: "Add friend" });
+  };
+
+  it("is hidden while the empty card offers the same action", async () => {
+    expect(await headerButton([])).toHaveClass("hidden");
+  });
+
+  it("shows once there are friends", async () => {
+    expect(await headerButton([friend])).not.toHaveClass("hidden");
   });
 });
 

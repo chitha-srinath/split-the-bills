@@ -120,16 +120,8 @@ function DashboardPage() {
           </p>
         </div>
         <div className="flex items-center gap-2">
-          {brandNew ? (
-            // Stitch empty web: one Create group action; the empty card carries the rest.
-            <Link
-              to="/groups/new"
-              className={`${actionClass} hidden bg-primary text-primary-foreground lg:flex`}
-            >
-              <UserPlus size={18} />
-              Create group
-            </Link>
-          ) : (
+          {/* Brand-new accounts get these actions from the empty card instead. */}
+          {!brandNew && (
             <div className="hidden gap-2 lg:flex">
               <Link
                 to="/groups/new"

@@ -117,6 +117,8 @@ describe("Loading, empty and error states", () => {
       "href",
       "/friends",
     );
+    // The header doesn't repeat the card's action.
+    expect(screen.getAllByRole("link", { name: /create group/i })).toHaveLength(1);
     expect(screen.queryByText("Recent groups")).not.toBeInTheDocument();
     // Zeroed summary instead of the terracotta balance hero with duplicate actions.
     expect(screen.getByText("No active balances yet")).toBeInTheDocument();

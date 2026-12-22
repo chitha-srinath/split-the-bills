@@ -62,15 +62,21 @@ function FriendsPage() {
     );
   const { friends: accepted, incoming, outgoing, invited } = friends.data;
   const busy = accept.isPending || remove.isPending;
+  const empty = accepted.length === 0 && incoming.length === 0;
 
   return (
     <main className="mx-auto max-w-5xl space-y-6 pb-24 md:space-y-4">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="font-display text-2xl font-bold tracking-tight">Friends</h1>
         <div className="flex shrink-0 items-center gap-2">
+          {/* The empty card has its own button; this sheet stays mounted because ?add= opens it. */}
           <AddFriendSheet
             initialQuery={addQuery}
-            triggerClassName="inline-flex min-h-10 items-center gap-1 rounded-full bg-primary px-4 text-xs font-medium text-primary-foreground shadow-card-rest md:min-h-11 md:text-sm md:font-semibold"
+            triggerClassName={
+              empty
+                ? "hidden"
+                : "inline-flex min-h-10 items-center gap-1 rounded-full bg-primary px-4 text-xs font-medium text-primary-foreground shadow-card-rest md:min-h-11 md:text-sm md:font-semibold"
+            }
           />
           <PageBell />
         </div>
@@ -106,7 +112,7 @@ function FriendsPage() {
         </Section>
       )}
 
-      {accepted.length === 0 && incoming.length === 0 ? (
+      {empty ? (
         <section className="flex min-h-[50dvh] items-center justify-center">
           <div className="flex w-full flex-col items-center gap-3 rounded-3xl border border-border/40 bg-surface-container-low p-8 text-center shadow-card-rest md:max-w-md">
             <span className="grid size-12 place-items-center rounded-full bg-surface-container-highest text-muted-foreground">
