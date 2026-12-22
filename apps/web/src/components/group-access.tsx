@@ -21,11 +21,12 @@ import { useState } from "react";
 import { useSelfAliases } from "../hooks/use-self-aliases";
 import { friendsQueryOptions, useLinkGroupMember, useUnlinkGroupMember } from "../lib/api-client";
 import { authClient } from "../lib/auth-client";
+import { InitialsAvatar } from "./initials-avatar";
 
 const field =
   "min-h-11 w-full min-w-0 rounded-2xl border border-input bg-surface-container-low px-3 text-sm font-normal text-foreground";
 
-/** Owner view: gives a friend access to this group, as a new member or as someone already in it. */
+/** Owner view: gives friends access to this group, as a new or existing member, and takes it away. */
 export function AddMemberSheet({ group }: { group: GroupSummary }) {
   const { data: session } = authClient.useSession();
   const { isSelf } = useSelfAliases();
@@ -35,6 +36,7 @@ export function AddMemberSheet({ group }: { group: GroupSummary }) {
   const [pickedName, setPickedName] = useState<string | null>(null);
   const friends = useQuery(friendsQueryOptions(open ? session?.user?.id : undefined));
   const link = useLinkGroupMember();
+  const unlink = useUnlinkGroupMember();
   const links = group.memberLinks ?? [];
   const available = (friends.data?.friends ?? []).filter(
     (friend) => !links.some((l) => l.userId === friend.userId),
@@ -50,6 +52,7 @@ export function AddMemberSheet({ group }: { group: GroupSummary }) {
     setFriendId("");
     setPickedName(null);
     link.reset();
+    unlink.reset();
   }
 
   return (
@@ -154,6 +157,45 @@ export function AddMemberSheet({ group }: { group: GroupSummary }) {
                 </p>
               )}
             </form>
+          )}
+          {links.length > 0 && (
+            <section className="mt-6 space-y-2">
+              <h3 className="font-display text-base font-semibold">Friends in this group</h3>
+              <ul className="space-y-2">
+                {links.map((member) => (
+                  <li
+                    key={member.userId}
+                    className="flex items-center gap-3 rounded-3xl border border-border/40 bg-surface-container-low p-3"
+                  >
+                    <InitialsAvatar name={member.name} className="size-9 text-xs" />
+                    <span className="min-w-0 flex-1 truncate text-sm font-semibold">
+                      {member.name}
+                    </span>
+                    <button
+                      type="button"
+                      aria-label={`Remove from group: ${member.name}`}
+                      disabled={unlink.isPending}
+                      onClick={() => {
+                        if (
+                          window.confirm(
+                            `Remove ${member.name} from ${group.name}? They'll lose access to its bills, and you take over any they added. Their name stays on the bills.`,
+                          )
+                        )
+                          unlink.mutate({ groupId: group.id, userId: member.userId });
+                      }}
+                      className="min-h-11 shrink-0 rounded-full border border-destructive px-3 text-xs font-semibold text-destructive disabled:opacity-50"
+                    >
+                      Remove from group
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              {unlink.error && (
+                <p role="alert" className="text-sm text-destructive">
+                  {unlink.error.message}
+                </p>
+              )}
+            </section>
           )}
         </AdaptiveSheetBody>
       </AdaptiveSheetContent>

@@ -154,6 +154,40 @@ describe("Share bill triggers", () => {
     await vi.waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   });
 
+  it("the group's creator can remove a friend from it, after confirming", async () => {
+    const user = userEvent.setup();
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    const deleted: string[] = [];
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      const { url, method } = await toFetchCall(input, init);
+      if (method === "DELETE") {
+        deleted.push(url);
+        return new Response(null, { status: 204 });
+      }
+      const memberLinks = deleted.length ? [] : [{ name: "Ravi", userId: "u-ravi" }];
+      const reply = url.includes("/api/friends")
+        ? { friends: [{ id: "f1", userId: "u-ravi", name: "Ravi", handle: "@ravi" }] }
+        : url.includes("/api/groups")
+          ? { group: { ...GROUP, role: "owner", memberLinks }, bills: [BILL] }
+          : { userId: "user-1", handle: null, defaultCurrency: "USD" };
+      return new Response(JSON.stringify(reply), {
+        headers: { "Content-Type": "application/json" },
+      });
+    });
+    renderRoute(GroupRoute);
+
+    await user.click(await screen.findByRole("button", { name: "Add friend to group" }));
+    const remove = await screen.findByRole("button", { name: "Remove from group: Ravi" });
+    await user.click(remove);
+    expect(deleted).toEqual([]);
+    confirm.mockReturnValue(true);
+    await user.click(remove);
+    await vi.waitFor(() => expect(remove).not.toBeInTheDocument());
+    expect(deleted).toEqual([
+      expect.stringContaining(`/api/groups/${encodeURIComponent(GROUP_ID)}/members/u-ravi`),
+    ]);
+  });
+
   const SHARED = { ...GROUP, netBalanceDisplay: -20, role: "member", ownerName: "Maya" };
 
   it("a group shared with you offers Add bill, but no edits on others' bills", async () => {
