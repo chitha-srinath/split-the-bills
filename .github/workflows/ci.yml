@@ -63,6 +63,12 @@ jobs:
       - name: Run build
         run: pnpm build
 
+      - name: Install the test browser
+        run: pnpm exec playwright install --with-deps --only-shell chromium
+
+      - name: Run isolated browser tests
+        run: pnpm e2e:isolated
+
       - name: Validate AIDD state
         run: |
           if [ -f .aidd/state.yaml ]; then

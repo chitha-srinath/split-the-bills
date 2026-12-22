@@ -23,6 +23,7 @@
     "test": "turbo run test",
     "test:coverage": "turbo run test:coverage",
     "e2e": "playwright test",
+    "e2e:isolated": "playwright test -c playwright.isolated.config.ts",
     "verify": "turbo run lint typecheck test",
     "lint:staged": "lint-staged",
     "clean": "turbo run clean"

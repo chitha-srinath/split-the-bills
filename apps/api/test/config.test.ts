@@ -55,6 +55,12 @@ describe("CLOUDINARY_*", () => {
 });
 
 describe("BREVO_API_KEY", () => {
+  it("may be empty to turn email off, but not in production", () => {
+    expect(envSchema.safeParse({ ...base, BREVO_API_KEY: "" }).success).toBe(true);
+    const production = { ...base, NODE_ENV: "production", BREVO_API_KEY: "" };
+    expect(envSchema.safeParse(production).success).toBe(false);
+  });
+
   it("is required in production, so email is never silently off there", () => {
     const result = envSchema.safeParse({ ...base, NODE_ENV: "production" });
     expect(result.success).toBe(false);

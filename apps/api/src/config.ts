@@ -48,8 +48,8 @@ export const envSchema = z
       ),
     GOOGLE_CLIENT_ID: z.string().min(1, "GOOGLE_CLIENT_ID is required"),
     GOOGLE_CLIENT_SECRET: z.string().min(1, "GOOGLE_CLIENT_SECRET is required"),
-    // Optional outside production: without it, emails are logged instead of sent.
-    BREVO_API_KEY: z.string().min(1).optional(),
+    // Optional outside production: without it, or empty, emails are logged instead of sent.
+    BREVO_API_KEY: z.string().optional(),
     // Must be a sender verified in Brevo; required with BREVO_API_KEY (refine below).
     EMAIL_FROM: z.string().trim().optional(),
     // Where photos go: Cloudinary, or any S3-compatible server such as VaultS3.
