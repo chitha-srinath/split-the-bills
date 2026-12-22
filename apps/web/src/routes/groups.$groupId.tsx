@@ -16,7 +16,7 @@ import {
 import { useState } from "react";
 import { AmountText } from "../components/amount-text";
 import { BillPhotoStrip } from "../components/bill-photos";
-import { LeaveGroupMenu, SharedGroupBanner } from "../components/group-access";
+import { AddMemberSheet, LeaveGroupMenu, SharedGroupBanner } from "../components/group-access";
 import { Bone, ErrorState, LoadingState } from "../components/state-views";
 import { agoLabel, dayLabel } from "../lib/time";
 import { InitialsAvatar } from "../components/initials-avatar";
@@ -211,6 +211,7 @@ function LedgerHeader({
         <div className="flex shrink-0 items-center gap-2">
           {/* Stitch web moves the member avatars into the balance card. */}
           <MemberAvatars members={group.members} className="lg:hidden" />
+          <AddMemberSheet group={group} />
           <AddBillLink groupId={group.id} className="max-lg:hidden" />
           <PageBell />
         </div>

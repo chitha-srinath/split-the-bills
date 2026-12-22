@@ -398,9 +398,7 @@ describe("shared groups", () => {
       expect(attempts.map((r) => r.statusCode)).toEqual([404, 404, 404, 404]);
     }
 
-    // The creator can do all of it, and can reach the owner with a reminder.
-    const remind = `/api/bills/${bill.id}/remind`;
-    expect((await as("bob").post(remind, { participant: "Alice" })).statusCode).toBe(200);
+    // The creator can do all of it.
     const edited = await as("bob").put(`/api/bills/${bill.id}`, { ...taxi, totalAmount: 60 });
     expect(edited.json()).toMatchObject({ totalAmount: 60, groupOwnerId: "u-alice" });
     expect((await as("bob").delete(`/api/bills/${bill.id}`)).statusCode).toBe(200);
@@ -461,66 +459,31 @@ describe("shared groups", () => {
     const afterLeaving = await Promise.all([
       as("bob").put(url, dinner),
       as("bob").patch(`${url}/settle`, { participant: "Alice", settled: true }),
-      as("bob").post(`${url}/remind`, { participant: "Alice" }),
       as("bob").post(`${url}/share`, { enabled: true }),
       as("bob").post(`${url}/photos`, photo),
       as("bob").delete(url),
     ]);
-    expect(afterLeaving.map((r) => r.statusCode)).toEqual([403, 403, 403, 403, 403, 403]);
+    expect(afterLeaving.map((r) => r.statusCode)).toEqual([403, 403, 403, 403, 403]);
   });
 
-  it("reminds and confirms settling with linked members only", async () => {
+  it("confirms settling once a day to the linked member, ignoring the name's case", async () => {
     const { as, befriend, social } = await setup();
     await befriend("alice", "bob");
     await as("alice").post("/api/groups", trip);
-    const bill = (await as("alice").post("/api/bills", dinner)).json<{ id: string }>();
-    const remind = (participant: string) =>
-      as("alice").post(`/api/bills/${bill.id}/remind`, { participant });
-
-    expect((await remind("Bob")).statusCode).toBe(200);
-    expect(social.emails.at(-1)).toMatchObject({
-      to: "bob@example.com",
-      subject: "Reminder: $30.00 owed to Alice in Goa Trip",
-    });
-    // A second reminder the same day is refused, so the button can't flood Bob's inbox.
-    const again = await remind("Bob");
-    expect(again.statusCode).toBe(429);
-    expect(Number(again.headers["retry-after"])).toBeGreaterThan(0);
-    expect(social.emails.filter((e) => e.subject.startsWith("Reminder")).length).toBe(1);
-    // Cy is only a name in the group, with no account to reach.
-    expect((await remind("Cy")).statusCode).toBe(409);
-    // Only the owner can remind.
-    expect(
-      (await as("bob").post(`/api/bills/${bill.id}/remind`, { participant: "Alice" })).statusCode,
-    ).toBe(404);
-
-    await as("alice").patch(`/api/bills/${bill.id}/settle`, { participant: "Bob", settled: true });
-    expect(social.emails.at(-1)).toMatchObject({
-      to: "bob@example.com",
-      subject: "Alice settled $30.00 with you",
-    });
-    const types = (await notificationsOf(as("bob"))).notifications.map((n) => n.type);
-    expect(types.slice(0, 2)).toEqual(["bill_settled", "payment_reminder"]);
-    // Settled shares owe nothing, so there is nothing to remind about.
-    expect((await remind("Bob")).statusCode).toBe(400);
-  });
-
-  it("matches a bill's participant to the linked member name ignoring case", async () => {
-    const { as, befriend, social } = await setup();
-    await befriend("alice", "bob");
-    await as("alice").post("/api/groups", trip);
-    const bill = (
-      await as("alice").post("/api/bills", {
-        ...dinner,
-        participants: ["Alice", "bob", "Cy"],
-      })
-    ).json<{ id: string }>();
+    const participants = ["Alice", "bob", "Cy"];
+    const bill = (await as("alice").post("/api/bills", { ...dinner, participants })).json<{
+      id: string;
+    }>();
     expect(social.emails.at(-1)?.subject).toBe("New bill: Dinner ($30.00 your share)");
-    const remind = (participant: string) =>
-      as("alice").post(`/api/bills/${bill.id}/remind`, { participant });
-    expect((await remind("bob")).statusCode).toBe(200);
-    // One daily cooldown per person, however the name is spelled.
-    expect((await remind("BOB")).statusCode).toBe(429);
+    const settle = (settled: boolean) =>
+      as("alice").patch(`/api/bills/${bill.id}/settle`, { participant: "bob", settled });
+
+    for (const settled of [true, false, true]) expect((await settle(settled)).statusCode).toBe(200);
+    expect(social.emails.filter((e) => e.subject === "Alice settled $30.00 with you")).toEqual([
+      expect.objectContaining({ to: "bob@example.com" }),
+    ]);
+    const types = (await notificationsOf(as("bob"))).notifications.map((n) => n.type);
+    expect(types.filter((type) => type === "bill_settled")).toHaveLength(1);
   });
 
   it("owner links a friend to an existing bill-only group, and can unlink them", async () => {

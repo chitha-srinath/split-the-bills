@@ -360,10 +360,6 @@ describe("ST-004 — API data layer & BillRepository", () => {
       const again = await repo.setShareToken(VALID_ID, "user-1", { enabled: true });
       expect(again?.shareToken).toBe(enabled?.shareToken);
 
-      const rotated = await repo.setShareToken(VALID_ID, "user-1", { enabled: true, rotate: true });
-      expect(rotated?.shareToken).toBeTruthy();
-      expect(rotated?.shareToken).not.toBe(enabled?.shareToken);
-
       const revoked = await repo.setShareToken(VALID_ID, "user-1", { enabled: false });
       expect(revoked?.shareToken).toBeNull();
       expect(findOneAndUpdate.mock.calls.at(-1)?.[1]).toEqual({ $set: { shareToken: null } });

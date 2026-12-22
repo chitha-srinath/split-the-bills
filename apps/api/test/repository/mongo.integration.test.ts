@@ -169,7 +169,7 @@ describe.skipIf(!uri)("MongooseBillRepository against a real MongoDB", () => {
     expect(await repo.deleteOwned(bill.id, "h-alice")).toBe(true);
   });
 
-  it("keeps, rotates, and stops a share link", async () => {
+  it("keeps and stops a share link", async () => {
     const bill = await repo.create("u1", dinner);
 
     const first = await repo.setShareToken(bill.id, "u1", { enabled: true });
@@ -177,14 +177,11 @@ describe.skipIf(!uri)("MongooseBillRepository against a real MongoDB", () => {
     expect(first?.shareToken).toMatch(/^[A-Za-z0-9_-]{32}$/);
     expect(again?.shareToken).toBe(first?.shareToken);
 
-    const rotated = await repo.setShareToken(bill.id, "u1", { enabled: true, rotate: true });
-    expect(rotated?.shareToken).not.toBe(first?.shareToken);
-    expect(await repo.findByShareToken(first!.shareToken!)).toBeNull();
-    expect((await repo.findByShareToken(rotated!.shareToken!))?.title).toBe("Dinner");
+    expect((await repo.findByShareToken(first!.shareToken!))?.title).toBe("Dinner");
 
     const stopped = await repo.setShareToken(bill.id, "u1", { enabled: false });
     expect(stopped?.shareToken).toBeNull();
-    expect(await repo.findByShareToken(rotated!.shareToken!)).toBeNull();
+    expect(await repo.findByShareToken(first!.shareToken!)).toBeNull();
   });
 
   it("refuses a duplicate share token but allows many bills without one", async () => {

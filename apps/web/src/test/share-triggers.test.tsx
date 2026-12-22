@@ -124,6 +124,36 @@ describe("Share bill triggers", () => {
     expect(within(sheet).getByRole("heading", { name: "Ichiran dinner" })).toBeInTheDocument();
   });
 
+  it("the group's creator can add a friend to it, as someone already in it", async () => {
+    const user = userEvent.setup();
+    const posted: unknown[] = [];
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      const { url, method, body } = await toFetchCall(input, init);
+      if (method === "POST") posted.push({ url, ...JSON.parse(body ?? "{}") });
+      const reply = url.includes("/api/friends")
+        ? { friends: [{ id: "f1", userId: "u-ravi", name: "ravi", handle: "@ravi" }] }
+        : url.includes("/api/groups")
+          ? { group: { ...GROUP, role: "owner" }, bills: [BILL] }
+          : { userId: "user-1", handle: null, defaultCurrency: "USD" };
+      return new Response(JSON.stringify(reply), {
+        headers: { "Content-Type": "application/json" },
+      });
+    });
+    renderRoute(GroupRoute);
+
+    await user.click(await screen.findByRole("button", { name: "Add friend to group" }));
+    await user.selectOptions(await screen.findByLabelText("Friend"), "u-ravi");
+    // The bills' "Ravi" is suggested; your own name never is.
+    const who = screen.getByLabelText("Who are they in this group?");
+    expect(who).toHaveValue("Ravi");
+    expect(within(who).queryByRole("option", { name: "Maya" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Add to group" }));
+
+    await vi.waitFor(() => expect(posted).toHaveLength(1));
+    expect(posted[0]).toMatchObject({ userId: "u-ravi", name: "Ravi" });
+    await vi.waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  });
+
   const SHARED = { ...GROUP, netBalanceDisplay: -20, role: "member", ownerName: "Maya" };
 
   it("a group shared with you offers Add bill, but no edits on others' bills", async () => {
@@ -139,7 +169,7 @@ describe("Share bill triggers", () => {
     expect(screen.queryByRole("button", { name: "Share bill" })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /^edit/i })).not.toBeInTheDocument();
     expect(screen.getAllByText("Add bill").length).toBeGreaterThan(0);
-    expect(screen.queryByText("Friends with access")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Add friend to group" })).toBeNull();
   });
 
   it("the person who added a bill to a shared group can change it there", async () => {

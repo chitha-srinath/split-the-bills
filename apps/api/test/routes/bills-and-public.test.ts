@@ -589,7 +589,7 @@ describe("ST-007 — Bills and Public Routes", () => {
     await app.close();
   });
 
-  it("share: POST /:id/share mints/persists token, supports rotate:true, revokes on enabled:false, and validates input", async () => {
+  it("share: POST /:id/share mints/persists token, revokes on enabled:false, and validates input", async () => {
     const repo = new InMemoryBillRepository();
     const userId = "user123";
     const getSessionStub: GetSession = async () => ({ user: { id: userId } });
@@ -624,28 +624,6 @@ describe("ST-007 — Bills and Public Routes", () => {
     });
     expect(publicInitial.statusCode).toBe(200);
 
-    const rotateResponse = await app.inject({
-      method: "POST",
-      url: `/bills/${bill.id}/share`,
-      payload: { enabled: true, rotate: true },
-    });
-    expect(rotateResponse.statusCode).toBe(200);
-    const rotated = JSON.parse(rotateResponse.body) as Bill;
-    expect(rotated.shareToken).toMatch(/^[A-Za-z0-9_-]{16,64}$/);
-    expect(rotated.shareToken).not.toBe(shared.shareToken);
-
-    const publicOldAfterRotate = await app.inject({
-      method: "GET",
-      url: `/shared/${shared.shareToken}`,
-    });
-    expect(publicOldAfterRotate.statusCode).toBe(404);
-
-    const publicRotated = await app.inject({
-      method: "GET",
-      url: `/shared/${rotated.shareToken}`,
-    });
-    expect(publicRotated.statusCode).toBe(200);
-
     const revokeResponse = await app.inject({
       method: "POST",
       url: `/bills/${bill.id}/share`,
@@ -658,7 +636,7 @@ describe("ST-007 — Bills and Public Routes", () => {
     expect((JSON.parse(getAfterRevoke.body) as Bill).shareToken).toBeNull();
     const publicAfterRevoke = await app.inject({
       method: "GET",
-      url: `/shared/${rotated.shareToken}`,
+      url: `/shared/${shared.shareToken}`,
     });
     expect(publicAfterRevoke.statusCode).toBe(404);
 

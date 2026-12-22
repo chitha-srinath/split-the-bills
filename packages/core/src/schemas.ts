@@ -266,7 +266,6 @@ export type SettleBillInput = z.infer<typeof settleBillSchema>;
 /** Zod schema for sharing a bill */
 export const shareBillSchema = z.strictObject({
   enabled: z.boolean().default(true),
-  rotate: z.boolean().optional(),
 });
 
 /** Inferred type for sharing a bill */

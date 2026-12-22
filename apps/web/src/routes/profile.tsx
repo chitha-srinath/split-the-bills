@@ -167,7 +167,7 @@ export function ProfilePage() {
               />
               <SettingToggle
                 title="Email notifications"
-                description="Friend requests, groups, bills, and reminders"
+                description="Friend requests, groups, and bills"
                 checked={emailNotifications}
                 disabled={updateProfile.isPending}
                 onChange={(next) => {

@@ -13,6 +13,7 @@ import type {
   FriendLookup,
   FriendsResponse,
   GroupDetail,
+  MemberLink,
   NotificationsResponse,
   PhotoUpload,
   GroupSummary,
@@ -294,13 +295,11 @@ export interface ShareBillVariables extends ShareBillInput {
 export function useShareBill() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: ({ billId, enabled, rotate }: ShareBillVariables) => {
-      const payload: ShareBillInput = rotate !== undefined ? { enabled, rotate } : { enabled };
-      return requestJson<Bill>(`/api/bills/${encodeURIComponent(billId)}/share`, {
+    mutationFn: ({ billId, enabled }: ShareBillVariables) =>
+      requestJson<Bill>(`/api/bills/${encodeURIComponent(billId)}/share`, {
         method: "POST",
-        body: JSON.stringify(payload),
-      });
-    },
+        body: JSON.stringify({ enabled } satisfies ShareBillInput),
+      }),
     onSuccess: async () => {
       await Promise.all([
         client.invalidateQueries({ queryKey: ["bills"] }),
@@ -422,6 +421,15 @@ export const useClaimInvite = () =>
       // An empty JSON body: Fastify rejects a POST that declares a type but sends no body.
       body: "{}",
     }),
+  );
+
+/** Gives a friend access to your group; only the group's creator can. */
+export const useLinkGroupMember = () =>
+  useFriendsMutation(({ groupId, ...link }: { groupId: string } & MemberLink) =>
+    requestJson<{ memberLinks: MemberLink[] }>(
+      `/api/groups/${encodeURIComponent(groupId)}/members`,
+      { method: "POST", body: JSON.stringify(link) },
+    ),
   );
 
 /** Owner removes a friend's access; passing your own id leaves a shared group. */

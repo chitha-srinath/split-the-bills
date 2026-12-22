@@ -747,7 +747,7 @@ describe("POST /api/bills/:id/share", () => {
     expect(body.shareToken).toMatch(/^[A-Za-z0-9_-]{16,64}$/);
   });
 
-  it("is idempotent when enabled:true without rotate:true", async () => {
+  it("is idempotent when already enabled", async () => {
     const bill = await billRepo.create(
       "user-1",
       createBillSchema.parse({
@@ -776,38 +776,6 @@ describe("POST /api/bills/:id/share", () => {
 
     const secondToken = JSON.parse(secondResponse.body).shareToken;
     expect(secondToken).toBe(firstToken);
-  });
-
-  it("generates new shareToken when enabled:true with rotate:true", async () => {
-    const bill = await billRepo.create(
-      "user-1",
-      createBillSchema.parse({
-        title: "Dinner",
-        totalAmount: 100,
-        participants: ["Alice"],
-        paidBy: "Alice",
-      }),
-    );
-
-    const firstResponse = await app.inject({
-      method: "POST",
-      url: `/api/bills/${bill.id}/share`,
-      headers: { "x-test-user": "user-1" },
-      payload: { enabled: true },
-    });
-
-    const firstToken = JSON.parse(firstResponse.body).shareToken;
-
-    const secondResponse = await app.inject({
-      method: "POST",
-      url: `/api/bills/${bill.id}/share`,
-      headers: { "x-test-user": "user-1" },
-      payload: { enabled: true, rotate: true },
-    });
-
-    const secondToken = JSON.parse(secondResponse.body).shareToken;
-    expect(secondToken).not.toBe(firstToken);
-    expect(secondToken).toMatch(/^[A-Za-z0-9_-]{16,64}$/);
   });
 
   it("revokes shareToken when enabled:false", async () => {
@@ -1032,7 +1000,7 @@ describe("GET /api/shared/:token (public endpoint)", () => {
     expect(response.headers["cache-control"]).toBe("no-store");
   });
 
-  it("returns 404 with Cache-Control:no-store after token rotation", async () => {
+  it("returns 404 with Cache-Control:no-store after sharing stops", async () => {
     const bill = await billRepo.create(
       "user-1",
       createBillSchema.parse({
@@ -1056,7 +1024,7 @@ describe("GET /api/shared/:token (public endpoint)", () => {
       method: "POST",
       url: `/api/bills/${bill.id}/share`,
       headers: { "x-test-user": "user-1" },
-      payload: { enabled: true, rotate: true },
+      payload: { enabled: false },
     });
 
     const response = await app.inject({

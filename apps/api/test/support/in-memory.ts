@@ -232,7 +232,7 @@ export class InMemoryBillRepository implements BillRepository {
     const record = this.owned(id, userId);
     if (!record) return null;
     if (input.enabled === false) record.shareToken = null;
-    else if (!record.shareToken || input.rotate === true) {
+    else if (!record.shareToken) {
       record.shareToken = randomBytes(24).toString("base64url");
     }
     return read(record);

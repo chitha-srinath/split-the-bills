@@ -37,7 +37,7 @@ export interface EmailCard {
   /** Right-hand figure, e.g. "₹4,800", with an optional caption under it such as "Total bill". */
   amount?: string;
   amountLabel?: string;
-  tone?: "positive" | "negative";
+  tone?: "positive";
   /** Small pill on the right, e.g. "Updated". */
   badge?: string;
   /** Overlapping initials on the right, e.g. a group's first members. */
@@ -302,8 +302,7 @@ export function SplinzuEmail({
 }
 
 function DetailCard({ card }: { card: EmailCard }) {
-  const amountColor =
-    card.tone === "positive" ? c.positive : card.tone === "negative" ? c.primary : c.onSurface;
+  const amountColor = card.tone === "positive" ? c.positive : c.onSurface;
   return (
     <Section
       style={{

@@ -444,7 +444,7 @@ export class MongooseBillRepository implements BillRepository {
       return null;
     }
     const owned = { _id: id, userId };
-    const keepExisting = input.enabled !== false && input.rotate !== true;
+    const keepExisting = input.enabled !== false;
     const shareToken = input.enabled === false ? null : randomBytes(24).toString("base64url");
     // Write only the token, atomically; "keep existing" only mints when no token is stored yet.
     const doc =

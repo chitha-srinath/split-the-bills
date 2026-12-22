@@ -84,7 +84,7 @@ const splitLabels: Record<SplitMode, string> = {
 
 /** The email for a notification type, from the Stitch "Email: …" designs. */
 function emailFor(
-  type: NotificationType,
+  type: SentNotificationType,
   data: NotificationData,
   appUrl: string,
   details: EmailDetails = {},
@@ -215,20 +215,6 @@ function emailFor(
         action: "View group balance",
         url: groupUrl,
       };
-    case "payment_reminder":
-      return {
-        subject: `Reminder: ${share ?? "your share"} owed to ${first} in ${data.groupName}`,
-        actor,
-        message: `sent a friendly reminder to settle your share in ${data.groupName}.`,
-        card: {
-          title: data.groupName ?? "Group",
-          subtitle: `You owe ${data.fromName} for ${data.billTitle}`,
-          amount: share,
-          tone: "negative",
-        },
-        action: "Settle up now",
-        url: groupUrl,
-      };
   }
 }
 
@@ -253,6 +239,9 @@ export function createVerificationSender(sendEmail: SendEmail, log: Log) {
   };
 }
 
+/** Payment reminders are no longer sent; the type stays for ones already in people's lists. */
+export type SentNotificationType = Exclude<NotificationType, "payment_reminder">;
+
 export interface Notifier {
   /**
    * Stores the notification for every recipient, then emails those who allow it in the
@@ -260,7 +249,7 @@ export interface Notifier {
    */
   notify(
     userIds: string[],
-    type: NotificationType,
+    type: SentNotificationType,
     data: NotificationData,
     details?: EmailDetails,
   ): Promise<void>;

@@ -572,7 +572,7 @@ describe("ST-002 Currency & Schemas", () => {
     });
 
     it("validates shareBillSchema", () => {
-      expect(shareBillSchema.safeParse({ enabled: true, rotate: true }).success).toBe(true);
+      expect(shareBillSchema.safeParse({ enabled: true, rotate: true }).success).toBe(false);
       expect(shareBillSchema.safeParse({ enabled: false }).success).toBe(true);
     });
   });

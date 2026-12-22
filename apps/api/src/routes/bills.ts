@@ -1,7 +1,6 @@
 import {
   type Bill,
   type CreateBillInput,
-  type NotificationType,
   IMAGE_DATA_URL,
   MAX_BILL_PHOTO_BYTES,
   MAX_BILL_PHOTOS,
@@ -24,12 +23,11 @@ import {
 } from "../repositories/bill-repository.js";
 import type { GroupRepository } from "../repositories/group-repository.js";
 import type { UserDirectory } from "../repositories/user-directory.js";
-import type { Notifier } from "../notifier.js";
+import type { Notifier, SentNotificationType } from "../notifier.js";
 import { parseImageDataUrl } from "../photo-storage.js";
 import { sharedGroupId } from "./groups.js";
 import { z } from "zod";
 
-const remindInput = z.strictObject({ participant: z.string().trim().min(1) });
 // base64 is 4/3 the size of the bytes; the decoded size is checked again after parsing.
 const photoInput = z.strictObject({
   dataUrl: z
@@ -37,8 +35,8 @@ const photoInput = z.strictObject({
     .max(Math.ceil((MAX_BILL_PHOTO_BYTES * 4) / 3) + 64, "Photo is too large")
     .regex(IMAGE_DATA_URL, "Photo must be a JPEG, PNG or WebP image"),
 });
-/** One reminder per person per bill a day, so the Remind button can't be used to flood an inbox. */
-export const REMIND_COOLDOWN_MS = 24 * 60 * 60 * 1000;
+/** One "settled" email per person per bill a day, so toggling settled can't flood an inbox. */
+const SETTLED_COOLDOWN_MS = 24 * 60 * 60 * 1000;
 /**
  * Emails about added and edited bills one user can cause in a day. All emails share one sending
  * quota with sign-up and password resets; past this, friends still get the in-app notification.
@@ -81,15 +79,14 @@ function handleRepositoryError(reply: FastifyReply, error: unknown) {
 export async function billsRoute(app: FastifyInstance, options: BillsRouteOptions) {
   const { billRepository, groupRepository, userDirectory, notifier, requireAuth } = options;
   // shortcut: per-process memory, so cooldowns reset on restart and are per instance; store the
-  // last reminder on the split when the API runs on several instances.
+  // last notice on the split when the API runs on several instances.
   const lastNotified = new Map<string, number>();
-  /** Milliseconds left before `key` may notify again; 0 or less means now. */
   const coolingDown = (key: string) =>
-    (lastNotified.get(key) ?? -Infinity) + REMIND_COOLDOWN_MS - Date.now();
+    Date.now() - (lastNotified.get(key) ?? -Infinity) < SETTLED_COOLDOWN_MS;
   /** Records a notification and drops expired entries, so the map stays bounded. */
   const markNotified = (key: string) => {
     const now = Date.now();
-    for (const [k, at] of lastNotified) if (now - at >= REMIND_COOLDOWN_MS) lastNotified.delete(k);
+    for (const [k, at] of lastNotified) if (now - at >= SETTLED_COOLDOWN_MS) lastNotified.delete(k);
     lastNotified.set(key, now);
   };
 
@@ -113,7 +110,7 @@ export async function billsRoute(app: FastifyInstance, options: BillsRouteOption
     userId: string,
     fromName: string | null | undefined,
     bill: Bill,
-    type: NotificationType,
+    type: SentNotificationType,
     only?: (name: string) => boolean,
     before?: Bill,
   ) {
@@ -156,7 +153,7 @@ export async function billsRoute(app: FastifyInstance, options: BillsRouteOption
             splitMode: bill.splitMode,
             participant: link.name,
             previousPhotoCount: before?.photos?.length ?? 0,
-            // Settled emails and reminders have their own daily limit.
+            // Settled emails have their own daily limit.
             inAppOnly:
               (type === "bill_added" || type === "bill_updated") && !spendBillEmail(userId),
           },
@@ -378,9 +375,8 @@ export async function billsRoute(app: FastifyInstance, options: BillsRouteOption
           return reply.status(404).send({ error: "Bill not found" });
         }
         const participant = result.data.participant.trim();
-        // Same daily limit as reminders, so toggling settled can't flood an inbox.
         const key = `settled:${bill.id}:${participant.toLowerCase()}`;
-        if (result.data.settled && coolingDown(key) <= 0) {
+        if (result.data.settled && !coolingDown(key)) {
           const sent = await notifySaved(
             request.userId,
             request.userName,
@@ -394,44 +390,6 @@ export async function billsRoute(app: FastifyInstance, options: BillsRouteOption
       } catch (error) {
         return handleRepositoryError(reply, error);
       }
-    },
-  );
-
-  // Emails/notifies one participant who still owes on the bill.
-  app.post<{ Params: { id: string }; Body: unknown }>(
-    "/bills/:id/remind",
-    async (request, reply) => {
-      const parsed = remindInput.safeParse(request.body);
-      if (!parsed.success) return sendInvalidBillData(reply, parsed.error.issues);
-      const bill = await billRepository.findOwnedById(request.params.id, request.userId);
-      if (!bill) return reply.status(404).send({ error: "Bill not found" });
-      const { participant } = parsed.data;
-      const split = bill.splits?.find((s) => sameName(s.participant, participant));
-      if (!split || split.settled || split.amount <= 0)
-        return reply
-          .status(400)
-          .send({ error: `${participant} doesn't owe anything on this bill.` });
-      const key = `${bill.id}:${participant.trim().toLowerCase()}`;
-      const wait = coolingDown(key);
-      if (wait > 0) {
-        reply.header("Retry-After", String(Math.ceil(wait / 1000)));
-        return reply
-          .status(429)
-          .send({ error: `You already reminded ${participant} today. Try again tomorrow.` });
-      }
-      const sent = await notifyMembers(
-        request.userId,
-        request.userName,
-        bill,
-        "payment_reminder",
-        (name) => sameName(name, participant),
-      );
-      if (!sent)
-        return reply.status(409).send({
-          error: `${participant} isn't linked to a friend's account, so there's no one to remind.`,
-        });
-      markNotified(key);
-      return { status: "reminded" };
     },
   );
 
