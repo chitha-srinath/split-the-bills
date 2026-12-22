@@ -69,6 +69,10 @@ function SplitRoute() {
 /** Your own groups are filed by name; a shared one by id, as its name may match one of yours. */
 const groupValue = (group: GroupSummary) => (group.role === "member" ? group.id : group.name);
 
+/** A typed amount. "12,50" is 12.5: many phone keypads have no dot. "1,234" is refused (NaN), not guessed at. */
+const typedNumber = (text: string) =>
+  Number(/^\s*\d*,\d{0,2}\s*$/.test(text) ? text.replace(",", ".") : text);
+
 /** Typed shares for a stored bill, so editing starts from what was saved. */
 function storedShares(bill: Bill | undefined, key: "amount" | "percentage") {
   return Object.fromEntries(
@@ -148,9 +152,9 @@ export function SplitPage({
   const paidBy = participants.includes(pickedPayer)
     ? pickedPayer
     : (sharedGroup?.selfName ?? participants.find(isSelf) ?? creatorName);
-  const total = roundToCurrency(Number(amount) || 0, currency);
-  const exactSum = participants.reduce((s, p) => s + (Number(exact[p]) || 0), 0);
-  const percentSum = participants.reduce((s, p) => s + (Number(percent[p]) || 0), 0);
+  const total = roundToCurrency(typedNumber(amount) || 0, currency);
+  const exactSum = participants.reduce((s, p) => s + (typedNumber(exact[p]) || 0), 0);
+  const percentSum = participants.reduce((s, p) => s + (typedNumber(percent[p]) || 0), 0);
   const formError = splitFormError({
     participants,
     paidBy,
@@ -170,11 +174,11 @@ export function SplitPage({
         splitMode: mode,
         customAmounts:
           mode === "exact"
-            ? Object.fromEntries(Object.entries(exact).map(([k, v]) => [k, Number(v)]))
+            ? Object.fromEntries(Object.entries(exact).map(([k, v]) => [k, typedNumber(v)]))
             : undefined,
         customPercentages:
           mode === "percentage"
-            ? Object.fromEntries(Object.entries(percent).map(([k, v]) => [k, Number(v)]))
+            ? Object.fromEntries(Object.entries(percent).map(([k, v]) => [k, typedNumber(v)]))
             : undefined,
       }),
     [total, currency, participants, paidBy, mode, exact, percent],
@@ -182,7 +186,7 @@ export function SplitPage({
   // While unequal shares don't add up, the engine smears the gap across people; preview what was typed.
   const shareOf = (p: string) => {
     if (mode === "equal" || !formError) return splits.find((s) => s.participant === p)?.amount ?? 0;
-    const typed = Number((mode === "exact" ? exact : percent)[p]) || 0;
+    const typed = typedNumber((mode === "exact" ? exact : percent)[p]) || 0;
     return mode === "exact" ? typed : roundToCurrency((total * typed) / 100, currency);
   };
   const switchTo = (next: "exact" | "percentage") => {
@@ -450,7 +454,7 @@ function convertShares(input: {
 }): Record<string, string> | null {
   const { toPct, source, total, currency } = input;
   const filled = input.participants.filter(
-    (p) => source[p]?.trim() && Number.isFinite(Number(source[p])),
+    (p) => source[p]?.trim() && Number.isFinite(typedNumber(source[p])),
   );
   if (total <= 0 || !filled.length) return null;
   const round = (n: number) => (toPct ? Math.round(n * 100) / 100 : roundToCurrency(n, currency));
@@ -458,7 +462,9 @@ function convertShares(input: {
   const converted = Object.fromEntries(
     filled.map((p) => [
       p,
-      round(toPct ? (Number(source[p]) / total) * 100 : (total * Number(source[p])) / 100),
+      round(
+        toPct ? (typedNumber(source[p]) / total) * 100 : (total * typedNumber(source[p])) / 100,
+      ),
     ]),
   );
   if (input.complete) {
@@ -747,6 +753,7 @@ function ParticipantsSection({
       <div className="add-participant">
         <input
           aria-label="Add participant"
+          maxLength={100}
           value={draft}
           placeholder="Member name"
           onChange={(e) => onDraft(e.target.value)}

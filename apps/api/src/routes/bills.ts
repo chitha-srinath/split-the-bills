@@ -167,6 +167,13 @@ export async function billsRoute(app: FastifyInstance, options: BillsRouteOption
     return links.length;
   }
 
+  /** For bills already saved: a failed notification must not read as a failed save, or people save twice. */
+  const notifySaved = (...args: Parameters<typeof notifyMembers>) =>
+    notifyMembers(...args).catch((error: unknown) => {
+      app.log.error(error, "notifying the bill's group failed");
+      return 0;
+    });
+
   /**
    * The bill with its group resolved: a shared group must have the user as a member, and then
    * its stored name and owner win over whatever was sent. Null when they aren't a member.
@@ -215,7 +222,7 @@ export async function billsRoute(app: FastifyInstance, options: BillsRouteOption
       const filed = await fileInGroup(request.userId, result.data);
       if (!filed) return reply.status(404).send({ error: "Group not found" });
       const bill = await billRepository.create(request.userId, filed.input, filed.groupOwnerId);
-      await notifyMembers(request.userId, request.userName, bill, "bill_added");
+      await notifySaved(request.userId, request.userName, bill, "bill_added");
       return reply.status(201).send(bill);
     } catch (error) {
       return handleRepositoryError(reply, error);
@@ -247,7 +254,7 @@ export async function billsRoute(app: FastifyInstance, options: BillsRouteOption
         before.paidBy !== after.paidBy ||
         before.group !== after.group ||
         before.groupOwnerId !== after.groupOwnerId;
-      await notifyMembers(
+      await notifySaved(
         request.userId,
         request.userName,
         after,
@@ -375,7 +382,7 @@ export async function billsRoute(app: FastifyInstance, options: BillsRouteOption
         // Same daily limit as reminders, so toggling settled can't flood an inbox.
         const key = `settled:${bill.id}:${participant.toLowerCase()}`;
         if (result.data.settled && coolingDown(key) <= 0) {
-          const sent = await notifyMembers(
+          const sent = await notifySaved(
             request.userId,
             request.userName,
             bill,

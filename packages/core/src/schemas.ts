@@ -87,7 +87,14 @@ export const createBillSchema = z
       .pipe(z.enum(CURRENCY_CODES, "Currency is not supported"))
       .default(DEFAULT_CURRENCY),
     participants: z
-      .array(z.string().trim().min(1, "Participant name is required"))
+      .array(
+        z
+          .string()
+          .trim()
+          .min(1, "Participant name is required")
+          // Same cap as group members. The payer and splits must name participants, so it covers them too.
+          .max(100, "Participant name must be 100 characters or fewer"),
+      )
       .min(1, "At least one participant is required")
       .max(MAX_PARTICIPANTS, MANY_PARTICIPANTS),
     paidBy: z.string().trim().min(1, "Payer is required"),

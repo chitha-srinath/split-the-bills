@@ -89,6 +89,27 @@ const edit = (overrides: object = {}) => ({
   ...overrides,
 });
 
+describe("bill saves when notifying the group fails", () => {
+  it("still reports the bill as added, edited and settled, so nobody saves it twice", async () => {
+    const { as, bill } = await setup();
+    const lookup = vi
+      .spyOn(InMemoryGroupRepository.prototype, "findOwned")
+      .mockRejectedValue(new Error("database down"));
+    try {
+      expect((await as("alice").post("/api/bills", edit())).statusCode).toBe(201);
+      expect((await as("alice").put(`/api/bills/${bill.id}`, edit())).statusCode).toBe(200);
+      const settled = await as("alice").patch(`/api/bills/${bill.id}/settle`, {
+        participant: "Bob",
+        settled: true,
+      });
+      expect(settled.statusCode).toBe(200);
+      expect(lookup).toHaveBeenCalledTimes(3);
+    } finally {
+      lookup.mockRestore();
+    }
+  });
+});
+
 describe("PUT /bills/:id", () => {
   it("updates the bill and notifies linked members with their old and new share", async () => {
     const { as, social, bill } = await setup();

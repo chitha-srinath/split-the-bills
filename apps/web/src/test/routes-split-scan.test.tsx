@@ -574,6 +574,26 @@ describe("ST-011 SplitPage RTL suite", () => {
     expect(payer.value).toBe("maya");
   });
 
+  it("6g. /split reads a decimal comma in the amount and shares, but never guesses at 1,234", async () => {
+    const user = userEvent.setup();
+    renderWithQuery(<SplitPage />);
+    await user.type(screen.getByLabelText("Description"), "Lunch");
+    const amount = screen.getByLabelText("Amount");
+    const save = screen.getByRole("button", { name: "Save bill" });
+    await user.type(amount, "1,234");
+    expect(save).toBeDisabled();
+    await user.clear(amount);
+    await user.type(amount, "12,50");
+    await user.click(screen.getByRole("button", { name: "Unequal" }));
+    await user.type(screen.getByLabelText("Maya Chen amount"), "10,25");
+    await user.type(screen.getByLabelText("Friend amount"), "2,25");
+    await user.click(save);
+    await waitFor(() => expect(mockMutateAsync).toHaveBeenCalledOnce());
+    const input = mockMutateAsync.mock.calls[0]![0];
+    expect(input.totalAmount).toBe(12.5);
+    expect(input.splits?.map((split) => split.amount)).toEqual([10.25, 2.25]);
+  });
+
   it("6f. /split previews typed unequal shares, percent as money, while they don't add up", async () => {
     const user = userEvent.setup();
     renderWithQuery(<SplitPage />);

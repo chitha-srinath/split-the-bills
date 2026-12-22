@@ -614,6 +614,13 @@ describe("bill amount and name limits", () => {
     expect(createBillSchema.safeParse({ ...base, totalAmount: 1_000_000_000 }).success).toBe(true);
   });
 
+  it("accepts participant names up to 100 characters, like group members, not more", () => {
+    const named = (name: string) =>
+      createBillSchema.safeParse({ ...base, participants: [name], paidBy: name }).success;
+    expect(named("x".repeat(100))).toBe(true);
+    expect(named("x".repeat(101))).toBe(false);
+  });
+
   it("treats names that differ only in letter case as the same participant", () => {
     // Balances match names ignoring case, so "bob" would be read as the payer and owe nothing.
     expect(
