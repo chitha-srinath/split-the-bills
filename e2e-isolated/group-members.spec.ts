@@ -1,7 +1,5 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
 
-const API = "http://127.0.0.1:4177";
-
 async function signUp(browser: Browser, name: string, stamp: string, width: number) {
   const context = await browser.newContext({ viewport: { width, height: 800 } });
   const page = await context.newPage();
@@ -14,7 +12,7 @@ async function signUp(browser: Browser, name: string, stamp: string, width: numb
   await page.locator('input[name="password"]').fill("Isolated-e2e-1!");
   await page.getByRole("button", { name: "Start splitting" }).click();
   await expect(page).toHaveURL(/\/$/);
-  const { user } = await (await page.request.get(`${API}/api/auth/get-session`)).json();
+  const { user } = await (await page.request.get("/api/auth/get-session")).json();
   return { page, handle: `@${handle}`, userId: user.id as string };
 }
 
@@ -70,7 +68,7 @@ test("only a group's creator adds and removes friends, and a removed friend is t
   await bobGroup.first().click();
   await expect(bob.page.getByText("Alice manages this group")).toBeVisible();
   const bobUrl = bob.page.url();
-  const members = `${API}/api/groups/${bobUrl.split("/").pop()}/members`;
+  const members = `/api/groups/${bobUrl.split("/").pop()}/members`;
 
   await test.step("Bob can't add or remove people", async () => {
     await expect(bob.page.getByRole("button", { name: "Add friend to group" })).toHaveCount(0);

@@ -59,10 +59,10 @@ export const envSchema = z
     S3_REGION: z.string().trim().min(1).default("us-east-1"),
     S3_ACCESS_KEY: z.string().trim().min(1).optional(),
     S3_SECRET_KEY: z.string().trim().min(1).optional(),
-    // Optional: without them, photos are kept in MongoDB. All three or none (refine below).
-    CLOUDINARY_CLOUD_NAME: z.string().trim().min(1).optional(),
-    CLOUDINARY_API_KEY: z.string().trim().min(1).optional(),
-    CLOUDINARY_API_SECRET: z.string().trim().min(1).optional(),
+    // Optional: without them, or empty, photos are kept in MongoDB. All three or none (refine below).
+    CLOUDINARY_CLOUD_NAME: z.string().trim().optional(),
+    CLOUDINARY_API_KEY: z.string().trim().optional(),
+    CLOUDINARY_API_SECRET: z.string().trim().optional(),
   })
   // Logged-only email in production silently breaks sign-up verification and invites.
   .refine((env) => env.NODE_ENV !== "production" || env.BREVO_API_KEY, {

@@ -51,6 +51,9 @@ describe("CLOUDINARY_*", () => {
     const some = { ...base, CLOUDINARY_CLOUD_NAME: "cloud", CLOUDINARY_API_KEY: "key" };
     expect(envSchema.safeParse(some).success).toBe(false);
     expect(envSchema.safeParse({ ...some, CLOUDINARY_API_SECRET: "secret" }).success).toBe(true);
+    expect(envSchema.safeParse({ ...some, CLOUDINARY_API_SECRET: "" }).success).toBe(false);
+    const empty = { CLOUDINARY_CLOUD_NAME: "", CLOUDINARY_API_KEY: "", CLOUDINARY_API_SECRET: "" };
+    expect(envSchema.safeParse({ ...base, ...empty }).success).toBe(true);
   });
 });
 

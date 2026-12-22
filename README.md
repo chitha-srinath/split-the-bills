@@ -123,7 +123,7 @@ pnpm test
 # Test coverage across monorepo packages
 pnpm test:coverage
 
-# Browser test of group members with two new accounts, in its own database and without email.
+# All browser tests, in their own database, without email or photo storage.
 # Needs only MongoDB; CI runs it before each deploy.
 pnpm e2e:isolated
 ```

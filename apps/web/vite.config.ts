@@ -24,7 +24,7 @@ export default defineConfig({
     host: true, // reachable from phones on the LAN; the IP must be in CLIENT_ORIGINS
     proxy: {
       "/api": {
-        target: "http://localhost:4000",
+        target: process.env.API_PROXY_TARGET ?? "http://localhost:4000",
         changeOrigin: true,
       },
     },
