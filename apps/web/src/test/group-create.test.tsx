@@ -96,6 +96,9 @@ describe("creating a group", () => {
     );
 
     expect(await screen.findByRole("button", { name: /Rahul Mehta/ })).toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText("Member name"), "Bob{Enter}bob{Enter}");
+    expect(screen.getByRole("alert")).toHaveTextContent("already added");
+    await userEvent.clear(screen.getByLabelText("Member name"));
     await userEvent.type(screen.getByLabelText("Member name"), "anan");
     expect(screen.getByRole("button", { name: /Ananya Rao/ })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Rahul Mehta/ })).not.toBeInTheDocument();

@@ -1,7 +1,6 @@
 import { DEFAULT_CURRENCY, REFERENCE_FX_RATES, SUPPORTED_CURRENCIES } from "./constants.js";
 import type {
   Bill,
-  BillLineItem,
   BillSplit,
   LegacyBillRecord,
   NetTransfer,
@@ -57,118 +56,13 @@ export function convertCurrency(amount: number, fromCurrency: string, toCurrency
   return roundToCurrency(converted, to);
 }
 
-export interface ComputeItemizedSplitsParams {
-  totalAmount: number;
-  currency?: string;
-  items: readonly BillLineItem[];
-  /** Added on top of totalAmount and split equally among everyone with an item (e.g. tax and tip). */
-  equalExtra?: number;
-}
+/** Names are compared the way bills compare them: ignoring case and outer spaces. */
+export const sameName = (a: string, b: string): boolean =>
+  a.trim().toLowerCase() === b.trim().toLowerCase();
 
-export interface ComputeItemizedSplitsResult {
-  roundedTotal: number;
-  splits: BillSplit[];
-}
-
-export function computeItemizedSplits(
-  params: ComputeItemizedSplitsParams,
-): ComputeItemizedSplitsResult {
-  const currency = params.currency || DEFAULT_CURRENCY;
-  const factor = 10 ** getCurrencyDecimals(currency);
-  if (params.equalExtra) {
-    const result = computeItemizedSplits({ ...params, equalExtra: undefined });
-    const count = result.splits.length;
-    // Nobody has an item, so nobody can carry the extra; it stays out of the total.
-    if (count === 0) return result;
-    const extraMinor = Math.max(
-      0,
-      Math.round(roundToCurrency(params.equalExtra, currency) * factor),
-    );
-    const base = Math.floor(extraMinor / count);
-    let remainder = extraMinor - base * count;
-    return {
-      roundedTotal: (Math.round(result.roundedTotal * factor) + extraMinor) / factor,
-      splits: result.splits.map((split) => ({
-        ...split,
-        amount: (Math.round(split.amount * factor) + base + (remainder-- > 0 ? 1 : 0)) / factor,
-      })),
-    };
-  }
-  const roundedTotal = roundToCurrency(params.totalAmount, currency);
-  const totalMinor = Math.max(0, Math.round(roundedTotal * factor));
-  const order: string[] = [];
-  const amounts = new Map<string, number>();
-
-  for (const item of params.items ?? []) {
-    if (!Number.isFinite(item.amount) || item.amount < 0) continue;
-    const participants = [
-      ...new Set(item.participants.map((value) => value.trim()).filter(Boolean)),
-    ];
-    if (participants.length === 0) continue;
-    for (const participant of participants) {
-      if (!amounts.has(participant)) {
-        order.push(participant);
-        amounts.set(participant, 0);
-      }
-    }
-    const itemMinor = Math.max(0, Math.round(roundToCurrency(item.amount, currency) * factor));
-    const base = Math.floor(itemMinor / participants.length);
-    let remainder = itemMinor - base * participants.length;
-    for (const participant of participants) {
-      amounts.set(participant, (amounts.get(participant) ?? 0) + base + (remainder-- > 0 ? 1 : 0));
-    }
-  }
-
-  if (order.length === 0 || totalMinor === 0) {
-    return {
-      roundedTotal: totalMinor / factor,
-      splits: order.map((participant) => ({ participant, amount: 0, settled: false })),
-    };
-  }
-
-  const subtotal = order.reduce((sum, participant) => sum + (amounts.get(participant) ?? 0), 0);
-  if (subtotal === 0) {
-    const base = Math.floor(totalMinor / order.length);
-    let remainder = totalMinor - base * order.length;
-    for (const participant of order) amounts.set(participant, base + (remainder-- > 0 ? 1 : 0));
-  } else {
-    const subtotalBig = BigInt(subtotal);
-    const totalBig = BigInt(totalMinor);
-    const exact = order.map((participant, index) => {
-      const shareBig = BigInt(amounts.get(participant) ?? 0);
-      const numerator = shareBig * totalBig;
-      const remainder = numerator % subtotalBig;
-      const floor = Number((numerator - remainder) / subtotalBig);
-      return {
-        participant,
-        index,
-        floor,
-        remainder,
-      };
-    });
-    for (const allocation of exact) {
-      amounts.set(allocation.participant, allocation.floor);
-    }
-    let leftover = totalMinor - exact.reduce((sum, allocation) => sum + allocation.floor, 0);
-    exact.sort((a, b) =>
-      a.remainder === b.remainder ? a.index - b.index : b.remainder > a.remainder ? 1 : -1,
-    );
-    for (let index = 0; leftover > 0; index = (index + 1) % exact.length) {
-      const participant = exact[index].participant;
-      amounts.set(participant, (amounts.get(participant) ?? 0) + 1);
-      leftover--;
-    }
-  }
-
-  return {
-    roundedTotal: totalMinor / factor,
-    splits: order.map((participant) => ({
-      participant,
-      amount: (amounts.get(participant) ?? 0) / factor,
-      settled: false,
-    })),
-  };
-}
+/** Drops repeated names, keeping the first spelling of each. */
+export const uniqueNames = (names: readonly string[]): string[] =>
+  names.filter((name, i) => names.findIndex((other) => sameName(other, name)) === i);
 
 /** Parameters for computing bill splits */
 export interface ComputeBillSplitsParams {

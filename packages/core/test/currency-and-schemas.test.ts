@@ -103,7 +103,6 @@ describe("ST-002 expanded currency, schema, and DTO contract", () => {
     // updateProfileSchema partial, trimmed, and invalid inputs
     expect(updateProfileSchema.safeParse({}).success).toBe(true);
     expect(updateProfileSchema.safeParse({ handle: null }).success).toBe(true);
-    expect(updateProfileSchema.safeParse({ autoSplitTaxTip: false }).success).toBe(true);
     expect(updateProfileSchema.safeParse({ defaultCurrency: "KRW" }).success).toBe(true);
     expect(
       updateProfileSchema.safeParse({ avatar: "data:image/jpeg;base64,/9j/4AAQSkZJRg==" }).success,
@@ -124,7 +123,6 @@ describe("ST-002 expanded currency, schema, and DTO contract", () => {
       updateProfileSchema.safeParse({
         handle: "@maya",
         defaultCurrency: "KRW",
-        autoSplitTaxTip: true,
       }).success,
     ).toBe(true);
 
@@ -184,7 +182,6 @@ describe("ST-002 expanded currency, schema, and DTO contract", () => {
       userId: "u1",
       handle: null,
       defaultCurrency: "KRW",
-      autoSplitTaxTip: true,
       emailNotifications: true,
       avatar: null,
       updatedAt: "2026-12-05T00:00:00Z",
@@ -205,7 +202,6 @@ describe("ST-002 expanded currency, schema, and DTO contract", () => {
     expect(responseNullableName.userId).toBe(preferences.userId);
     expect(responseNullableName.handle).toBeNull();
     expect(responseNullableName.defaultCurrency).toBe("KRW");
-    expect(responseNullableName.autoSplitTaxTip).toBe(true);
     expect(responseNullableName.updatedAt).toBe(preferences.updatedAt);
     expect(responseNullableEmail.name).toBe("Maya");
     expect(responseNullableEmail.email).toBeNull();
@@ -271,14 +267,12 @@ describe("ST-002 expanded currency, schema, and DTO contract", () => {
       userId: "u1",
       handle: null,
       defaultCurrency: "USD",
-      autoSplitTaxTip: true,
     };
     // @ts-expect-error name and email are required on ProfileResponse
     const missingIdentity: ProfileResponse = {
       userId: "u1",
       handle: null,
       defaultCurrency: "USD",
-      autoSplitTaxTip: true,
       updatedAt: "2026-12-05T00:00:00Z",
     };
     // @ts-expect-error bills is required on GroupDetail

@@ -72,7 +72,7 @@ function mockApi(group: object = GROUP, groups: object[] = [GROUP], bill: object
         ? { group, bills: [bill] }
         : url.includes("/api/groups")
           ? groups
-          : { userId: "user-1", handle: null, defaultCurrency: "USD", autoSplitTaxTip: true };
+          : { userId: "user-1", handle: null, defaultCurrency: "USD" };
     return new Response(JSON.stringify(body), { headers: { "Content-Type": "application/json" } });
   });
 }

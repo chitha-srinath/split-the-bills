@@ -25,7 +25,6 @@ export const IMAGE_DATA_URL = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]
 const AVATAR_MAX_CHARS = 200_000;
 
 export const billCategorySchema = z.enum(BILL_CATEGORIES);
-export type BillCategoryInput = z.infer<typeof billCategorySchema>;
 
 export const updateProfileSchema = z.object({
   handle: z
@@ -35,7 +34,6 @@ export const updateProfileSchema = z.object({
     .nullable()
     .optional(),
   defaultCurrency: z.enum(CURRENCY_CODES).optional(),
-  autoSplitTaxTip: z.boolean().optional(),
   emailNotifications: z.boolean().optional(),
   avatar: z
     .string()

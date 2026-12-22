@@ -6,6 +6,8 @@ import {
   createBillSchema,
   isBillsSharedGroup,
   roundToCurrency,
+  sameName,
+  uniqueNames,
   type Bill,
   type BillCategory,
   type GroupSummary,
@@ -98,10 +100,10 @@ export function SplitPage({
   // A group may already list you under another alias (e.g. your handle); keep its name, don't add yourself twice.
   const groupParticipants = ({ members, selfName }: GroupSummary) => {
     // In a group shared with you, "you" is the member name its owner linked you to.
-    const isMe = selfName === undefined ? isSelf : (m: string) => m === selfName;
+    const isMe = selfName === undefined ? isSelf : (m: string) => sameName(m, selfName);
     return [
       selfName ?? members.find(isSelf) ?? creatorName,
-      ...new Set(members.filter((m) => !isMe(m))),
+      ...uniqueNames(members.filter((m) => !isMe(m))),
     ];
   };
   const createBill = useCreateBill();
@@ -208,8 +210,7 @@ export function SplitPage({
     const n = draft.trim();
     if (!n) return;
     setError("");
-    if (participants.some((p) => p.toLowerCase() === n.toLowerCase()))
-      setError("Participant already exists.");
+    if (participants.some((p) => sameName(p, n))) setError("Participant already exists.");
     else setParticipants((p) => [...p, n]);
     setDraft("");
   };

@@ -130,7 +130,7 @@ describe.skipIf(!uri)("photo storage against a real MongoDB", () => {
       const saved = await profiles.finishAvatarUpload("u3");
       expect(saved.avatar).toBe(`signed:splinzu/avatars/u3:${text}`);
     }
-    const unrelated = await profiles.updateProfile("u3", { autoSplitTaxTip: false });
+    const unrelated = await profiles.updateProfile("u3", { emailNotifications: false });
     expect(unrelated.avatar).toBe("signed:splinzu/avatars/u3:two");
     expect((await profiles.updateProfile("u3", { avatar: null })).avatar).toBeNull();
     expect(files.size).toBe(0);

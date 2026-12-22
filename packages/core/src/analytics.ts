@@ -268,6 +268,19 @@ export const isOwnLedgerBill = (bill: Bill, userId: string | undefined): boolean
 export const isBillsSharedGroup = (group: GroupSummary, bill: Bill): boolean =>
   group.role === "member" && group.ownerId === bill.groupOwnerId && group.name === bill.group;
 
+/** The user's names on a bill, or null for a bill in a shared group they have left. */
+export function selfAliasesFor(
+  bill: Bill,
+  userId: string | undefined,
+  selfAliases: readonly string[],
+  groups: readonly GroupSummary[],
+): readonly string[] | null {
+  if (isOwnLedgerBill(bill, userId)) return selfAliases;
+  // In a shared group, "you" is the member name its owner linked you to.
+  const group = groups.find((g) => isBillsSharedGroup(g, bill));
+  return group?.selfName ? [group.selfName] : null;
+}
+
 /**
  * Build a collision-resistant, URL-safe identifier (`<slug>~<fnv1a8>`) from a group display name.
  */
@@ -449,16 +462,16 @@ export function summarizeGroups(
 /**
  * Compute spend totals, personal share, category breakdown, and top split partner
  * over a local calendar timeframe converted into `displayCurrency`.
+ * `selfAliases` may be a function, for bills that know the user by different names.
  */
 export function computeSpendAnalytics(
   bills: readonly Bill[],
   range: AnalyticsRange,
-  selfAliases: readonly string[],
+  selfAliases: readonly string[] | ((bill: Bill) => readonly string[]),
   displayCurrency: string = DEFAULT_CURRENCY,
   now: Date = new Date(),
 ): SpendAnalyticsSummary {
   const targetCurrency = normalizeCurrencyCode(displayCurrency);
-  const aliasSet = buildAliasSet(selfAliases);
   const filteredBills = bills.filter((bill) => matchesAnalyticsRange(bill.createdAt, range, now));
 
   const currencies = new Set<string>();
@@ -475,6 +488,9 @@ export function computeSpendAnalytics(
   let yourShareRaw = 0;
 
   for (const bill of filteredBills) {
+    const aliasSet = buildAliasSet(
+      typeof selfAliases === "function" ? selfAliases(bill) : selfAliases,
+    );
     const billCurrency = normalizeCurrencyCode(bill.currency);
     currencies.add(billCurrency);
     if (bill.group) groups.add(bill.group.trim().toLowerCase());

@@ -1,4 +1,4 @@
-import type { GroupCategory } from "@bill-splitter/core";
+import { sameName, uniqueNames, type GroupCategory } from "@bill-splitter/core";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import {
@@ -42,7 +42,7 @@ function CreateGroupPage() {
   // Members are names, so two friends with one display name would collapse into one entry;
   // give each a distinct member name so the friend the user picks is the one linked.
   const memberName = (f: (typeof friendList)[number]) =>
-    friendList.some((o) => o.name === f.name && o.userId !== f.userId)
+    friendList.some((o) => sameName(o.name, f.name) && o.userId !== f.userId)
       ? `${f.name} (${f.handle ?? f.userId})`
       : f.name;
   const friendByName = new Map(friendList.map((f) => [memberName(f), f]));
@@ -56,8 +56,8 @@ function CreateGroupPage() {
   const [customLinks, setCustomLinks] = useState<Record<string, string>>({});
   const [linking, setLinking] = useState<string | null>(null);
   const [entryError, setEntryError] = useState("");
-  const selectedSet = new Set([creatorName, ...members]);
-  const selected = [...selectedSet];
+  const selected = uniqueNames([creatorName, ...members]);
+  const isSelected = (name: string) => selected.some((member) => sameName(member, name));
   const linkFor = (member: string) =>
     customLinks[member] ?? (member === creatorName ? undefined : friendByName.get(member)?.userId);
   const usedFriendIds = new Set(selected.map(linkFor).filter(Boolean));
@@ -65,16 +65,16 @@ function CreateGroupPage() {
   const query = draft.trim().toLowerCase();
   const friendsToAdd = [...friendByName.entries()].filter(
     ([member, friend]) =>
-      !selectedSet.has(member) &&
+      !isSelected(member) &&
       !usedFriendIds.has(friend.userId) &&
       (!query || `${friend.name} ${friend.handle ?? ""}`.toLowerCase().includes(query)),
   );
   // People from your other groups who aren't friends: quick to re-add, but they get no access.
-  const pastMembers = [...new Set((groups.data ?? []).flatMap((group) => group.members))].filter(
-    (member) => !selectedSet.has(member) && !friendByName.has(member) && !isSelf(member),
+  const pastMembers = uniqueNames((groups.data ?? []).flatMap((group) => group.members)).filter(
+    (member) => !isSelected(member) && !friendByName.has(member) && !isSelf(member),
   );
   function addMember(member: string) {
-    if (!member || selectedSet.has(member)) {
+    if (!member || isSelected(member)) {
       setEntryError(member ? "This member is already added." : "Enter a member name.");
       return;
     }
@@ -279,7 +279,7 @@ function CreateGroupPage() {
                     if (e.key === "Enter" && !e.nativeEvent.isComposing) {
                       e.preventDefault();
                       addMember(draft.trim());
-                      if (draft.trim() && !selectedSet.has(draft.trim())) setDraft("");
+                      if (draft.trim() && !isSelected(draft.trim())) setDraft("");
                     }
                   }}
                   placeholder="Type a name or search friends..."
@@ -289,7 +289,7 @@ function CreateGroupPage() {
                   type="button"
                   onClick={() => {
                     addMember(draft.trim());
-                    if (draft.trim() && !selectedSet.has(draft.trim())) setDraft("");
+                    if (draft.trim() && !isSelected(draft.trim())) setDraft("");
                   }}
                   className="flex items-center gap-1 rounded-full border border-border/45 bg-surface-container-high px-4 text-xs font-semibold"
                 >

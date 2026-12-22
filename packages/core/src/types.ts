@@ -13,13 +13,6 @@ export type SupportedCurrencyCode = keyof typeof SUPPORTED_CURRENCIES;
 
 export type BillCategory = (typeof BILL_CATEGORIES)[number];
 
-export interface BillLineItem {
-  id: string;
-  name: string;
-  amount: number;
-  participants: string[];
-}
-
 /** Currency metadata record */
 export interface CurrencyMetadata {
   code: string;
@@ -111,7 +104,6 @@ export interface UserProfilePreferences {
   userId: string;
   handle: string | null;
   defaultCurrency: SupportedCurrencyCode;
-  autoSplitTaxTip: boolean;
   emailNotifications: boolean;
   /** An image URL (a small data URL without photo storage), or null for initials. */
   avatar: string | null;
@@ -189,12 +181,6 @@ export interface SpendAnalyticsSummary {
   categories: Array<{ category: BillCategory; amount: number; percentage: number }>;
   /** settledPercentage: share of what they owed you that they settled, null when they owed nothing. */
   topPartner: { name: string; billCount: number; settledPercentage: number | null } | null;
-}
-
-/** Standard API response wrapper */
-export interface ApiResponse<T> {
-  data?: T;
-  error?: string;
 }
 
 export interface FriendPerson {

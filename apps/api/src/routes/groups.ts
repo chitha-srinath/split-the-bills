@@ -4,9 +4,11 @@ import {
   GROUP_CATEGORIES,
   isOwnLedgerBill,
   resolveSelfAliases,
+  sameName,
   summarizeGroups,
   SUPPORTED_CURRENCIES,
   toGroupId,
+  uniqueNames,
   type Bill,
   type SupportedCurrencyCode,
   type CreateGroupInput,
@@ -69,7 +71,7 @@ function mergeGroups(
       category,
       memberLinks,
       id,
-      members: [...new Set([...members, ...(summary?.members ?? [])])],
+      members: uniqueNames([...members, ...(summary?.members ?? [])]),
     });
   }
   return [...groups.values()];
@@ -120,8 +122,12 @@ export async function groupsRoute(app: FastifyInstance, options: GroupsRouteOpti
     const parsed = groupInput.safeParse(request.body);
     if (!parsed.success)
       return reply.status(400).send({ error: "Enter a group name, category, and members." });
-    const memberLinks = parsed.data.memberLinks ?? [];
-    const group = { ...parsed.data, members: [...new Set(parsed.data.members)], memberLinks };
+    const members = uniqueNames(parsed.data.members);
+    const memberLinks = (parsed.data.memberLinks ?? []).map((link) => ({
+      ...link,
+      name: members.find((member) => sameName(member, link.name)) ?? link.name,
+    }));
+    const group = { ...parsed.data, members, memberLinks };
     const linkError = await invalidLinks(
       friendRepository,
       request.userId,
@@ -276,15 +282,23 @@ export async function groupsRoute(app: FastifyInstance, options: GroupsRouteOpti
     async (request, reply) => {
       const parsed = linkInput.safeParse(request.body);
       if (!parsed.success) return reply.status(400).send({ error: "Choose a friend to add." });
-      const groupName = (await ownGroup(request.userId, request.params.groupId))?.name;
-      if (!groupName) return reply.status(404).send({ error: "Group not found" });
+      const own = await ownGroup(request.userId, request.params.groupId);
+      if (!own) return reply.status(404).send({ error: "Group not found" });
       const friend = (await userDirectory.describe([parsed.data.userId])).get(parsed.data.userId);
-      const link = { userId: parsed.data.userId, name: parsed.data.name ?? friend?.name ?? "" };
+      const name = parsed.data.name ?? friend?.name ?? "";
+      const known = [
+        ...(own.saved?.memberLinks.map((l) => l.name) ?? []),
+        ...(own.saved?.members ?? []),
+      ];
+      const link = {
+        userId: parsed.data.userId,
+        name: known.find((member) => sameName(member, name)) ?? name,
+      };
       const linkError = friend
         ? await invalidLinks(friendRepository, request.userId, [link.name], [link])
         : "You can only add your friends.";
       if (linkError) return reply.status(400).send({ error: linkError });
-      const saved = await groupRepository.linkMember(request.userId, groupName, link);
+      const saved = await groupRepository.linkMember(request.userId, own.name, link);
       if (!saved)
         return reply.status(409).send({ error: "That friend or member name is already linked." });
       await announce(saved, [link], request.userName);

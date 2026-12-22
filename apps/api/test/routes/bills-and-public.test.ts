@@ -2,12 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { describe, it, expect } from "vitest";
 import fastify, { type FastifyInstance } from "fastify";
-import {
-  computeItemizedSplits,
-  type Bill,
-  type BillSplit,
-  type PublicBillSummary,
-} from "@bill-splitter/core";
+import { type Bill, type BillSplit, type PublicBillSummary } from "@bill-splitter/core";
 import {
   RepositoryValidationError,
   type BillRepository,
@@ -460,12 +455,12 @@ describe("ST-007 — Bills and Public Routes", () => {
       { id: "i2", name: "Ramen", amount: 300, participants: ["Bob"] },
       { id: "i3", name: "Tea", amount: 300, participants: ["Charlie"] },
     ];
-    const jpyItemized = computeItemizedSplits({
-      totalAmount: 1000,
-      currency: "JPY",
-      items: jpyItems,
-    });
-    expect(jpyItemized.splits.map((s) => s.amount)).toEqual([334, 333, 333]);
+    const names = ["Alice", "Bob", "Charlie"];
+    const jpySplits = [334, 333, 333].map((amount, i) => ({
+      participant: names[i]!,
+      amount,
+      settled: false,
+    }));
 
     const jpyPost = await app.inject({
       method: "POST",
@@ -477,7 +472,7 @@ describe("ST-007 — Bills and Public Routes", () => {
         participants: ["Alice", "Bob", "Charlie"],
         paidBy: "Alice",
         splitMode: "exact",
-        splits: jpyItemized.splits,
+        splits: jpySplits,
         group: "Tokyo",
         category: "dining",
         items: jpyItems,
@@ -505,12 +500,11 @@ describe("ST-007 — Bills and Public Routes", () => {
       { id: "k2", name: "Bulgogi", amount: 3000, participants: ["Bob"] },
       { id: "k3", name: "Kimchi", amount: 3000, participants: ["Charlie"] },
     ];
-    const krwItemized = computeItemizedSplits({
-      totalAmount: 10000,
-      currency: "KRW",
-      items: krwItems,
-    });
-    expect(krwItemized.splits.map((s) => s.amount)).toEqual([3334, 3333, 3333]);
+    const krwSplits = [3334, 3333, 3333].map((amount, i) => ({
+      participant: names[i]!,
+      amount,
+      settled: false,
+    }));
 
     const krwPost = await app.inject({
       method: "POST",
@@ -522,7 +516,7 @@ describe("ST-007 — Bills and Public Routes", () => {
         participants: ["Alice", "Bob", "Charlie"],
         paidBy: "Bob",
         splitMode: "exact",
-        splits: krwItemized.splits,
+        splits: krwSplits,
         group: "Seoul",
         category: "meal",
         items: krwItems,

@@ -92,7 +92,6 @@ const MOCK_PROFILE = {
   userId: "user-1",
   handle: "@maya",
   defaultCurrency: "EUR",
-  autoSplitTaxTip: true,
   emailNotifications: true,
   avatar: null,
   updatedAt: "2026-12-01T10:00:00.000Z",
@@ -327,6 +326,41 @@ describe("ST-012 Stitch analytics, profile, and public-share routes", () => {
     expect(screen.getByText(/Alex · 2 bills/i)).toBeInTheDocument();
   });
 
+  it("1b. counts a bill you added to someone else's group under your name there", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(FIXED_NOW);
+    const shared: Bill = {
+      ...MOCK_BILLS[0]!,
+      id: "bill-shared",
+      paidBy: "Mayu",
+      participants: ["Mayu", "Sam"],
+      splits: [
+        { participant: "Mayu", amount: 30, settled: false },
+        { participant: "Sam", amount: 70, settled: false },
+      ],
+      group: "Trip",
+      createdBy: "user-1",
+      groupOwnerId: "sam",
+    };
+    const left: Bill = { ...shared, id: "bill-left", group: "Old group" };
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const { url } = await toFetchCall(input);
+      if (url.includes("/api/bills"))
+        return createJsonResponse({ bills: [MOCK_BILLS[0], shared, left] });
+      if (url.includes("/api/groups"))
+        return createJsonResponse([
+          { id: "s-1", name: "Trip", role: "member", ownerId: "sam", selfName: "Mayu" },
+        ]);
+      return createJsonResponse({ ...MOCK_PROFILE, defaultCurrency: "USD" });
+    });
+
+    renderWithQueryClient(<StatsPage />);
+
+    const summary = await screen.findByLabelText("Spend summary");
+    expect(within(summary).getByText("$200.00")).toBeInTheDocument();
+    expect(within(summary).getByText("$80.00")).toBeInTheDocument();
+  });
+
   it("2. switches between This month, 3 months, and All time and updates active pills and totals", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(FIXED_NOW);
@@ -549,7 +583,7 @@ describe("ST-012 Stitch analytics, profile, and public-share routes", () => {
     const user = userEvent.setup();
     const patchDeferred = createDeferred<Response>();
     const patchPayloads: UpdateProfileInput[] = [];
-    let currentProfile: ProfileResponse = { ...MOCK_PROFILE, autoSplitTaxTip: false };
+    let currentProfile: ProfileResponse = MOCK_PROFILE;
 
     vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
       const { url, method, body } = await toFetchCall(input, init);
@@ -594,7 +628,6 @@ describe("ST-012 Stitch analytics, profile, and public-share routes", () => {
       ...MOCK_PROFILE,
       handle: "@new_handle",
       defaultCurrency: "JPY",
-      autoSplitTaxTip: false,
     };
     patchDeferred.resolve(createJsonResponse(currentProfile));
 
@@ -691,7 +724,9 @@ describe("ST-012 Stitch analytics, profile, and public-share routes", () => {
     const user = userEvent.setup();
     vi.spyOn(globalThis, "fetch").mockResolvedValue(createJsonResponse(MOCK_PROFILE));
 
-    renderWithQueryClient(<ProfilePage />);
+    const client = createTestQueryClient();
+    client.setQueryData(["bills", "user-1"], "private");
+    renderWithQueryClient(<ProfilePage />, client);
 
     await screen.findByRole("button", { name: /save profile/i });
     expect(screen.queryByRole("region", { name: /payout rails/i })).toBeNull();
@@ -703,6 +738,7 @@ describe("ST-012 Stitch analytics, profile, and public-share routes", () => {
     expect(signOutButtons[1]).toHaveClass("lg:hidden");
     await user.click(signOutButtons[1]);
     expect(mockSignOut).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(client.getQueryData(["bills", "user-1"])).toBeUndefined());
   });
 
   it("10. renders public /shared/$token without session and omits private fields or mutation controls", async () => {

@@ -1,9 +1,10 @@
 import {
   canEditBill,
   computeNetBalanceSummary,
-  isBillsSharedGroup,
+  convertCurrency,
   isOwnLedgerBill,
   roundToCurrency,
+  selfAliasesFor,
   selfOpenShares,
   type Bill,
   type GroupSummary,
@@ -36,9 +37,6 @@ import {
 import { authClient } from "../lib/auth-client";
 
 export const Route = createFileRoute("/")({ component: DashboardPage });
-export function DashboardPageExport() {
-  return <DashboardPage />;
-}
 
 const actionClass =
   "flex min-h-11 items-center justify-center gap-2 rounded-full px-6 text-sm font-semibold lg:min-h-10 lg:px-4";
@@ -92,15 +90,11 @@ function DashboardPage() {
     youOwe: total([ownSummary.youOwe, ...sharedNets.filter((net) => net < 0).map((net) => -net)]),
   };
   // "Top amount you owe" first: your debts, largest first, then what friends owe you.
-  const aliasesFor = (bill: Bill) => {
-    if (isOwnLedgerBill(bill, userId)) return selfAliases;
-    // In a shared group, "you" is the member name its owner linked you to.
-    const group = groups.data?.find((g) => isBillsSharedGroup(g, bill));
-    return group?.selfName ? [group.selfName] : null;
-  };
+  const shown = ({ bill, split }: OpenShare) =>
+    convertCurrency(split.amount, bill.currency ?? currency, currency);
   const open = billRows
     .flatMap((bill) => {
-      const aliases = aliasesFor(bill);
+      const aliases = selfAliasesFor(bill, userId, selfAliases, groups.data ?? []);
       if (!aliases) return []; // you left that group
       return selfOpenShares(bill, aliases).map(({ split, owedToYou }) => ({
         bill,
@@ -110,8 +104,7 @@ function DashboardPage() {
     })
     .sort(
       (a, b) =>
-        Number(a.owedToYou) - Number(b.owedToYou) ||
-        (a.owedToYou ? 0 : b.split.amount - a.split.amount),
+        Number(a.owedToYou) - Number(b.owedToYou) || (a.owedToYou ? 0 : shown(b) - shown(a)),
     );
   const brandNew = billRows.length === 0 && (groups.data ?? []).length === 0;
   return (
@@ -452,7 +445,12 @@ function OpenBills({
                         : `Settle ${bill.title} with ${bill.paidBy}`
                     }
                     disabled={settling}
-                    onClick={() => onSettle(bill.id, split.participant)}
+                    onClick={() => {
+                      const amount = convertAndFormat(split.amount, bill.currency ?? currency);
+                      const share = owed ? `${split.participant}'s` : "your";
+                      if (window.confirm(`Mark ${share} ${amount} for "${bill.title}" as paid?`))
+                        onSettle(bill.id, split.participant);
+                    }}
                     className="min-h-11 rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground"
                   >
                     {owed

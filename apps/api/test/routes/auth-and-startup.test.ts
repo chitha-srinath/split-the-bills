@@ -183,4 +183,30 @@ describe("healthRoute & logging hygiene", () => {
     expect(body.timestamp).toBeDefined();
     expect(new Date(body.timestamp).getTime()).toBeGreaterThan(0);
   });
+
+  it("hides the text of unexpected errors, but still explains a bad request", async () => {
+    const app = await buildApp({
+      profileRepository: new InMemoryProfileRepository(),
+      groupRepository: new InMemoryGroupRepository(),
+      ...socialDeps(),
+      billRepository: {
+        listByUser: vi.fn().mockRejectedValue(new Error("connect ECONNREFUSED db.internal:27017")),
+      } as never,
+      getSession: vi.fn().mockResolvedValue({ user: { id: "u1" } }),
+      logger: false,
+    });
+
+    const failed = await app.inject({ method: "GET", url: "/api/bills" });
+    expect(failed.statusCode).toBe(500);
+    expect(failed.body).not.toContain("db.internal");
+
+    const badJson = await app.inject({
+      method: "POST",
+      url: "/api/bills",
+      headers: { "content-type": "application/json" },
+      payload: "{",
+    });
+    expect(badJson.statusCode).toBe(400);
+    expect(badJson.json().message).toMatch(/JSON/);
+  });
 });

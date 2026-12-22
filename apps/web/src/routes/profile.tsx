@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { LogOut, User } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import {
@@ -197,10 +197,16 @@ export function ProfilePage() {
 
 /** Mobile and tablet put Sign out under the settings; desktop puts it in the identity card's action row. */
 function SignOutButton({ className }: { className: string }) {
+  const queryClient = useQueryClient();
+  async function signOut() {
+    const { error } = await authClient.signOut();
+    // The next person to sign in on this device must not see this account's data.
+    if (!error) queryClient.clear();
+  }
   return (
     <button
       type="button"
-      onClick={() => void authClient.signOut()}
+      onClick={() => void signOut()}
       className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-destructive/15 px-5 text-sm font-semibold text-destructive ${className}`}
     >
       <LogOut className="size-4" aria-hidden="true" />

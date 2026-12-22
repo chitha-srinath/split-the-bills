@@ -13,9 +13,6 @@ export const Route = createFileRoute("/auth")({
     search.reset === "done" ? { reset: "done" } : {},
   component: AuthPage,
 });
-export function AuthPageExport() {
-  return <AuthPage />;
-}
 
 function AuthPage() {
   const navigate = useNavigate();

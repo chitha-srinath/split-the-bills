@@ -14,7 +14,6 @@ export interface ProfileDocument {
   userId: string;
   handle: string | null;
   defaultCurrency: SupportedCurrencyCode;
-  autoSplitTaxTip: boolean;
   emailNotifications: boolean;
   /** A data URL, when there is no photo storage. */
   avatar: string | null;
@@ -53,11 +52,6 @@ export const profileSchema = new Schema<ProfileDocument>(
       enum: CURRENCY_CODES,
       required: true,
       default: DEFAULT_PROFILE_CURRENCY,
-    },
-    autoSplitTaxTip: {
-      type: Boolean,
-      required: true,
-      default: true,
     },
     emailNotifications: { type: Boolean, default: true },
     avatar: { type: String, default: null },

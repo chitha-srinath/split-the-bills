@@ -57,7 +57,6 @@ async function main() {
       userId,
       handle: DEMO_ACCOUNT.handle,
       defaultCurrency: "INR",
-      autoSplitTaxTip: true,
     }),
     BillModel.insertMany(bills),
   ]);

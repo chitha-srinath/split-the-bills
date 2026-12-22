@@ -88,13 +88,12 @@ describe("ST-009 groups/profile composition", () => {
     const updated = await app.inject({
       method: "PATCH",
       url: "/api/profile",
-      payload: { handle: "alex", defaultCurrency: "INR", autoSplitTaxTip: true },
+      payload: { handle: "alex", defaultCurrency: "INR" },
     });
     expect(updated.statusCode).toBe(200);
     expect(updated.json()).toMatchObject({
       handle: "@alex",
       defaultCurrency: "INR",
-      autoSplitTaxTip: true,
     });
     expect(
       (

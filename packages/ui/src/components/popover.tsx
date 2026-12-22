@@ -40,6 +40,5 @@ function PopoverContent({
 }
 
 const PopoverTitle = PopoverPrimitive.Title;
-const PopoverClose = PopoverPrimitive.Close;
 
-export { Popover, PopoverClose, PopoverContent, PopoverTitle, PopoverTrigger };
+export { Popover, PopoverContent, PopoverTitle, PopoverTrigger };

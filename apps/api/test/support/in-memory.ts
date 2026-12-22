@@ -281,7 +281,6 @@ export class InMemoryProfileRepository implements ProfileRepository {
       throw new HandleTakenError();
     if (handle !== undefined) record.handle = handle;
     if (input.defaultCurrency !== undefined) record.defaultCurrency = input.defaultCurrency;
-    if (input.autoSplitTaxTip !== undefined) record.autoSplitTaxTip = input.autoSplitTaxTip;
     if (input.emailNotifications !== undefined)
       record.emailNotifications = input.emailNotifications;
     if (input.avatar !== undefined) record.avatar = input.avatar;
@@ -309,7 +308,6 @@ export class InMemoryProfileRepository implements ProfileRepository {
         userId,
         handle: null,
         defaultCurrency: currency ?? DEFAULT_PROFILE_CURRENCY,
-        autoSplitTaxTip: true,
         avatar: null,
         emailNotifications: true,
         createdAt: now,

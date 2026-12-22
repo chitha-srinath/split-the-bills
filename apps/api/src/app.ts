@@ -1,5 +1,5 @@
 import cors from "@fastify/cors";
-import Fastify, { type FastifyInstance, type FastifyPluginAsync } from "fastify";
+import Fastify, { type FastifyError, type FastifyInstance, type FastifyPluginAsync } from "fastify";
 import type { BillRepository } from "./repositories/bill-repository.js";
 import { createRequireAuth, type GetSession } from "./plugins/require-auth.js";
 import { billsRoute } from "./routes/bills.js";
@@ -33,6 +33,17 @@ export interface AppDependencies {
 
 export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> {
   const app = Fastify({ logger: deps.logger ?? false });
+  // Fastify's default reply repeats the error text, which can name the database host.
+  app.setErrorHandler<FastifyError>((error, request, reply) => {
+    const status = error.statusCode ?? 500;
+    if (status >= 400 && status < 500) return reply.send(error);
+    request.log.error({ err: error }, "request failed");
+    return reply.status(500).send({
+      statusCode: 500,
+      error: "Internal Server Error",
+      message: "Something went wrong. Try again.",
+    });
+  });
   const {
     billRepository,
     profileRepository,

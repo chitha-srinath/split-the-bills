@@ -246,6 +246,23 @@ describe("shared groups", () => {
     expect((await as("alice").post("/api/groups", trip)).statusCode).toBe(201);
   });
 
+  it("ignores case when a group repeats or links a member name", async () => {
+    const { as, befriend } = await setup();
+    await befriend("alice", "bob");
+    await befriend("alice", "cy");
+    const created = await as("alice").post("/api/groups", {
+      ...trip,
+      members: ["Alice", "Bob", "bob"],
+      memberLinks: [{ name: "bob", userId: "u-bob" }],
+    });
+    expect(created.statusCode).toBe(201);
+    const group = created.json<GroupSummary>();
+    expect(group.members).toEqual(["Alice", "Bob"]);
+    expect(group.memberLinks).toEqual([{ name: "Bob", userId: "u-bob" }]);
+    const again = { userId: "u-cy", name: "BOB" };
+    expect((await as("alice").post(`/api/groups/${group.id}/members`, again)).statusCode).toBe(409);
+  });
+
   it("unfriending ends the friend's access to the owner's groups", async () => {
     const { as, befriend } = await setup();
     await befriend("alice", "bob");

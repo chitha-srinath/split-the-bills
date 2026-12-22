@@ -4,7 +4,9 @@ import { BarChart3, Users } from "lucide-react";
 import {
   computeSpendAnalytics,
   isOwnLedgerBill,
+  selfAliasesFor,
   type AnalyticsRange,
+  type Bill,
   type SpendAnalyticsSummary,
 } from "@bill-splitter/core";
 import { useState } from "react";
@@ -14,7 +16,7 @@ import { InitialsAvatar } from "../components/initials-avatar";
 import { PageBell } from "../components/notification-bell";
 import { useCurrency } from "../hooks/use-currency";
 import { useSelfAliases } from "../hooks/use-self-aliases";
-import { billsQueryOptions } from "../lib/api-client";
+import { billsQueryOptions, groupsQueryOptions } from "../lib/api-client";
 import { authClient } from "../lib/auth-client";
 
 export const Route = createFileRoute("/stats")({ component: StatsPage });
@@ -65,10 +67,11 @@ export function buildCategoryTotals(categories: SpendAnalyticsSummary["categorie
 
 export function StatsPage() {
   const { data: session, isPending: sessionPending } = authClient.useSession();
-  const query = useQuery({
-    ...billsQueryOptions(session?.user?.id),
-    select: (bills) => bills.filter((bill) => isOwnLedgerBill(bill, session?.user?.id)),
-  });
+  const userId = session?.user?.id;
+  const query = useQuery(billsQueryOptions(session?.user?.id));
+  // Only bills added to someone else's group need the groups, to know your name there.
+  const hasShared = query.data?.some((bill) => !isOwnLedgerBill(bill, userId));
+  const groups = useQuery(groupsQueryOptions(hasShared ? userId : undefined));
   const { currency, setCurrency, supportedCurrencies, format } = useCurrency();
   const { selfAliases } = useSelfAliases();
   const [range, setRange] = useState<AnalyticsRange>("month");
@@ -81,7 +84,7 @@ export function StatsPage() {
     );
   }
 
-  if (!session?.user?.id) {
+  if (!userId) {
     return (
       <main role="status" className="mx-auto max-w-5xl rounded-3xl border bg-card p-6 text-center">
         <h1 className="text-2xl font-black">Spend Dashboard &amp; Analytics</h1>
@@ -90,7 +93,7 @@ export function StatsPage() {
     );
   }
 
-  if (query.isPending) {
+  if (query.isPending || groups.isLoading) {
     return (
       <main aria-busy="true" aria-label="Loading spend analytics" className="mx-auto max-w-5xl p-6">
         Loading analytics…
@@ -98,7 +101,7 @@ export function StatsPage() {
     );
   }
 
-  if (query.isError) {
+  if (query.isError || groups.isError) {
     return (
       <main
         role="alert"
@@ -109,7 +112,9 @@ export function StatsPage() {
     );
   }
 
-  if (!query.data?.length) {
+  const aliasesFor = (bill: Bill) => selfAliasesFor(bill, userId, selfAliases, groups.data ?? []);
+  const bills = query.data.filter((bill) => aliasesFor(bill) !== null);
+  if (!bills.length) {
     return (
       <main className="mx-auto max-w-5xl space-y-2 rounded-3xl border bg-card p-6">
         <h1 className="text-2xl font-black">Spend Dashboard &amp; Analytics</h1>
@@ -118,7 +123,7 @@ export function StatsPage() {
     );
   }
 
-  const summary = computeSpendAnalytics(query.data, range, selfAliases, currency);
+  const summary = computeSpendAnalytics(bills, range, (bill) => aliasesFor(bill) ?? [], currency);
   const categories = buildCategoryTotals(summary.categories);
   const partner = summary.topPartner;
 

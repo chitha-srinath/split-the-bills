@@ -128,7 +128,6 @@ describe("ST-005 — Profile model and ProfileRepository", () => {
 
       expect(profileSchema.path("handle")).toBeDefined();
       expect(profileSchema.path("defaultCurrency")).toBeDefined();
-      expect(profileSchema.path("autoSplitTaxTip")).toBeDefined();
       expect(profileSchema.path("updatedAt")).toBeDefined();
       expect(profileSchema.path("name")).toBeUndefined();
       expect(profileSchema.path("email")).toBeUndefined();
@@ -139,7 +138,6 @@ describe("ST-005 — Profile model and ProfileRepository", () => {
       expect(defaultsDoc.validateSync()).toBeUndefined();
       expect(defaultsDoc.handle).toBeNull();
       expect(defaultsDoc.defaultCurrency).toBe("INR");
-      expect(defaultsDoc.autoSplitTaxTip).toBe(true);
 
       expect(normalizeHandle(null)).toBeNull();
       expect(normalizeHandle(undefined)).toBeNull();
@@ -151,12 +149,10 @@ describe("ST-005 — Profile model and ProfileRepository", () => {
         userId: "user-2",
         handle: "  maya  ",
         defaultCurrency: "KRW",
-        autoSplitTaxTip: false,
       });
       expect(normalizedDoc.validateSync()).toBeUndefined();
       expect(normalizedDoc.handle).toBe("@maya");
       expect(normalizedDoc.defaultCurrency).toBe("KRW");
-      expect(normalizedDoc.autoSplitTaxTip).toBe(false);
 
       const badCurrency = new ProfileModel({
         userId: "user-3",
@@ -176,7 +172,6 @@ describe("ST-005 — Profile model and ProfileRepository", () => {
         userId: "user-1",
         handle: "maya",
         defaultCurrency: "EUR",
-        autoSplitTaxTip: false,
         createdAt: new Date("2026-12-05T12:00:00.000Z"),
         updatedAt: new Date("2026-12-05T12:00:00.000Z"),
         _id: "507f1f77bcf86cd799439011",
@@ -189,7 +184,6 @@ describe("ST-005 — Profile model and ProfileRepository", () => {
         userId: "user-1",
         handle: "@maya",
         defaultCurrency: "EUR",
-        autoSplitTaxTip: false,
         emailNotifications: true,
         avatar: null,
         updatedAt: "2026-12-05T12:00:00.000Z",
@@ -207,7 +201,6 @@ describe("ST-005 — Profile model and ProfileRepository", () => {
         userId: "user-1",
         handle: null,
         defaultCurrency: "USD" as const,
-        autoSplitTaxTip: true,
         createdAt: new Date("2026-12-05T12:00:00.000Z"),
         updatedAt: new Date("2026-12-05T12:00:00.000Z"),
       };
@@ -216,7 +209,6 @@ describe("ST-005 — Profile model and ProfileRepository", () => {
         userId: "user-1",
         handle: "@maya",
         defaultCurrency: "KRW" as const,
-        autoSplitTaxTip: false,
         updatedAt: new Date("2026-12-05T13:00:00.000Z"),
       };
 
@@ -249,7 +241,6 @@ describe("ST-005 — Profile model and ProfileRepository", () => {
         userId: "user-1",
         handle: null,
         defaultCurrency: "USD",
-        autoSplitTaxTip: true,
         emailNotifications: true,
         avatar: null,
         updatedAt: "2026-12-05T12:00:00.000Z",
@@ -262,7 +253,6 @@ describe("ST-005 — Profile model and ProfileRepository", () => {
         userId: "user-1",
         handle: "@maya",
         defaultCurrency: "KRW",
-        autoSplitTaxTip: false,
         emailNotifications: true,
         avatar: null,
         updatedAt: "2026-12-05T13:00:00.000Z",
@@ -274,7 +264,6 @@ describe("ST-005 — Profile model and ProfileRepository", () => {
         userId: "user-race",
         handle: null,
         defaultCurrency: "USD" as const,
-        autoSplitTaxTip: true,
         updatedAt: new Date("2026-12-05T12:00:00.000Z"),
       };
       const dupError = Object.assign(new Error("E11000 duplicate key"), { code: 11000 });
@@ -300,7 +289,6 @@ describe("ST-005 — Profile model and ProfileRepository", () => {
         userId: "user-1",
         handle: "@maya",
         defaultCurrency: "KRW" as const,
-        autoSplitTaxTip: false,
         updatedAt: new Date("2026-12-05T14:00:00.000Z"),
       };
       const findOneAndUpdateMock = vi.fn().mockReturnValue({
@@ -314,7 +302,6 @@ describe("ST-005 — Profile model and ProfileRepository", () => {
       const result = await repo.updateProfile("user-1", {
         handle: "maya",
         defaultCurrency: "KRW",
-        autoSplitTaxTip: false,
       });
 
       expect(findOneAndUpdateMock).toHaveBeenCalledWith(
@@ -323,7 +310,6 @@ describe("ST-005 — Profile model and ProfileRepository", () => {
           $set: {
             handle: "@maya",
             defaultCurrency: "KRW",
-            autoSplitTaxTip: false,
           },
           $setOnInsert: {
             userId: "user-1",
@@ -340,7 +326,6 @@ describe("ST-005 — Profile model and ProfileRepository", () => {
         userId: "user-1",
         handle: "@maya",
         defaultCurrency: "KRW",
-        autoSplitTaxTip: false,
         emailNotifications: true,
         avatar: null,
         updatedAt: "2026-12-05T14:00:00.000Z",
@@ -354,7 +339,6 @@ describe("ST-005 — Profile model and ProfileRepository", () => {
         userId: "user-1",
         handle: "@existing",
         defaultCurrency: "KRW" as const,
-        autoSplitTaxTip: true,
         createdAt: new Date("2026-12-05T12:00:00.000Z"),
         updatedAt: new Date("2026-12-05T14:30:00.000Z"),
       };
@@ -362,7 +346,6 @@ describe("ST-005 — Profile model and ProfileRepository", () => {
         userId: "user-2",
         handle: "@maya",
         defaultCurrency: "USD" as const,
-        autoSplitTaxTip: true,
         createdAt: new Date("2026-12-05T12:00:00.000Z"),
         updatedAt: new Date("2026-12-05T14:35:00.000Z"),
       };
@@ -397,7 +380,6 @@ describe("ST-005 — Profile model and ProfileRepository", () => {
         userId: "user-1",
         handle: "@existing",
         defaultCurrency: "KRW",
-        autoSplitTaxTip: true,
         emailNotifications: true,
         avatar: null,
         updatedAt: "2026-12-05T14:30:00.000Z",
@@ -429,7 +411,6 @@ describe("ST-005 — Profile model and ProfileRepository", () => {
         userId: "user-empty",
         handle: null,
         defaultCurrency: "USD" as const,
-        autoSplitTaxTip: true,
         createdAt: new Date("2026-12-05T12:00:00.000Z"),
         updatedAt: new Date("2026-12-05T15:00:00.000Z"),
       };
@@ -463,7 +444,6 @@ describe("ST-005 — Profile model and ProfileRepository", () => {
         userId: "user-empty",
         handle: null,
         defaultCurrency: DEFAULT_CURRENCY,
-        autoSplitTaxTip: true,
         emailNotifications: true,
         avatar: null,
         updatedAt: "2026-12-05T15:00:00.000Z",
@@ -476,7 +456,6 @@ describe("ST-005 — Profile model and ProfileRepository", () => {
         userId: "user-race-1",
         handle: null,
         defaultCurrency: "JPY" as const,
-        autoSplitTaxTip: false,
         createdAt: new Date("2026-12-05T12:00:00.000Z"),
         updatedAt: new Date("2026-12-05T16:00:00.000Z"),
       };
@@ -489,7 +468,6 @@ describe("ST-005 — Profile model and ProfileRepository", () => {
         userId: "user-race-2",
         handle: "@existing",
         defaultCurrency: "EUR" as const,
-        autoSplitTaxTip: true,
         createdAt: new Date("2026-12-05T12:00:00.000Z"),
         updatedAt: new Date("2026-12-05T16:05:00.000Z"),
       };
@@ -505,19 +483,17 @@ describe("ST-005 — Profile model and ProfileRepository", () => {
 
       const retried = await repo.updateProfile("user-race-1", {
         defaultCurrency: "JPY",
-        autoSplitTaxTip: false,
       });
       expect(findOneAndUpdateMock).toHaveBeenNthCalledWith(
         2,
         { userId: "user-race-1" },
-        { $set: { defaultCurrency: "JPY", autoSplitTaxTip: false } },
+        { $set: { defaultCurrency: "JPY" } },
         { returnDocument: "after", runValidators: true },
       );
       expect(retried).toEqual({
         userId: "user-race-1",
         handle: null,
         defaultCurrency: "JPY",
-        autoSplitTaxTip: false,
         emailNotifications: true,
         avatar: null,
         updatedAt: "2026-12-05T16:00:00.000Z",
@@ -529,7 +505,6 @@ describe("ST-005 — Profile model and ProfileRepository", () => {
         userId: "user-race-2",
         handle: "@existing",
         defaultCurrency: "EUR",
-        autoSplitTaxTip: true,
         emailNotifications: true,
         avatar: null,
         updatedAt: "2026-12-05T16:05:00.000Z",
@@ -545,7 +520,6 @@ describe("ST-005 — Profile model and ProfileRepository", () => {
             userId: "u1",
             handle: null,
             defaultCurrency: "USD",
-            autoSplitTaxTip: true,
             updatedAt: new Date("2026-12-05T00:00:00.000Z"),
           }),
         }),

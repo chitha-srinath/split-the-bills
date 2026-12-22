@@ -301,7 +301,6 @@ describe("ST-006: Web API Client, Currency Precedence & Intl Formatters", () => 
       userId: "user_1",
       handle: "@asha",
       defaultCurrency: "INR",
-      autoSplitTaxTip: true,
       emailNotifications: true,
       avatar: null,
       updatedAt: "2026-12-04T10:00:00.000Z",
@@ -441,7 +440,6 @@ describe("ST-006: Web API Client, Currency Precedence & Intl Formatters", () => 
       userId: "user_1",
       handle: "@ravi",
       defaultCurrency: "KRW",
-      autoSplitTaxTip: false,
       emailNotifications: true,
       avatar: null,
       updatedAt: "2026-12-05T11:00:00.000Z",
@@ -501,7 +499,6 @@ describe("ST-006: Web API Client, Currency Precedence & Intl Formatters", () => 
     const profilePayload: UpdateProfileInput = {
       handle: "@ravi",
       defaultCurrency: "KRW",
-      autoSplitTaxTip: false,
     };
     await act(async () => {
       await result.current.updateProfile.mutateAsync(profilePayload);

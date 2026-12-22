@@ -128,7 +128,7 @@ describe.skipIf(!uri)("social repositories against a real MongoDB", () => {
     const stored = await ProfileModel.find({ userId: /^fresh-/ })
       .sort({ userId: 1 })
       .lean();
-    const defaults = { handle: null, autoSplitTaxTip: true, emailNotifications: true };
+    const defaults = { handle: null, emailNotifications: true };
     expect(stored).toMatchObject([
       { userId: "fresh-a", defaultCurrency: "INR", ...defaults },
       { userId: "fresh-b", defaultCurrency: "KRW", ...defaults },

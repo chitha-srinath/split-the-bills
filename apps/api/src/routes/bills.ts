@@ -9,6 +9,7 @@ import {
   createBillSchema,
   isSelfParticipant,
   resolveSelfAliases,
+  sameName,
   settleBillSchema,
   shareBillSchema,
   toGroupId,
@@ -43,8 +44,6 @@ export const REMIND_COOLDOWN_MS = 24 * 60 * 60 * 1000;
  * quota with sign-up and password resets; past this, friends still get the in-app notification.
  */
 export const BILL_EMAIL_DAILY_LIMIT = 50;
-/** Names match ignoring case and outer spaces, like the balance math in core. */
-const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 const shareOf = (bill: Bill, name: string) =>
   bill.splits?.find((split) => sameName(split.participant, name))?.amount;
 

@@ -55,7 +55,7 @@ function mockApi(reply: Reply) {
   });
 }
 
-const profile = { userId: "user-1", handle: null, defaultCurrency: "USD", autoSplitTaxTip: true };
+const profile = { userId: "user-1", handle: null, defaultCurrency: "USD" };
 
 function renderRoute(route: unknown) {
   const Page = (route as { component: ComponentType }).component;
@@ -123,8 +123,54 @@ describe("Loading, empty and error states", () => {
     expect(screen.getByRole("heading", { name: "Net balance" })).toBeInTheDocument();
   });
 
+  it("settles only after the user confirms", async () => {
+    const user = userEvent.setup();
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    const fetchSpy = mockApi((url) =>
+      url.startsWith("/api/bills")
+        ? json({ bills: [BILL] })
+        : json(url.startsWith("/api/groups") ? [] : profile),
+    );
+    const patches = () =>
+      fetchSpy.mock.calls.filter(([input]) => (input as Request).method === "PATCH").length;
+    renderRoute(HomeRoute);
+    const settle = await screen.findByRole("button", { name: /settle ichiran dinner for ravi/i });
+    await user.click(settle);
+    expect(confirm).toHaveBeenCalledWith(`Mark Ravi's $20.00 for "Ichiran dinner" as paid?`);
+    expect(patches()).toBe(0);
+    confirm.mockReturnValue(true);
+    await user.click(settle);
+    await waitFor(() => expect(patches()).toBe(1));
+  });
+
+  it("lists what you owe by its value, not by the bare number", async () => {
+    const owe = (id: string, title: string, currency: Bill["currency"], amount: number): Bill => ({
+      ...BILL,
+      id,
+      title,
+      currency,
+      paidBy: "Ravi",
+      splits: [
+        { participant: "Maya", amount, settled: false },
+        { participant: "Ravi", amount, settled: false },
+      ],
+    });
+    mockApi((url) =>
+      url.startsWith("/api/bills")
+        ? json({ bills: [owe("yen", "Ramen", "JPY", 1000), owe("usd", "Hotel", "USD", 50)] })
+        : json(url.startsWith("/api/groups") ? [] : profile),
+    );
+    renderRoute(HomeRoute);
+    const rows = await screen.findAllByRole("button", { name: /^settle .* with ravi/i });
+    expect(rows.map((row) => row.getAttribute("aria-label"))).toEqual([
+      "Settle Hotel with Ravi",
+      "Settle Ramen with Ravi",
+    ]);
+  });
+
   it("a failed settle raises a toast that retries the same settle and can be dismissed", async () => {
     const user = userEvent.setup();
+    vi.spyOn(window, "confirm").mockReturnValue(true);
     const fetchSpy = mockApi((url, method) =>
       method === "PATCH"
         ? json({ error: "down" }, 500)

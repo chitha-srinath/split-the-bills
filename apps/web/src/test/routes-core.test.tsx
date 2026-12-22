@@ -6,9 +6,8 @@ const src = path.resolve(import.meta.dirname, "..");
 const read = (file: string) => fs.readFileSync(path.join(src, file), "utf8");
 
 describe("ST-010 Stitch core routes", () => {
-  it("coordinates signup profile setup and uses a local hero", () => {
+  it("coordinates signup profile setup", () => {
     const auth = read("routes/auth.tsx");
-    const hero = read("assets/auth-hero.svg");
     expect(auth).toContain("beginAuthSetup()");
     expect(auth).toContain("updateProfile({");
     expect(auth).toContain("pendingProfileRetry");
@@ -16,7 +15,6 @@ describe("ST-010 Stitch core routes", () => {
     // Stitch dropped the disabled Apple placeholder for one full-width Google button.
     expect(auth).toContain("Continue with Google");
     expect(auth).not.toContain("Apple");
-    expect(hero).not.toMatch(/(?:href|src)=["']https?:|<script|data:image/i);
   });
 
   it("uses session-aware query factories for the dashboard", () => {
