@@ -99,6 +99,8 @@ export function carrySettled(
 
 /** A signed upload works for an hour; after that an unconfirmed one is abandoned. */
 const UPLOAD_WINDOW_MS = 60 * 60 * 1000;
+/** How often an edit starts over because the bill changed while it was being worked out. */
+const UPDATE_ATTEMPTS = 5;
 export const receiptKey = (photoId: string) => `splinzu/receipts/${photoId}`;
 
 export interface BillRepository {
@@ -251,8 +253,23 @@ export class MongooseBillRepository implements BillRepository {
     input: CreateBillInput,
     groupOwnerId?: string,
   ): Promise<{ before: Bill; after: Bill } | null> {
-    const before = await this.findOwnedById(id, userId);
-    if (!before) return null;
+    if (!isValidObjectId(id)) return null;
+    for (let attempt = 0; attempt < UPDATE_ATTEMPTS; attempt++) {
+      const stored = await this.billModel.findOne({ _id: id, userId }).lean();
+      if (!stored) return null;
+      const updated = await this.replaceUnchanged(stored, input, groupOwnerId);
+      if (updated) return updated;
+    }
+    throw new RepositoryValidationError("This bill is being changed elsewhere. Try again.");
+  }
+
+  /** Writes the edit only if the bill is still as read, so a share settled meanwhile isn't undone. */
+  private async replaceUnchanged(
+    stored: BillDocument & { _id: unknown; updatedAt?: Date },
+    input: CreateBillInput,
+    groupOwnerId?: string,
+  ): Promise<{ before: Bill; after: Bill } | null> {
+    const before = toBill(stored);
     const currency = input.currency ?? DEFAULT_CURRENCY;
     const splitMode = input.splitMode ?? "equal";
     const splits = carrySettled(before, {
@@ -263,7 +280,8 @@ export class MongooseBillRepository implements BillRepository {
     const { category } = input;
     const doc = await this.billModel
       .findOneAndUpdate(
-        { _id: id, userId },
+        // null also matches bills stored before updatedAt existed.
+        { _id: stored._id, userId: stored.userId, updatedAt: stored.updatedAt ?? null },
         {
           $set: {
             title: input.title,

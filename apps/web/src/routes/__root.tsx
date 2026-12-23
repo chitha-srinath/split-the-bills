@@ -1,10 +1,14 @@
 import { createRootRoute, Outlet, useLocation, useNavigate } from "@tanstack/react-router";
 import { TanStackRouterDevtools } from "@tanstack/router-devtools";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { AppShell } from "../components/app-shell";
 import { ErrorState } from "../components/state-views";
 import { ThemeProvider } from "../components/theme-provider";
 import { authClient, useAuthSetupPending } from "../lib/auth-client";
+import { PENDING_INVITE_KEY } from "../lib/pending-invite";
+
+/** The private page a signed-out visitor asked for, opened once they sign in in this tab. */
+const RETURN_TO_KEY = "splinzu.returnTo";
 
 export const Route = createRootRoute({ component: RootLayout });
 
@@ -12,7 +16,8 @@ function RootLayout() {
   const { data: session, error, isPending: sessionPending, refetch } = authClient.useSession();
   const authSetupPending = useAuthSetupPending();
   const navigate = useNavigate();
-  const { pathname } = useLocation();
+  const { pathname, href } = useLocation();
+  const wasSignedIn = useRef(false);
   const isPublic =
     ["/auth", "/forgot-password", "/reset-password", "/sign-in-code"].includes(pathname) ||
     pathname.startsWith("/shared/");
@@ -20,10 +25,28 @@ function RootLayout() {
   const checkFailed = !session && !isPublic && !!error && error.status !== 401;
   useEffect(() => {
     if (sessionPending || checkFailed) return;
-    if (!session && !isPublic) void navigate({ to: "/auth", replace: true });
-    else if (session && (pathname === "/auth" || pathname === "/sign-in-code") && !authSetupPending)
+    if (session) wasSignedIn.current = true;
+    if (!session && !isPublic) {
+      // Not after signing out: the next person here must not land on this one's page.
+      // "//host" would leave the app, so only plain paths are kept.
+      if (!wasSignedIn.current && pathname !== "/" && /^\/(?![/\\])/.test(href))
+        sessionStorage.setItem(RETURN_TO_KEY, href);
+      void navigate({ to: "/auth", replace: true });
+    } else if (
+      session &&
+      (pathname === "/auth" || pathname === "/sign-in-code") &&
+      !authSetupPending
+    )
       void navigate({ to: "/", replace: true });
-  }, [authSetupPending, checkFailed, isPublic, navigate, pathname, session, sessionPending]);
+    else if (session && pathname === "/") {
+      // Every way of signing in ends here, the Google redirect included.
+      const returnTo = sessionStorage.getItem(RETURN_TO_KEY);
+      sessionStorage.removeItem(RETURN_TO_KEY);
+      // An opened friend invite goes first; AppShell takes the user to it.
+      if (returnTo && !localStorage.getItem(PENDING_INVITE_KEY))
+        void navigate({ href: returnTo, replace: true });
+    }
+  }, [authSetupPending, checkFailed, href, isPublic, navigate, pathname, session, sessionPending]);
   // Public pages stay mounted: a re-check on tab focus would otherwise wipe a half-filled form.
   if (sessionPending && !isPublic)
     return (

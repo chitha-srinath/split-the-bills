@@ -466,9 +466,12 @@ export class InMemoryFriendRepository implements FriendRepository {
   async claimInvite(token: string, userId: string) {
     const row = this.rows.find((r) => r.tokenHash === hashToken(token) && r.requesterId !== userId);
     if (!row) return null;
-    if (await this.between(row.requesterId, userId)) {
+    const existing = await this.between(row.requesterId, userId);
+    if (existing) {
       this.rows.splice(this.rows.indexOf(row), 1);
-      return null;
+      if (existing.status === "accepted") return null;
+      existing.status = "accepted";
+      return existing;
     }
     Object.assign(row, { addresseeId: userId, status: "accepted", tokenHash: null });
     return row;

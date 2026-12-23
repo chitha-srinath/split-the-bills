@@ -47,6 +47,14 @@ export function NotificationBell({
     </>
   );
 
+  function changeOpen(next: boolean) {
+    setOpen(next);
+    // Opening the list counts as reading it, up to the newest item shown when it opened:
+    // anything a poll adds while open stays unread.
+    if (next) seenUpTo.current = items[0]?.createdAt;
+    else if (unread > 0 && seenUpTo.current) markRead.mutate({ before: seenUpTo.current });
+  }
+
   if (variant === "link")
     return (
       <Button
@@ -63,16 +71,7 @@ export function NotificationBell({
     );
 
   return (
-    <Popover
-      open={open}
-      onOpenChange={(next) => {
-        setOpen(next);
-        // Opening the list counts as reading it, up to the newest item shown when it opened:
-        // anything a poll adds while open stays unread.
-        if (next) seenUpTo.current = items[0]?.createdAt;
-        else if (unread > 0 && seenUpTo.current) markRead.mutate({ before: seenUpTo.current });
-      }}
-    >
+    <Popover open={open} onOpenChange={changeOpen}>
       <PopoverTrigger
         render={
           <Button variant="tonal" size="icon-touch" aria-label={label} className={triggerClass} />
@@ -83,7 +82,7 @@ export function NotificationBell({
       <PopoverContent
         side="bottom"
         align="end"
-        className="w-96 overflow-hidden rounded-3xl border border-border/45 bg-card p-0 shadow-card-elevated ring-0"
+        className="w-96 rounded-3xl border border-border/45 bg-card p-0 shadow-card-elevated ring-0"
       >
         <div className="flex items-center justify-between border-b border-border/30 px-4 py-3">
           <PopoverTitle className="font-display text-base font-semibold">
@@ -91,7 +90,7 @@ export function NotificationBell({
           </PopoverTitle>
           {unread > 0 && <span className="text-xs font-medium text-primary">{unread} unread</span>}
         </div>
-        <NotificationList items={items} onOpen={() => setOpen(false)} dense />
+        <NotificationList items={items} onOpen={() => changeOpen(false)} dense />
         {unread > 0 && (
           <div className="border-t border-border/30 bg-surface-container-low px-4 py-2 text-center">
             <button

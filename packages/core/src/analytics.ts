@@ -7,7 +7,7 @@ import type {
   NetBalanceSummary,
   SpendAnalyticsSummary,
 } from "./types.js";
-import { calculateNetBalances, convertCurrency, roundToCurrency } from "./utils.js";
+import { calculateNetBalances, convertCurrencyExact, roundToCurrency } from "./utils.js";
 
 /** Input accepted when deriving normalized participant aliases for the current user. */
 export interface ResolveSelfAliasesInput {
@@ -158,7 +158,7 @@ function computeBillSelfShare(
         continue;
       }
       if (matchesAliasSet(split.participant, aliasSet)) {
-        share += convertCurrency(split.amount, billCurrency, targetCurrency);
+        share += convertCurrencyExact(split.amount, billCurrency, targetCurrency);
       }
     }
     return share;
@@ -173,7 +173,7 @@ function computeBillSelfShare(
     return 0;
   }
   const fallbackAmount = bill.splitAmount || bill.totalAmount / participants.length;
-  return convertCurrency(fallbackAmount, billCurrency, targetCurrency);
+  return convertCurrencyExact(fallbackAmount, billCurrency, targetCurrency);
 }
 
 function buildCategoryBreakdown(
@@ -348,7 +348,7 @@ export function computeNetBalanceSummary(
     currencies.add(billCurrency);
 
     for (const { split, owedToYou } of selfOpenShares(bill, selfAliases)) {
-      const converted = convertCurrency(split.amount, billCurrency, targetCurrency);
+      const converted = convertCurrencyExact(split.amount, billCurrency, targetCurrency);
       if (owedToYou) {
         owedToYouRaw += converted;
       } else {
@@ -419,7 +419,7 @@ export function summarizeGroups(
       const billCurrency = normalizeCurrencyCode(bill.currency);
       currencies.add(billCurrency);
       if (Number.isFinite(bill.totalAmount) && bill.totalAmount > 0) {
-        totalSpendRaw += convertCurrency(bill.totalAmount, billCurrency, targetCurrency);
+        totalSpendRaw += convertCurrencyExact(bill.totalAmount, billCurrency, targetCurrency);
       }
 
       for (const rawName of collectBillParticipantNames(bill)) {
@@ -497,7 +497,7 @@ export function computeSpendAnalytics(
 
     const convertedTotal =
       Number.isFinite(bill.totalAmount) && bill.totalAmount > 0
-        ? convertCurrency(bill.totalAmount, billCurrency, targetCurrency)
+        ? convertCurrencyExact(bill.totalAmount, billCurrency, targetCurrency)
         : 0;
     totalRaw += convertedTotal;
 
@@ -534,7 +534,7 @@ export function computeSpendAnalytics(
         ? bill.splits?.find((s) => s.participant.trim().toLowerCase() === key)
         : undefined;
       if (split && split.amount > 0) {
-        const owed = convertCurrency(split.amount, billCurrency, targetCurrency);
+        const owed = convertCurrencyExact(split.amount, billCurrency, targetCurrency);
         partner.owed += owed;
         if (split.settled) partner.settled += owed;
       }

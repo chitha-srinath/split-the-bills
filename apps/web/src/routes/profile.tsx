@@ -9,11 +9,12 @@ import {
   type SupportedCurrencyCode,
 } from "@bill-splitter/core";
 import { ActiveSessions } from "../components/active-sessions";
+import { offlineAuthError } from "../components/auth-card";
 import { PageBell } from "../components/notification-bell";
 import { ProfileAvatar, ProfilePhotoControls } from "../components/profile-photo";
 import { ProfileShareSheet } from "../components/profile-share-sheet";
 import { initials } from "../lib/initials";
-import { isSupportedCurrency, useCurrency } from "../hooks/use-currency";
+import { clearStoredCurrency, isSupportedCurrency, useCurrency } from "../hooks/use-currency";
 import { profileQueryOptions, useUpdateProfile } from "../lib/api-client";
 import { authClient } from "../lib/auth-client";
 import { useThemeStore } from "../stores/theme-store";
@@ -198,20 +199,34 @@ export function ProfilePage() {
 /** Mobile and tablet put Sign out under the settings; desktop puts it in the identity card's action row. */
 function SignOutButton({ className }: { className: string }) {
   const queryClient = useQueryClient();
+  const [failure, setFailure] = useState("");
   async function signOut() {
-    const { error } = await authClient.signOut();
+    setFailure("");
+    const { error } = await authClient.signOut().catch(offlineAuthError);
+    if (error) {
+      setFailure(`You're still signed in. ${error.message ?? "Try again."}`);
+      return;
+    }
     // The next person to sign in on this device must not see this account's data.
-    if (!error) queryClient.clear();
+    queryClient.clear();
+    clearStoredCurrency();
   }
   return (
-    <button
-      type="button"
-      onClick={() => void signOut()}
-      className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-destructive/15 px-5 text-sm font-semibold text-destructive ${className}`}
-    >
-      <LogOut className="size-4" aria-hidden="true" />
-      <span>Sign out</span>
-    </button>
+    <>
+      <button
+        type="button"
+        onClick={() => void signOut()}
+        className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-destructive/15 px-5 text-sm font-semibold text-destructive ${className}`}
+      >
+        <LogOut className="size-4" aria-hidden="true" />
+        <span>Sign out</span>
+      </button>
+      {failure && (
+        <p role="alert" className="order-last text-sm text-destructive lg:col-span-4">
+          {failure}
+        </p>
+      )}
+    </>
   );
 }
 

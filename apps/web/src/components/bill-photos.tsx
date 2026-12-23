@@ -65,7 +65,8 @@ export function BillPhotoPicker({
   stored?: string[];
   onRemoveStored?: (photoId: string) => void;
   added: string[];
-  onAdded: (photos: string[]) => void;
+  /** Takes an update, not a list: photos picked while others are still being read must all stay. */
+  onAdded: (update: (photos: string[]) => string[]) => void;
 }) {
   const [error, setError] = useState("");
   const room = MAX_BILL_PHOTOS - stored.length - added.length;
@@ -75,7 +76,7 @@ export function BillPhotoPicker({
     const chosen = [...files].slice(0, room);
     try {
       const next = await Promise.all(chosen.map((f) => imageFileToDataUrl(f, RECEIPT_MAX_SIDE)));
-      onAdded([...added, ...next]);
+      onAdded((photos) => [...photos, ...next].slice(0, MAX_BILL_PHOTOS - stored.length));
       if (files.length > chosen.length)
         setError(`A bill can have up to ${MAX_BILL_PHOTOS} photos.`);
     } catch (cause) {
@@ -115,7 +116,7 @@ export function BillPhotoPicker({
             <button
               type="button"
               aria-label={`Remove new receipt photo ${index + 1}`}
-              onClick={() => onAdded(added.filter((_, i) => i !== index))}
+              onClick={() => onAdded((photos) => photos.filter((_, i) => i !== index))}
               className={remove}
             >
               <X size={14} aria-hidden="true" />

@@ -66,13 +66,19 @@ async function requestNoContent(apiPath: string, init: RequestInit): Promise<voi
   await requestJson<unknown>(apiPath, init);
 }
 
-export function billsQueryOptions(userId: string | null | undefined) {
+/** `includeShared` adds the bills others filed in groups shared with you, which balances must not count twice. */
+export function billsQueryOptions(
+  userId: string | null | undefined,
+  { includeShared = false } = {},
+) {
   const normalizedUserId = normalizeOptionalString(userId);
   return queryOptions({
-    queryKey: ["bills", normalizedUserId] as const,
+    queryKey: ["bills", normalizedUserId, ...(includeShared ? ["with-shared"] : [])] as const,
     queryFn: normalizedUserId
       ? async () => {
-          const payload = await requestJson<{ bills: Bill[] }>("/api/bills");
+          const payload = await requestJson<{ bills: Bill[] }>(
+            includeShared ? "/api/bills?include=shared" : "/api/bills",
+          );
           return payload.bills;
         }
       : skipToken,

@@ -155,6 +155,19 @@ describe("friends", () => {
     });
   });
 
+  it("claiming an invite accepts a request already waiting, and tells the inviter", async () => {
+    const { as, social } = await setup();
+    await as("alice").post("/api/friends", { query: "new@example.com" });
+    const token = decodeURIComponent(/invite=([^"&]+)/.exec(social.emails[0]!.html)![1]!);
+    await as("cy").post("/api/friends", { query: "@alice" });
+    expect((await as("cy").post(`/api/friends/invites/${token}/claim`)).statusCode).toBe(200);
+    expect((await as("cy").get("/api/friends")).json<FriendsResponse>()).toMatchObject({
+      friends: [{ userId: "u-alice" }],
+      outgoing: [],
+    });
+    expect((await notificationsOf(as("alice"))).notifications[0]?.type).toBe("friend_accepted");
+  });
+
   it("answers an email with an account like one without, but still sends the request", async () => {
     const { as } = await setup();
     const sent = await as("alice").post("/api/friends", { query: "Bob@Example.com" });
@@ -271,6 +284,23 @@ describe("shared groups", () => {
     expect(group.memberLinks).toEqual([{ name: "Bob", userId: "u-bob" }]);
     const again = { userId: "u-cy", name: "BOB" };
     expect((await as("alice").post(`/api/groups/${group.id}/members`, again)).statusCode).toBe(409);
+  });
+
+  it("include=shared adds other people's bills in groups shared with you, and only those", async () => {
+    const { as, befriend } = await setup();
+    await befriend("alice", "bob");
+    await as("alice").post("/api/groups", trip);
+    const bill = (await as("alice").post("/api/bills", dinner)).json<Bill>();
+    await as("alice").post(`/api/bills/${bill.id}/share`, { enabled: true });
+    await as("alice").post("/api/bills", { ...dinner, title: "Private", group: null });
+    const billsOf = async (who: Who, url: string) =>
+      (await as(who).get(url)).json<{ bills: Bill[] }>().bills;
+
+    expect(await billsOf("bob", "/api/bills")).toEqual([]);
+    expect(await billsOf("bob", "/api/bills?include=shared")).toMatchObject([
+      { title: "Dinner", groupOwnerId: "u-alice", shareToken: null },
+    ]);
+    expect(await billsOf("cy", "/api/bills?include=shared")).toEqual([]);
   });
 
   it("lists groups newest activity first, shared ones included", async () => {

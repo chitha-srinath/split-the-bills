@@ -14,6 +14,7 @@ import { AddFriendSheet } from "../components/add-friend-sheet";
 import { PageBell } from "../components/notification-bell";
 import { InitialsAvatar } from "../components/initials-avatar";
 import {
+  ApiError,
   friendsQueryOptions,
   groupsQueryOptions,
   inviteQueryOptions,
@@ -240,15 +241,29 @@ function PendingInvite() {
       Dismiss
     </button>
   );
-  if (invite.isError)
+  if (invite.isError) {
+    // Only a 404 means the invite is gone; offline or a server error says nothing about it.
+    const gone = invite.error instanceof ApiError && invite.error.status === 404;
     return (
       <div role="status" className={card}>
         <span className="min-w-0 flex-1 text-sm">
-          This invite link has expired or was already used.
+          {gone
+            ? "This invite link has expired or was already used."
+            : "Couldn't check your friend invite."}
         </span>
+        {!gone && (
+          <button
+            disabled={invite.isFetching}
+            onClick={() => void invite.refetch()}
+            className="min-h-10 rounded-full px-3 text-xs font-semibold text-primary disabled:opacity-50"
+          >
+            Try again
+          </button>
+        )}
         {dismiss}
       </div>
     );
+  }
   const { fromName, fromHandle } = invite.data;
   return (
     <section aria-label="Friend invite" className={card}>

@@ -43,18 +43,29 @@ export function roundToCurrency(amount: number, currencyCode: string = DEFAULT_C
   return Object.is(rounded, -0) ? 0 : rounded;
 }
 
-export function convertCurrency(amount: number, fromCurrency: string, toCurrency: string): number {
+/** Unrounded, for sums: rounding every share first adds up to a visible error. Round the total. */
+export function convertCurrencyExact(
+  amount: number,
+  fromCurrency: string,
+  toCurrency: string,
+): number {
   if (!Number.isFinite(amount)) return 0;
   const from = fromCurrency.trim().toUpperCase();
   const to = toCurrency.trim().toUpperCase();
   if (from === to || !(from in REFERENCE_FX_RATES) || !(to in REFERENCE_FX_RATES)) {
-    return roundToCurrency(amount, to);
+    return amount;
   }
-  const converted =
+  return (
     (amount / REFERENCE_FX_RATES[from as SupportedCurrencyCode]) *
-    REFERENCE_FX_RATES[to as SupportedCurrencyCode];
-  return roundToCurrency(converted, to);
+    REFERENCE_FX_RATES[to as SupportedCurrencyCode]
+  );
 }
+
+export const convertCurrency = (amount: number, fromCurrency: string, toCurrency: string): number =>
+  roundToCurrency(
+    convertCurrencyExact(amount, fromCurrency, toCurrency),
+    toCurrency.trim().toUpperCase(),
+  );
 
 /** Names are compared the way bills compare them: ignoring case and outer spaces. */
 export const sameName = (a: string, b: string): boolean =>
@@ -134,7 +145,10 @@ const percentageSplits: SplitCalculator = (params, totalMinor, factor) => {
   const count = params.participants.length;
   const inputs = params.participants.map((participant) => {
     const inputSplit = params.splits?.find((s) => s.participant === participant);
-    const pct = params.customPercentages?.[participant] ?? inputSplit?.percentage ?? 100 / count;
+    // Once percentages are typed, a person left blank owes nothing, not an equal share.
+    const pct = params.customPercentages
+      ? (params.customPercentages[participant] ?? 0)
+      : (inputSplit?.percentage ?? 100 / count);
     return { participant, pct, settled: Boolean(inputSplit?.settled) };
   });
   // Divide by the real sum, not 100: the schema lets percentages miss 100 by 0.01, and the

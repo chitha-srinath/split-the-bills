@@ -175,11 +175,20 @@ export async function billsRoute(app: FastifyInstance, options: BillsRouteOption
       return reply.status(403).send({ error: "You're no longer in this bill's group." });
   });
 
-  app.get("/bills", async (request) => ({
-    bills: (await billRepository.listByUser(request.userId)).map((bill) =>
-      hideShareToken(bill, request.userId),
-    ),
-  }));
+  /** `include=shared` adds the bills others filed in groups shared with the user. */
+  app.get<{ Querystring: { include?: string } }>("/bills", async (request) => {
+    const mine = await billRepository.listByUser(request.userId);
+    const shared =
+      request.query.include === "shared" ? await groupRepository.listShared(request.userId) : [];
+    const lists = await billRepository.listGroups(shared);
+    // The owner's own bills store no groupOwnerId; without it they'd read as the viewer's ledger.
+    const others = lists.flatMap((bills, i) =>
+      bills
+        .filter((bill) => bill.createdBy !== request.userId)
+        .map((bill) => ({ ...bill, groupOwnerId: shared[i]!.ownerId })),
+    );
+    return { bills: [...mine, ...others].map((bill) => hideShareToken(bill, request.userId)) };
+  });
 
   app.get<{ Params: { id: string } }>("/bills/:id", async (request, reply) => {
     const bill = await billRepository.findOwnedById(request.params.id, request.userId);

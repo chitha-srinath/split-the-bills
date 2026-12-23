@@ -67,6 +67,7 @@ export interface FriendRepository {
   remove(id: string, userId: string): Promise<Friendship | null>;
   /** The unclaimed invite behind a token, unless `userId` sent it. */
   findInvite(token: string, userId: string): Promise<Friendship | null>;
+  /** Accepts a request already waiting between the two; null if they are friends already. */
   claimInvite(token: string, userId: string): Promise<Friendship | null>;
   friendIds(userId: string): Promise<string[]>;
 }
@@ -87,6 +88,12 @@ const inviteFilter = (token: string, userId: string) => ({
   requesterId: { $ne: userId },
   updatedAt: { $gte: new Date(Date.now() - INVITE_MAX_AGE_MS) },
 });
+const pair = (a: string, b: string) => ({
+  $or: [
+    { requesterId: a, addresseeId: b },
+    { requesterId: b, addresseeId: a },
+  ],
+});
 const mine = (userId: string) => ({ $or: [{ requesterId: userId }, { addresseeId: userId }] });
 
 export class MongooseFriendRepository implements FriendRepository {
@@ -101,14 +108,7 @@ export class MongooseFriendRepository implements FriendRepository {
     return doc ? toFriendship(doc) : null;
   }
   async between(a: string, b: string) {
-    const doc = await FriendshipModel.findOne({
-      $or: [
-        { requesterId: a, addresseeId: b },
-        { requesterId: b, addresseeId: a },
-      ],
-    })
-      .lean<Lean>()
-      .exec();
+    const doc = await FriendshipModel.findOne(pair(a, b)).lean<Lean>().exec();
     return doc ? toFriendship(doc) : null;
   }
   async request(from: string, to: string) {
@@ -159,10 +159,17 @@ export class MongooseFriendRepository implements FriendRepository {
   async claimInvite(token: string, userId: string) {
     const invite = await this.findInvite(token, userId);
     if (!invite) return null;
-    // Already connected another way: the invite is spent, keep the existing row.
+    // The two already have a row: the invite is spent, and a request still waiting there is accepted.
     const spend = async () => {
+      const accepted = await FriendshipModel.findOneAndUpdate(
+        { ...pair(invite.requesterId, userId), status: "pending" },
+        { $set: { status: "accepted" } },
+        { returnDocument: "after" },
+      )
+        .lean<Lean>()
+        .exec();
       await FriendshipModel.deleteOne({ _id: invite.id }).exec();
-      return null;
+      return accepted ? toFriendship(accepted) : null;
     };
     // Rows from before pairKey existed have none, so check directly; the index covers races.
     if (await this.between(invite.requesterId, userId)) return spend();

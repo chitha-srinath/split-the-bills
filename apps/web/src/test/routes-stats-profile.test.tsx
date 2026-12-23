@@ -278,7 +278,7 @@ describe("ST-012 Stitch analytics, profile, and public-share routes", () => {
 
     vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
       const { url } = await toFetchCall(input);
-      if (url.endsWith("/api/bills")) {
+      if (url.endsWith("/api/bills?include=shared")) {
         return createJsonResponse({ bills: MOCK_BILLS });
       }
       if (url.includes("/api/profile")) {
@@ -367,7 +367,7 @@ describe("ST-012 Stitch analytics, profile, and public-share routes", () => {
 
     vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
       const { url } = await toFetchCall(input);
-      if (url.endsWith("/api/bills")) {
+      if (url.endsWith("/api/bills?include=shared")) {
         return createJsonResponse({ bills: MOCK_BILLS });
       }
       if (url.includes("/api/profile")) {
@@ -434,7 +434,7 @@ describe("ST-012 Stitch analytics, profile, and public-share routes", () => {
 
     vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
       const { url } = await toFetchCall(input);
-      if (url.endsWith("/api/bills")) {
+      if (url.endsWith("/api/bills?include=shared")) {
         return createJsonResponse({ bills: MOCK_BILLS });
       }
       if (url.includes("/api/profile")) {
@@ -857,7 +857,7 @@ describe("ST-012 Stitch analytics, profile, and public-share routes", () => {
     const shared = source("shared.$token.tsx");
 
     expect(stats).toContain('createFileRoute("/stats")');
-    expect(stats).toContain("billsQueryOptions(session?.user?.id)");
+    expect(stats).toContain("billsQueryOptions(session?.user?.id, { includeShared: true })");
     expect(stats).toContain("computeSpendAnalytics");
     expect(stats).toContain("useSelfAliases");
     expect(stats).toContain("useCurrency");

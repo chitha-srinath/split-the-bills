@@ -226,7 +226,9 @@ export async function friendsRoute(app: FastifyInstance, options: FriendsRouteOp
       const row = await friendRepository.claimInvite(request.params.token, request.userId);
       if (!row)
         return reply.status(404).send({ error: "This invite has expired or was already used." });
-      await notifier.notify(request.userId, [row.requesterId], "friend_accepted", {
+      // The claimer may be the requester, when their own request was the one waiting.
+      const inviter = row.requesterId === request.userId ? row.addresseeId! : row.requesterId;
+      await notifier.notify(request.userId, [inviter], "friend_accepted", {
         fromName: await myName(request),
       });
       return { status: "accepted" };

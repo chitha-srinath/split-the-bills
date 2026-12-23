@@ -49,6 +49,17 @@ function writeStored(key: string, code: SupportedCurrencyCode): void {
   }
 }
 
+/** On sign-out: the next person on this device must not start in this account's currency. */
+export function clearStoredCurrency(): void {
+  try {
+    localStorage.removeItem(STORAGE_KEY);
+    localStorage.removeItem(DEFAULT_KEY);
+    window.dispatchEvent(new Event(CURRENCY_CHANGE_EVENT));
+  } catch {
+    // Storage blocked (private mode): nothing was stored.
+  }
+}
+
 /** The user's pick, else the profile default, else the currency of the country they are in. */
 function currencyFromStorage(): { currency: SupportedCurrencyCode; hasExplicitSelection: boolean } {
   const picked = readStored(STORAGE_KEY);

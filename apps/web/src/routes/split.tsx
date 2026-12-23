@@ -164,6 +164,10 @@ export function SplitPage({
     mode,
     exactSum,
     percentSum,
+    unreadable: participants.find((p) => {
+      const typed = (mode === "exact" ? exact : percent)[p];
+      return mode !== "equal" && typed?.trim() && !Number.isFinite(typedNumber(typed));
+    }),
     formatAmount: (n) => format(n, currency),
   });
   const splits = useMemo(
@@ -231,6 +235,16 @@ export function SplitPage({
       setPaidBy(next[0]);
       setExact({});
       setPercent({});
+    } else if (sharedGroup?.selfName) {
+      // Your name in their group means nothing outside it; back to your own.
+      const { selfName } = sharedGroup;
+      const rename = (name: string) => (sameName(name, selfName) ? creatorName : name);
+      const renameKeys = (shares: Record<string, string>) =>
+        Object.fromEntries(Object.entries(shares).map(([name, share]) => [rename(name), share]));
+      setParticipants((names) => uniqueNames(names.map(rename)));
+      setPaidBy(rename(paidBy));
+      setExact(renameKeys);
+      setPercent(renameKeys);
     }
   };
   const setShare = (name: string, value: string) => {
@@ -268,11 +282,14 @@ export function SplitPage({
         ? await updateBill.mutateAsync({ billId: existingId, input: parsed.data })
         : await createBill.mutateAsync(parsed.data);
       // Photos go up after the bill exists; a failed one leaves the bill saved and says so.
+      // Photos picked meanwhile stay in the form.
+      const dropSent = (sent: string[]) =>
+        setNewPhotos((photos) => photos.filter((photo) => !sent.includes(photo)));
       for (const [index, dataUrl] of newPhotos.entries()) {
         try {
           bill = await addPhoto.mutateAsync({ billId: bill.id, dataUrl });
         } catch (c) {
-          setNewPhotos(newPhotos.slice(index));
+          dropSent(newPhotos.slice(0, index));
           setStoredPhotos(bill.photos ?? []);
           setUnfinishedId(bill.id);
           setSavedBill(bill);
@@ -283,7 +300,7 @@ export function SplitPage({
         }
       }
       setUnfinishedId(null);
-      setNewPhotos([]);
+      dropSent(newPhotos);
       if (editing) setStoredPhotos(bill.photos ?? []);
       else {
         // Ready for the next bill; left filled in, a second press would add this one again.
@@ -438,12 +455,15 @@ function splitFormError(input: {
   mode: SplitMode;
   exactSum: number;
   percentSum: number;
+  /** Someone whose typed share isn't a number; the sums count it as zero. */
+  unreadable: string | undefined;
   formatAmount: FormatAmount;
 }): string {
   const { participants, paidBy, total, mode, exactSum, percentSum } = input;
   if (!participants.length) return "Add at least one participant.";
   if (!participants.includes(paidBy)) return "Choose a payer.";
   if (total <= 0) return "Amount must be greater than zero.";
+  if (input.unreadable) return `Enter ${input.unreadable}'s share as a number.`;
   if (mode === "exact" && Math.round(exactSum * 100) !== Math.round(total * 100))
     return `Exact amounts must total ${input.formatAmount(total)}.`;
   if (mode === "percentage" && Math.abs(percentSum - 100) > 0.01)

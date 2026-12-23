@@ -68,8 +68,8 @@ export function buildCategoryTotals(categories: SpendAnalyticsSummary["categorie
 export function StatsPage() {
   const { data: session, isPending: sessionPending } = authClient.useSession();
   const userId = session?.user?.id;
-  const query = useQuery(billsQueryOptions(session?.user?.id));
-  // Only bills added to someone else's group need the groups, to know your name there.
+  const query = useQuery(billsQueryOptions(session?.user?.id, { includeShared: true }));
+  // Only bills in someone else's group need the groups, to know your name there.
   const hasShared = query.data?.some((bill) => !isOwnLedgerBill(bill, userId));
   const groups = useQuery(groupsQueryOptions(hasShared ? userId : undefined));
   const { currency, setCurrency, supportedCurrencies, format } = useCurrency();

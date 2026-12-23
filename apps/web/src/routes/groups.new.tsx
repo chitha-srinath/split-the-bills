@@ -40,9 +40,10 @@ function CreateGroupPage() {
   const friends = useQuery(friendsQueryOptions(session?.user.id));
   const friendList = friends.data?.friends ?? [];
   // Members are names, so two friends with one display name would collapse into one entry;
-  // give each a distinct member name so the friend the user picks is the one linked.
+  // give each a distinct member name so the friend the user picks is the one linked. The same
+  // goes for a friend who shares your own name.
   const memberName = (f: (typeof friendList)[number]) =>
-    friendList.some((o) => sameName(o.name, f.name) && o.userId !== f.userId)
+    isSelf(f.name) || friendList.some((o) => sameName(o.name, f.name) && o.userId !== f.userId)
       ? `${f.name} (${f.handle ?? f.userId})`
       : f.name;
   const friendByName = new Map(friendList.map((f) => [memberName(f), f]));

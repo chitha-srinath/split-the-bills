@@ -3,7 +3,7 @@
 // throwaway database and drops it afterwards. Skipped unless MONGODB_URI_TEST is set (CI sets it).
 import { randomBytes } from "node:crypto";
 import mongoose from "mongoose";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { CreateBillInput } from "@bill-splitter/core";
 import { BillModel } from "../../src/models/bill.js";
 import { MongooseBillRepository } from "../../src/repositories/bill-repository.js";
@@ -52,6 +52,25 @@ describe.skipIf(!uri)("MongooseBillRepository against a real MongoDB", () => {
     expect(
       await repo.toggleSettle(bill.id, "someone-else", { participant: "Bob", settled: false }),
     ).toBeNull();
+  });
+
+  it("keeps a share settled while the bill was being edited", async () => {
+    const bill = await repo.create("u1", dinner);
+    const inner = repo as unknown as { replaceUnchanged: (...args: unknown[]) => unknown };
+    const write = inner.replaceUnchanged.bind(repo);
+    // The settle lands after the edit has read the bill and before it writes.
+    const spy = vi.spyOn(inner, "replaceUnchanged").mockImplementationOnce(async (...args) => {
+      await repo.toggleSettle(bill.id, "u1", { participant: "Bob", settled: true });
+      return write(...args);
+    });
+    try {
+      const updated = await repo.update(bill.id, "u1", { ...dinner, title: "Late dinner" });
+      expect(spy).toHaveBeenCalledTimes(2);
+      expect(updated?.after.title).toBe("Late dinner");
+      expect(updated?.after.splits?.find((s) => s.participant === "Bob")?.settled).toBe(true);
+    } finally {
+      spy.mockRestore();
+    }
   });
 
   it("stores computed splits once when settling a legacy bill that has none", async () => {

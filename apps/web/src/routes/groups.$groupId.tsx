@@ -37,7 +37,11 @@ export function balanceSentence(
     const owees = others.filter((t) => isSelf(t.from)).map((t) => t.to);
     return `You owe ${owees.length ? names(owees) : "friends"}`;
   }
-  return "Everyone is settled";
+  if (others.length === 0) return "Everyone is settled";
+  // Others may still owe each other, or your debts here may cancel out.
+  return others.some((t) => isSelf(t.from) || isSelf(t.to))
+    ? "Your balance is even"
+    : "You're all settled";
 }
 
 function GroupLedgerPage() {
