@@ -284,7 +284,15 @@ export function SplitPage({
       }
       setUnfinishedId(null);
       setNewPhotos([]);
-      setStoredPhotos(bill.photos ?? []);
+      if (editing) setStoredPhotos(bill.photos ?? []);
+      else {
+        // Ready for the next bill; left filled in, a second press would add this one again.
+        setTitle("");
+        setAmount("");
+        setExact({});
+        setPercent({});
+        setStoredPhotos([]);
+      }
       setSavedBill(bill);
       // Only now: leaving the page on an earlier toast would drop photos still uploading.
       showToast(editing ? "Bill updated" : "Bill added");

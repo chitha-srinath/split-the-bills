@@ -1,7 +1,9 @@
+import { canEditBill } from "@bill-splitter/core";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowLeft, Search, UserPlus, Users } from "lucide-react";
 import { useState } from "react";
+import { BillRow } from "../components/bill-row";
 import { GroupCard } from "../components/group-card";
 import { PageBell } from "../components/notification-bell";
 import {
@@ -12,7 +14,8 @@ import {
   LoadingState,
 } from "../components/state-views";
 import { useCurrency } from "../hooks/use-currency";
-import { groupsQueryOptions } from "../lib/api-client";
+import { useSelfAliases } from "../hooks/use-self-aliases";
+import { billsQueryOptions, groupsQueryOptions } from "../lib/api-client";
 import { authClient } from "../lib/auth-client";
 
 export const Route = createFileRoute("/groups/")({ component: AllGroupsPage });
@@ -32,6 +35,8 @@ function AllGroupsPage() {
   const groups = useQuery({
     ...groupsQueryOptions(session?.user?.id, currency),
   });
+  const bills = useQuery({ ...billsQueryOptions(session?.user?.id) });
+  const { selfAliases, isSelf } = useSelfAliases();
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<(typeof filters)[number]>("All");
   const [sort, setSort] = useState<keyof typeof sorts>("recent");
@@ -58,6 +63,7 @@ function AllGroupsPage() {
       />
     );
   const all = groups.data ?? [];
+  const ungrouped = (bills.data ?? []).filter((bill) => !bill.group);
   // Same "settled" rule as GroupCard's badge.
   const active = all.filter((g) => !(g.netBalanceDisplay === 0 && g.billCount > 0)).length;
   const needle = query.trim().toLowerCase();
@@ -203,6 +209,26 @@ function AllGroupsPage() {
               </section>
             ),
         )
+      )}
+      {/* These bills are on no group page, so this is the only place to edit or share them. */}
+      {bills.isError && <p role="alert">Could not load your bills without a group.</p>}
+      {ungrouped.length > 0 && (
+        <section aria-labelledby="no-group-title" className="space-y-3">
+          <h2 id="no-group-title" className="font-display text-base font-semibold">
+            No group
+          </h2>
+          {ungrouped.map((bill) => (
+            <BillRow
+              key={bill.id}
+              bill={bill}
+              aliases={selfAliases}
+              isSelf={isSelf}
+              formatAmount={format}
+              readOnly={false}
+              canEdit={canEditBill(bill, session?.user?.id)}
+            />
+          ))}
+        </section>
       )}
     </main>
   );

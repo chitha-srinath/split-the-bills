@@ -177,6 +177,7 @@ describe("ST-011 SplitPage RTL suite", () => {
 
     // KRW zero-decimal rounding
     mockMutateAsync.mockClear();
+    await user.type(titleInput, "Ramen Night"); // a saved bill clears the form
     await user.selectOptions(currencySelect, "KRW");
     await user.clear(amountInput);
     await user.type(amountInput, "10000.49");
@@ -193,6 +194,7 @@ describe("ST-011 SplitPage RTL suite", () => {
 
     // USD two-decimal rounding
     mockMutateAsync.mockClear();
+    await user.type(titleInput, "Ramen Night");
     await user.selectOptions(currencySelect, "USD");
     await user.clear(amountInput);
     await user.type(amountInput, "12.345");
@@ -456,13 +458,35 @@ describe("ST-011 SplitPage RTL suite", () => {
     deferred.resolve({ id: "bill-1", title: "Kyoto Hotel", shareToken: null });
     expect(await screen.findByRole("button", { name: "Share bill" })).toBeInTheDocument();
 
-    // Mutation error visibility
+    // Mutation error visibility, on a next bill: the saved one is cleared from the form.
+    await user.type(screen.getByLabelText(/description/i), "Ryokan");
+    await user.type(screen.getByLabelText(/^amount$/i), "9000");
     mockMutateAsync.mockRejectedValueOnce(new Error("API unavailable"));
     await user.click(screen.getByRole("button", { name: /save bill/i }));
     await waitFor(() => {
       expect(screen.getByRole("alert")).toHaveTextContent("API unavailable");
     });
     expect(screen.getByRole("button", { name: /save bill/i })).toBeEnabled();
+  });
+
+  it("4a. clears a saved new bill from the form, so a second press can't add it twice", async () => {
+    const user = userEvent.setup();
+    renderWithQuery(<SplitPage />);
+    await user.type(screen.getByLabelText(/description/i), "Dinner");
+    await user.type(screen.getByLabelText(/^amount$/i), "40");
+    await user.click(screen.getByRole("button", { name: "Unequal" }));
+    await user.type(screen.getByLabelText("Maya Chen amount"), "10");
+    await user.type(screen.getByLabelText("Friend amount"), "30");
+    const save = screen.getByRole("button", { name: /save bill/i });
+    await user.click(save);
+
+    expect(await screen.findByRole("button", { name: "Share bill" })).toBeInTheDocument();
+    expect(screen.getByLabelText(/description/i)).toHaveValue("");
+    expect(screen.getByLabelText(/^amount$/i)).toHaveValue("");
+    expect(screen.getByLabelText("Friend amount")).toHaveValue("");
+    expect(save).toBeDisabled();
+    await user.click(save);
+    expect(mockMutateAsync).toHaveBeenCalledTimes(1);
   });
 
   it("4b. saving again after a photo failed updates the bill instead of adding it twice", async () => {
@@ -559,7 +583,7 @@ describe("ST-011 SplitPage RTL suite", () => {
     const flat = {
       id: "flat",
       name: "Flat 4B",
-      members: ["maya", "Rohan", "Maya Chen"],
+      members: ["@maya", "Rohan", "Maya Chen"],
       currencies: [],
       billCount: 0,
       netBalanceDisplay: 0,
@@ -570,8 +594,8 @@ describe("ST-011 SplitPage RTL suite", () => {
     renderWithQuery(<SplitPage groups={[flat]} />);
     await user.selectOptions(screen.getByLabelText(/squad selector/i), "Flat 4B");
     const payer = screen.getByLabelText("Paid by") as HTMLSelectElement;
-    expect([...payer.options].map((option) => option.value)).toEqual(["maya", "Rohan"]);
-    expect(payer.value).toBe("maya");
+    expect([...payer.options].map((option) => option.value)).toEqual(["@maya", "Rohan"]);
+    expect(payer.value).toBe("@maya");
   });
 
   it("6g. /split reads a decimal comma in the amount and shares, but never guesses at 1,234", async () => {

@@ -54,7 +54,7 @@ describe("ST-004 resolveSelfAliases & isSelfParticipant", () => {
     expect(resolveSelfAliases(emptyInput)).toEqual(["you"]);
   });
 
-  it("includes normalized 'you', userName, bare and @-prefixed handle, and deduplicated extraAliases", () => {
+  it("includes normalized 'you', userName, @-prefixed handle, and deduplicated extraAliases", () => {
     const withAt = resolveSelfAliases({
       userName: "  Sai Chithra ",
       handle: "  @Sai  ",
@@ -63,9 +63,8 @@ describe("ST-004 resolveSelfAliases & isSelfParticipant", () => {
     expect(withAt).toEqual([
       "you",
       "sai chithra",
-      "sai",
       "@sai",
-      "splitmaster",
+      "sai",
       "@splitmaster",
       "sai@example.com",
     ]);
@@ -74,7 +73,7 @@ describe("ST-004 resolveSelfAliases & isSelfParticipant", () => {
       userName: "Maya Lin",
       handle: "maya",
     });
-    expect(withoutAt).toEqual(["you", "maya lin", "maya", "@maya"]);
+    expect(withoutAt).toEqual(["you", "maya lin", "@maya"]);
   });
 
   it("ignores whitespace-only values and bare '@' handles", () => {
@@ -97,7 +96,8 @@ describe("ST-004 resolveSelfAliases & isSelfParticipant", () => {
     expect(isSelfParticipant("  YOU  ", aliases)).toBe(true);
     expect(isSelfParticipant("Sai Chithra", aliases)).toBe(true);
     expect(isSelfParticipant("@sai", aliases)).toBe(true);
-    expect(isSelfParticipant("sai", aliases)).toBe(true);
+    // A bare name may be a friend's, so only the @ form is you.
+    expect(isSelfParticipant("sai", aliases)).toBe(false);
 
     expect(isSelfParticipant("Maya", aliases)).toBe(false);
     expect(isSelfParticipant("", aliases)).toBe(false);
@@ -135,6 +135,22 @@ describe("ST-004 toGroupId", () => {
 });
 
 describe("ST-004 computeNetBalanceSummary", () => {
+  it("counts what a friend owes even when their name equals your handle", () => {
+    const bill = makeBill({
+      id: "b-sam",
+      totalAmount: 100,
+      currency: "USD",
+      paidBy: "Samantha Lee",
+      participants: ["Samantha Lee", "Sam"],
+      splits: [
+        { participant: "Samantha Lee", amount: 50, settled: false },
+        { participant: "Sam", amount: 50, settled: false },
+      ],
+    });
+    const aliases = resolveSelfAliases({ userName: "Samantha Lee", handle: "@sam" });
+    expect(computeNetBalanceSummary([bill], aliases, "USD").owedToYou).toBe(50);
+  });
+
   const selfAliases = resolveSelfAliases({
     userName: "Sai Chithra",
     handle: "@sai",
@@ -243,10 +259,10 @@ describe("ST-004 computeNetBalanceSummary", () => {
         id: "b-owe",
         totalAmount: 120,
         paidBy: "Maya",
-        participants: ["Maya", "sai"],
+        participants: ["Maya", "@sai"],
         splits: [
           { participant: "Maya", amount: 60, settled: false },
-          { participant: "sai", amount: 60, settled: false },
+          { participant: "@sai", amount: 60, settled: false },
         ],
       }),
       makeBill({

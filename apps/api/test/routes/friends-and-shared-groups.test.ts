@@ -30,7 +30,8 @@ async function setup() {
   const social = socialDeps(profileRepository);
   const groupRepository = new InMemoryGroupRepository();
   const billRepository = new InMemoryBillRepository();
-  for (const person of Object.values(people)) social.userDirectory.add(person);
+  for (const [key, person] of Object.entries(people))
+    social.userDirectory.add({ ...person, emailVerified: !unverified.has(key as Who) });
   const app = await buildApp({
     billRepository,
     profileRepository,
@@ -177,6 +178,15 @@ describe("friends", () => {
     expect((await as("nova").post("/api/friends", { query: "@alice" })).statusCode).toBe(201);
   });
 
+  it("refuses email invites, known address or not, once the sender's daily emails are spent", async () => {
+    const { as, social } = await setup();
+    social.notifier.canEmail = () => false;
+    for (const query of ["stranger@example.com", "bob@example.com"])
+      expect((await as("alice").post("/api/friends", { query })).statusCode).toBe(429);
+    expect(social.friendRepository.rows).toEqual([]);
+    expect(social.emails).toEqual([]);
+  });
+
   it("answers a repeated request with 409, not a server error", async () => {
     const { as, social } = await setup();
     // Simulate losing the race: the row appears after the route's own check.
@@ -261,6 +271,24 @@ describe("shared groups", () => {
     expect(group.memberLinks).toEqual([{ name: "Bob", userId: "u-bob" }]);
     const again = { userId: "u-cy", name: "BOB" };
     expect((await as("alice").post(`/api/groups/${group.id}/members`, again)).statusCode).toBe(409);
+  });
+
+  it("lists groups newest activity first, shared ones included", async () => {
+    const { as, befriend, billRepository } = await setup();
+    await befriend("alice", "bob");
+    await as("alice").post("/api/groups", trip);
+    const add = async (who: Who, group: string, createdAt: string) => {
+      const bill = { ...dinner, group, participants: ["Alice", "Bob"], paidBy: "Alice" };
+      const { id } = (await as(who).post("/api/bills", bill)).json<Bill>();
+      const stored = await billRepository.findWithOwner(id);
+      stored!.bill.createdAt = createdAt;
+    };
+    await as("bob").post("/api/groups", { name: "Empty", category: "Friends", members: ["Bob"] });
+    await add("bob", "Old", "2026-01-01T00:00:00.000Z");
+    await add("alice", "Goa Trip", "2026-02-01T00:00:00.000Z");
+    await add("bob", "New", "2026-03-01T00:00:00.000Z");
+    const groups = (await as("bob").get("/api/groups")).json<GroupSummary[]>();
+    expect(groups.map((g) => g.name)).toEqual(["New", "Goa Trip", "Old", "Empty"]);
   });
 
   it("unfriending ends the friend's access to the owner's groups", async () => {

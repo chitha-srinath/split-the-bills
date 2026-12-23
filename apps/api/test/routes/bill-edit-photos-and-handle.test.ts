@@ -7,7 +7,7 @@ import {
 } from "@bill-splitter/core";
 import { buildApp } from "../../src/app.js";
 import { authRoute } from "../../src/routes/auth.js";
-import { BILL_EMAIL_DAILY_LIMIT } from "../../src/routes/bills.js";
+import { EMAIL_DAILY_LIMIT } from "../../src/notifier.js";
 import {
   InMemoryBillRepository,
   InMemoryGroupRepository,
@@ -28,7 +28,8 @@ const PNG =
 async function setup() {
   const profileRepository = new InMemoryProfileRepository();
   const social = socialDeps(profileRepository);
-  for (const person of Object.values(people)) social.userDirectory.add(person);
+  for (const person of Object.values(people))
+    social.userDirectory.add({ ...person, emailVerified: true });
   const app = await buildApp({
     billRepository: new InMemoryBillRepository(),
     profileRepository,
@@ -194,15 +195,13 @@ describe("PUT /bills/:id", () => {
 
   it("stops emailing after the sender's daily limit but keeps notifying in the app", async () => {
     const { as, social, bill } = await setup();
-    const billEmails = () =>
-      social.emails.filter((e) => /^(New bill|Bill updated)/.test(e.subject));
-    // setup() already added one bill.
-    for (let i = 0; i < BILL_EMAIL_DAILY_LIMIT + 2; i++)
+    for (let i = 0; i < EMAIL_DAILY_LIMIT + 2; i++)
       await as("alice").put(`/api/bills/${bill.id}`, edit({ title: `Dinner ${i}` }));
-    expect(billEmails()).toHaveLength(BILL_EMAIL_DAILY_LIMIT);
+    // Everything Bob was emailed, setup()'s friend request, group and bill included, came from Alice.
+    expect(social.emails.filter((e) => e.to === people.bob.email)).toHaveLength(EMAIL_DAILY_LIMIT);
     expect(
       social.notificationRepository.items.filter((n) => n.type === "bill_updated"),
-    ).toHaveLength(BILL_EMAIL_DAILY_LIMIT + 2);
+    ).toHaveLength(EMAIL_DAILY_LIMIT + 2);
   });
 
   it("rejects invalid data and other users' bills", async () => {

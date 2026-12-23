@@ -608,6 +608,29 @@ describe("bill amount and name limits", () => {
     expect(createBillSchema.safeParse({ ...base, totalAmount: 1_000_000_000 }).success).toBe(true);
   });
 
+  it("rounds the total to what the currency can hold, and refuses one that rounds to nothing", () => {
+    const parse = (totalAmount: number, currency: string) =>
+      createBillSchema.safeParse({ ...base, totalAmount, currency });
+    expect(parse(100.5, "JPY").data?.totalAmount).toBe(101);
+    expect(parse(12.345, "USD").data?.totalAmount).toBe(12.35);
+    expect(parse(12.34, "USD").data?.totalAmount).toBe(12.34);
+    expect(parse(0.001, "USD").error?.issues).toMatchObject([
+      { path: ["totalAmount"], message: "Total amount must be greater than zero" },
+    ]);
+  });
+
+  it.each([
+    ["exact", "Splits must cover all participants without duplicates"],
+    ["percentage", "Splits must cover all participants without duplicates"],
+    ["equal", "Splits must match participants"],
+  ])("refuses %s splits that repeat or miss someone", (splitMode, message) => {
+    const share = { participant: "Bob", amount: 15, percentage: 50 };
+    for (const splits of [[share], [share, share]])
+      expect(
+        createBillSchema.safeParse({ ...base, splitMode, splits }).error?.issues,
+      ).toMatchObject([{ path: ["splits"], message }]);
+  });
+
   it("accepts participant names up to 100 characters, like group members, not more", () => {
     const named = (name: string) =>
       createBillSchema.safeParse({ ...base, participants: [name], paidBy: name }).success;

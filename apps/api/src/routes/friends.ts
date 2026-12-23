@@ -138,17 +138,22 @@ export async function friendsRoute(app: FastifyInstance, options: FriendsRouteOp
           error:
             "Inviting by email needs a verified email. Verify yours from your Profile, or add them by @handle.",
         });
+      // Before looking at `target`, so the refusal doesn't reveal whether the address has an account.
+      if (!notifier.canEmail(me))
+        return reply
+          .status(429)
+          .send({ error: "You've sent a lot of emails today. Try again tomorrow." });
       if (target) {
         // Null means a request between the two appeared meanwhile; the reply stays the same.
         const row = await friendRepository.request(me, target.userId);
         if (row)
-          await notifier.notify([target.userId], "friend_request", {
+          await notifier.notify(request.userId, [target.userId], "friend_request", {
             fromName: await myName(request),
             friendshipId: row.id,
           });
       } else {
         const token = await friendRepository.invite(me, email);
-        await notifier.invite(email, await myName(request), token);
+        await notifier.invite(me, email, await myName(request), token);
       }
       return reply.status(201).send({ status: "invited" });
     }
@@ -164,7 +169,7 @@ export async function friendsRoute(app: FastifyInstance, options: FriendsRouteOp
     if (existing) {
       // They already asked us: adding them back is accepting.
       await friendRepository.accept(existing.id, me);
-      await notifier.notify([target.userId], "friend_accepted", {
+      await notifier.notify(request.userId, [target.userId], "friend_accepted", {
         fromName: await myName(request),
       });
       return reply.status(201).send({ status: "accepted", friend: person });
@@ -175,7 +180,7 @@ export async function friendsRoute(app: FastifyInstance, options: FriendsRouteOp
       return reply
         .status(409)
         .send({ error: `You and ${target.name} already have a request. Refresh to see it.` });
-    await notifier.notify([target.userId], "friend_request", {
+    await notifier.notify(request.userId, [target.userId], "friend_request", {
       fromName: await myName(request),
       friendshipId: row.id,
     });
@@ -185,7 +190,7 @@ export async function friendsRoute(app: FastifyInstance, options: FriendsRouteOp
   app.post<{ Params: { id: string } }>("/friends/:id/accept", async (request, reply) => {
     const row = await friendRepository.accept(request.params.id, request.userId);
     if (!row) return reply.status(404).send({ error: "Friend request not found." });
-    await notifier.notify([row.requesterId], "friend_accepted", {
+    await notifier.notify(request.userId, [row.requesterId], "friend_accepted", {
       fromName: await myName(request),
     });
     return { status: "accepted" };
@@ -221,7 +226,7 @@ export async function friendsRoute(app: FastifyInstance, options: FriendsRouteOp
       const row = await friendRepository.claimInvite(request.params.token, request.userId);
       if (!row)
         return reply.status(404).send({ error: "This invite has expired or was already used." });
-      await notifier.notify([row.requesterId], "friend_accepted", {
+      await notifier.notify(request.userId, [row.requesterId], "friend_accepted", {
         fromName: await myName(request),
       });
       return { status: "accepted" };

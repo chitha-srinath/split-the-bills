@@ -2,7 +2,11 @@ import type { FriendPerson } from "@bill-splitter/core";
 import { ObjectId, type Db } from "mongodb";
 import { HANDLE_COLLATION, normalizeHandle, ProfileModel } from "../models/profile.js";
 
-export type DirectoryUser = FriendPerson & { email: string | null };
+export type DirectoryUser = FriendPerson & {
+  email: string | null;
+  /** Only send notifications to a confirmed address: anyone can sign up with someone else's. */
+  emailVerified: boolean;
+};
 
 /** Looks up accounts. better-auth owns the `user` collection; handles live on profiles. */
 export interface UserDirectory {
@@ -59,7 +63,16 @@ export class MongoUserDirectory implements UserDirectory {
         const userId = String(user._id);
         const handle = handles.get(userId) ?? null;
         const name = user.name?.trim() || handle?.replace(/^@/, "") || "Someone";
-        return [userId, { userId, name, handle, email: user.email ?? null }] as const;
+        return [
+          userId,
+          {
+            userId,
+            name,
+            handle,
+            email: user.email ?? null,
+            emailVerified: user.emailVerified === true,
+          },
+        ] as const;
       }),
     );
   }

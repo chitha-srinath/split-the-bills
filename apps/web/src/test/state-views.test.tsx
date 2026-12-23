@@ -1,9 +1,11 @@
 import type { Bill } from "@bill-splitter/core";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ComponentType, ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { Toasts } from "../components/state-views";
+import { dismissToast } from "../lib/toast";
 import { Route as GroupsRoute } from "../routes/groups.index";
 import { Route as HomeRoute } from "../routes/index";
 
@@ -21,7 +23,19 @@ vi.mock("@tanstack/react-router", async (importOriginal) => {
     createFileRoute:
       () =>
       <TConfig extends object>(config: TConfig) => ({ ...config, useSearch: () => ({}) }),
-    Link: ({ children, to }: { children: ReactNode; to: string }) => <a href={to}>{children}</a>,
+    Link: ({
+      children,
+      to,
+      "aria-label": label,
+    }: {
+      children: ReactNode;
+      to: string;
+      "aria-label"?: string;
+    }) => (
+      <a href={to} aria-label={label}>
+        {children}
+      </a>
+    ),
     useNavigate: () => vi.fn(),
   };
 });
@@ -63,11 +77,13 @@ function renderRoute(route: unknown) {
   return render(
     <QueryClientProvider client={client}>
       <Page />
+      <Toasts />
     </QueryClientProvider>,
   );
 }
 
 afterEach(() => {
+  act(dismissToast);
   vi.restoreAllMocks();
 });
 
@@ -145,6 +161,34 @@ describe("Loading, empty and error states", () => {
     await waitFor(() => expect(patches()).toBe(1));
   });
 
+  it("offers to undo a settle, and undoing reopens the same share", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    const bodies: unknown[] = [];
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      const request = input instanceof Request ? input : new Request(String(input), init);
+      const { pathname } = new URL(request.url, window.location.origin);
+      if (request.method === "PATCH") {
+        bodies.push(await request.json());
+        return json(BILL);
+      }
+      if (pathname.startsWith("/api/bills")) return json({ bills: [BILL] });
+      return json(pathname.startsWith("/api/groups") ? [] : profile);
+    });
+    renderRoute(HomeRoute);
+    await user.click(
+      await screen.findByRole("button", { name: /settle ichiran dinner for ravi/i }),
+    );
+    await user.click(await screen.findByRole("button", { name: "Undo" }));
+    await waitFor(() =>
+      expect(bodies).toEqual([
+        { participant: "Ravi", settled: true },
+        { participant: "Ravi", settled: false },
+      ]),
+    );
+    expect(screen.queryByRole("button", { name: "Undo" })).not.toBeInTheDocument();
+  });
+
   it("lists what you owe by its value, not by the bare number", async () => {
     const owe = (id: string, title: string, currency: Bill["currency"], amount: number): Bill => ({
       ...BILL,
@@ -204,7 +248,9 @@ describe("Loading, empty and error states", () => {
   it("all groups shows a skeleton, then an error with retry, then the empty state", async () => {
     const user = userEvent.setup();
     let fail = true;
-    mockApi(() => (fail ? json({ error: "down" }, 500) : json([])));
+    mockApi((url) =>
+      fail ? json({ error: "down" }, 500) : json(url.startsWith("/api/bills") ? { bills: [] } : []),
+    );
     renderRoute(GroupsRoute);
     expect(screen.getByRole("status")).toHaveTextContent("Loading your groups…");
     expect(await screen.findByRole("alert")).toHaveTextContent("Could not load your groups");
@@ -217,5 +263,21 @@ describe("Loading, empty and error states", () => {
       "href",
       "/groups/new",
     );
+  });
+
+  it("all groups lists bills without a group, so they can still be edited, even with no groups", async () => {
+    const grouped = { ...BILL, id: "bill-2", title: "Hotel", group: "Trip" };
+    mockApi((url) =>
+      url.startsWith("/api/bills")
+        ? json({ bills: [BILL, grouped] })
+        : json(url.startsWith("/api/groups") ? [] : profile),
+    );
+    renderRoute(GroupsRoute);
+    const section = await screen.findByRole("region", { name: "No group" });
+    expect(within(section).getByRole("link", { name: "Edit Ichiran dinner" })).toHaveAttribute(
+      "href",
+      "/split",
+    );
+    expect(within(section).queryByText("Hotel")).not.toBeInTheDocument();
   });
 });

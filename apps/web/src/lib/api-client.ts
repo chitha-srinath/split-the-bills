@@ -170,18 +170,7 @@ const postBill = singleFlight((input: CreateBillInput) =>
   }),
 );
 
-export function useCreateBill() {
-  const client = useQueryClient();
-  return useMutation({
-    mutationFn: postBill,
-    onSuccess: async () => {
-      await Promise.all([
-        client.invalidateQueries({ queryKey: ["bills"] }),
-        client.invalidateQueries({ queryKey: ["groups"] }),
-      ]);
-    },
-  });
-}
+export const useCreateBill = () => useBillMutation(postBill);
 
 export function billQueryOptions(userId: string | null | undefined, billId?: string) {
   const normalizedUserId = normalizeOptionalString(userId);
@@ -271,43 +260,25 @@ export interface SettleBillVariables extends SettleBillInput {
   billId: string;
 }
 
-export function useSettleBill() {
-  const client = useQueryClient();
-  return useMutation({
-    mutationFn: ({ billId, participant, settled }: SettleBillVariables) =>
-      requestJson<Bill>(`/api/bills/${encodeURIComponent(billId)}/settle`, {
-        method: "PATCH",
-        body: JSON.stringify({ participant, settled } satisfies SettleBillInput),
-      }),
-    onSuccess: async () => {
-      await Promise.all([
-        client.invalidateQueries({ queryKey: ["bills"] }),
-        client.invalidateQueries({ queryKey: ["groups"] }),
-      ]);
-    },
-  });
-}
+export const useSettleBill = () =>
+  useBillMutation(({ billId, participant, settled }: SettleBillVariables) =>
+    requestJson<Bill>(`/api/bills/${encodeURIComponent(billId)}/settle`, {
+      method: "PATCH",
+      body: JSON.stringify({ participant, settled } satisfies SettleBillInput),
+    }),
+  );
 
 export interface ShareBillVariables extends ShareBillInput {
   billId: string;
 }
 
-export function useShareBill() {
-  const client = useQueryClient();
-  return useMutation({
-    mutationFn: ({ billId, enabled }: ShareBillVariables) =>
-      requestJson<Bill>(`/api/bills/${encodeURIComponent(billId)}/share`, {
-        method: "POST",
-        body: JSON.stringify({ enabled } satisfies ShareBillInput),
-      }),
-    onSuccess: async () => {
-      await Promise.all([
-        client.invalidateQueries({ queryKey: ["bills"] }),
-        client.invalidateQueries({ queryKey: ["groups"] }),
-      ]);
-    },
-  });
-}
+export const useShareBill = () =>
+  useBillMutation(({ billId, enabled }: ShareBillVariables) =>
+    requestJson<Bill>(`/api/bills/${encodeURIComponent(billId)}/share`, {
+      method: "POST",
+      body: JSON.stringify({ enabled } satisfies ShareBillInput),
+    }),
+  );
 
 export function useUpdateProfile() {
   const client = useQueryClient();

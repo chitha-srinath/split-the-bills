@@ -1,12 +1,13 @@
 /** One app-wide success toast; a new message replaces the current one. Rendered by <Toasts />. */
-export type Toast = { id: number; message: string };
+export type ToastAction = { label: string; onClick: () => void };
+export type Toast = { id: number; message: string; action?: ToastAction };
 
 let current: Toast | null = null;
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((listener) => listener());
 
-export function showToast(message: string) {
-  current = { id: (current?.id ?? 0) + 1, message };
+export function showToast(message: string, action?: ToastAction) {
+  current = { id: (current?.id ?? 0) + 1, message, action };
   emit();
 }
 

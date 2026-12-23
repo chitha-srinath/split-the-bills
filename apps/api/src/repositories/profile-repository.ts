@@ -87,6 +87,9 @@ export class MongooseProfileRepository implements ProfileRepository {
     userId: string,
     currency?: SupportedCurrencyCode | null,
   ): Promise<UserProfilePreferences> {
+    // Read first: an upsert would write updatedAt on every page load.
+    const found = await this.profileModel.findOne({ userId: userId }).lean();
+    if (found) return this.toPreferences(found as ProfileDocument);
     try {
       const doc = await this.profileModel
         .findOneAndUpdate(

@@ -49,7 +49,6 @@ function addNormalizedAlias(
     if (bare.length === 0) {
       return;
     }
-    target.add(bare);
     target.add(`@${bare}`);
     return;
   }
@@ -233,7 +232,7 @@ function buildCategoryBreakdown(
 
 /**
  * Derive deduplicated lowercase participant aliases representing the authenticated user.
- * Always includes `"you"` and expands handle values to both bare and `@`-prefixed forms.
+ * Always includes `"you"`. A handle only counts with its `@`: bare, it could be a friend's name.
  */
 export function resolveSelfAliases(input?: ResolveSelfAliasesInput): string[] {
   const aliases = new Set<string>(["you"]);

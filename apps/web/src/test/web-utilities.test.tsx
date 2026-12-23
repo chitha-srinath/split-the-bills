@@ -5,7 +5,8 @@ import { describe, expect, it, vi } from "vitest";
 import { AmountText } from "../components/amount-text";
 import { CategoryDonut } from "../components/category-donut";
 import { initials } from "../lib/initials";
-import { balanceSentence, splitLabel } from "../routes/groups.$groupId";
+import { splitLabel } from "../components/bill-row";
+import { balanceSentence } from "../routes/groups.$groupId";
 import { useSelfAliases } from "../hooks/use-self-aliases";
 import { QrCodeSvg } from "../lib/qr";
 import { generateQrMatrix } from "../lib/qr-matrix";
@@ -30,7 +31,7 @@ describe("web shared utilities", () => {
 
     const { result } = renderHook(() => useSelfAliases(), { wrapper });
     await waitFor(() =>
-      expect(result.current.selfAliases).toEqual(["you", "ada lovelace", "ada", "@ada"]),
+      expect(result.current.selfAliases).toEqual(["you", "ada lovelace", "@ada"]),
     );
     expect(result.current.isSelf("@ADA")).toBe(true);
     expect(result.current.creatorName).toBe("Ada Lovelace");

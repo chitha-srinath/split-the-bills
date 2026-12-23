@@ -69,13 +69,6 @@ jobs:
       - name: Run browser tests
         run: pnpm e2e:isolated
 
-      - name: Validate AIDD state
-        run: |
-          if [ -f .aidd/state.yaml ]; then
-            python3 .aidd/framework/scripts/aidd-validate.py \
-              .aidd/framework/schemas/state.schema.json .aidd/state.yaml
-          fi
-
   deploy:
     # Render's auto-deploy never sees pushes (its GitHub App lacks repo access), so deploy from here.
     name: Deploy to Render

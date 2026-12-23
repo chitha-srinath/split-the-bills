@@ -6,6 +6,7 @@ import {
   SUPPORTED_CURRENCIES,
 } from "./constants.js";
 import type { SupportedCurrencyCode } from "./types.js";
+import { roundToCurrency } from "./utils.js";
 
 const CURRENCY_CODES = Object.keys(SUPPORTED_CURRENCIES) as [
   SupportedCurrencyCode,
@@ -113,7 +114,20 @@ export const createBillSchema = z
     splits: z.array(billSplitInputSchema).max(MAX_PARTICIPANTS, MANY_PARTICIPANTS).optional(),
     category: billCategorySchema.optional(),
   })
+  // A yen bill has no half yen: store only amounts the currency can hold.
+  .transform((data) => ({
+    ...data,
+    totalAmount: roundToCurrency(data.totalAmount, data.currency),
+  }))
   .superRefine((data, ctx) => {
+    if (data.totalAmount === 0) {
+      ctx.addIssue({
+        code: "custom",
+        message: "Total amount must be greater than zero",
+        path: ["totalAmount"],
+      });
+    }
+
     // 1. Unique participants check, ignoring case like the balance math does
     const uniqueParticipants = new Set(data.participants.map((p) => p.toLowerCase()));
     if (uniqueParticipants.size !== data.participants.length) {
@@ -133,31 +147,35 @@ export const createBillSchema = z
       });
     }
 
-    // 3. Exact split mode validation
+    // 3. Unequal modes need splits; in any mode, splits must cover every participant once
+    if (data.splitMode !== "equal" && !data.splits?.length) {
+      ctx.addIssue({
+        code: "custom",
+        message: `Splits are required for ${data.splitMode} split mode`,
+        path: ["splits"],
+      });
+      return;
+    }
+    if (!data.splits) return;
+    const splitParticipants = new Set(data.splits.map((s) => s.participant));
+    if (
+      splitParticipants.size !== data.splits.length ||
+      splitParticipants.size !== data.participants.length ||
+      !data.participants.every((p) => splitParticipants.has(p))
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        message:
+          data.splitMode === "equal"
+            ? "Splits must match participants"
+            : "Splits must cover all participants without duplicates",
+        path: ["splits"],
+      });
+      return;
+    }
+
+    // 4. Exact split mode validation
     if (data.splitMode === "exact") {
-      if (!data.splits || data.splits.length === 0) {
-        ctx.addIssue({
-          code: "custom",
-          message: "Splits are required for exact split mode",
-          path: ["splits"],
-        });
-        return;
-      }
-
-      const splitParticipants = new Set(data.splits.map((s) => s.participant));
-      if (
-        splitParticipants.size !== data.splits.length ||
-        splitParticipants.size !== data.participants.length ||
-        !data.participants.every((p) => splitParticipants.has(p))
-      ) {
-        ctx.addIssue({
-          code: "custom",
-          message: "Splits must cover all participants without duplicates",
-          path: ["splits"],
-        });
-        return;
-      }
-
       let sum = 0;
       for (const s of data.splits) {
         if (s.amount === undefined || !Number.isFinite(s.amount) || s.amount < 0) {
@@ -181,31 +199,8 @@ export const createBillSchema = z
       return;
     }
 
-    // 4. Percentage split mode validation
+    // 5. Percentage split mode validation
     if (data.splitMode === "percentage") {
-      if (!data.splits || data.splits.length === 0) {
-        ctx.addIssue({
-          code: "custom",
-          message: "Splits are required for percentage split mode",
-          path: ["splits"],
-        });
-        return;
-      }
-
-      const splitParticipants = new Set(data.splits.map((s) => s.participant));
-      if (
-        splitParticipants.size !== data.splits.length ||
-        splitParticipants.size !== data.participants.length ||
-        !data.participants.every((p) => splitParticipants.has(p))
-      ) {
-        ctx.addIssue({
-          code: "custom",
-          message: "Splits must cover all participants without duplicates",
-          path: ["splits"],
-        });
-        return;
-      }
-
       let sumPct = 0;
       for (const s of data.splits) {
         if (
@@ -228,23 +223,6 @@ export const createBillSchema = z
         ctx.addIssue({
           code: "custom",
           message: "Sum of percentage splits must equal 100%",
-          path: ["splits"],
-        });
-      }
-      return;
-    }
-
-    // 5. Equal split mode with splits provided
-    if (data.splitMode === "equal" && data.splits) {
-      const splitParticipants = new Set(data.splits.map((s) => s.participant));
-      if (
-        splitParticipants.size !== data.splits.length ||
-        splitParticipants.size !== data.participants.length ||
-        !data.participants.every((p) => splitParticipants.has(p))
-      ) {
-        ctx.addIssue({
-          code: "custom",
-          message: "Splits must match participants",
           path: ["splits"],
         });
       }

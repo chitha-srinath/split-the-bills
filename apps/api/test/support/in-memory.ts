@@ -526,7 +526,10 @@ export class InMemoryUserDirectory implements UserDirectory {
   }
 
   async findByEmail(email: string) {
-    return [...this.users.values()].find((u) => u.email === email.toLowerCase()) ?? null;
+    return (
+      [...this.users.values()].find((u) => u.emailVerified && u.email === email.toLowerCase()) ??
+      null
+    );
   }
 
   async findByHandle(handle: string) {

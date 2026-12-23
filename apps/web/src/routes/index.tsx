@@ -35,6 +35,7 @@ import {
   useSettleBill,
 } from "../lib/api-client";
 import { authClient } from "../lib/auth-client";
+import { showToast } from "../lib/toast";
 
 export const Route = createFileRoute("/")({ component: DashboardPage });
 
@@ -192,13 +193,24 @@ function DashboardPage() {
           currency={currency}
           convertAndFormat={convertAndFormat}
           settling={settle.isPending}
-          onSettle={(billId, participant) => settle.mutate({ billId, participant, settled: true })}
+          onSettle={(billId, participant) =>
+            settle.mutate(
+              { billId, participant, settled: true },
+              {
+                onSuccess: () =>
+                  showToast("Marked as paid", {
+                    label: "Undo",
+                    onClick: () => settle.mutate({ billId, participant, settled: false }),
+                  }),
+              },
+            )
+          }
         />
       )}
       {settle.isError && (
         <ErrorToast
-          title="Settle failed"
-          message="Could not settle this bill. Check your connection."
+          title={settle.variables?.settled ? "Settle failed" : "Undo failed"}
+          message={`Could not ${settle.variables?.settled ? "settle" : "reopen"} this bill. Check your connection.`}
           onRetry={() => settle.variables && settle.mutate(settle.variables)}
           onDismiss={() => settle.reset()}
         />

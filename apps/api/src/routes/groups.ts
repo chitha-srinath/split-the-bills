@@ -111,6 +111,7 @@ export async function groupsRoute(app: FastifyInstance, options: GroupsRouteOpti
 
   async function announce(group: SavedGroup, links: MemberLink[], fromName: string | null) {
     await notifier.notify(
+      group.ownerId,
       links.map((link) => link.userId),
       "added_to_group",
       { fromName: fromName ?? "A friend", groupName: group.name, groupId: sharedGroupId(group.id) },
@@ -228,7 +229,10 @@ export async function groupsRoute(app: FastifyInstance, options: GroupsRouteOpti
     const views = shared.map((group, i) =>
       sharedView(group, request.userId, own.currency, ownerOf(group), billLists[i]!),
     );
-    return [...own.groups, ...views.map((view) => view.group)];
+    // Newest activity first; groups without bills have none and stay last. ISO strings sort by time.
+    return [...own.groups, ...views.map((view) => view.group)].sort((a, b) =>
+      (b.lastActivityAt ?? "").localeCompare(a.lastActivityAt ?? ""),
+    );
   });
 
   app.get<{ Params: { groupId: string }; Querystring: { currency?: string } }>(
@@ -325,7 +329,7 @@ export async function groupsRoute(app: FastifyInstance, options: GroupsRouteOpti
         return reply.status(404).send({ error: "Member not found" });
       // No groupId: the link would only lead to "Group not found".
       if (target !== request.userId)
-        await notifier.notify([target], "removed_from_group", {
+        await notifier.notify(request.userId, [target], "removed_from_group", {
           fromName: request.userName ?? "A friend",
           groupName: group.name,
         });

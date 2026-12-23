@@ -212,12 +212,13 @@ describe("ST-005 — Profile model and ProfileRepository", () => {
         updatedAt: new Date("2026-12-05T13:00:00.000Z"),
       };
 
-      const leanMock = vi
+      const findOneAndUpdateMock = vi
         .fn()
-        .mockResolvedValueOnce(createdDoc)
-        .mockResolvedValueOnce(existingCustomizedDoc);
-      const findOneAndUpdateMock = vi.fn().mockReturnValue({ lean: leanMock });
+        .mockReturnValue({ lean: vi.fn().mockResolvedValue(createdDoc) });
       const mockModel = {
+        findOne: vi.fn().mockReturnValue({
+          lean: vi.fn().mockResolvedValueOnce(null).mockResolvedValueOnce(existingCustomizedDoc),
+        }),
         findOneAndUpdate: findOneAndUpdateMock,
       } as unknown as Model<ProfileDocument>;
 
@@ -257,6 +258,8 @@ describe("ST-005 — Profile model and ProfileRepository", () => {
         avatar: null,
         updatedAt: "2026-12-05T13:00:00.000Z",
       });
+      // Reading a profile that exists must not write to it.
+      expect(findOneAndUpdateMock).toHaveBeenCalledTimes(1);
     });
 
     it("recovers from concurrent upsert duplicate key error (11000) in getOrCreateDefault", async () => {
@@ -272,7 +275,7 @@ describe("ST-005 — Profile model and ProfileRepository", () => {
           lean: vi.fn().mockRejectedValue(dupError),
         }),
         findOne: vi.fn().mockReturnValue({
-          lean: vi.fn().mockResolvedValue(existingDoc),
+          lean: vi.fn().mockResolvedValueOnce(null).mockResolvedValue(existingDoc),
         }),
       } as unknown as Model<ProfileDocument>;
 

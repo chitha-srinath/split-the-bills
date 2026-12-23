@@ -194,6 +194,7 @@ describe.skipIf(!uri)("social repositories against a real MongoDB", () => {
       name: "Dana",
       handle: "@Dana_K",
       email: "dana@example.com",
+      emailVerified: true,
     };
     expect(await directory.findByEmail(" DANA@example.com")).toEqual(expected);
     expect(await directory.findByEmail("taken@example.com")).toBeNull(); // unverified email

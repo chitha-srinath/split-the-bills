@@ -3,6 +3,7 @@ import { renderEmail } from "../src/emails/splinzu-email.js";
 import {
   createNotifier,
   createVerificationSender,
+  EMAIL_DAILY_LIMIT,
   parseSender,
   type EmailMessage,
 } from "../src/notifier.js";
@@ -13,19 +14,20 @@ import {
 } from "./support/in-memory.js";
 
 describe("notify many recipients", () => {
-  it("stores one per recipient, emails only those who allow it, and isolates a failed send", async () => {
+  it("stores one per recipient, emails only confirmed addresses that allow it, and isolates a failed send", async () => {
     const notificationRepository = new InMemoryNotificationRepository();
     const profileRepository = new InMemoryProfileRepository();
     await profileRepository.updateProfile("quiet", {
       emailNotifications: false,
     });
     const userDirectory = new InMemoryUserDirectory();
-    for (const id of ["quiet", "broken", "ok"])
+    for (const id of ["quiet", "broken", "ok", "unconfirmed"])
       userDirectory.add({
         userId: id,
         name: id,
         handle: null,
         email: `${id}@example.com`,
+        emailVerified: id !== "unconfirmed",
       });
     const sent: string[] = [];
     const errors = vi.fn();
@@ -41,7 +43,7 @@ describe("notify many recipients", () => {
       log: { info: () => {}, error: errors },
     });
 
-    await notifier.notify(["quiet", "broken", "ok"], "added_to_group", {
+    await notifier.notify("ana", ["quiet", "broken", "ok", "unconfirmed"], "added_to_group", {
       fromName: "Ana",
       groupName: "Trip",
       groupId: "s-1",
@@ -52,6 +54,7 @@ describe("notify many recipients", () => {
       "broken",
       "ok",
       "quiet",
+      "unconfirmed",
     ]);
     expect(sent).toEqual(["ok@example.com"]);
     expect(errors).toHaveBeenCalledTimes(1);
@@ -65,6 +68,7 @@ describe("notify many recipients", () => {
       name: "ok",
       handle: null,
       email: "ok@example.com",
+      emailVerified: true,
     });
     let open!: () => void;
     const gate = new Promise<void>((resolve) => (open = resolve));
@@ -81,14 +85,56 @@ describe("notify many recipients", () => {
       log: { info: () => {}, error: () => {} },
     });
 
-    await notifier.notify(["ok"], "friend_accepted", { fromName: "Ana" });
-    await notifier.invite("new@example.com", "Ana", "token");
+    await notifier.notify("ana", ["ok"], "friend_accepted", { fromName: "Ana" });
+    await notifier.invite("ana", "new@example.com", "Ana", "token");
     expect(notificationRepository.items).toHaveLength(1);
     expect(sent).toEqual([]);
 
     open();
     await notifier.flush();
     expect(sent.sort()).toEqual(["new@example.com", "ok@example.com"]);
+  });
+
+  it("caps the emails each sender causes in a day, of every kind, but not the in-app ones", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      const notificationRepository = new InMemoryNotificationRepository();
+      const userDirectory = new InMemoryUserDirectory();
+      userDirectory.add({
+        userId: "ok",
+        name: "ok",
+        handle: null,
+        email: "ok@example.com",
+        emailVerified: true,
+      });
+      const sent: string[] = [];
+      const notifier = createNotifier({
+        notificationRepository,
+        profileRepository: new InMemoryProfileRepository(),
+        userDirectory,
+        sendEmail: async ({ to }) => void sent.push(to),
+        appUrl: "http://app.test",
+        log: { info: () => {}, error: () => {} },
+      });
+      const remove = (sender: string) =>
+        notifier.notify(sender, ["ok"], "removed_from_group", { fromName: "A", groupName: "Trip" });
+
+      await notifier.invite("ana", "new@example.com", "Ana", "token");
+      expect(notifier.canEmail("ana")).toBe(true);
+      for (let i = 0; i < EMAIL_DAILY_LIMIT + 1; i++) await remove("ana");
+      await notifier.flush();
+      expect(sent).toHaveLength(EMAIL_DAILY_LIMIT);
+      expect(notifier.canEmail("ana")).toBe(false);
+      expect(notificationRepository.items).toHaveLength(EMAIL_DAILY_LIMIT + 1);
+
+      await remove("bo"); // someone else's day is their own
+      vi.advanceTimersByTime(24 * 60 * 60 * 1000);
+      await remove("ana");
+      await notifier.flush();
+      expect(sent).toHaveLength(EMAIL_DAILY_LIMIT + 2);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 
@@ -100,6 +146,7 @@ describe("notification email content", () => {
       name: "Alex Chen",
       handle: null,
       email: "alex@example.com",
+      emailVerified: true,
     });
     const sent: EmailMessage[] = [];
     const notifier = createNotifier({
@@ -123,6 +170,7 @@ describe("notification email content", () => {
 
   it("bill added: payer, split, total and the recipient's share", async () => {
     const email = await emailOf(
+      "ana",
       ["alex"],
       "bill_added",
       { fromName: "Ananya Rao", ...bill, amount: 1200 },
@@ -136,6 +184,7 @@ describe("notification email content", () => {
 
   it("added to group: owner, member count and member initials", async () => {
     const email = await emailOf(
+      "ana",
       ["alex"],
       "added_to_group",
       { fromName: "Ananya Rao", groupName: "Goa Trip", groupId: "s-1" },
@@ -150,6 +199,7 @@ describe("notification email content", () => {
 
   it("bill updated: says what changed and strikes out the old share", async () => {
     const email = await emailOf(
+      "ana",
       ["alex"],
       "bill_updated",
       {
@@ -170,6 +220,7 @@ describe("notification email content", () => {
 
   it("settled: shows who paid whom", async () => {
     const email = await emailOf(
+      "ana",
       ["alex"],
       "bill_settled",
       { fromName: "Maya Lin", ...bill, amount: 2400 },

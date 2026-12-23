@@ -37,11 +37,6 @@ const photoInput = z.strictObject({
 });
 /** One "settled" email per person per bill a day, so toggling settled can't flood an inbox. */
 const SETTLED_COOLDOWN_MS = 24 * 60 * 60 * 1000;
-/**
- * Emails about added and edited bills one user can cause in a day. All emails share one sending
- * quota with sign-up and password resets; past this, friends still get the in-app notification.
- */
-export const BILL_EMAIL_DAILY_LIMIT = 50;
 const shareOf = (bill: Bill, name: string) =>
   bill.splits?.find((split) => sameName(split.participant, name))?.amount;
 
@@ -90,18 +85,6 @@ export async function billsRoute(app: FastifyInstance, options: BillsRouteOption
     lastNotified.set(key, now);
   };
 
-  // shortcut: per-process memory like the cooldowns above, with the same limit and upgrade.
-  const billEmails = new Map<string, { sent: number; resetAt: number }>();
-  /** Counts one bill email against the sender's day; false when none are left. */
-  const spendBillEmail = (userId: string) => {
-    const now = Date.now();
-    for (const [k, { resetAt }] of billEmails) if (resetAt <= now) billEmails.delete(k);
-    const day = billEmails.get(userId) ?? { sent: 0, resetAt: now + 24 * 60 * 60 * 1000 };
-    if (day.sent >= BILL_EMAIL_DAILY_LIMIT) return false;
-    billEmails.set(userId, { ...day, sent: day.sent + 1 });
-    return true;
-  };
-
   /**
    * Notifies everyone else with access to the bill's group, each with their own share.
    * `only` picks which member names to notify (default: all); returns how many were notified.
@@ -131,6 +114,7 @@ export async function billsRoute(app: FastifyInstance, options: BillsRouteOption
     await Promise.all(
       links.map((link) =>
         notifier.notify(
+          userId,
           [link.userId],
           type,
           {
@@ -153,9 +137,6 @@ export async function billsRoute(app: FastifyInstance, options: BillsRouteOption
             splitMode: bill.splitMode,
             participant: link.name,
             previousPhotoCount: before?.photos?.length ?? 0,
-            // Settled emails have their own daily limit.
-            inAppOnly:
-              (type === "bill_added" || type === "bill_updated") && !spendBillEmail(userId),
           },
         ),
       ),
