@@ -26,8 +26,10 @@ export default defineConfig({
   },
   webServer: [
     {
-      // Seeding also resets what the last run left on the demo account.
-      command: "pnpm demo:seed && pnpm --filter @bill-splitter/api exec tsx src/server.ts",
+      // Seeding also resets what the last run left on the demo account. Runs the packed API that
+      // ships in the Docker image.
+      command:
+        "pnpm demo:seed && pnpm --filter @bill-splitter/api... build && pnpm --filter @bill-splitter/api start",
       url: `${API}/api/health`,
       timeout: 120_000,
       stdout: process.env.CI ? "pipe" : "ignore",

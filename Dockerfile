@@ -1,10 +1,13 @@
 # API image (Fastify). The web app ships as a Render static site, see render.yaml.
-FROM node:24-slim
+FROM node:24-slim AS build
 RUN corepack enable
 WORKDIR /app
 COPY . .
 RUN pnpm install --frozen-lockfile && pnpm --filter "@bill-splitter/api..." build
-# shortcut: single stage keeps dev deps in the image; split into build/runtime stages if image size matters.
+
+FROM node:24-slim
 ENV NODE_ENV=production
 WORKDIR /app/apps/api
-CMD ["node", "dist/server.js"]
+# The packed files include every dependency (apps/api/scripts/bundle.mjs).
+COPY --from=build /app/apps/api/dist/*.mjs dist/
+CMD ["node", "dist/server.mjs"]

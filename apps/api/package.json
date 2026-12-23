@@ -5,8 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "tsx watch src/server.ts",
-    "build": "tsc -b",
-    "start": "node dist/server.js",
+    "build": "tsc -b && node scripts/bundle.mjs",
+    "start": "node dist/server.mjs",
     "demo:seed": "tsx scripts/seed-demo.ts",
     "demo:clear": "tsx scripts/seed-demo.ts --clear",
     "photos:migrate": "tsx scripts/migrate-photos.ts",
@@ -33,6 +33,7 @@
   "devDependencies": {
     "@types/node": "^26.6.0",
     "@types/react": "^19.3.3",
+    "esbuild": "^0.28.2",
     "tsx": "^4.23.15",
     "typescript": "^7.0.0"
   }
