@@ -24,7 +24,8 @@ function RootLayout() {
     else if (session && (pathname === "/auth" || pathname === "/sign-in-code") && !authSetupPending)
       void navigate({ to: "/", replace: true });
   }, [authSetupPending, checkFailed, isPublic, navigate, pathname, session, sessionPending]);
-  if (sessionPending)
+  // Public pages stay mounted: a re-check on tab focus would otherwise wipe a half-filled form.
+  if (sessionPending && !isPublic)
     return (
       <ThemeProvider>
         <div className="grid min-h-dvh place-items-center" aria-label="Loading application">

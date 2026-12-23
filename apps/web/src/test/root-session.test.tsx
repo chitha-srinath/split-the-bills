@@ -73,4 +73,25 @@ describe("the session check at the root", () => {
     render(<Root />);
     expect(screen.getByText("Public page")).toBeInTheDocument();
   });
+
+  // Returning to the tab re-checks the session, which is "pending" again while signed out.
+  it.each(["/sign-in-code", "/auth", "/forgot-password", "/reset-password", "/shared/abc"])(
+    "keeps %s mounted while the session is re-checked",
+    (pathname) => {
+      mocks.pathname = pathname;
+      session({});
+      const { rerender } = render(<Root />);
+      const page = screen.getByText("Public page");
+      session({ isPending: true });
+      rerender(<Root />);
+      expect(screen.getByText("Public page")).toBe(page);
+    },
+  );
+
+  it("shows the loading screen on private pages until the session is known", () => {
+    session({ isPending: true });
+    render(<Root />);
+    expect(screen.getByLabelText("Loading application")).toBeInTheDocument();
+    expect(mocks.navigate).not.toHaveBeenCalled();
+  });
 });
