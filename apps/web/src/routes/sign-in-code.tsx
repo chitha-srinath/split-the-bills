@@ -14,13 +14,22 @@ export const Route = createFileRoute("/sign-in-code")({ component: SignInCodePag
 
 const RESEND_SECONDS = 60;
 const CODE_LENGTH = 6;
+// Phones may drop the tab while the user reads the email; this brings the code step back on reload.
+const SENT_CODE_KEY = "splinzu.sentCode";
+
+function readSentCode(): { email: string; sentAt: number } {
+  return JSON.parse(sessionStorage.getItem(SENT_CODE_KEY) ?? '{"email":"","sentAt":0}');
+}
 
 function SignInCodePage() {
   const navigate = useNavigate();
-  const [email, setEmail] = useState("");
+  const [saved] = useState(readSentCode);
+  const [email, setEmail] = useState(saved.email);
   const [code, setCode] = useState("");
-  const [sentTo, setSentTo] = useState("");
-  const [wait, setWait] = useState(0);
+  const [sentTo, setSentTo] = useState(saved.email);
+  const [wait, setWait] = useState(() =>
+    Math.max(0, Math.ceil(RESEND_SECONDS - (Date.now() - saved.sentAt) / 1000)),
+  );
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
 
@@ -42,6 +51,7 @@ function SignInCodePage() {
     if (result.error) return setError(result.error.message ?? "Couldn't send the code.");
     setSentTo(address);
     setWait(RESEND_SECONDS);
+    sessionStorage.setItem(SENT_CODE_KEY, JSON.stringify({ email: address, sentAt: Date.now() }));
   }
 
   async function verify(event: FormEvent<HTMLFormElement>) {
@@ -55,6 +65,7 @@ function SignInCodePage() {
       .catch(offlineAuthError)
       .finally(() => setPending(false));
     if (result.error) return setError(result.error.message ?? "That code didn't work.");
+    sessionStorage.removeItem(SENT_CODE_KEY);
     await navigate({ to: "/" });
   }
 

@@ -30,7 +30,10 @@ vi.mock("@tanstack/react-router", () => ({
 const page = async (path: string) =>
   ((await import(path)) as { Route: { component: ComponentType } }).Route.component;
 
-beforeEach(() => vi.clearAllMocks());
+beforeEach(() => {
+  vi.clearAllMocks();
+  sessionStorage.clear();
+});
 
 describe("reset password", () => {
   it("asks for a new link when the token is missing", async () => {
@@ -93,6 +96,29 @@ describe("sign in with an email code", () => {
     await user.click(screen.getByRole("button", { name: /verify & sign in/i }));
     expect(mocks.signInOtp).toHaveBeenCalledWith({ email: "alex@campus.edu", otp: "482915" });
     expect(mocks.navigate).toHaveBeenCalledWith({ to: "/" });
+  });
+
+  it("remembers the email and resend timer after a reload, until signed in", async () => {
+    mocks.sendOtp.mockResolvedValue({ error: null });
+    mocks.signInOtp.mockResolvedValue({ error: null });
+    const user = userEvent.setup();
+    const Page = await page("../../routes/sign-in-code");
+    const first = render(<Page />);
+    await user.type(screen.getByLabelText("Email address"), "alex@campus.edu");
+    await user.click(screen.getByRole("button", { name: "Send code" }));
+    await screen.findByRole("button", { name: /^Resend code \(/ });
+    first.unmount();
+
+    const reloaded = render(<Page />);
+    expect(screen.getByLabelText("Email address")).toHaveValue("alex@campus.edu");
+    expect(screen.getByRole("button", { name: /^Resend code \(/ })).toBeDisabled();
+    await user.type(screen.getByLabelText("6-digit verification code"), "482915");
+    await user.click(screen.getByRole("button", { name: /verify & sign in/i }));
+    expect(mocks.signInOtp).toHaveBeenCalledWith({ email: "alex@campus.edu", otp: "482915" });
+    reloaded.unmount();
+
+    render(<Page />);
+    expect(screen.getByLabelText("Email address")).toHaveValue("");
   });
 });
 
