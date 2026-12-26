@@ -27,13 +27,16 @@ const HOUR_SECONDS = 60 * 60;
 
 export const authClient = new MongoClient(env.MONGODB_URI);
 const sendEmail = createBrevoMailer(env.BREVO_API_KEY, env.EMAIL_FROM, log);
-const emails = createAuthEmails(sendEmail, log, clientOrigins[0] ?? env.CLIENT_ORIGIN);
+const webOrigin = clientOrigins[0] ?? env.CLIENT_ORIGIN;
+const emails = createAuthEmails(sendEmail, log, webOrigin);
 
 export const auth = betterAuth({
   database: mongodbAdapter(authClient.db()),
   secret: env.BETTER_AUTH_SECRET,
   baseURL: env.BETTER_AUTH_URL,
   trustedOrigins: clientOrigins,
+  // For a Google sign-in we can't match to its start (reused or expired), so its own error address is unknown.
+  onAPIError: { errorURL: `${webOrigin}/auth` },
   advanced: { ipAddress: { trustedProxies: TRUSTED_PROXIES } },
   // Per visitor address. These all send email from the one quota sign-in codes and resets need.
   rateLimit: {

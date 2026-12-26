@@ -94,6 +94,14 @@ describe.skipIf(!uri)("sign-in rules", () => {
     ]);
   });
 
+  it("sends an unknown Google sign-in back to the sign-in page", async () => {
+    const reply = await server.auth.handler(
+      new Request(`${ORIGIN}/api/auth/callback/google?code=x&state=unknown`),
+    );
+    expect(reply.status).toBe(302);
+    expect(reply.headers.get("location")).toBe(`${ORIGIN}/auth?error=state_mismatch`);
+  });
+
   it("cuts names to what a bill can hold", async () => {
     const email = "long@example.com";
     const ip = "203.0.113.2";
