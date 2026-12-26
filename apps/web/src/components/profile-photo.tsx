@@ -77,9 +77,10 @@ export function ProfilePhotoControls({
         <button
           type="button"
           disabled={update.isPending}
-          onClick={() =>
-            update.mutate({ avatar: null }, { onError: (cause) => setError(cause.message) })
-          }
+          onClick={() => {
+            setError("");
+            update.mutate({ avatar: null }, { onError: (cause) => setError(cause.message) });
+          }}
           className={`${pill} bg-destructive/15 text-destructive hover:bg-destructive/20`}
         >
           <Trash2 size={16} aria-hidden="true" />
@@ -87,7 +88,11 @@ export function ProfilePhotoControls({
         </button>
       )}
       {error && (
-        <p role="alert" className="w-full text-xs text-destructive lg:order-3 lg:col-span-4">
+        // No width of its own, so a long message wraps instead of squeezing what's beside it.
+        <p
+          role="alert"
+          className="w-0 min-w-full text-xs text-destructive lg:order-3 lg:col-span-4"
+        >
           {error}
         </p>
       )}

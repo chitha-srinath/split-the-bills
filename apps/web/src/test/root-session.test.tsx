@@ -1,6 +1,8 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { queryClient } from "../lib/api-client";
+import { SIGNED_OUT_EVENT } from "../lib/http";
 import { Route } from "../routes/__root";
 
 const mocks = vi.hoisted(() => ({
@@ -65,6 +67,21 @@ describe("the session check at the root", () => {
     render(<Root />);
     expect(screen.getByText("App")).toBeInTheDocument();
     expect(mocks.navigate).not.toHaveBeenCalled();
+  });
+
+  it("re-checks on a 401, then logs in afresh with the old account's data gone", () => {
+    session({ data: { user: { id: "u1" } } });
+    queryClient.setQueryData(["bills", "u1"], "private");
+    localStorage.setItem("splitly_currency", "EUR");
+    const { rerender } = render(<Root />);
+    fireEvent(window, new Event(SIGNED_OUT_EVENT));
+    expect(mocks.refetch).toHaveBeenCalledTimes(1);
+
+    session({});
+    rerender(<Root />);
+    expect(mocks.navigate).toHaveBeenCalledWith({ to: "/auth", replace: true });
+    expect(queryClient.getQueryData(["bills", "u1"])).toBeUndefined();
+    expect(localStorage.getItem("splitly_currency")).toBeNull();
   });
 
   it("still opens public pages when the check fails", () => {

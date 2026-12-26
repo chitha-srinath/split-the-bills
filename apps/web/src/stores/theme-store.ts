@@ -3,6 +3,12 @@ import { persist } from "zustand/middleware";
 
 export type Theme = "dark" | "light" | "system";
 
+export const THEME_OPTIONS: { value: Theme; label: string }[] = [
+  { value: "light", label: "Light" },
+  { value: "dark", label: "Dark" },
+  { value: "system", label: "System" },
+];
+
 type ThemeState = {
   theme: Theme;
   setTheme: (theme: Theme) => void;

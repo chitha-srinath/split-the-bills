@@ -8,13 +8,7 @@ import {
   DropdownMenuTrigger,
 } from "@bill-splitter/ui/components/dropdown-menu";
 
-import { useThemeStore, type Theme } from "../stores/theme-store";
-
-const THEME_OPTIONS: { value: Theme; label: string }[] = [
-  { value: "light", label: "Light" },
-  { value: "dark", label: "Dark" },
-  { value: "system", label: "System" },
-];
+import { THEME_OPTIONS, useThemeStore } from "../stores/theme-store";
 
 export function ModeToggle({ className = "" }: { className?: string }) {
   const theme = useThemeStore((state) => state.theme);

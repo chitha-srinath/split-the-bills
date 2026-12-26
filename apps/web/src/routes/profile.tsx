@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { LogOut, User } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import {
@@ -13,11 +13,12 @@ import { offlineAuthError } from "../components/auth-card";
 import { PageBell } from "../components/notification-bell";
 import { ProfileAvatar, ProfilePhotoControls } from "../components/profile-photo";
 import { ProfileShareSheet } from "../components/profile-share-sheet";
+import { ErrorState } from "../components/state-views";
 import { initials } from "../lib/initials";
-import { clearStoredCurrency, isSupportedCurrency, useCurrency } from "../hooks/use-currency";
+import { isSupportedCurrency, useCurrency } from "../hooks/use-currency";
 import { profileQueryOptions, useUpdateProfile } from "../lib/api-client";
 import { authClient } from "../lib/auth-client";
-import { useThemeStore } from "../stores/theme-store";
+import { THEME_OPTIONS, useThemeStore, type Theme } from "../stores/theme-store";
 
 export const Route = createFileRoute("/profile")({
   // An email confirmation link that didn't work comes back here with ?error=code.
@@ -46,6 +47,7 @@ export function ProfilePage() {
   const [emailNotifications, setEmailNotifications] = useState(true);
   const [savedMessage, setSavedMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [settingError, setSettingError] = useState<string | null>(null);
 
   // Seed the form once: later refetches (e.g. after the auto-split toggle saves) must not wipe unsaved edits.
   const seeded = useRef(false);
@@ -75,26 +77,36 @@ export function ProfilePage() {
     return <ProfileLoading />;
   }
 
-  if (query.isError || !query.data) {
+  if (!query.data) {
     return (
-      <main
-        role="alert"
-        className="mx-auto max-w-3xl rounded-3xl bg-destructive/10 p-6 text-destructive"
-      >
-        We couldn’t load your profile.
+      <main className="mx-auto grid max-w-5xl gap-4">
+        <ErrorState
+          title="Could not load your profile"
+          onRetry={() => void query.refetch()}
+          retrying={query.isFetching}
+        />
+        <SignOutButton className="mx-auto" />
       </main>
     );
   }
 
   const profile: ProfileResponse = query.data;
 
-  function save(event: FormEvent) {
-    event.preventDefault();
+  function clearFormMessages() {
     setSavedMessage(null);
     setErrorMessage(null);
+  }
 
+  function save(event: FormEvent) {
+    event.preventDefault();
+    clearFormMessages();
+
+    if (profile.handle && !handle.trim()) {
+      setErrorMessage("Your @handle can't be empty. Friends find you by it.");
+      return;
+    }
     const payload = {
-      // The API adds the "@"; an empty field clears the handle.
+      // The API adds the "@".
       handle: handle.trim() || null,
       defaultCurrency,
     };
@@ -122,12 +134,11 @@ export function ProfilePage() {
   }
 
   function saveSetting(change: { emailNotifications: boolean }, revert: () => void) {
-    setErrorMessage(null);
-    setSavedMessage(null);
+    setSettingError(null);
     updateProfile.mutate(change, {
       onError: (error) => {
         revert();
-        setErrorMessage(error instanceof Error ? error.message : "Could not save setting");
+        setSettingError(error instanceof Error ? error.message : "Could not save setting");
       },
     });
   }
@@ -154,7 +165,7 @@ export function ProfilePage() {
         </div>
         <PageBell />
       </header>
-      <div className="grid items-start gap-6 md:gap-4">
+      <div className="grid grid-cols-1 items-start gap-6 md:gap-4">
         <IdentityCard
           profile={profile}
           unverifiedEmail={
@@ -167,10 +178,7 @@ export function ProfilePage() {
           <section className="grid gap-3 lg:gap-2" aria-label="Preferences">
             <h2 className="font-display text-base font-semibold">Preferences</h2>
             <div className="grid gap-4 rounded-3xl border border-border/40 bg-surface-container-low p-4 shadow-card-rest lg:gap-3">
-              <ThemeSwitch
-                theme={theme}
-                onToggle={() => setTheme(theme === "dark" ? "light" : "dark")}
-              />
+              <ThemePicker theme={theme} onPick={setTheme} />
               <SettingToggle
                 title="Email notifications"
                 description="Friend requests, groups, and bills"
@@ -181,14 +189,25 @@ export function ProfilePage() {
                   saveSetting({ emailNotifications: next }, () => setEmailNotifications(!next));
                 }}
               />
+              {settingError && (
+                <p role="alert" className="text-sm text-destructive">
+                  {settingError}
+                </p>
+              )}
             </div>
 
             <ProfileForm
               onSubmit={save}
               handle={handle}
-              onHandle={setHandle}
+              onHandle={(value) => {
+                clearFormMessages();
+                setHandle(value);
+              }}
               defaultCurrency={defaultCurrency}
-              onCurrency={setDefaultCurrency}
+              onCurrency={(code) => {
+                clearFormMessages();
+                setDefaultCurrency(code);
+              }}
               saving={updateProfile.isPending}
               errorMessage={errorMessage}
               savedMessage={savedMessage}
@@ -203,18 +222,12 @@ export function ProfilePage() {
 
 /** Mobile and tablet put Sign out under the settings; desktop puts it in the identity card's action row. */
 function SignOutButton({ className }: { className: string }) {
-  const queryClient = useQueryClient();
   const [failure, setFailure] = useState("");
   async function signOut() {
     setFailure("");
     const { error } = await authClient.signOut().catch(offlineAuthError);
-    if (error) {
-      setFailure(`You're still signed in. ${error.message ?? "Try again."}`);
-      return;
-    }
-    // The next person to sign in on this device must not see this account's data.
-    queryClient.clear();
-    clearStoredCurrency();
+    // On success the app root clears this account's data and opens the login page.
+    if (error) setFailure(`You're still signed in. ${error.message ?? "Try again."}`);
   }
   return (
     <>
@@ -270,7 +283,9 @@ function IdentityCard({
           <h2 className="truncate font-display text-base font-semibold md:text-xl md:font-bold">
             {profile.name ?? profile.handle ?? "Splinzu member"}
           </h2>
-          {profile.handle && <p className="text-sm text-muted-foreground">{profile.handle}</p>}
+          {profile.handle && (
+            <p className="truncate text-sm text-muted-foreground">{profile.handle}</p>
+          )}
           <p className="truncate text-sm text-muted-foreground">
             {profile.email ?? "Email unavailable"}
           </p>
@@ -282,33 +297,41 @@ function IdentityCard({
       </div>
       <ProfilePhotoControls
         hasPhoto={Boolean(profile.avatar)}
-        className="col-span-2 flex gap-2 border-t border-border/30 pt-2 md:border-0 md:pt-0 lg:contents"
+        className="col-span-2 flex flex-wrap gap-2 border-t border-border/30 pt-2 md:shrink-0 md:border-0 md:pt-0 lg:contents"
       />
       {signOut}
     </section>
   );
 }
 
-function ThemeSwitch({ theme, onToggle }: { theme: string; onToggle: () => void }) {
+function ThemePicker({ theme, onPick }: { theme: Theme; onPick: (theme: Theme) => void }) {
   return (
-    <button
-      type="button"
-      aria-pressed={theme === "dark"}
-      onClick={onToggle}
-      className="flex min-h-11 items-center justify-between gap-3 text-left"
+    <div
+      role="radiogroup"
+      aria-labelledby="theme-label"
+      className="flex flex-wrap items-center justify-between gap-2"
     >
-      <span>
-        <span className="block font-display font-semibold">
-          Dark appearance <span className="sr-only">theme</span>
-        </span>
-        <span className="block text-sm text-muted-foreground">
-          Switch between light and dark theme
-        </span>
+      <span id="theme-label" className="font-display font-semibold">
+        Appearance
       </span>
-      <span className="shrink-0 rounded-full bg-primary px-3 py-1 text-xs font-medium capitalize text-primary-foreground shadow-pill md:px-4">
-        {theme}
-      </span>
-    </button>
+      <div className="flex rounded-full bg-surface-container-high p-1">
+        {THEME_OPTIONS.map(({ value, label }) => (
+          <label
+            key={value}
+            className="relative grid min-h-9 cursor-pointer place-items-center rounded-full px-3 text-xs font-medium text-muted-foreground has-checked:bg-primary has-checked:text-primary-foreground has-checked:shadow-pill has-focus-visible:outline-2 has-focus-visible:outline-ring md:px-4"
+          >
+            <input
+              type="radio"
+              name="theme"
+              className="sr-only"
+              checked={theme === value}
+              onChange={() => onPick(value)}
+            />
+            {label}
+          </label>
+        ))}
+      </div>
+    </div>
   );
 }
 

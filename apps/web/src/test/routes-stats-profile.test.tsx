@@ -675,23 +675,75 @@ describe("ST-012 Stitch analytics, profile, and public-share routes", () => {
     expect(localStorage.getItem(CURRENCY_STORAGE_KEY)).toBe("JPY");
   });
 
-  it("7. toggles light/dark via splitly-theme without creating the legacy theme key", async () => {
+  it("6b. clears old form messages on the next edit and won't remove a claimed handle", async () => {
+    const user = userEvent.setup();
+    const patches: unknown[] = [];
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      const { method, body } = await toFetchCall(input, init);
+      if (method === "PATCH") patches.push(JSON.parse(body ?? "{}"));
+      return createJsonResponse(MOCK_PROFILE);
+    });
+    renderWithQueryClient(<ProfilePage />);
+    const save = await screen.findByRole("button", { name: /save profile/i });
+    const handleInput = screen.getByLabelText(/handle/i);
+
+    await user.click(save);
+    expect(await screen.findByText("Profile saved")).toBeInTheDocument();
+    await user.clear(handleInput);
+    expect(screen.queryByText("Profile saved")).toBeNull();
+
+    await user.click(save);
+    expect(screen.getByRole("alert")).toHaveTextContent("Your @handle can't be empty");
+    expect(patches).toHaveLength(1);
+    await user.type(handleInput, "maya");
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("6c. shows a failed setting beside its switch, not in the form", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      const { method } = await toFetchCall(input, init);
+      return method === "PATCH"
+        ? createJsonResponse({ error: "Server exploded" }, 500)
+        : createJsonResponse(MOCK_PROFILE);
+    });
+    renderWithQueryClient(<ProfilePage />);
+    const toggle = await screen.findByRole("checkbox", { name: /email notifications/i });
+    await user.click(toggle);
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Server exploded");
+    expect(alert.closest("form")).toBeNull();
+    expect(toggle).toBeChecked();
+  });
+
+  it("6d. offers a retry and Sign out when the profile doesn't load", async () => {
+    const user = userEvent.setup();
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(async () => createJsonResponse({ error: "Server exploded" }, 500));
+    renderWithQueryClient(<ProfilePage />);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Could not load your profile");
+    expect(screen.getByRole("button", { name: "Sign out" })).toBeInTheDocument();
+    fetchSpy.mockImplementation(async () => createJsonResponse(MOCK_PROFILE));
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByRole("button", { name: /save profile/i })).toBeInTheDocument();
+  });
+
+  it("7. picks light, dark or system via splitly-theme without creating the legacy theme key", async () => {
     const user = userEvent.setup();
     vi.spyOn(globalThis, "fetch").mockResolvedValue(createJsonResponse(MOCK_PROFILE));
 
     renderWithQueryClient(<ProfilePage />);
 
-    const themeButton = await screen.findByRole("button", { name: /theme/i });
-    expect(useThemeStore.getState().theme).toBe("light");
-
-    await user.click(themeButton);
-    expect(useThemeStore.getState().theme).toBe("dark");
-    expect(JSON.parse(localStorage.getItem(THEME_STORAGE_KEY) ?? "{}").state?.theme).toBe("dark");
-    expect(localStorage.getItem(LEGACY_THEME_KEY)).toBeNull();
-
-    await user.click(themeButton);
-    expect(useThemeStore.getState().theme).toBe("light");
-    expect(JSON.parse(localStorage.getItem(THEME_STORAGE_KEY) ?? "{}").state?.theme).toBe("light");
+    const picker = await screen.findByRole("radiogroup", { name: "Appearance" });
+    expect(within(picker).getByRole("radio", { name: "Light" })).toBeChecked();
+    for (const name of ["Dark", "System", "Light"]) {
+      await user.click(within(picker).getByRole("radio", { name }));
+      expect(within(picker).getByRole("radio", { name })).toBeChecked();
+      expect(JSON.parse(localStorage.getItem(THEME_STORAGE_KEY) ?? "{}").state?.theme).toBe(
+        name.toLowerCase(),
+      );
+    }
     expect(localStorage.getItem(LEGACY_THEME_KEY)).toBeNull();
   });
 
@@ -740,9 +792,7 @@ describe("ST-012 Stitch analytics, profile, and public-share routes", () => {
     const user = userEvent.setup();
     vi.spyOn(globalThis, "fetch").mockResolvedValue(createJsonResponse(MOCK_PROFILE));
 
-    const client = createTestQueryClient();
-    client.setQueryData(["bills", "user-1"], "private");
-    renderWithQueryClient(<ProfilePage />, client);
+    renderWithQueryClient(<ProfilePage />);
 
     await screen.findByRole("button", { name: /save profile/i });
     expect(screen.queryByRole("region", { name: /payout rails/i })).toBeNull();
@@ -754,7 +804,6 @@ describe("ST-012 Stitch analytics, profile, and public-share routes", () => {
     expect(signOutButtons[1]).toHaveClass("lg:hidden");
     await user.click(signOutButtons[1]);
     expect(mockSignOut).toHaveBeenCalledTimes(1);
-    await waitFor(() => expect(client.getQueryData(["bills", "user-1"])).toBeUndefined());
   });
 
   it("10. renders public /shared/$token without session and omits private fields or mutation controls", async () => {
@@ -898,7 +947,7 @@ describe("ST-012 Stitch analytics, profile, and public-share routes", () => {
     expect(shared).not.toContain("profileQueryOptions");
     expect(shared).not.toMatch(/\b(edit|delete|settle)\b/i);
 
-    expect(`${stats}${profile}${shared}`).not.toContain("fetch(");
+    expect(`${stats}${profile}${shared}`).not.toMatch(/\bfetch\(/);
     expect(`${stats}${profile}${shared}`).not.toMatch(/\benabled\s*:/);
   });
 });

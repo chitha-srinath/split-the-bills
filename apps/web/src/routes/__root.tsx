@@ -4,7 +4,10 @@ import { useEffect, useRef } from "react";
 import { AppShell } from "../components/app-shell";
 import { ErrorState } from "../components/state-views";
 import { ThemeProvider } from "../components/theme-provider";
+import { clearStoredCurrency } from "../hooks/use-currency";
+import { queryClient } from "../lib/api-client";
 import { authClient, useAuthSetupPending } from "../lib/auth-client";
+import { SIGNED_OUT_EVENT } from "../lib/http";
 import { PENDING_INVITE_KEY } from "../lib/pending-invite";
 
 /** The private page a signed-out visitor asked for, opened once they sign in in this tab. */
@@ -24,9 +27,19 @@ function RootLayout() {
   // A failed check (offline, server error) doesn't mean signed out; only an empty session or a 401 does.
   const checkFailed = !session && !isPublic && !!error && error.status !== 401;
   useEffect(() => {
+    const recheck = () => void refetch();
+    window.addEventListener(SIGNED_OUT_EVENT, recheck);
+    return () => window.removeEventListener(SIGNED_OUT_EVENT, recheck);
+  }, [refetch]);
+  useEffect(() => {
     if (sessionPending || checkFailed) return;
     if (session) wasSignedIn.current = true;
     if (!session && !isPublic) {
+      if (wasSignedIn.current) {
+        // The next person to sign in on this device must not see this account's data.
+        queryClient.clear();
+        clearStoredCurrency();
+      }
       // Not after signing out: the next person here must not land on this one's page.
       // "//host" would leave the app, so only plain paths are kept.
       if (!wasSignedIn.current && pathname !== "/" && /^\/(?![/\\])/.test(href))

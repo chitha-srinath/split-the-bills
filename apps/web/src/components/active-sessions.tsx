@@ -2,6 +2,8 @@ import { describeUserAgent } from "@bill-splitter/core";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Laptop, Smartphone, Tablet } from "lucide-react";
 import { authClient } from "../lib/auth-client";
+import { reportUnauthorized } from "../lib/http";
+import { offlineAuthError } from "./auth-card";
 
 const deviceIcon = (userAgent?: string | null) =>
   /iPad|Tablet/.test(userAgent ?? "")
@@ -10,23 +12,28 @@ const deviceIcon = (userAgent?: string | null) =>
       ? Smartphone
       : Laptop;
 
+function failWith(error: { message?: string; status?: number }, fallback: string): never {
+  reportUnauthorized(error.status);
+  throw new Error(error.message ?? fallback);
+}
+
 /** Stitch "Active sessions": every signed-in browser, with sign-out per device or for all others. */
 export function ActiveSessions({ currentToken }: { currentToken: string }) {
   const client = useQueryClient();
   const sessions = useQuery({
     queryKey: ["sessions"],
     queryFn: async () => {
-      const result = await authClient.listSessions();
-      if (result.error) throw new Error(result.error.message ?? "Couldn't load sessions");
+      const result = await authClient.listSessions().catch(offlineAuthError);
+      if (result.error) return failWith(result.error, "Couldn't load sessions");
       return result.data;
     },
   });
   const revoke = useMutation({
     mutationFn: async (token: string | null) => {
-      const result = token
-        ? await authClient.revokeSession({ token })
-        : await authClient.revokeOtherSessions();
-      if (result.error) throw new Error(result.error.message ?? "Couldn't sign out");
+      const result = await (
+        token ? authClient.revokeSession({ token }) : authClient.revokeOtherSessions()
+      ).catch(offlineAuthError);
+      if (result.error) failWith(result.error, "Couldn't sign out");
     },
     onSettled: () => client.invalidateQueries({ queryKey: ["sessions"] }),
   });

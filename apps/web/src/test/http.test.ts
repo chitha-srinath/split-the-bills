@@ -1,7 +1,7 @@
 import { QueryClient, QueryObserver } from "@tanstack/react-query";
 import { afterEach, expect, it, vi } from "vitest";
 import { billQueryOptions } from "../lib/api-client";
-import { requestJson } from "../lib/http";
+import { requestJson, SIGNED_OUT_EVENT } from "../lib/http";
 import { fetchCalls } from "./fetch-call";
 
 afterEach(() => {
@@ -46,6 +46,17 @@ it("turns every error reply into an ApiError, and never takes a page for data", 
   });
   reply("<html>Welcome</html>");
   await expect(requestJson("/api/bills")).rejects.toThrow("unreadable reply");
+});
+
+it("announces an ended session on a 401 only", async () => {
+  const signedOut = vi.fn();
+  window.addEventListener(SIGNED_OUT_EVENT, signedOut, { once: true });
+  reply("{}", { status: 500 });
+  await expect(requestJson("/api/bills")).rejects.toThrow();
+  expect(signedOut).not.toHaveBeenCalled();
+  reply("{}", { status: 401 });
+  await expect(requestJson("/api/bills")).rejects.toThrow();
+  expect(signedOut).toHaveBeenCalledTimes(1);
 });
 
 it("forgets a bill once its edit form closes, so reopening loads the latest", async () => {
