@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { BarChart3, Users } from "lucide-react";
 import {
   computeSpendAnalytics,
+  matchesAnalyticsRange,
   isOwnLedgerBill,
   selfAliasesFor,
   type AnalyticsRange,
@@ -182,7 +183,9 @@ export function StatsPage() {
       </header>
 
       <ApproxNote
-        currencies={bills.map((bill) => bill.currency)}
+        currencies={bills
+          .filter((bill) => matchesAnalyticsRange(bill.createdAt, range))
+          .map((bill) => bill.currency)}
         currency={currency}
         className="text-xs text-muted-foreground"
       />

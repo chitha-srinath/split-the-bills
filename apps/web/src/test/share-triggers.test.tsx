@@ -5,6 +5,7 @@ import userEvent from "@testing-library/user-event";
 import type { ComponentType, ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Route as GroupRoute } from "../routes/groups.$groupId";
+import { Route as GroupsRoute } from "../routes/groups.index";
 import { Route as HomeRoute } from "../routes/index";
 import { toFetchCall } from "./fetch-call";
 
@@ -121,6 +122,27 @@ describe("Share bill triggers", () => {
       "Pay €20.00",
     );
     expect(screen.getByText(/Totals are approx/)).toBeInTheDocument();
+  });
+
+  it("home and All groups call totals approximate only while a foreign debt is open", async () => {
+    const settled = BILL.splits!.map((split) => ({ ...split, settled: true }));
+    const foreign = { ...GROUP, currencies: ["EUR"], role: "member" };
+    const paidOff = { ...foreign, netBalanceDisplay: 0, transfers: [] };
+    const owing = { ...foreign, transfers: [{ ...GROUP.transfers[0], currency: "EUR" }] };
+    for (const [group, shown] of [
+      [paidOff, 0],
+      [owing, 1],
+    ] as const)
+      for (const [route, ready] of [
+        [HomeRoute, /Friends owe you/],
+        [GroupsRoute, /^Shared with you/],
+      ] as const) {
+        mockApi(group, [group], { ...BILL, currency: "EUR", splits: settled });
+        const { unmount } = renderRoute(route);
+        await screen.findByText(ready);
+        expect(screen.queryAllByText(/Totals are approx/)).toHaveLength(shown);
+        unmount();
+      }
   });
 
   it("group bill rows offer a full Share bill button", async () => {

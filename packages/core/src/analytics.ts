@@ -121,7 +121,11 @@ function resolveBillCategory(category: Bill["category"]): BillCategory {
   return "other";
 }
 
-function matchesAnalyticsRange(createdAt: string, range: AnalyticsRange, now: Date): boolean {
+export function matchesAnalyticsRange(
+  createdAt: string,
+  range: AnalyticsRange,
+  now: Date = new Date(),
+): boolean {
   if (range === "all") {
     return true;
   }

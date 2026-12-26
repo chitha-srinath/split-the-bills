@@ -428,6 +428,23 @@ describe("ST-012 Stitch analytics, profile, and public-share routes", () => {
     ).toBeInTheDocument();
   });
 
+  it("2b. calls totals approximate only when the chosen timeframe has another currency", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(FIXED_NOW);
+    // Dollars this month, pounds in July.
+    const bills = [MOCK_BILLS[0], MOCK_BILLS[4]];
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const { url } = await toFetchCall(input);
+      return createJsonResponse(url.includes("/api/bills") ? { bills } : MOCK_PROFILE);
+    });
+    renderWithQueryClient(<StatsPage />);
+
+    await screen.findByLabelText("Spend summary");
+    expect(screen.queryByText(/Totals are approx/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: String(FIXED_NOW.getFullYear()) }));
+    expect(screen.getByText(/Totals are approx/)).toBeInTheDocument();
+  });
+
   it("3. displays USD with 2 decimals and JPY/KRW with 0 decimals when switching display currency", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(FIXED_NOW);

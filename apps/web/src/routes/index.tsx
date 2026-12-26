@@ -14,7 +14,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowRight, Plus, UserPlus } from "lucide-react";
 import { AddFriendSheet } from "../components/add-friend-sheet";
 import { AmountText } from "../components/amount-text";
-import { ApproxNote } from "../components/approx-note";
+import { ApproxNote, openCurrencies } from "../components/approx-note";
 import { GroupCard } from "../components/group-card";
 import { InitialsAvatar } from "../components/initials-avatar";
 import { PageBell } from "../components/notification-bell";
@@ -145,8 +145,8 @@ function DashboardPage() {
           <BalanceCard
             summary={summary}
             currencies={[
-              ...billRows.map((bill) => bill.currency),
-              ...(groups.data ?? []).flatMap((group) => group.currencies),
+              ...open.map(({ bill }) => bill.currency),
+              ...openCurrencies((groups.data ?? []).filter((group) => group.role === "member")),
             ]}
             currency={currency}
             onCurrency={setCurrency}
