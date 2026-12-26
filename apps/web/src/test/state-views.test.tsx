@@ -12,7 +12,7 @@ import { Route as HomeRoute } from "../routes/index";
 import { Route as SplitRoute } from "../routes/split";
 import { toRequest } from "./fetch-call";
 
-let search: { groupId?: string; billId?: string } = {};
+let search: { groupId?: string; billId?: string; sort?: string } = {};
 
 vi.mock("../lib/auth-client", () => ({
   authClient: {
@@ -412,5 +412,81 @@ describe("Loading, empty and error states", () => {
       "/split",
     );
     expect(within(section).queryByText("Hotel")).not.toBeInTheDocument();
+  });
+
+  it("all groups filters, sorts and searches groups and loose bills by the same rules", async () => {
+    const user = userEvent.setup();
+    const group = (name: string, netBalanceDisplay: number, extra = {}) => ({
+      id: name,
+      name,
+      billCount: 1,
+      members: ["Maya", "A", "B", "C", "D", "E"],
+      currencies: ["USD"],
+      transfers: [],
+      totalSpendDisplay: 0,
+      netBalanceDisplay,
+      ...extra,
+    });
+    mockApi((url) =>
+      url.startsWith("/api/bills")
+        ? json({ bills: [BILL] })
+        : json(
+            url.startsWith("/api/groups")
+              ? [
+                  group("Trip 10", -10),
+                  group("Trip 2", -3000),
+                  group("Paid", 0),
+                  group("Even", 0, { hasOpenDebts: true }),
+                  group("New", 0, { billCount: 0 }),
+                  group("Shared", 0, { role: "member", ownerName: "Ravi" }),
+                ]
+              : profile,
+          ),
+    );
+    search = { sort: "name" };
+    try {
+      renderRoute(GroupsRoute);
+      await screen.findByText("Ichiran dinner");
+    } finally {
+      search = {};
+    }
+    const titles = () => screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent);
+    // The sort came from the address, as it does after Back.
+    expect(titles()).toEqual([
+      "Even",
+      "New",
+      "Paid",
+      "Trip 2",
+      "Trip 10",
+      "Shared",
+      "Ichiran dinner",
+    ]);
+    expect(screen.getByText(/4 active groups/)).toBeInTheDocument();
+    expect(screen.getAllByText("+3")).toHaveLength(6);
+
+    await user.click(screen.getByRole("button", { name: "Settled" }));
+    expect(titles()).toEqual(["Paid", "Shared"]);
+    await user.click(screen.getByRole("button", { name: "You owe" }));
+    await user.selectOptions(screen.getByRole("combobox"), "balance");
+    expect(titles()).toEqual(["Trip 2", "Trip 10"]);
+
+    await user.click(screen.getByRole("button", { name: /^All/ }));
+    await user.type(screen.getByRole("searchbox"), "ichiran");
+    expect(titles()).toEqual(["Ichiran dinner"]);
+    expect(screen.queryByText(/Nothing matches/)).toBeNull();
+    await user.type(screen.getByRole("searchbox"), "zz");
+    expect(screen.getByText("Nothing matches your search or filter.")).toBeInTheDocument();
+  });
+
+  it("all groups ignores bad values in the address", () => {
+    const { validateSearch } = GroupsRoute as unknown as {
+      validateSearch: (search: object) => object;
+    };
+    // Keys must be present: the router keeps the raw value of a key left out.
+    expect(Object.entries(validateSearch({ q: [3], show: "zz", sort: 1 }))).toEqual([
+      ["q", undefined],
+      ["show", undefined],
+      ["sort", undefined],
+    ]);
   });
 });

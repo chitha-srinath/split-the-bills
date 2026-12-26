@@ -449,6 +449,7 @@ export function summarizeGroups(
       members: [...memberMap.values()],
       totalSpendDisplay: roundToCurrency(totalSpendRaw, targetCurrency),
       netBalanceDisplay: netAmount,
+      hasOpenDebts: groupBills.some((bill) => selfOpenShares(bill, selfAliases).length > 0),
       transfers: calculateNetBalances(groupBills),
       // ISO strings sort by time.
       lastActivityAt: groupBills

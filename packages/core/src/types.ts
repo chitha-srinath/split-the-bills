@@ -141,6 +141,8 @@ export interface GroupSummary {
   members: string[];
   totalSpendDisplay: number;
   netBalanceDisplay: number;
+  /** You owe or are owed on some bill here, even when it cancels out to a zero balance. */
+  hasOpenDebts?: boolean;
   transfers: NetTransfer[];
   memberLinks?: MemberLink[];
   /** "member" for a group another user owns: you can add bills, but not change the group. */

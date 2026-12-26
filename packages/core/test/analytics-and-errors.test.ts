@@ -384,6 +384,26 @@ describe("ST-004 summarizeGroups", () => {
     handle: "@sai",
   });
 
+  it("reports open debts that cancel out to a zero balance, until they are settled", () => {
+    const bills = (settled: boolean) => [
+      makeBill({
+        id: "a",
+        group: "Trip",
+        splits: [{ participant: "Maya", amount: 50, settled }],
+      }),
+      makeBill({
+        id: "b",
+        group: "Trip",
+        paidBy: "Ed",
+        splits: [{ participant: "You", amount: 50, settled }],
+      }),
+    ];
+    const [open] = summarizeGroups(bills(false), selfAliases, DEFAULT_CURRENCY);
+    expect(open).toMatchObject({ netBalanceDisplay: 0, hasOpenDebts: true });
+    const [paid] = summarizeGroups(bills(true), selfAliases, DEFAULT_CURRENCY);
+    expect(paid).toMatchObject({ netBalanceDisplay: 0, hasOpenDebts: false });
+  });
+
   it("aggregates by trimmed group name, skips ungrouped bills, and keeps punctuation variants separate", () => {
     const bills: Bill[] = [
       makeBill({ id: "g1", group: "Tokyo '26", totalAmount: 15000, currency: "JPY" }),

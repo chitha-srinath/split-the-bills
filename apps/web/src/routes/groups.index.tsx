@@ -1,11 +1,11 @@
 import { canEditBill } from "@bill-splitter/core";
 import { useQuery } from "@tanstack/react-query";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { ArrowLeft, Search, UserPlus, Users } from "lucide-react";
 import { useState } from "react";
 import { ApproxNote, openCurrencies } from "../components/approx-note";
-import { BillRow } from "../components/bill-row";
-import { GroupCard } from "../components/group-card";
+import { billBalance, BillRow } from "../components/bill-row";
+import { GroupCard, isSettled } from "../components/group-card";
 import { PageBell } from "../components/notification-bell";
 import {
   Bone,
@@ -19,8 +19,6 @@ import { useSelfAliases } from "../hooks/use-self-aliases";
 import { billsQueryOptions, groupsQueryOptions } from "../lib/api-client";
 import { authClient } from "../lib/auth-client";
 
-export const Route = createFileRoute("/groups/")({ component: AllGroupsPage });
-
 const filters = ["All", "Owed to you", "You owe", "Settled"] as const;
 const sorts = {
   // The API lists groups in activity order, so "recent" keeps it as-is.
@@ -30,6 +28,19 @@ const sorts = {
   items: "Most bill items",
 } as const;
 
+type View = { q: string; show: (typeof filters)[number]; sort: keyof typeof sorts };
+
+export const Route = createFileRoute("/groups/")({
+  // In the address, so Back from a group returns to the same list.
+  // Every key is set, even to undefined: the router keeps the raw value of any key left out.
+  validateSearch: (search: Record<string, unknown>): Partial<View> => ({
+    q: typeof search.q === "string" ? search.q : undefined,
+    show: filters.find((value) => value === search.show),
+    sort: (Object.keys(sorts) as View["sort"][]).find((value) => value === search.sort),
+  }),
+  component: AllGroupsPage,
+});
+
 function AllGroupsPage() {
   const { data: session } = authClient.useSession();
   const { currency, format } = useCurrency();
@@ -38,9 +49,28 @@ function AllGroupsPage() {
   });
   const bills = useQuery({ ...billsQueryOptions(session?.user?.id) });
   const { selfAliases, isSelf } = useSelfAliases();
-  const [query, setQuery] = useState("");
-  const [filter, setFilter] = useState<(typeof filters)[number]>("All");
-  const [sort, setSort] = useState<keyof typeof sorts>("recent");
+  const search = Route.useSearch();
+  const navigate = useNavigate();
+  const [view, setView] = useState<View>({
+    q: search.q ?? "",
+    show: search.show ?? "All",
+    sort: search.sort ?? "recent",
+  });
+  const { q: query, show: filter, sort } = view;
+  const changeView = (change: Partial<View>) => {
+    const next = { ...view, ...change };
+    setView(next);
+    void navigate({
+      to: "/groups",
+      search: {
+        q: next.q || undefined,
+        show: next.show === "All" ? undefined : next.show,
+        sort: next.sort === "recent" ? undefined : next.sort,
+      },
+      replace: true,
+      resetScroll: false,
+    });
+  };
   if (groups.isPending)
     return (
       <LoadingState label="Loading your groups…">
@@ -65,23 +95,25 @@ function AllGroupsPage() {
       />
     );
   const all = groups.data;
-  const ungrouped = (bills.data ?? []).filter((bill) => !bill.group);
-  // Same "settled" rule as GroupCard's badge.
-  const active = all.filter((g) => !(g.netBalanceDisplay === 0 && g.billCount > 0)).length;
+  const active = all.filter((group) => !isSettled(group)).length;
   const needle = query.trim().toLowerCase();
-  const visible = all
-    .filter((group) => !needle || group.name.toLowerCase().includes(needle))
-    .filter(({ netBalanceDisplay: net }) =>
-      filter === "All"
-        ? true
-        : filter === "Owed to you"
-          ? net > 0
-          : filter === "You owe"
-            ? net < 0
-            : net === 0,
-    );
-  if (sort === "balance") visible.sort((a, b) => b.netBalanceDisplay - a.netBalanceDisplay);
-  if (sort === "name") visible.sort((a, b) => a.name.localeCompare(b.name));
+  const matches = (name: string, net: number, settled: boolean) =>
+    name.toLowerCase().includes(needle) &&
+    (filter === "All" ||
+      (filter === "Owed to you" ? net > 0 : filter === "You owe" ? net < 0 : settled));
+  const ungrouped = (bills.data ?? []).filter((bill) => {
+    const net = billBalance(bill, selfAliases);
+    return !bill.group && matches(bill.title, net, net === 0);
+  });
+  const visible = all.filter((group) =>
+    matches(group.name, group.netBalanceDisplay, isSettled(group)),
+  );
+  // Among debts, the biggest one is the highest balance.
+  const size = (net: number) => (filter === "You owe" ? -net : net);
+  if (sort === "balance")
+    visible.sort((a, b) => size(b.netBalanceDisplay) - size(a.netBalanceDisplay));
+  if (sort === "name")
+    visible.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
   if (sort === "items") visible.sort((a, b) => b.billCount - a.billCount);
   const field = "border bg-card shadow-card-rest";
   return (
@@ -135,7 +167,7 @@ function AllGroupsPage() {
           <input
             type="search"
             value={query}
-            onChange={(event) => setQuery(event.target.value)}
+            onChange={(event) => changeView({ q: event.target.value })}
             placeholder="Search groups…"
             className={`min-h-11 w-full rounded-full pr-4 pl-9 text-sm lg:min-h-10 ${field} border-input`}
           />
@@ -150,7 +182,7 @@ function AllGroupsPage() {
             <button
               key={value}
               type="button"
-              onClick={() => setFilter(value)}
+              onClick={() => changeView({ show: value })}
               aria-pressed={filter === value}
               className={`min-h-11 rounded-full px-3 text-xs font-semibold lg:min-h-9 lg:px-4 ${filter === value ? "bg-primary text-primary-foreground shadow-card-rest" : `${field} border-border/40`}`}
             >
@@ -162,7 +194,7 @@ function AllGroupsPage() {
           <span className="max-lg:sr-only">Sort</span>
           <select
             value={sort}
-            onChange={(event) => setSort(event.target.value as keyof typeof sorts)}
+            onChange={(event) => changeView({ sort: event.target.value as View["sort"] })}
             className={`min-h-11 rounded-full px-3 text-xs font-semibold text-foreground max-lg:w-36 lg:min-h-9 lg:px-4 ${field} border-input`}
           >
             {Object.entries(sorts).map(([value, label]) => (
@@ -187,9 +219,9 @@ function AllGroupsPage() {
             Create group
           </Link>
         </EmptyState>
-      ) : visible.length === 0 ? (
+      ) : visible.length + ungrouped.length === 0 ? (
         <p className="rounded-3xl border border-border/40 bg-surface-container-low p-6">
-          No groups match your search or filter.
+          Nothing matches your search or filter.
         </p>
       ) : (
         [
@@ -218,7 +250,19 @@ function AllGroupsPage() {
         )
       )}
       {/* These bills are on no group page, so this is the only place to edit or share them. */}
-      {bills.isError && <p role="alert">Could not load your bills without a group.</p>}
+      {bills.isError && !bills.data && (
+        <div role="alert" className="flex flex-wrap items-center gap-2 text-sm">
+          Could not load your bills without a group.
+          <button
+            type="button"
+            disabled={bills.isFetching}
+            onClick={() => void bills.refetch()}
+            className="min-h-11 rounded-full px-3 font-semibold text-primary disabled:opacity-60"
+          >
+            Try again
+          </button>
+        </div>
+      )}
       {ungrouped.length > 0 && (
         <section aria-labelledby="no-group-title" className="space-y-3">
           <h2 id="no-group-title" className="font-display text-base font-semibold">

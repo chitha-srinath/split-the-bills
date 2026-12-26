@@ -25,6 +25,7 @@ export function balanceSentence(
   net: number,
   transfers: readonly { from: string; to: string }[],
   isSelf: (name: string) => boolean,
+  hasOpenDebts = false,
 ): string {
   const names = (list: string[]) => [...new Set(list)].join(" & ");
   // A bill paid under one self alias and split under another is not a debt to or from anyone else.
@@ -38,11 +39,10 @@ export function balanceSentence(
     const owees = others.filter((t) => isSelf(t.from)).map((t) => t.to);
     return `You owe ${owees.length ? names(owees) : "friends"}`;
   }
-  if (others.length === 0) return "Everyone is settled";
-  // Others may still owe each other, or your debts here may cancel out.
-  return others.some((t) => isSelf(t.from) || isSelf(t.to))
-    ? "Your balance is even"
-    : "You're all settled";
+  // Your debts here cancel out, but nobody has paid them yet. The simplified transfers may skip you.
+  if (hasOpenDebts || others.some((t) => isSelf(t.from) || isSelf(t.to)))
+    return "Your balance is even, but not settled";
+  return others.length === 0 ? "Everyone is settled" : "You're all settled";
 }
 
 function GroupLedgerPage() {
@@ -96,7 +96,12 @@ function GroupLedgerPage() {
       <LedgerHeader
         group={detail.group}
         readOnly={readOnly}
-        sentence={balanceSentence(detail.group.netBalanceDisplay, transfers, isSelf)}
+        sentence={balanceSentence(
+          detail.group.netBalanceDisplay,
+          transfers,
+          isSelf,
+          detail.group.hasOpenDebts,
+        )}
         format={format}
       />
       <div className="min-w-0 space-y-6 lg:space-y-4">

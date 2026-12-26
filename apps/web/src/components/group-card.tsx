@@ -12,6 +12,10 @@ const icons = {
   Friends: Users,
 };
 
+/** Has bills, and you neither owe nor are owed on any of them. */
+export const isSettled = (group: GroupSummary) =>
+  group.billCount > 0 && group.netBalanceDisplay === 0 && !group.hasOpenDebts;
+
 export function GroupCard({
   group,
   format,
@@ -24,11 +28,16 @@ export function GroupCard({
 }) {
   const Icon = (group.category && icons[group.category]) || Users;
   const net = group.netBalanceDisplay;
-  const settled = net === 0 && group.billCount > 0;
   // You owe here: how long the balance has been open, from the newest bill.
   const due = net < 0 && group.lastActivityAt ? `Due ${shortAge(group.lastActivityAt)}` : null;
   // Home keeps a settled group's plain item count; only All Groups calls it settled.
-  const status = due ?? (settled && showAge ? "Settled" : null);
+  const evenStatus =
+    showAge && net === 0 && group.billCount > 0
+      ? isSettled(group)
+        ? "Settled"
+        : "Not settled"
+      : null;
+  const status = due ?? evenStatus;
   const age = showAge && group.lastActivityAt ? shortAge(group.lastActivityAt) : null;
   const items = `${group.billCount} ${group.billCount === 1 ? "item" : "items"}`;
   const tone = net > 0 ? "text-success" : net < 0 ? "text-primary" : "text-muted-foreground";
@@ -55,7 +64,7 @@ export function GroupCard({
           <div className="min-w-0 flex-1 basis-[min-content]">
             <h3 className="break-words font-display text-base font-semibold">{group.name}</h3>
             <AmountText className={`mt-1 block text-sm font-semibold lg:text-xl ${tone}`}>
-              {net < 0 ? "You owe " : net > 0 ? "Owed " : ""}
+              {net < 0 ? "You owe " : net > 0 ? "Owed " : evenStatus && `${evenStatus} `}
               <FittedAmount>{format(Math.abs(net))}</FittedAmount>
             </AmountText>
           </div>
@@ -105,9 +114,11 @@ export function GroupCard({
 }
 
 function MemberStack({ group }: { group: GroupSummary }) {
+  const members = group.members ?? [];
+  const shown = members.length > 4 ? 3 : 4;
   return (
     <div className="flex shrink-0 -space-x-1">
-      {(group.members ?? []).slice(0, 4).map((member, i) => (
+      {members.slice(0, shown).map((member, i) => (
         <InitialsAvatar
           key={member}
           name={member}
@@ -115,6 +126,12 @@ function MemberStack({ group }: { group: GroupSummary }) {
           className="size-7 text-xs"
         />
       ))}
+      {members.length > shown && (
+        <span className="grid size-7 shrink-0 place-items-center rounded-full bg-surface-container-highest text-[10px] font-semibold text-muted-foreground ring-2 ring-card">
+          +{members.length - shown}
+          <span className="sr-only"> more members</span>
+        </span>
+      )}
     </div>
   );
 }

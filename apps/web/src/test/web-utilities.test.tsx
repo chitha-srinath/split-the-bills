@@ -103,6 +103,9 @@ describe("web shared utilities", () => {
     expect(balanceSentence(10, owedBy, isSelf)).toBe("Zoya & Kenji owe you");
     expect(balanceSentence(-5, [{ from: "Aarav", to: "Rohan" }], isSelf)).toBe("You owe Rohan");
     expect(balanceSentence(0, [], isSelf)).toBe("Everyone is settled");
+    expect(balanceSentence(0, [{ from: "Zoya", to: "Kenji" }], isSelf, true)).toBe(
+      "Your balance is even, but not settled",
+    );
     const selfAlias = (name: string) => name === "Maya Chen" || name === "@maya";
     expect(
       balanceSentence(
