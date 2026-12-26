@@ -14,6 +14,8 @@ export interface BillDocument {
   userId: string;
   /** The group's owner, when the bill is in a group someone else owns. */
   groupOwnerId?: string | null;
+  /** A departed member added it; the owner it went to didn't, so it isn't in their bill limit. */
+  handedOver?: boolean;
   title: string;
   totalAmount: number;
   participants: string[];
@@ -43,6 +45,7 @@ export const billSchema = new Schema<BillDocument>(
   {
     userId: { type: String, required: true },
     groupOwnerId: { type: String },
+    handedOver: { type: Boolean },
     title: { type: String, required: true, trim: true },
     totalAmount: { type: Number, required: true, min: 0 },
     participants: { type: [String], required: true },

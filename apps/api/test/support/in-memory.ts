@@ -124,7 +124,9 @@ export class InMemoryBillRepository implements BillRepository {
   }
 
   async countBills(userId: string) {
-    return [...this.storage.values()].filter((record) => record.userId === userId).length;
+    return [...this.storage.values()].filter(
+      (record) => record.userId === userId && !record.handedOver,
+    ).length;
   }
 
   async create(userId: string, input: CreateBillInput, groupOwnerId?: string): Promise<Bill> {
@@ -252,7 +254,12 @@ export class InMemoryBillRepository implements BillRepository {
     for (const bill of this.storage.values()) {
       if (bill.userId !== memberId || bill.groupOwnerId !== ownerId) continue;
       if (group !== undefined && bill.group !== group.trim()) continue;
-      Object.assign(bill, { userId: ownerId, groupOwnerId: null, shareToken: null });
+      Object.assign(bill, {
+        userId: ownerId,
+        groupOwnerId: null,
+        shareToken: null,
+        handedOver: true,
+      });
       for (const photo of this.photos.values())
         if (photo.billId === bill._id) photo.userId = ownerId;
     }

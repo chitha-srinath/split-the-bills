@@ -125,7 +125,7 @@ export interface BillRepository {
   /** Every distinct name of the user's own groups on their bills. */
   groupNames(userId: string): Promise<string[]>;
   findOwnedById(id: string, userId: string): Promise<Bill | null>;
-  /** Bills the user added. */
+  /** Bills the user added, without those handed over to them. */
   countBills(userId: string): Promise<number>;
   /** `groupOwnerId`: set when `input.group` belongs to someone else. */
   create(userId: string, input: CreateBillInput, groupOwnerId?: string): Promise<Bill>;
@@ -224,7 +224,7 @@ export class MongooseBillRepository implements BillRepository {
   }
 
   countBills(userId: string): Promise<number> {
-    return this.billModel.countDocuments({ userId }).exec();
+    return this.billModel.countDocuments({ userId, handedOver: { $ne: true } }).exec();
   }
 
   async create(userId: string, input: CreateBillInput, groupOwnerId?: string): Promise<Bill> {
@@ -490,7 +490,7 @@ export class MongooseBillRepository implements BillRepository {
     );
     // The departing member knows the share link, so it stops working with their access.
     await this.billModel.updateMany(left, {
-      $set: { userId: ownerId, groupOwnerId: null, shareToken: null },
+      $set: { userId: ownerId, groupOwnerId: null, shareToken: null, handedOver: true },
     });
   }
 

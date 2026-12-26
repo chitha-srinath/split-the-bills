@@ -203,6 +203,11 @@ describe.skipIf(!uri)("MongooseBillRepository against a real MongoDB", () => {
     expect(await repo.findOwnedById(other.id, "h-bob")).not.toBeNull();
 
     await repo.handOver("h-bob", "h-alice");
+    // Bills she never added don't use up her limit, even once she edits them.
+    await repo.update(other.id, "h-alice", { ...dinner, group: "Flat" });
+    expect([await repo.countBills("h-bob"), await repo.countBills("h-alice")]).toEqual([0, 0]);
+    await repo.create("h-alice", dinner);
+    expect(await repo.countBills("h-alice")).toBe(1);
     expect(await repo.findOwnedById(other.id, "h-alice")).not.toBeNull();
     expect(await repo.deleteOwned(bill.id, "h-alice")).toBe(true);
   });
