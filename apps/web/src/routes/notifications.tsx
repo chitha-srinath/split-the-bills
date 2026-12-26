@@ -3,6 +3,7 @@ import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { ArrowLeft } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { NotificationList } from "../components/notification-list";
+import { ErrorState } from "../components/state-views";
 import { notificationsQueryOptions, useMarkNotificationsRead } from "../lib/api-client";
 import { authClient } from "../lib/auth-client";
 
@@ -56,14 +57,17 @@ function NotificationsPage() {
           </button>
         )}
       </header>
-      {query.isPending ? (
-        <p role="status">Loading notifications…</p>
-      ) : query.isError ? (
-        <p role="alert" className="rounded-2xl bg-destructive/10 p-6 text-destructive">
-          Could not load notifications.
-        </p>
-      ) : (
+      {/* A failed background check keeps the list already shown. */}
+      {query.data ? (
         <NotificationList items={items} />
+      ) : query.isError ? (
+        <ErrorState
+          title="Could not load notifications"
+          retrying={query.isFetching}
+          onRetry={() => void query.refetch()}
+        />
+      ) : (
+        <p role="status">Loading notifications…</p>
       )}
     </main>
   );

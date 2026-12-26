@@ -12,6 +12,7 @@ import { useRef, useState } from "react";
 import { notificationsQueryOptions, useMarkNotificationsRead } from "../lib/api-client";
 import { authClient } from "../lib/auth-client";
 import { NotificationList } from "./notification-list";
+import { ErrorState } from "./state-views";
 
 /**
  * Stitch: phones and tablets open the Notifications page; wide screens get a dropdown.
@@ -90,7 +91,15 @@ export function NotificationBell({
           </PopoverTitle>
           {unread > 0 && <span className="text-xs font-medium text-primary">{unread} unread</span>}
         </div>
-        <NotificationList items={items} onOpen={() => changeOpen(false)} dense />
+        {query.isError && !query.data ? (
+          <ErrorState
+            title="Could not load notifications"
+            retrying={query.isFetching}
+            onRetry={() => void query.refetch()}
+          />
+        ) : (
+          <NotificationList items={items} onOpen={() => changeOpen(false)} dense />
+        )}
         {unread > 0 && (
           <div className="border-t border-border/30 bg-surface-container-low px-4 py-2 text-center">
             <button

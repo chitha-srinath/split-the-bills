@@ -13,7 +13,12 @@ import {
   Users,
   type LucideIcon,
 } from "lucide-react";
-import { friendsQueryOptions, useAcceptFriend, useRemoveFriend } from "../lib/api-client";
+import {
+  friendsQueryOptions,
+  requestErrorText,
+  useAcceptFriend,
+  useRemoveFriend,
+} from "../lib/api-client";
 import { authClient } from "../lib/auth-client";
 import { notificationText } from "../lib/notification-text";
 import { timeAgo } from "../lib/time";
@@ -48,6 +53,12 @@ export function NotificationList({
   const decline = useRemoveFriend();
   const pending = new Set(friends.data?.incoming.map((entry) => entry.id));
   const busy = accept.isPending || decline.isPending;
+  const failed = [accept, decline].find((answer) => answer.isError);
+  const answerWith = (answer: typeof accept | typeof decline, id: string) => {
+    accept.reset();
+    decline.reset();
+    answer.mutate(id);
+  };
 
   if (items.length === 0)
     return <p className="px-4 py-6 text-sm text-muted-foreground">You're all caught up.</p>;
@@ -89,7 +100,7 @@ export function NotificationList({
                 <button
                   type="button"
                   onClick={open}
-                  className={`flex-1 text-left text-sm ${item.read ? "text-muted-foreground" : "text-foreground"}`}
+                  className={`flex-1 text-left text-sm wrap-anywhere ${item.read ? "text-muted-foreground" : "text-foreground"}`}
                 >
                   {notificationText(item)}
                   {!item.read && <span className="sr-only"> (unread)</span>}
@@ -106,7 +117,7 @@ export function NotificationList({
                   <button
                     type="button"
                     disabled={busy}
-                    onClick={() => accept.mutate(requestId)}
+                    onClick={() => answerWith(accept, requestId)}
                     className="min-h-9 rounded-full bg-primary px-3 text-xs font-medium text-primary-foreground shadow-card-rest disabled:opacity-60"
                   >
                     Accept
@@ -114,12 +125,17 @@ export function NotificationList({
                   <button
                     type="button"
                     disabled={busy}
-                    onClick={() => decline.mutate(requestId)}
+                    onClick={() => answerWith(decline, requestId)}
                     className="min-h-9 rounded-full px-3 text-xs font-medium text-muted-foreground hover:bg-surface-container disabled:opacity-60"
                   >
                     Decline
                   </button>
                 </div>
+              )}
+              {failed?.error && item.data.friendshipId === failed.variables && (
+                <p role="alert" className="mt-1 text-xs text-destructive">
+                  {requestErrorText(failed.error)}
+                </p>
               )}
             </div>
           </li>

@@ -26,7 +26,7 @@ import type {
 } from "@bill-splitter/core";
 import { getApiBaseUrl } from "./api-base";
 import { geoCurrency } from "./geo-currency";
-import { requestJson } from "./http";
+import { ApiError, requestJson } from "./http";
 import { showToast } from "./toast";
 
 export { ApiError, type ApiValidationIssue } from "./http";
@@ -342,19 +342,28 @@ export function notificationsQueryOptions(userId: string | null | undefined) {
   });
 }
 
+const isGone = (error: unknown) => error instanceof ApiError && error.status === 404;
+
+/** Why answering a friend request failed. */
+export const requestErrorText = (error: Error) =>
+  isGone(error) ? "This request is no longer open." : error.message;
+
 /** Friend changes can also change groups (shared access) and notifications. */
 function useFriendsMutation<TVariables, TResult>(
   mutationFn: (variables: TVariables) => Promise<TResult>,
 ) {
   const client = useQueryClient();
+  const refresh = () =>
+    Promise.all(
+      ["friends", "groups", "notifications"].map((key) =>
+        client.invalidateQueries({ queryKey: [key] }),
+      ),
+    );
   return useMutation({
     mutationFn,
-    onSuccess: () =>
-      Promise.all(
-        ["friends", "groups", "notifications"].map((key) =>
-          client.invalidateQueries({ queryKey: [key] }),
-        ),
-      ),
+    onSuccess: refresh,
+    // Gone on the server (a request taken back, say): stop showing it.
+    onError: (error) => (isGone(error) ? refresh() : undefined),
   });
 }
 

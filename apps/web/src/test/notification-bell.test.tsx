@@ -41,6 +41,15 @@ const RESPONSE: NotificationsResponse = {
 
 afterEach(() => vi.restoreAllMocks());
 
+const renderBell = () =>
+  render(
+    <QueryClientProvider
+      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+    >
+      <NotificationBell />
+    </QueryClientProvider>,
+  );
+
 describe("NotificationBell", () => {
   it("opens without crashing, lists notifications, and marks what was seen read on close", async () => {
     const user = userEvent.setup();
@@ -63,13 +72,7 @@ describe("NotificationBell", () => {
         headers: { "Content-Type": "application/json" },
       });
     });
-    render(
-      <QueryClientProvider
-        client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
-      >
-        <NotificationBell />
-      </QueryClientProvider>,
-    );
+    renderBell();
 
     const bell = await screen.findByRole("button", { name: "Notifications, 2 unread" });
     await user.click(bell);
@@ -86,5 +89,51 @@ describe("NotificationBell", () => {
     await vi.waitFor(() =>
       expect(posts).toEqual([{ before: RESPONSE.notifications[0]!.createdAt }]),
     );
+  });
+
+  it("says when a friend request is gone and stops offering to answer it", async () => {
+    const user = userEvent.setup();
+    let incoming = [{ id: "f-1", userId: "u-cy", name: "Cy", handle: null }];
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      const request = toRequest(input, init);
+      const reply = (body: unknown, status = 200) =>
+        new Response(JSON.stringify(body), {
+          status,
+          headers: { "Content-Type": "application/json" },
+        });
+      if (request.url.includes("/accept")) {
+        incoming = [];
+        return reply({ error: "Friend request not found." }, 404);
+      }
+      return request.url.includes("/api/friends")
+        ? reply({ friends: [], incoming, outgoing: [], invited: [] })
+        : reply(RESPONSE);
+    });
+    renderBell();
+    await user.click(await screen.findByRole("button", { name: "Notifications, 2 unread" }));
+    await user.click(await screen.findByRole("button", { name: "Accept" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("This request is no longer open.");
+    await vi.waitFor(() => expect(screen.queryByRole("button", { name: "Accept" })).toBeNull());
+  });
+
+  it("offers a retry when the list can't load, instead of saying there is nothing new", async () => {
+    const user = userEvent.setup();
+    let down = true;
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      if (down) return new Response("{}", { status: 500 });
+      const body = toRequest(input, init).url.includes("/api/friends")
+        ? { friends: [], incoming: [], outgoing: [], invited: [] }
+        : RESPONSE;
+      return new Response(JSON.stringify(body), {
+        headers: { "Content-Type": "application/json" },
+      });
+    });
+    renderBell();
+    await user.click(await screen.findByRole("button", { name: "Notifications" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Could not load notifications");
+    expect(screen.queryByText("You're all caught up.")).toBeNull();
+    down = false;
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByRole("button", { name: /New bill in Goa Trip/ })).toBeVisible();
   });
 });

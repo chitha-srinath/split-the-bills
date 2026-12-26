@@ -22,6 +22,7 @@ import {
   useAddFriend,
   useClaimInvite,
   useRemoveFriend,
+  requestErrorText,
 } from "../lib/api-client";
 import { authClient } from "../lib/auth-client";
 
@@ -85,6 +86,12 @@ function FriendsPage() {
       {(message || add.error) && (
         <p role="status" className={`text-sm ${add.error ? "text-destructive" : "text-success"}`}>
           {add.error?.message ?? message}
+        </p>
+      )}
+
+      {accept.error && (
+        <p role="alert" className="text-sm text-destructive">
+          {requestErrorText(accept.error)}
         </p>
       )}
 
