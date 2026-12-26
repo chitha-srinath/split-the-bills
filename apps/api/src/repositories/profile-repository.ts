@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type { Model } from "mongoose";
 import {
   DEFAULT_CURRENCY,
@@ -9,7 +10,7 @@ import {
   type UserProfilePreferences,
 } from "@bill-splitter/core";
 import { normalizeHandle, ProfileModel, type ProfileDocument } from "../models/profile.js";
-import type { PhotoFile, PhotoStorage } from "../photo-storage.js";
+import type { PhotoStorage } from "../photo-storage.js";
 import { RepositoryValidationError } from "./bill-repository.js";
 import { isDuplicateKey } from "./mongo-errors.js";
 
@@ -22,7 +23,10 @@ export class HandleTakenError extends RepositoryValidationError {
   }
 }
 
-/** One file per user, so a new photo replaces the old one. Renaming this path would lose saved avatars. */
+/**
+ * Where a user's photo was kept before every upload got its own key, and still is for photos not
+ * changed since. Renaming this path would lose them.
+ */
 export const avatarKey = (userId: string) => `splinzu/avatars/${userId}`;
 
 /** The photo to show for a profile: the file in storage, else the one kept in the profile. */
@@ -31,7 +35,7 @@ export const avatarUrl = (
   photoStorage?: PhotoStorage,
 ): string | null =>
   doc.avatarFile && photoStorage
-    ? photoStorage.url(avatarKey(doc.userId), doc.avatarFile.version)
+    ? photoStorage.url(doc.avatarFile.key ?? avatarKey(doc.userId), doc.avatarFile.version)
     : (doc.avatar ?? null);
 
 const isHandleConflict = (error: unknown) =>
@@ -71,7 +75,7 @@ export interface ProfileRepository {
   ): Promise<UserProfilePreferences>;
   updateProfile(userId: string, input: UpdateProfileInput): Promise<UserProfilePreferences>;
   /** Signs a browser upload of the user's photo; null without photo storage. */
-  signAvatarUpload(userId: string): PhotoUpload | null;
+  signAvatarUpload(userId: string): Promise<PhotoUpload | null>;
   /** Makes the uploaded photo the user's photo. */
   finishAvatarUpload(userId: string): Promise<UserProfilePreferences>;
   /** Which of these users turned email notifications off (no profile yet means on). */
@@ -134,30 +138,57 @@ export class MongooseProfileRepository implements ProfileRepository {
     return new Set(docs.map((doc) => doc.userId));
   }
 
-  signAvatarUpload(userId: string): PhotoUpload | null {
-    return this.photoStorage?.signUpload(avatarKey(userId), true) ?? null;
+  /** Every upload gets its own key, so a link to one photo never opens a later one. */
+  async signAvatarUpload(userId: string): Promise<PhotoUpload | null> {
+    if (!this.photoStorage) return null;
+    const doc = await this.profileModel.findOne({ userId }).lean();
+    // Clears uploads that were never finished.
+    await this.deleteAvatarFiles(userId, doc?.avatarKeys, this.currentKey(doc));
+    const key = `${avatarKey(userId)}-${randomUUID()}`;
+    await this.profileModel.updateOne({ userId }, { $push: { avatarKeys: key } }, { upsert: true });
+    return this.photoStorage.signUpload(key);
+  }
+
+  private currentKey(doc: ProfileDocument | null) {
+    return doc?.avatarFile ? (doc.avatarFile.key ?? avatarKey(doc.userId)) : undefined;
+  }
+
+  /** Deletes the user's photos from storage except `keep`. Forgets a key only once its file is gone. */
+  private async deleteAvatarFiles(userId: string, keys: string[] = [], keep?: string) {
+    const storage = this.photoStorage;
+    if (!storage) return;
+    const unused = [avatarKey(userId), ...keys].filter((key) => key !== keep);
+    await Promise.all(unused.map((key) => storage.delete(key)));
+    await this.profileModel.updateOne({ userId }, { $pull: { avatarKeys: { $in: unused } } });
   }
 
   async finishAvatarUpload(userId: string): Promise<UserProfilePreferences> {
-    const file = await this.photoStorage?.find(avatarKey(userId));
+    const doc = await this.profileModel.findOne({ userId }).lean();
+    const key = doc?.avatarKeys?.at(-1);
+    const file = key && (await this.photoStorage?.find(key));
     if (!file) throw new RepositoryValidationError("The photo didn't upload. Try again.");
     if (file.bytes > MAX_BILL_PHOTO_BYTES) {
-      await this.updateProfile(userId, { avatar: null });
+      await this.deleteAvatarFiles(userId, doc?.avatarKeys, this.currentKey(doc));
       throw new RepositoryValidationError("Photo is too large");
     }
-    return this.saveProfile(userId, { avatar: null }, file);
+    const saved = await this.saveProfile(userId, { avatar: null }, { ...file, key });
+    await this.deleteAvatarFiles(userId, doc?.avatarKeys, key);
+    return saved;
   }
 
   async updateProfile(userId: string, input: UpdateProfileInput): Promise<UserProfilePreferences> {
     const saved = await this.saveProfile(userId, input);
-    if (input.avatar !== undefined) await this.photoStorage?.delete(avatarKey(userId));
+    if (input.avatar !== undefined && this.photoStorage) {
+      const doc = await this.profileModel.findOne({ userId }).lean();
+      await this.deleteAvatarFiles(userId, doc?.avatarKeys, this.currentKey(doc));
+    }
     return saved;
   }
 
   private async saveProfile(
     userId: string,
     input: UpdateProfileInput,
-    avatarFile: PhotoFile | null = null,
+    avatarFile: ProfileDocument["avatarFile"] = null,
   ): Promise<UserProfilePreferences> {
     const setFields: Partial<
       Pick<

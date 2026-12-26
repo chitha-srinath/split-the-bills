@@ -35,7 +35,7 @@ export async function profileRoute(app: FastifyInstance, options: ProfileRouteOp
 
   // The browser sends the photo straight to photo storage, then PUTs to make it the profile photo.
   app.post("/profile/avatar/upload", async (request) => ({
-    upload: profileRepository.signAvatarUpload(request.userId),
+    upload: await profileRepository.signAvatarUpload(request.userId),
   }));
 
   app.put("/profile/avatar", async (request, reply) => {

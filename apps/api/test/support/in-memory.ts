@@ -305,7 +305,7 @@ export class InMemoryProfileRepository implements ProfileRepository {
     return toUserProfilePreferences(record);
   }
 
-  signAvatarUpload() {
+  async signAvatarUpload() {
     return null;
   }
 

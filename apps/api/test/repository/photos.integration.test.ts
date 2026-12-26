@@ -7,6 +7,7 @@ import { migratePhotos } from "../../scripts/photo-migration.js";
 import { BillPhotoModel } from "../../src/models/bill-photo.js";
 import type { PhotoFile, PhotoStorage, StoredPhoto } from "../../src/photo-storage.js";
 import { MongooseBillRepository } from "../../src/repositories/bill-repository.js";
+import { ProfileModel } from "../../src/models/profile.js";
 import { MongooseProfileRepository } from "../../src/repositories/profile-repository.js";
 
 const uri = process.env.MONGODB_URI_TEST;
@@ -122,16 +123,40 @@ describe.skipIf(!uri)("photo storage against a real MongoDB", () => {
     expect(files.size).toBe(0);
   });
 
-  it("replaces and clears a profile photo", async () => {
+  /** Signs a profile photo upload and, like a browser, sends it to storage. */
+  async function uploadAvatar(userId: string, data: Buffer) {
+    const key = (await profiles.signAvatarUpload(userId))!.fields.key!;
+    files.set(key, { mime: "image/png", data });
+    return key;
+  }
+
+  it("gives every profile photo its own key, and deletes the one it replaces", async () => {
     await expect(profiles.finishAvatarUpload("u3")).rejects.toThrow("didn't upload");
+    // A photo from before uploads had their own keys.
+    const oldKey = "splinzu/avatars/u3";
+    files.set(oldKey, { mime: "image/png", data: Buffer.from("old") });
+    await ProfileModel.create({ userId: "u3", avatarFile: await storage.find(oldKey) });
+    expect((await profiles.getOrCreateDefault("u3")).avatar).toBe(`signed:${oldKey}:old`);
+
+    const seen = new Set([oldKey]);
     for (const text of ["one", "two"]) {
-      const { key } = profiles.signAvatarUpload("u3")!.fields;
-      files.set(key!, { mime: "image/png", data: Buffer.from(text) });
-      const saved = await profiles.finishAvatarUpload("u3");
-      expect(saved.avatar).toBe(`signed:splinzu/avatars/u3:${text}`);
+      const before = (await profiles.getOrCreateDefault("u3")).avatar;
+      await uploadAvatar("u3", Buffer.from("abandoned"));
+      const key = await uploadAvatar("u3", Buffer.from(text));
+      expect(seen).not.toContain(key);
+      seen.add(key);
+      // The current photo stays until the new one is saved.
+      expect((await profiles.getOrCreateDefault("u3")).avatar).toBe(before);
+      expect((await profiles.finishAvatarUpload("u3")).avatar).toBe(`signed:${key}:${text}`);
+      expect([...files.keys()]).toEqual([key]);
     }
+
+    const current = (await profiles.getOrCreateDefault("u3")).avatar;
+    await uploadAvatar("u3", Buffer.alloc(MAX_BILL_PHOTO_BYTES + 1));
+    await expect(profiles.finishAvatarUpload("u3")).rejects.toThrow("too large");
+    expect(files.size).toBe(1);
     const unrelated = await profiles.updateProfile("u3", { emailNotifications: false });
-    expect(unrelated.avatar).toBe("signed:splinzu/avatars/u3:two");
+    expect(unrelated.avatar).toBe(current);
     expect((await profiles.updateProfile("u3", { avatar: null })).avatar).toBeNull();
     expect(files.size).toBe(0);
   });

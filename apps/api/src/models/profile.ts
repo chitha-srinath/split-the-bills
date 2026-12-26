@@ -17,8 +17,10 @@ export interface ProfileDocument {
   emailNotifications: boolean;
   /** A data URL, when there is no photo storage. */
   avatar: string | null;
-  /** The photo in storage, under avatarKey(userId). */
-  avatarFile?: PhotoFile | null;
+  /** The photo in storage, under `key`; without one it is an older photo under avatarKey(userId). */
+  avatarFile?: (PhotoFile & { key?: string }) | null;
+  /** Keys signed for upload and not deleted yet, newest last; the photo in use is one of them. */
+  avatarKeys?: string[];
   createdAt: Date;
   updatedAt: Date;
 }
@@ -56,11 +58,19 @@ export const profileSchema = new Schema<ProfileDocument>(
     emailNotifications: { type: Boolean, default: true },
     avatar: { type: String, default: null },
     avatarFile: {
-      type: new Schema<PhotoFile>(
-        { mime: String, bytes: Number, width: Number, height: Number, version: String },
+      type: new Schema<PhotoFile & { key?: string }>(
+        {
+          key: String,
+          mime: String,
+          bytes: Number,
+          width: Number,
+          height: Number,
+          version: String,
+        },
         { _id: false },
       ),
     },
+    avatarKeys: { type: [String], default: undefined },
   },
   { timestamps: true },
 );
