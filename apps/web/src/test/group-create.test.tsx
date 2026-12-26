@@ -107,6 +107,99 @@ describe("creating a group", () => {
     expect(screen.getByRole("button", { name: /Rahul Mehta/ })).toBeInTheDocument();
   });
 
+  it("links a friend typed in any case or by @handle, and explains what stops a create", async () => {
+    const posted: { members: string[]; memberLinks: object[] }[] = [];
+    let failing = true;
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      const request = toRequest(input, init);
+      const path = new URL(request.url).pathname;
+      if (path === "/api/friends")
+        return failing
+          ? json({ error: "down" }, 500)
+          : json({
+              friends: [
+                { id: "f1", userId: "u-cara", name: "Cara", handle: "@cara_c" },
+                { id: "f2", userId: "u-bob", name: "Bob", handle: "@bob_b" },
+              ],
+              incoming: [],
+              outgoing: [],
+              invited: [],
+            });
+      if (path === "/api/groups" && request.method === "POST") {
+        posted.push(await request.json());
+        return json({ error: "A group with that name already exists." }, 409);
+      }
+      return path === "/api/groups" ? json([]) : json({ handle: null, defaultCurrency: "USD" });
+    });
+    const Page = (NewGroupRoute as unknown as { component: ComponentType }).component;
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <Page />
+      </QueryClientProvider>,
+    );
+    const create = () =>
+      userEvent.click(screen.getAllByRole("button", { name: "Create group" })[0]!);
+    const field = screen.getByLabelText("Member name");
+    failing = false;
+    await userEvent.click(await screen.findByRole("button", { name: "Try again" }));
+    await screen.findByRole("button", { name: "Add Cara (@cara_c)" });
+
+    await userEvent.type(field, "cara{Enter}@BOB_B{Enter}you{Enter}");
+    expect(screen.getByRole("alert")).toHaveTextContent("You're already added.");
+    await userEvent.clear(field);
+    expect(screen.queryByRole("alert")).toBeNull();
+
+    await userEvent.type(screen.getByLabelText("Group name"), "Trip");
+    await userEvent.type(field, "Zo");
+    await create();
+    expect(screen.getByRole("alert")).toHaveTextContent('Add "Zo" to the group');
+    expect(posted).toHaveLength(0);
+    await userEvent.clear(field);
+    await create();
+    await screen.findAllByText("A group with that name already exists.");
+    expect(posted[0]).toMatchObject({
+      members: ["Maya", "Cara", "Bob"],
+      memberLinks: [
+        { name: "Cara", userId: "u-cara" },
+        { name: "Bob", userId: "u-bob" },
+      ],
+    });
+  });
+
+  it("clears the search when a suggested friend is added, and closes a removed member's link box", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) =>
+      json(
+        new URL(toRequest(input, init).url).pathname === "/api/friends"
+          ? {
+              friends: [
+                { id: "f1", userId: "u-cara", name: "Cara", handle: null },
+                { id: "f2", userId: "u-bob", name: "Bob", handle: null },
+              ],
+              incoming: [],
+              outgoing: [],
+              invited: [],
+            }
+          : [],
+      ),
+    );
+    const Page = (NewGroupRoute as unknown as { component: ComponentType }).component;
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <Page />
+      </QueryClientProvider>,
+    );
+    const field = screen.getByLabelText("Member name");
+    await userEvent.type(field, "ca");
+    await userEvent.click(await screen.findByRole("button", { name: "Add Cara" }));
+    expect(field).toHaveValue("");
+    await userEvent.type(field, "Robert{Enter}");
+    await userEvent.click(screen.getByRole("button", { name: "Link Robert to a friend" }));
+    expect(screen.getByText(/Link Robert to friend/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Remove Robert" }));
+    expect(screen.queryByText(/Link Robert to friend/)).toBeNull();
+  });
+
   it("sends one request when create is clicked twice before it returns", async () => {
     const { singleFlight } = await import("../lib/api-client");
     let calls = 0;
