@@ -10,6 +10,7 @@ import { Route as GroupRoute } from "../routes/groups.$groupId";
 import { Route as GroupsRoute } from "../routes/groups.index";
 import { Route as HomeRoute } from "../routes/index";
 import { Route as SplitRoute } from "../routes/split";
+import { toRequest } from "./fetch-call";
 
 let search: { groupId?: string; billId?: string } = {};
 
@@ -54,7 +55,6 @@ const BILL: Bill = {
   totalAmount: 40,
   currency: "USD",
   participants: ["Maya", "Ravi"],
-  splitAmount: 20,
   paidBy: "Maya",
   splitMode: "equal",
   splits: [
@@ -72,7 +72,7 @@ const json = (body: unknown, status = 200) =>
 
 function mockApi(reply: Reply) {
   return vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
-    const request = input instanceof Request ? input : new Request(String(input), init);
+    const request = toRequest(input, init);
     return reply(new URL(request.url, window.location.origin).pathname, request.method);
   });
 }
@@ -190,7 +190,8 @@ describe("Loading, empty and error states", () => {
         : json(url.startsWith("/api/groups") ? [] : profile),
     );
     const patches = () =>
-      fetchSpy.mock.calls.filter(([input]) => (input as Request).method === "PATCH").length;
+      fetchSpy.mock.calls.filter(([input, init]) => toRequest(input, init).method === "PATCH")
+        .length;
     renderRoute(HomeRoute);
     const settle = await screen.findByRole("button", { name: /settle ichiran dinner for ravi/i });
     await user.click(settle);
@@ -206,7 +207,7 @@ describe("Loading, empty and error states", () => {
     vi.spyOn(window, "confirm").mockReturnValue(true);
     const bodies: unknown[] = [];
     vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
-      const request = input instanceof Request ? input : new Request(String(input), init);
+      const request = toRequest(input, init);
       const { pathname } = new URL(request.url, window.location.origin);
       if (request.method === "PATCH") {
         bodies.push(await request.json());
@@ -299,7 +300,8 @@ describe("Loading, empty and error states", () => {
     expect(toast).toHaveTextContent("Settle failed");
 
     const patches = () =>
-      fetchSpy.mock.calls.filter(([input]) => (input as Request).method === "PATCH").length;
+      fetchSpy.mock.calls.filter(([input, init]) => toRequest(input, init).method === "PATCH")
+        .length;
     await user.click(within(toast).getByRole("button", { name: "Retry" }));
     await waitFor(() => expect(patches()).toBe(2));
 

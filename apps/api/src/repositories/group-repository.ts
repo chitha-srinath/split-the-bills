@@ -37,6 +37,8 @@ export interface SavedGroup extends CreateGroupInput {
 
 export interface GroupRepository {
   list(userId: string): Promise<SavedGroup[]>;
+  /** Groups the user owns. */
+  count(userId: string): Promise<number>;
   create(userId: string, group: CreateGroupInput): Promise<boolean>;
   findOwned(ownerId: string, name: string): Promise<SavedGroup | null>;
   /** Groups other users own where `userId` is a linked member. */
@@ -65,6 +67,9 @@ const toSaved = (doc: Lean): SavedGroup => ({
 export class MongooseGroupRepository implements GroupRepository {
   async list(userId: string) {
     return (await GroupModel.find({ userId }).lean<Lean[]>().exec()).map(toSaved);
+  }
+  count(userId: string) {
+    return GroupModel.countDocuments({ userId }).exec();
   }
   async create(userId: string, group: CreateGroupInput) {
     try {

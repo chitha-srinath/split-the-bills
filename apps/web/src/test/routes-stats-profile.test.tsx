@@ -116,7 +116,6 @@ const MOCK_BILLS: Bill[] = [
     currency: "USD",
     paidBy: "You",
     participants: ["You", "Alex"],
-    splitAmount: 50,
     splitMode: "equal",
     splits: [
       { participant: "You", amount: 50, settled: true },
@@ -132,7 +131,6 @@ const MOCK_BILLS: Bill[] = [
     currency: "EUR",
     paidBy: "Alex",
     participants: ["Alex", "@maya"],
-    splitAmount: 46,
     splitMode: "equal",
     splits: [
       { participant: "Alex", amount: 46, settled: false },
@@ -148,7 +146,6 @@ const MOCK_BILLS: Bill[] = [
     currency: "USD",
     paidBy: "Maya Chen",
     participants: ["Maya Chen", "Sam"],
-    splitAmount: 100,
     splitMode: "equal",
     splits: [
       { participant: "Maya Chen", amount: 100, settled: true },
@@ -164,7 +161,6 @@ const MOCK_BILLS: Bill[] = [
     currency: "JPY",
     paidBy: "Alex",
     participants: ["Alex", "You"],
-    splitAmount: 7500,
     splitMode: "equal",
     splits: [
       { participant: "Alex", amount: 7500, settled: false },
@@ -180,7 +176,6 @@ const MOCK_BILLS: Bill[] = [
     currency: "GBP",
     paidBy: "Sam",
     participants: ["Sam", "You"],
-    splitAmount: 39.5,
     splitMode: "equal",
     splits: [
       { participant: "Sam", amount: 39.5, settled: true },
@@ -203,7 +198,6 @@ const MOCK_PUBLIC_BILL = {
     { participant: "Maya", amount: 12000, settled: false },
   ],
   participants: ["Kenji", "Maya"],
-  splitAmount: 12000,
   group: "Japan Autumn",
   createdAt: "2026-12-01T00:00:00.000Z",
 } satisfies PublicBillSummary;

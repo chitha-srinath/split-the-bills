@@ -1,4 +1,3 @@
-import axios, { AxiosError } from "axios";
 import { getApiBaseUrl } from "./api-base";
 
 export interface ApiValidationIssue {
@@ -52,33 +51,39 @@ function extractErrorDetails(data: unknown): {
   };
 }
 
-/** Shared axios instance; the fetch adapter keeps requests going through globalThis.fetch (tests mock it). */
-export const http = axios.create({
-  adapter: "fetch",
-  withCredentials: true,
-  headers: { Accept: "application/json" },
-});
-
-// Request: resolve the base URL per request. No configured API URL means same origin; it must be
-// absolute because axios builds a `new Request(url)`.
-http.interceptors.request.use((config) => {
-  config.baseURL = getApiBaseUrl() || window.location.origin;
-  return config;
-});
-
-// Response: unwrap nothing on success; turn every failure into an ApiError.
-http.interceptors.response.use(undefined, (error: unknown) => {
-  if (error instanceof AxiosError && error.code === AxiosError.ERR_NETWORK)
-    return Promise.reject(
-      new Error("Could not reach Splinzu. Check your connection and try again", { cause: error }),
-    );
-  if (!(error instanceof AxiosError) || !error.response) {
-    return Promise.reject(error);
+/** Callers pass pre-serialized JSON bodies. Every error reply becomes an ApiError. */
+export async function requestJson<T>(
+  path: string,
+  { method = "GET", body }: { method?: string; body?: string } = {},
+): Promise<T> {
+  let response: Response;
+  let text: string;
+  try {
+    response = await fetch(`${getApiBaseUrl()}${path}`, {
+      method,
+      body,
+      credentials: "include",
+      headers: {
+        Accept: "application/json",
+        ...(body === undefined ? {} : { "Content-Type": "application/json" }),
+      },
+    });
+    text = await response.text();
+  } catch (cause) {
+    throw new Error("Could not reach Splinzu. Check your connection and try again", { cause });
   }
-  const { status, statusText, data } = error.response;
-  const fallbackMessage = statusText
+  let data: unknown;
+  try {
+    data = text ? JSON.parse(text) : undefined;
+  } catch (cause) {
+    // A proxy's error page is still an error reply; a page instead of data is not a success.
+    if (response.ok) throw new Error("Splinzu sent an unreadable reply. Try again.", { cause });
+  }
+  if (response.ok) return data as T;
+  const { status, statusText } = response;
+  const { message, issues } = extractErrorDetails(data);
+  const fallback = statusText
     ? `Request failed (${status} ${statusText})`
     : `Request failed with status ${status}`;
-  const { message, issues } = extractErrorDetails(data);
-  return Promise.reject(new ApiError(message ?? fallbackMessage, status, issues));
-});
+  throw new ApiError(message ?? fallback, status, issues);
+}

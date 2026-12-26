@@ -1,4 +1,4 @@
-import { computeBillSplits, roundToCurrency, type CreateBillInput } from "@bill-splitter/core";
+import { computeBillSplits, type CreateBillInput } from "@bill-splitter/core";
 
 export const DEMO_ACCOUNT = {
   email: "demo@splitly.local",
@@ -155,7 +155,6 @@ export function toBillDocuments(userId: string, bills: DemoBill[]) {
       ...input,
       userId,
       currency,
-      splitAmount: roundToCurrency(input.totalAmount / input.participants.length, currency),
       splits,
       shareToken,
       createdAt,

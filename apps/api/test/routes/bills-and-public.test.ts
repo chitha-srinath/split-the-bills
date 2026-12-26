@@ -209,7 +209,6 @@ describe("ST-007 — Bills and Public Routes", () => {
     expect(created.id).toBeTruthy();
     expect(created.title).toBe("Team Lunch");
     expect(created.totalAmount).toBe(120);
-    expect(created.splitAmount).toBe(40);
     expect(created.participants).toEqual(["Alice", "Bob", "Charlie"]);
     expect(created.paidBy).toBe("Alice");
     expect(created.currency).toBe("USD");
@@ -233,7 +232,6 @@ describe("ST-007 — Bills and Public Routes", () => {
       id: created.id,
       title: "Team Lunch",
       totalAmount: 120,
-      splitAmount: 40,
       participants: ["Alice", "Bob", "Charlie"],
       paidBy: "Alice",
       currency: "USD",
@@ -250,7 +248,6 @@ describe("ST-007 — Bills and Public Routes", () => {
       id: created.id,
       title: "Team Lunch",
       totalAmount: 120,
-      splitAmount: 40,
       participants: ["Alice", "Bob", "Charlie"],
       paidBy: "Alice",
       currency: "USD",
@@ -414,7 +411,6 @@ describe("ST-007 — Bills and Public Routes", () => {
     expect(jpyCreate.statusCode).toBe(201);
     const jpyBill = JSON.parse(jpyCreate.body) as Bill;
     expect(jpyBill.currency).toBe("JPY");
-    expect(jpyBill.splitAmount).toBe(333);
     expect(jpyBill.splits?.map((s) => s.amount)).toEqual([334, 333, 333]);
     expect(jpyBill.splits?.every((s) => Number.isInteger(s.amount))).toBe(true);
 
@@ -434,7 +430,6 @@ describe("ST-007 — Bills and Public Routes", () => {
     expect(krwCreate.statusCode).toBe(201);
     const krwBill = JSON.parse(krwCreate.body) as Bill;
     expect(krwBill.currency).toBe("KRW");
-    expect(krwBill.splitAmount).toBe(3333);
     expect(krwBill.splits?.map((s) => s.amount)).toEqual([3334, 3333, 3333]);
     expect(krwBill.splits?.every((s) => Number.isInteger(s.amount))).toBe(true);
 
@@ -481,7 +476,6 @@ describe("ST-007 — Bills and Public Routes", () => {
     expect(jpyPost.statusCode).toBe(201);
     const jpyCreated = JSON.parse(jpyPost.body) as Bill;
     expect(jpyCreated.splits?.map((s) => s.amount)).toEqual([334, 333, 333]);
-    expect(jpyCreated.splitAmount).toBe(333);
     expect(jpyCreated.category).toBe("dining");
     expect(jpyCreated).not.toHaveProperty("items");
 
@@ -490,7 +484,6 @@ describe("ST-007 — Bills and Public Routes", () => {
     expect(JSON.parse(jpyGet.body)).toMatchObject({
       currency: "JPY",
       totalAmount: 1000,
-      splitAmount: 333,
       splits: jpyCreated.splits,
       category: "dining",
     });
@@ -525,7 +518,6 @@ describe("ST-007 — Bills and Public Routes", () => {
     expect(krwPost.statusCode).toBe(201);
     const krwCreated = JSON.parse(krwPost.body) as Bill;
     expect(krwCreated.splits?.map((s) => s.amount)).toEqual([3334, 3333, 3333]);
-    expect(krwCreated.splitAmount).toBe(3333);
     expect(krwCreated.category).toBe("meal");
     expect(krwCreated).not.toHaveProperty("items");
 
@@ -534,7 +526,6 @@ describe("ST-007 — Bills and Public Routes", () => {
     expect(JSON.parse(krwGet.body)).toMatchObject({
       currency: "KRW",
       totalAmount: 10000,
-      splitAmount: 3333,
       splits: krwCreated.splits,
       category: "meal",
     });
@@ -847,7 +838,6 @@ describe("ST-007 — Bills and Public Routes", () => {
         { participant: "Bob", amount: 50, settled: false },
       ],
       participants: ["Alice", "Bob"],
-      splitAmount: 50,
       group: "Weekend Trip",
       category: "stays",
       createdAt: created.createdAt,
@@ -870,7 +860,6 @@ describe("ST-007 — Bills and Public Routes", () => {
       splitMode: "equal",
       splits: [{ participant: "Alice", amount: 50, settled: false }],
       participants: ["Alice"],
-      splitAmount: 50,
       group: null,
       createdAt: "2026-12-05T00:00:00.000Z",
     };

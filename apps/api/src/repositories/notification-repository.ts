@@ -40,10 +40,8 @@ export interface NotificationRepository {
    * recipient's earlier one with that key, so repeats can't fill their list.
    */
   create(
-    userIds: string[],
+    items: { userId: string; data: NotificationData; key?: string }[],
     type: NotificationType,
-    data: NotificationData,
-    key?: string,
   ): Promise<void>;
   /** The newest NOTIFICATION_PAGE notifications and the total unread count. */
   list(userId: string): Promise<{ notifications: AppNotification[]; unreadCount: number }>;
@@ -52,18 +50,16 @@ export interface NotificationRepository {
 }
 
 export class MongooseNotificationRepository implements NotificationRepository {
-  async create(userIds: string[], type: NotificationType, data: NotificationData, key?: string) {
-    if (userIds.length === 0) return;
-    const [first] = await NotificationModel.insertMany(
-      userIds.map((userId) => ({ userId, type, data, key })),
-    );
+  async create(
+    items: { userId: string; data: NotificationData; key?: string }[],
+    type: NotificationType,
+  ) {
+    if (items.length === 0) return;
+    const [first] = await NotificationModel.insertMany(items.map((item) => ({ ...item, type })));
+    const replaced = items.flatMap(({ userId, key }) => (key ? [{ userId, key }] : []));
     // Add, then remove only older ones: a failure or two changes at once never leave the person with none.
-    if (key)
-      await NotificationModel.deleteMany({
-        userId: { $in: userIds },
-        key,
-        _id: { $lt: first!._id },
-      }).exec();
+    if (replaced.length > 0)
+      await NotificationModel.deleteMany({ $or: replaced, _id: { $lt: first!._id } }).exec();
   }
   async list(userId: string) {
     const [docs, unreadCount] = await Promise.all([

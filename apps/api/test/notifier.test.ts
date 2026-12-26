@@ -8,6 +8,7 @@ import {
   type EmailMessage,
 } from "../src/notifier.js";
 import {
+  InMemoryEmailQuotaRepository,
   InMemoryNotificationRepository,
   InMemoryProfileRepository,
   InMemoryUserDirectory,
@@ -35,6 +36,7 @@ describe("notify many recipients", () => {
       notificationRepository,
       profileRepository,
       userDirectory,
+      emailQuota: new InMemoryEmailQuotaRepository(),
       sendEmail: async ({ to }) => {
         if (to.startsWith("broken")) throw new Error("Resend 500");
         sent.push(to);
@@ -77,6 +79,7 @@ describe("notify many recipients", () => {
       notificationRepository,
       profileRepository: new InMemoryProfileRepository(),
       userDirectory,
+      emailQuota: new InMemoryEmailQuotaRepository(),
       sendEmail: async ({ to }) => {
         await gate;
         sent.push(to);
@@ -108,10 +111,12 @@ describe("notify many recipients", () => {
         emailVerified: true,
       });
       const sent: string[] = [];
+      const emailQuota = new InMemoryEmailQuotaRepository();
       const notifier = createNotifier({
         notificationRepository,
         profileRepository: new InMemoryProfileRepository(),
         userDirectory,
+        emailQuota,
         sendEmail: async ({ to }) => void sent.push(to),
         appUrl: "http://app.test",
         log: { info: () => {}, error: () => {} },
@@ -120,11 +125,11 @@ describe("notify many recipients", () => {
         notifier.notify(sender, ["ok"], "removed_from_group", { fromName: "A", groupName: "Trip" });
 
       await notifier.invite("ana", "new@example.com", "Ana", "token");
-      expect(notifier.canEmail("ana")).toBe(true);
+      expect(await notifier.canEmail("ana")).toBe(true);
       for (let i = 0; i < EMAIL_DAILY_LIMIT + 1; i++) await remove("ana");
       await notifier.flush();
       expect(sent).toHaveLength(EMAIL_DAILY_LIMIT);
-      expect(notifier.canEmail("ana")).toBe(false);
+      expect(await notifier.canEmail("ana")).toBe(false);
       expect(notificationRepository.items).toHaveLength(EMAIL_DAILY_LIMIT + 1);
 
       await remove("bo"); // someone else's day is their own
@@ -135,6 +140,59 @@ describe("notify many recipients", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe("notify each with their own details", () => {
+  it("reads and writes once for everyone, and sends only what's left of the day", async () => {
+    const notificationRepository = new InMemoryNotificationRepository();
+    const profileRepository = new InMemoryProfileRepository();
+    const userDirectory = new InMemoryUserDirectory();
+    const ids = ["a", "b", "c", "quiet"];
+    for (const id of ids)
+      userDirectory.add({
+        userId: id,
+        name: id,
+        handle: null,
+        email: `${id}@example.com`,
+        emailVerified: true,
+      });
+    const emailQuota = new InMemoryEmailQuotaRepository();
+    await emailQuota.add("ana", EMAIL_DAILY_LIMIT - 2);
+    const queries = [
+      vi.spyOn(notificationRepository, "create"),
+      vi.spyOn(profileRepository, "emailOptOuts"),
+      vi.spyOn(userDirectory, "describe"),
+      vi.spyOn(emailQuota, "add"),
+    ];
+    const sent: EmailMessage[] = [];
+    const notifier = createNotifier({
+      notificationRepository,
+      profileRepository,
+      userDirectory,
+      emailQuota,
+      sendEmail: async (message) => void sent.push(message),
+      appUrl: "http://app.test",
+      log: { info: () => {}, error: () => {} },
+    });
+
+    await notifier.notifyEach(
+      "ana",
+      "bill_added",
+      ids.map((userId) => ({
+        userId,
+        data: { fromName: "Ana", billTitle: `Bill for ${userId}` },
+        details: { inAppOnly: userId === "quiet" },
+      })),
+    );
+    await notifier.flush();
+
+    for (const query of queries) expect(query).toHaveBeenCalledTimes(1);
+    expect(notificationRepository.items.map((n) => [n.userId, n.data.billTitle]).sort()).toEqual(
+      ids.map((id) => [id, `Bill for ${id}`]),
+    );
+    expect(sent.map((email) => email.to).sort()).toEqual(["a@example.com", "b@example.com"]);
+    for (const { to, html } of sent) expect(html).toContain(`Bill for ${to[0]}`);
   });
 });
 
@@ -153,6 +211,7 @@ describe("notification email content", () => {
       notificationRepository: new InMemoryNotificationRepository(),
       profileRepository: new InMemoryProfileRepository(),
       userDirectory,
+      emailQuota: new InMemoryEmailQuotaRepository(),
       sendEmail: async (message) => void sent.push(message),
       appUrl: "http://app.test",
       log: { info: () => {}, error: () => {} },

@@ -41,6 +41,9 @@ export const MAX_BILL_PHOTOS = 6;
 export const MAX_BILL_PHOTO_BYTES = 3 * 1024 * 1024;
 /** Receipt photos one account can store in all, so one user can't fill the shared database. */
 export const MAX_USER_PHOTOS = 100;
+/** Bills and groups one account can have, for the same reason. */
+export const MAX_USER_BILLS = 2000;
+export const MAX_USER_GROUPS = 200;
 
 /** Group types offered when creating a group. */
 export const GROUP_CATEGORIES = ["Home", "Dining", "Groceries", "Friends"] as const;

@@ -55,17 +55,6 @@ function shareToken(params: Record<string, unknown>): string | undefined {
   return /^[A-Za-z0-9_-]{3,128}$/.test(raw) ? raw : undefined;
 }
 
-/** Without stored splits, show each participant's equal share. */
-function billSplits(bill: PublicBillSummary) {
-  return bill.splits?.length
-    ? bill.splits
-    : bill.participants.map((participant) => ({
-        participant,
-        amount: bill.splitAmount,
-        settled: false,
-      }));
-}
-
 /** Viewer's own locale; an absent or invalid date shows nothing. */
 function dateLabel(value: string | Date) {
   const created = new Date(value);
@@ -76,7 +65,6 @@ function dateLabel(value: string | Date) {
 
 function SharedBillView({ bill }: { bill: PublicBillSummary }) {
   const currency = bill.currency ?? "USD";
-  const splits = billSplits(bill);
   const createdLabel = dateLabel(bill.createdAt);
 
   return (
@@ -105,7 +93,7 @@ function SharedBillView({ bill }: { bill: PublicBillSummary }) {
       <section className="bento-card rounded-3xl border bg-card p-6">
         <h2 className="text-lg font-bold">Paid by {bill.paidBy ?? "Unknown"}</h2>
         <ul className="mt-4 space-y-3">
-          {splits.map((split) => (
+          {bill.splits?.map((split) => (
             <li
               key={split.participant}
               className="flex items-center justify-between gap-3 rounded-xl bg-muted p-3"

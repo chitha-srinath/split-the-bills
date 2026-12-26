@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import type { ComponentType, ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Route as NewGroupRoute } from "../routes/groups.new";
+import { toRequest } from "./fetch-call";
 
 vi.mock("../lib/auth-client", () => ({
   authClient: {
@@ -31,7 +32,7 @@ describe("creating a group", () => {
   it("links the friend the user picked when two friends share a name", async () => {
     const posted: unknown[] = [];
     vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
-      const request = input instanceof Request ? input : new Request(String(input), init);
+      const request = toRequest(input, init);
       const path = new URL(request.url).pathname;
       if (path === "/api/friends")
         return json({
@@ -72,7 +73,7 @@ describe("creating a group", () => {
 
   it("narrows the friend suggestions to what the member field holds", async () => {
     vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
-      const request = input instanceof Request ? input : new Request(String(input), init);
+      const request = toRequest(input, init);
       const path = new URL(request.url).pathname;
       if (path === "/api/friends")
         return json({

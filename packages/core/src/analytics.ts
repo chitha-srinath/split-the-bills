@@ -154,29 +154,16 @@ function computeBillSelfShare(
   targetCurrency: string,
   aliasSet: Set<string>,
 ): number {
-  if (bill.splits && bill.splits.length > 0) {
-    let share = 0;
-    for (const split of bill.splits) {
-      if (!Number.isFinite(split.amount) || split.amount < 0) {
-        continue;
-      }
-      if (matchesAliasSet(split.participant, aliasSet)) {
-        share += convertCurrencyExact(split.amount, billCurrency, targetCurrency);
-      }
+  let share = 0;
+  for (const split of bill.splits ?? []) {
+    if (!Number.isFinite(split.amount) || split.amount < 0) {
+      continue;
     }
-    return share;
+    if (matchesAliasSet(split.participant, aliasSet)) {
+      share += convertCurrencyExact(split.amount, billCurrency, targetCurrency);
+    }
   }
-
-  const participants = bill.participants ?? [];
-  if (participants.length === 0) {
-    return 0;
-  }
-  const includesSelf = participants.some((participant) => matchesAliasSet(participant, aliasSet));
-  if (!includesSelf) {
-    return 0;
-  }
-  const fallbackAmount = bill.splitAmount || bill.totalAmount / participants.length;
-  return convertCurrencyExact(fallbackAmount, billCurrency, targetCurrency);
+  return share;
 }
 
 function buildCategoryBreakdown(

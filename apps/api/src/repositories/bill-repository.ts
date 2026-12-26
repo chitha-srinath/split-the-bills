@@ -9,7 +9,6 @@ import {
   computeBillSplits,
   formatCurrency,
   normalizeLegacyBill,
-  roundToCurrency,
   type Bill,
   type BillCategory,
   type CreateBillInput,
@@ -87,7 +86,6 @@ export function toPublicBillSummary(bill: Bill): PublicBillSummary {
     splitMode: bill.splitMode,
     splits: bill.splits ? bill.splits.map((s) => ({ ...s })) : undefined,
     participants: [...bill.participants],
-    splitAmount: bill.splitAmount,
     group: bill.group ?? null,
     ...(bill.category !== undefined ? { category: bill.category } : {}),
     createdAt: bill.createdAt,
@@ -100,6 +98,23 @@ const UPLOAD_WINDOW_MS = 60 * 60 * 1000;
 const UPDATE_ATTEMPTS = 5;
 export const receiptKey = (photoId: string) => `splinzu/receipts/${photoId}`;
 
+/** The stored fields that come straight from what the user typed, for a new bill and an edit alike. */
+function billFields(input: CreateBillInput) {
+  const currency = input.currency ?? DEFAULT_CURRENCY;
+  const splitMode = input.splitMode ?? "equal";
+  return {
+    title: input.title,
+    totalAmount: input.totalAmount,
+    participants: [...input.participants],
+    currency,
+    paidBy: input.paidBy,
+    splitMode,
+    splits: computeBillSplits({ ...input, currency, splitMode }),
+    group: input.group ?? null,
+    ...(input.category !== undefined ? { category: input.category } : {}),
+  };
+}
+
 export interface BillRepository {
   /** Bills the user added, plus bills others added to the user's own groups, newest first. */
   listByUser(userId: string): Promise<Bill[]>;
@@ -110,6 +125,8 @@ export interface BillRepository {
   /** Every distinct name of the user's own groups on their bills. */
   groupNames(userId: string): Promise<string[]>;
   findOwnedById(id: string, userId: string): Promise<Bill | null>;
+  /** Bills the user added. */
+  countBills(userId: string): Promise<number>;
   /** `groupOwnerId`: set when `input.group` belongs to someone else. */
   create(userId: string, input: CreateBillInput, groupOwnerId?: string): Promise<Bill>;
   /** Replaces the bill's details; returns the bill before and after, or null if not the owner's. */
@@ -206,39 +223,16 @@ export class MongooseBillRepository implements BillRepository {
     return doc ? toBill(doc) : null;
   }
 
-  async create(userId: string, input: CreateBillInput, groupOwnerId?: string): Promise<Bill> {
-    const currency = input.currency ?? DEFAULT_CURRENCY;
-    const splitMode = input.splitMode ?? "equal";
-    const splits = computeBillSplits({
-      totalAmount: input.totalAmount,
-      currency,
-      participants: input.participants,
-      paidBy: input.paidBy,
-      splitMode,
-      splits: input.splits,
-    });
-    const splitAmount = roundToCurrency(
-      input.totalAmount / Math.max(input.participants.length, 1),
-      currency,
-    );
-    const group = input.group ?? null;
-    const shareToken = null;
-    const { category } = input;
+  countBills(userId: string): Promise<number> {
+    return this.billModel.countDocuments({ userId }).exec();
+  }
 
+  async create(userId: string, input: CreateBillInput, groupOwnerId?: string): Promise<Bill> {
     const doc = await this.billModel.create({
       userId,
-      title: input.title,
-      totalAmount: input.totalAmount,
-      participants: [...input.participants],
-      splitAmount,
-      currency,
-      paidBy: input.paidBy,
-      splitMode,
-      splits,
-      group,
-      shareToken,
+      ...billFields(input),
+      shareToken: null,
       ...(groupOwnerId ? { groupOwnerId } : {}),
-      ...(category !== undefined ? { category } : {}),
     });
 
     return toBill(doc.toObject());
@@ -267,36 +261,18 @@ export class MongooseBillRepository implements BillRepository {
     groupOwnerId?: string,
   ): Promise<{ before: Bill; after: Bill } | null> {
     const before = toBill(stored);
-    const currency = input.currency ?? DEFAULT_CURRENCY;
-    const splitMode = input.splitMode ?? "equal";
-    const splits = carrySettled(before, {
-      paidBy: input.paidBy,
-      currency,
-      splits: computeBillSplits({ ...input, currency, splitMode }),
-    });
-    const { category } = input;
+    const fields = billFields(input);
     const doc = await this.billModel
       .findOneAndUpdate(
         // null also matches bills stored before updatedAt existed.
         { _id: stored._id, userId: stored.userId, updatedAt: stored.updatedAt ?? null },
         {
           $set: {
-            title: input.title,
-            totalAmount: input.totalAmount,
-            participants: [...input.participants],
-            splitAmount: roundToCurrency(
-              input.totalAmount / Math.max(input.participants.length, 1),
-              currency,
-            ),
-            currency,
-            paidBy: input.paidBy,
-            splitMode,
-            splits,
-            group: input.group ?? null,
+            ...fields,
+            splits: carrySettled(before, fields),
             groupOwnerId: groupOwnerId ?? null,
-            ...(category !== undefined ? { category } : {}),
           },
-          ...(category === undefined ? { $unset: { category: 1 } } : {}),
+          ...(fields.category === undefined ? { $unset: { category: 1 } } : {}),
         },
         { returnDocument: "after", runValidators: true },
       )

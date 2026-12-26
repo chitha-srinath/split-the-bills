@@ -27,7 +27,7 @@ export function BillPhoto({
       rel="noreferrer"
       className={`${className} shrink-0 overflow-hidden rounded-2xl border border-border/40 bg-surface-container`}
     >
-      <img src={url} alt={label} className="size-full object-cover" />
+      <img src={url} alt={label} loading="lazy" className="size-full object-cover" />
     </a>
   );
 }

@@ -3,13 +3,14 @@ import { act, renderHook } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, expect, it, vi } from "vitest";
 import { useAddBillPhoto } from "../lib/api-client";
+import { toRequest } from "./fetch-call";
 
 afterEach(() => vi.restoreAllMocks());
 
 it("sends a receipt photo straight to photo storage, then confirms it with the API", async () => {
   const calls: Array<{ method: string; url: string; request: Request }> = [];
   vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
-    const request = input instanceof Request ? input : new Request(input, init);
+    const request = toRequest(input, init);
     calls.push({ method: request.method, url: request.url, request });
     if (request.url.endsWith("/photos/upload"))
       return Response.json({

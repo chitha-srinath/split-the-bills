@@ -186,7 +186,6 @@ describe("POST /api/bills", () => {
     expect(body.currency).toBe("USD");
     expect(body.splitMode).toBe("equal");
     expect(body.paidBy).toBe("Alice");
-    expect(body.splitAmount).toBe(33.33);
     expect(body.shareToken).toBeNull();
     expect(body.splits).toHaveLength(3);
     const splitSum = body.splits.reduce((sum: number, s: { amount: number }) => sum + s.amount, 0);
@@ -254,7 +253,6 @@ describe("POST /api/bills", () => {
     expect(body.splits).toHaveLength(2);
     expect(body.splits[0].amount).toBe(5000);
     expect(body.splits[1].amount).toBe(5000);
-    expect(body.splitAmount).toBe(5000);
   });
 
   it("returns 400 when totalAmount is zero", async () => {
@@ -435,7 +433,6 @@ describe("GET /api/bills", () => {
         title: "Legacy Bill",
         totalAmount: 90,
         participants: ["Alice", "Bob", "Charlie"],
-        splitAmount: 30,
       },
     ]);
 

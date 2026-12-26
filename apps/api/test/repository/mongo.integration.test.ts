@@ -100,7 +100,6 @@ describe.skipIf(!uri)("MongooseBillRepository against a real MongoDB", () => {
       title: "Old bill",
       totalAmount: 30,
       participants: ["You", "Bob"],
-      splitAmount: 15,
       createdAt: new Date(),
       updatedAt: new Date(),
     });
@@ -124,7 +123,6 @@ describe.skipIf(!uri)("MongooseBillRepository against a real MongoDB", () => {
       title: "Null splits",
       totalAmount: 20,
       participants: ["You", "Bob"],
-      splitAmount: 10,
       splits: null,
       createdAt: new Date(),
       updatedAt: new Date(),
@@ -225,12 +223,11 @@ describe.skipIf(!uri)("MongooseBillRepository against a real MongoDB", () => {
   });
 
   it("refuses a duplicate share token but allows many bills without one", async () => {
-    await BillModel.create({ ...dinner, userId: "u2", splitAmount: 30, shareToken: null });
-    await BillModel.create({ ...dinner, userId: "u2", splitAmount: 30, shareToken: null });
+    await BillModel.create({ ...dinner, userId: "u2", shareToken: null });
+    await BillModel.create({ ...dinner, userId: "u2", shareToken: null });
     await BillModel.create({
       ...dinner,
       userId: "u2",
-      splitAmount: 30,
       shareToken: "same-token-1234567",
     });
 
@@ -238,7 +235,6 @@ describe.skipIf(!uri)("MongooseBillRepository against a real MongoDB", () => {
       BillModel.create({
         ...dinner,
         userId: "u2",
-        splitAmount: 30,
         shareToken: "same-token-1234567",
       }),
     ).rejects.toMatchObject({ code: 11000 });

@@ -7,8 +7,7 @@
     "paths": {
       "#components/*": ["./src/components/*"],
       "#lib/*": ["./src/lib/*"],
-      "#hooks/*": ["./src/hooks/*"],
-      "#pages/*": ["./src/pages/*"]
+      "#hooks/*": ["./src/hooks/*"]
     }
   },
   "include": ["src", "test", "vitest.config.ts"],

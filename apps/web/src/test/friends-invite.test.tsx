@@ -5,6 +5,7 @@ import type { ComponentType, ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PENDING_INVITE_KEY } from "../lib/pending-invite";
 import { Route as FriendsRoute } from "../routes/friends";
+import { toRequest } from "./fetch-call";
 
 vi.mock("../lib/auth-client", () => ({
   authClient: {
@@ -30,7 +31,7 @@ const json = (body: unknown, status = 200) =>
 function mockApi(preview: Response) {
   const calls: string[] = [];
   vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
-    const request = input instanceof Request ? input : new Request(String(input), init);
+    const request = toRequest(input, init);
     const path = new URL(request.url).pathname;
     calls.push(`${request.method} ${path}`);
     if (path === "/api/friends")
@@ -99,7 +100,7 @@ describe("the header's Add friend button", () => {
   const headerButton = async (friends: object[]) => {
     localStorage.clear();
     vi.spyOn(globalThis, "fetch").mockImplementation(async (input) =>
-      new URL((input as Request).url).pathname === "/api/friends"
+      new URL(toRequest(input).url).pathname === "/api/friends"
         ? json({ friends, incoming: [], outgoing: [], invited: [] })
         : json([]),
     );
@@ -121,7 +122,7 @@ describe("email invites", () => {
   it("list under Invited with a Pending badge and a Resend action", async () => {
     localStorage.clear();
     vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
-      const request = input instanceof Request ? input : new Request(String(input), init);
+      const request = toRequest(input, init);
       if (new URL(request.url).pathname === "/api/friends")
         return json({
           friends: [],

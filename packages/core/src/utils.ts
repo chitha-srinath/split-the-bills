@@ -249,8 +249,6 @@ export function normalizeLegacyBill(raw: LegacyBillRecord): Bill {
       : "equal";
   const totalAmount =
     typeof raw.totalAmount === "number" && !isNaN(raw.totalAmount) ? raw.totalAmount : 0;
-  const splitAmount =
-    participants.length > 0 ? roundToCurrency(totalAmount / participants.length, currency) : 0;
 
   let splits: BillSplit[];
   if (raw.splits && raw.splits.length > 0) {
@@ -291,7 +289,6 @@ export function normalizeLegacyBill(raw: LegacyBillRecord): Bill {
     title: raw.title ?? "",
     totalAmount,
     participants,
-    splitAmount,
     currency,
     paidBy,
     splitMode,

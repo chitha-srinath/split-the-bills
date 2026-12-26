@@ -225,7 +225,6 @@ describe("ST-002 expanded currency, schema, and DTO contract", () => {
           currency: "USD",
           paidBy: "Maya",
           participants: ["Maya", "Lee"],
-          splitAmount: 25,
           splitMode: "equal",
           splits: [
             { participant: "Maya", amount: 25, settled: true },
@@ -242,7 +241,6 @@ describe("ST-002 expanded currency, schema, and DTO contract", () => {
           currency: "KRW",
           paidBy: "Lee",
           participants: ["Maya", "Lee"],
-          splitAmount: 10000,
           splitMode: "exact",
           splits: [
             { participant: "Maya", amount: 10000, settled: true },
@@ -284,7 +282,6 @@ describe("ST-002 expanded currency, schema, and DTO contract", () => {
       title: "Coffee",
       totalAmount: 5,
       participants: ["Maya"],
-      splitAmount: 5,
       createdAt: "2026-12-05T00:00:00Z",
       // @ts-expect-error settled belongs only on BillSplit, never top-level Bill
       settled: true,

@@ -170,7 +170,6 @@ describe("ST-002 Split Engine & Utilities", () => {
       expect(bill.currency).toBe("USD");
       expect(bill.paidBy).toBe("Alice");
       expect(bill.splitMode).toBe("equal");
-      expect(bill.splitAmount).toBe(33.33);
       expect(bill.splits).toHaveLength(3);
       expect(bill.splits?.[0]).toEqual({
         participant: "Alice",
@@ -211,7 +210,6 @@ describe("ST-002 Split Engine & Utilities", () => {
         createdAt: "invalid-date",
       });
       expect(emptyParticipants.paidBy).toBe("Unknown");
-      expect(emptyParticipants.splitAmount).toBe(0);
       expect(emptyParticipants.splits).toEqual([]);
     });
   });
@@ -225,7 +223,6 @@ describe("ST-002 Split Engine & Utilities", () => {
         currency: "USD",
         paidBy: "Alex",
         splitMode: "equal",
-        splitAmount: 30,
         participants: ["Alex", "Bob"],
         splits: [
           { participant: "Alex", amount: 30, settled: false },
@@ -240,7 +237,6 @@ describe("ST-002 Split Engine & Utilities", () => {
         currency: "USD",
         paidBy: "Bob",
         splitMode: "equal",
-        splitAmount: 10,
         participants: ["Alex", "Bob"],
         splits: [
           { participant: "Alex", amount: 10, settled: false },
@@ -261,7 +257,6 @@ describe("ST-002 Split Engine & Utilities", () => {
         currency: "USD",
         paidBy: "Alice",
         splitMode: "equal",
-        splitAmount: 10,
         participants: ["Alice", "Bob"],
         splits: [
           { participant: "Alice", amount: 10, settled: false },
@@ -276,7 +271,6 @@ describe("ST-002 Split Engine & Utilities", () => {
         currency: "JPY",
         paidBy: "Bob",
         splitMode: "equal",
-        splitAmount: 300,
         participants: ["Alice", "Bob"],
         splits: [
           { participant: "Alice", amount: 300, settled: false },
@@ -309,7 +303,6 @@ describe("ST-002 Split Engine & Utilities", () => {
         currency: "USD",
         paidBy: "Alex",
         splitMode: "equal",
-        splitAmount: 50,
         participants: ["Alex", "Sam"],
         splits: [
           { participant: "Alex", amount: 50, settled: false }, // payer self share excluded
@@ -330,7 +323,6 @@ describe("ST-002 Split Engine & Utilities", () => {
           currency: "USD",
           paidBy: "Alex",
           splitMode: "exact",
-          splitAmount: 30,
           participants: ["Alex", "Sam"],
           splits: [{ participant: "Sam", amount: 30, settled: false }],
           createdAt: "2026-11-20T12:00:00Z",
@@ -342,7 +334,6 @@ describe("ST-002 Split Engine & Utilities", () => {
           currency: "USD",
           paidBy: "Sam",
           splitMode: "exact",
-          splitAmount: 30,
           participants: ["Sam", "Jordan"],
           splits: [{ participant: "Jordan", amount: 30, settled: false }],
           createdAt: "2026-11-20T13:00:00Z",
@@ -354,7 +345,6 @@ describe("ST-002 Split Engine & Utilities", () => {
           currency: "USD",
           paidBy: "Jordan",
           splitMode: "exact",
-          splitAmount: 30,
           participants: ["Jordan", "Alex"],
           splits: [{ participant: "Alex", amount: 30, settled: false }],
           createdAt: "2026-11-20T14:00:00Z",
@@ -371,7 +361,6 @@ describe("ST-002 Split Engine & Utilities", () => {
         currency: "USD",
         paidBy,
         splitMode: "equal",
-        splitAmount: 10,
         participants: [paidBy, other],
         splits: [
           { participant: paidBy, amount: 10, settled: false },

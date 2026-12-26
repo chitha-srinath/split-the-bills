@@ -162,7 +162,7 @@ export async function friendsRoute(app: FastifyInstance, options: FriendsRouteOp
             "Inviting by email needs a verified email. Verify yours from your Profile, or add them by @handle.",
         });
       // Before looking at `target`, so the refusal doesn't reveal whether the address has an account.
-      if (!notifier.canEmail(me))
+      if (!(await notifier.canEmail(me)))
         return reply
           .status(429)
           .send({ error: "You've sent a lot of emails today. Try again tomorrow." });

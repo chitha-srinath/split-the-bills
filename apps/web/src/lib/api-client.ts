@@ -26,7 +26,7 @@ import type {
 } from "@bill-splitter/core";
 import { getApiBaseUrl } from "./api-base";
 import { geoCurrency } from "./geo-currency";
-import { http } from "./http";
+import { requestJson } from "./http";
 import { showToast } from "./toast";
 
 export { ApiError, type ApiValidationIssue } from "./http";
@@ -49,20 +49,10 @@ function normalizeOptionalString(value: string | null | undefined): string | nul
   return trimmed.length > 0 ? trimmed : null;
 }
 
-type RequestInit = { method?: string; body?: string };
-
-/** Callers pass pre-serialized JSON bodies; errors become ApiError in the http response interceptor. */
-async function requestJson<T>(apiPath: string, init: RequestInit = {}): Promise<T> {
-  const response = await http.request<T>({
-    url: apiPath,
-    method: init.method ?? "GET",
-    data: init.body,
-    headers: init.body !== undefined ? { "Content-Type": "application/json" } : undefined,
-  });
-  return response.data;
-}
-
-async function requestNoContent(apiPath: string, init: RequestInit): Promise<void> {
+async function requestNoContent(
+  apiPath: string,
+  init: { method: string; body?: string },
+): Promise<void> {
   await requestJson<unknown>(apiPath, init);
 }
 
@@ -187,6 +177,9 @@ export function billQueryOptions(userId: string | null | undefined, billId?: str
       normalizedUserId && id
         ? () => requestJson<Bill>(`/api/bills/${encodeURIComponent(id)}`)
         : skipToken,
+    // Fills the edit form once, so never from a kept copy: saving it would undo a newer change
+    // made on another device.
+    gcTime: 0,
   });
 }
 

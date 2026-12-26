@@ -6,15 +6,13 @@
   "imports": {
     "#components/*": "./src/components/*.tsx",
     "#lib/*": "./src/lib/*.ts",
-    "#hooks/*": "./src/hooks/*.ts",
-    "#pages/*": "./src/pages/*.tsx"
+    "#hooks/*": "./src/hooks/*.ts"
   },
   "exports": {
     "./globals.css": "./src/styles/globals.css",
     "./components/*": "./src/components/*.tsx",
     "./lib/*": "./src/lib/*.ts",
-    "./hooks/*": "./src/hooks/*.ts",
-    "./pages/*": "./src/pages/*.tsx"
+    "./hooks/*": "./src/hooks/*.ts"
   },
   "scripts": {
     "build": "node -e \"process.exit(0)\"",
@@ -22,7 +20,7 @@
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
     "lint": "oxlint --tsconfig ./tsconfig.json .",
-    "clean": "rimraf dist"
+    "clean": "node -e \"fs.rmSync('dist',{recursive:true,force:true})\""
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

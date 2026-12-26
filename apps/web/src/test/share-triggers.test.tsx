@@ -40,7 +40,6 @@ const BILL: Bill = {
   totalAmount: 40,
   currency: "USD",
   participants: ["Maya", "Ravi"],
-  splitAmount: 20,
   paidBy: "Maya",
   splitMode: "equal",
   splits: [

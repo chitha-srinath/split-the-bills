@@ -6,6 +6,7 @@ import {
   type SplitMode,
 } from "@bill-splitter/core";
 import { renderEmail, type SplinzuEmailProps } from "./emails/splinzu-email.js";
+import type { EmailQuotaRepository } from "./repositories/email-quota-repository.js";
 import type { NotificationRepository } from "./repositories/notification-repository.js";
 import type { ProfileRepository } from "./repositories/profile-repository.js";
 import type { UserDirectory } from "./repositories/user-directory.js";
@@ -259,7 +260,13 @@ export type SentNotificationType = Exclude<NotificationType, "payment_reminder">
  * password resets; past this, friends still get the in-app notification.
  */
 export const EMAIL_DAILY_LIMIT = 50;
-const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** One person's notification, when each recipient gets different details. */
+export interface PersonalNotification {
+  userId: string;
+  data: NotificationData;
+  details?: EmailDetails;
+}
 
 export interface Notifier {
   /**
@@ -274,8 +281,14 @@ export interface Notifier {
     data: NotificationData,
     details?: EmailDetails,
   ): Promise<void>;
+  /** Like `notify`, with details per recipient; still a fixed number of queries. */
+  notifyEach(
+    senderId: string,
+    type: SentNotificationType,
+    people: PersonalNotification[],
+  ): Promise<void>;
   /** False once the sender's emails for the day are spent. */
-  canEmail(senderId: string): boolean;
+  canEmail(senderId: string): Promise<boolean>;
   /**
    * Emails an invite link to someone without an account, in the background. Never throws.
    * Check `canEmail` first: an invite has no in-app copy to fall back on.
@@ -289,11 +302,20 @@ export function createNotifier(deps: {
   notificationRepository: NotificationRepository;
   profileRepository: ProfileRepository;
   userDirectory: UserDirectory;
+  emailQuota: EmailQuotaRepository;
   sendEmail: SendEmail;
   appUrl: string;
   log: Log;
 }): Notifier {
-  const { notificationRepository, profileRepository, userDirectory, sendEmail, appUrl, log } = deps;
+  const {
+    notificationRepository,
+    profileRepository,
+    userDirectory,
+    emailQuota,
+    sendEmail,
+    appUrl,
+    log,
+  } = deps;
   // shortcut: emails are sent in-process with no retry; move to an outbox + worker when volume or reliability matters.
   const pending = new Set<Promise<void>>();
   /** Runs `send` after the response; it must log its own errors. */
@@ -301,60 +323,70 @@ export function createNotifier(deps: {
     const work = send().finally(() => pending.delete(work));
     pending.add(work);
   };
-  // shortcut: per-process memory, so the count resets on restart and is per instance; move to
-  // the database when the API runs on several instances.
-  const emailDays = new Map<string, { sent: number; resetAt: number }>();
-  const sentToday = (senderId: string) => {
-    const now = Date.now();
-    for (const [k, { resetAt }] of emailDays) if (resetAt <= now) emailDays.delete(k);
-    return emailDays.get(senderId) ?? { sent: 0, resetAt: now + DAY_MS };
-  };
-  const canEmail = (senderId: string) => sentToday(senderId).sent < EMAIL_DAILY_LIMIT;
-  const countEmail = (senderId: string) => {
-    const day = sentToday(senderId);
-    emailDays.set(senderId, { ...day, sent: day.sent + 1 });
-  };
-  return {
-    canEmail,
-    async notify(senderId, userIds, type, data, details) {
-      if (userIds.length === 0) return;
-      try {
-        // A fixed number of queries however many recipients: one write, then two batched reads.
-        await notificationRepository.create(userIds, type, data, details?.key);
-        if (details?.inAppOnly) return;
-        const email = emailFor(type, data, appUrl, details);
-        const [optOuts, people] = await Promise.all([
-          profileRepository.emailOptOuts(userIds),
-          userDirectory.describe(userIds),
-        ]);
-        inBackground(async () => {
-          await Promise.all(
-            userIds.map(async (userId) => {
-              const person = people.get(userId);
-              const to = person?.emailVerified && !optOuts.has(userId) ? person.email : null;
-              if (!to || !canEmail(senderId)) return;
-              countEmail(senderId);
-              // Each send fails alone, so one bad address never blocks the others.
-              await renderEmail({
+  const notifyEach: Notifier["notifyEach"] = async (senderId, type, people) => {
+    if (people.length === 0) return;
+    try {
+      await notificationRepository.create(
+        people.map(({ userId, data, details }) => ({ userId, data, key: details?.key })),
+        type,
+      );
+      const emailed = people.filter(({ details }) => !details?.inAppOnly);
+      if (emailed.length === 0) return;
+      const userIds = emailed.map(({ userId }) => userId);
+      const [optOuts, accounts] = await Promise.all([
+        profileRepository.emailOptOuts(userIds),
+        userDirectory.describe(userIds),
+      ]);
+      const messages = emailed.flatMap(({ userId, data, details }) => {
+        const account = accounts.get(userId);
+        return account?.emailVerified && account.email && !optOuts.has(userId)
+          ? [{ userId, to: account.email, name: account.name, data, details }]
+          : [];
+      });
+      if (messages.length === 0) return;
+      // Counted before sending, in one write, so saves at the same time can't pass the limit.
+      const total = await emailQuota.add(senderId, messages.length);
+      const left = Math.max(0, EMAIL_DAILY_LIMIT - (total - messages.length));
+      inBackground(async () => {
+        await Promise.all(
+          messages.slice(0, left).map(async ({ userId, to, name, data, details }) => {
+            // Each send fails alone, so one bad address never blocks the others.
+            try {
+              const email = emailFor(type, data, appUrl, details);
+              const html = await renderEmail({
                 ...email,
                 preview: email.subject,
-                name: person?.name,
+                name,
                 footer: `Sent by ${APP_NAME}`,
                 footerLink: { label: "Turn off email notifications", url: `${appUrl}/profile` },
-              })
-                .then((html) => sendEmail({ to, subject: email.subject, html }))
-                .catch((error: unknown) =>
-                  log.error(error, `notify ${type} email to ${userId} failed`),
-                );
-            }),
-          );
-        });
-      } catch (error) {
-        log.error(error, `notify ${type} to ${userIds.join(",")} failed`);
-      }
-    },
+              });
+              await sendEmail({ to, subject: email.subject, html });
+            } catch (error) {
+              log.error(error, `notify ${type} email to ${userId} failed`);
+            }
+          }),
+        );
+      });
+    } catch (error) {
+      log.error(error, `notify ${type} to ${people.map((p) => p.userId).join(",")} failed`);
+    }
+  };
+  return {
+    canEmail: async (senderId) => (await emailQuota.sentToday(senderId)) < EMAIL_DAILY_LIMIT,
+    notifyEach,
+    notify: (senderId, userIds, type, data, details) =>
+      notifyEach(
+        senderId,
+        type,
+        userIds.map((userId) => ({ userId, data, details })),
+      ),
     async invite(senderId, email, fromName, token) {
-      countEmail(senderId);
+      try {
+        await emailQuota.add(senderId, 1);
+      } catch (error) {
+        log.error(error, "invite email failed");
+        return;
+      }
       const subject = `${firstName(fromName)} invited you to ${APP_NAME}`;
       inBackground(async () => {
         try {

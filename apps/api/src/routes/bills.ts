@@ -4,6 +4,7 @@ import {
   IMAGE_DATA_URL,
   MAX_BILL_PHOTO_BYTES,
   MAX_BILL_PHOTOS,
+  MAX_USER_BILLS,
   MAX_USER_PHOTOS,
   createBillSchema,
   isSelfParticipant,
@@ -23,7 +24,7 @@ import {
 } from "../repositories/bill-repository.js";
 import type { GroupRepository } from "../repositories/group-repository.js";
 import type { UserDirectory } from "../repositories/user-directory.js";
-import type { Notifier, SentNotificationType } from "../notifier.js";
+import type { Notifier, PersonalNotification, SentNotificationType } from "../notifier.js";
 import { parseImageDataUrl } from "../photo-storage.js";
 import { sharedGroupId } from "./groups.js";
 import { z } from "zod";
@@ -113,15 +114,15 @@ export async function billsRoute(app: FastifyInstance, options: BillsRouteOption
       people.push({ userId: ownerId, name, groupId: toGroupId(group.name) });
     }
     const links = people.filter((person) => !only || only(person.name));
-    await Promise.all(
-      links.map((link) => {
+    await notifier.notifyEach(
+      userId,
+      type,
+      links.map((link): PersonalNotification => {
         const paidBack = settle !== undefined && !sameName(link.name, settle.participant);
         const shareName = paidBack ? settle.participant : link.name;
-        return notifier.notify(
-          userId,
-          [link.userId],
-          type,
-          {
+        return {
+          userId: link.userId,
+          data: {
             fromName: fromName ?? "A friend",
             groupName: group.name,
             groupId: link.groupId,
@@ -137,7 +138,7 @@ export async function billsRoute(app: FastifyInstance, options: BillsRouteOption
               : {}),
             currency: bill.currency,
           },
-          {
+          details: {
             totalAmount: bill.totalAmount,
             paidBy: bill.paidBy,
             splitMode: bill.splitMode,
@@ -146,7 +147,7 @@ export async function billsRoute(app: FastifyInstance, options: BillsRouteOption
             inAppOnly: settle?.inAppOnly,
             key: settle?.key,
           },
-        );
+        };
       }),
     );
     return links.length;
@@ -167,6 +168,25 @@ export async function billsRoute(app: FastifyInstance, options: BillsRouteOption
     if (!sharedGroupId) return { input };
     const group = await groupRepository.findShared(sharedGroupId.slice(2), userId);
     return group && { input: { ...input, group: group.name }, groupOwnerId: group.ownerId };
+  }
+
+  /**
+   * For a bill just saved in a shared group: if the user lost access meanwhile, the bill missed the
+   * handover to the group's owner and nobody could change it, so hand it over now.
+   */
+  async function handOverIfLeft(
+    userId: string,
+    sharedGroupId: string | undefined,
+    { input, groupOwnerId }: { input: CreateBillInput; groupOwnerId?: string },
+  ) {
+    if (!sharedGroupId || !groupOwnerId) return;
+    try {
+      if (!(await groupRepository.findShared(sharedGroupId.slice(2), userId)))
+        await billRepository.handOver(userId, groupOwnerId, input.group ?? undefined);
+    } catch (error) {
+      // The bill is saved: an error here must not read as a failed save.
+      app.log.error(error, "checking group access after saving a bill failed");
+    }
   }
 
   app.addHook("preHandler", requireAuth);
@@ -213,9 +233,15 @@ export async function billsRoute(app: FastifyInstance, options: BillsRouteOption
     }
 
     try {
+      // shortcut: count-then-write, so parallel saves can pass the cap by a few; fine for a soft quota.
+      if ((await billRepository.countBills(request.userId)) >= MAX_USER_BILLS)
+        return reply
+          .status(409)
+          .send({ error: `You've added ${MAX_USER_BILLS} bills. Delete some to add more.` });
       const filed = await fileInGroup(request.userId, result.data);
       if (!filed) return reply.status(404).send({ error: "Group not found" });
       const bill = await billRepository.create(request.userId, filed.input, filed.groupOwnerId);
+      await handOverIfLeft(request.userId, result.data.sharedGroupId, filed);
       await notifySaved(request.userId, request.userName, bill, "bill_added");
       return reply.status(201).send(bill);
     } catch (error) {
@@ -239,6 +265,7 @@ export async function billsRoute(app: FastifyInstance, options: BillsRouteOption
       );
       if (!updated) return reply.status(404).send({ error: "Bill not found" });
       const { before, after } = updated;
+      await handOverIfLeft(request.userId, result.data.sharedGroupId, filed);
       // A change everyone sees emails everyone; otherwise only the people whose share moved,
       // so a save that changed nothing emails no one.
       const changedForAll =

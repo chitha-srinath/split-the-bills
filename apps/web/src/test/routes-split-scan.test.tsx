@@ -79,6 +79,7 @@ vi.mock("../lib/image", () => ({
 }));
 
 import { SplitPage } from "../routes/split";
+import { toRequest } from "./fetch-call";
 
 function createTestQueryClient(): QueryClient {
   return new QueryClient({
@@ -493,7 +494,7 @@ describe("ST-011 SplitPage RTL suite", () => {
     const user = userEvent.setup();
     const calls: string[] = [];
     vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
-      const request = input instanceof Request ? input : new Request(input, init);
+      const request = toRequest(input, init);
       const call = `${request.method} ${new URL(request.url).pathname}`;
       const firstUpload = call.endsWith("/photos/upload") && !calls.includes(call);
       calls.push(call);

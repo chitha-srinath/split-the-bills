@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   MAX_BILL_PHOTOS,
+  MAX_USER_BILLS,
+  MAX_USER_GROUPS,
   MAX_USER_PHOTOS,
   type Bill,
   type FriendsResponse,
@@ -304,6 +306,35 @@ describe("bill photos", () => {
     expect(response.statusCode).toBe(409);
     expect(response.json().error).toContain(String(MAX_USER_PHOTOS));
     count.mockRestore();
+  });
+});
+
+describe("account limits", () => {
+  it("refuses new bills and groups once the account holds the most", async () => {
+    const { as } = await setup();
+    const bills = vi
+      .spyOn(InMemoryBillRepository.prototype, "countBills")
+      .mockResolvedValue(MAX_USER_BILLS);
+    const groups = vi
+      .spyOn(InMemoryGroupRepository.prototype, "count")
+      .mockResolvedValue(MAX_USER_GROUPS);
+    const bill = await as("alice").post("/api/bills", {
+      title: "One more",
+      totalAmount: 10,
+      currency: "USD",
+      participants: ["Alice", "Bob"],
+      paidBy: "Alice",
+    });
+    const group = await as("alice").post("/api/groups", {
+      name: "One more",
+      category: "Friends",
+      members: ["Alice"],
+    });
+    expect([bill.statusCode, group.statusCode]).toEqual([409, 409]);
+    expect(bill.json().error).toContain(String(MAX_USER_BILLS));
+    expect(group.json().error).toContain(String(MAX_USER_GROUPS));
+    bills.mockRestore();
+    groups.mockRestore();
   });
 });
 

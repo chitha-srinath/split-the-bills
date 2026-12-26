@@ -3,6 +3,7 @@ import type { RequireAuth } from "../plugins/require-auth.js";
 import {
   GROUP_CATEGORIES,
   isOwnLedgerBill,
+  MAX_USER_GROUPS,
   resolveSelfAliases,
   sameName,
   summarizeGroups,
@@ -136,6 +137,8 @@ export async function groupsRoute(app: FastifyInstance, options: GroupsRouteOpti
       memberLinks,
     );
     if (linkError) return reply.status(400).send({ error: linkError });
+    if ((await groupRepository.count(request.userId)) >= MAX_USER_GROUPS)
+      return reply.status(409).send({ error: `You can have up to ${MAX_USER_GROUPS} groups.` });
     if (
       (await billRepository.hasGroup(request.userId, group.name)) ||
       !(await groupRepository.create(request.userId, group))
@@ -327,6 +330,8 @@ export async function groupsRoute(app: FastifyInstance, options: GroupsRouteOpti
       if (group) await billRepository.handOver(target, group.ownerId, group.name);
       if (!group || !(await groupRepository.unlinkMember(group.id, target)))
         return reply.status(404).send({ error: "Member not found" });
+      // Again, for a bill they saved between the two writes above; later ones hand themselves over.
+      await billRepository.handOver(target, group.ownerId, group.name);
       // No groupId: the link would only lead to "Group not found".
       if (target !== request.userId)
         await notifier.notify(request.userId, [target], "removed_from_group", {

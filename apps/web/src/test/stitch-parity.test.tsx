@@ -25,6 +25,7 @@ vi.mock("../hooks/use-self-aliases", () => ({
 }));
 
 import { SplitPage } from "../routes/split";
+import { toRequest } from "./fetch-call";
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -79,7 +80,6 @@ describe("editing a bill", () => {
     totalAmount: 90,
     currency: "USD",
     participants: ["Maya", "Ravi", "Zoya"],
-    splitAmount: 30,
     paidBy: "Maya",
     splitMode: "exact",
     splits: [
@@ -96,7 +96,7 @@ describe("editing a bill", () => {
   it("starts from the saved bill and saves it with PUT", async () => {
     const sent: { method: string; path: string; body: unknown }[] = [];
     vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
-      const request = input instanceof Request ? input : new Request(String(input), init);
+      const request = toRequest(input, init);
       const path = new URL(request.url).pathname;
       const body = request.method === "GET" ? undefined : await request.json();
       sent.push({ method: request.method, path, body });
@@ -130,7 +130,7 @@ describe("editing a bill", () => {
     vi.spyOn(window, "confirm").mockReturnValue(true);
     const sent: unknown[] = [];
     vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
-      const request = input instanceof Request ? input : new Request(String(input), init);
+      const request = toRequest(input, init);
       if (request.method === "PATCH") sent.push(await request.json());
       return json(bill);
     });
@@ -150,7 +150,7 @@ describe("editing a bill", () => {
     const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
     let puts = 0;
     vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
-      const request = input instanceof Request ? input : new Request(String(input), init);
+      const request = toRequest(input, init);
       if (request.method === "PUT") puts++;
       return json(bill);
     });

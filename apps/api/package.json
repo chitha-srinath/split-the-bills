@@ -14,7 +14,7 @@
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
     "lint": "oxlint --tsconfig ./tsconfig.json .",
-    "clean": "rimraf dist"
+    "clean": "node -e \"fs.rmSync('dist',{recursive:true,force:true})\""
   },
   "dependencies": {
     "@better-auth/mongo-adapter": "^1.7.28",

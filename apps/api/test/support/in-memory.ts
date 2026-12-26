@@ -7,7 +7,6 @@ import {
   MAX_BILL_PHOTOS,
   carrySettled,
   computeBillSplits,
-  roundToCurrency,
   type Bill,
   type CreateBillInput,
   type AppNotification,
@@ -43,6 +42,10 @@ import {
   type NotificationRepository,
 } from "../../src/repositories/notification-repository.js";
 import type { DirectoryUser, UserDirectory } from "../../src/repositories/user-directory.js";
+import {
+  emailDayKey,
+  type EmailQuotaRepository,
+} from "../../src/repositories/email-quota-repository.js";
 import { createNotifier, type EmailMessage } from "../../src/notifier.js";
 import {
   HandleTakenError,
@@ -74,7 +77,6 @@ export class InMemoryBillRepository implements BillRepository {
         ...raw,
         _id: id,
         participants: [...raw.participants],
-        splitAmount: raw.splitAmount ?? roundToCurrency(raw.totalAmount / raw.participants.length),
         createdAt: raw.createdAt ?? new Date(),
         updatedAt: raw.updatedAt ?? new Date(),
       });
@@ -121,6 +123,10 @@ export class InMemoryBillRepository implements BillRepository {
     return record ? read(record) : null;
   }
 
+  async countBills(userId: string) {
+    return [...this.storage.values()].filter((record) => record.userId === userId).length;
+  }
+
   async create(userId: string, input: CreateBillInput, groupOwnerId?: string): Promise<Bill> {
     const id = randomBytes(12).toString("hex");
     const currency = input.currency ?? DEFAULT_CURRENCY;
@@ -132,7 +138,6 @@ export class InMemoryBillRepository implements BillRepository {
       title: input.title,
       totalAmount: input.totalAmount,
       participants: [...input.participants],
-      splitAmount: roundToCurrency(input.totalAmount / input.participants.length, currency),
       currency,
       paidBy: input.paidBy,
       splitMode: input.splitMode,
@@ -156,7 +161,6 @@ export class InMemoryBillRepository implements BillRepository {
       title: input.title,
       totalAmount: input.totalAmount,
       participants: [...input.participants],
-      splitAmount: roundToCurrency(input.totalAmount / input.participants.length, currency),
       currency,
       paidBy: input.paidBy,
       splitMode: input.splitMode,
@@ -339,6 +343,10 @@ export class InMemoryGroupRepository implements GroupRepository {
     return true;
   }
 
+  async count(userId: string) {
+    return this.groups.filter((g) => g.ownerId === userId).length;
+  }
+
   async findOwned(ownerId: string, name: string) {
     return this.groups.find((g) => g.ownerId === ownerId && g.name === name) ?? null;
   }
@@ -513,8 +521,11 @@ export class InMemoryFriendRepository implements FriendRepository {
 export class InMemoryNotificationRepository implements NotificationRepository {
   readonly items: (AppNotification & { userId: string; key?: string })[] = [];
 
-  async create(userIds: string[], type: NotificationType, data: NotificationData, key?: string) {
-    for (const userId of userIds) {
+  async create(
+    items: { userId: string; data: NotificationData; key?: string }[],
+    type: NotificationType,
+  ) {
+    for (const { userId, data, key } of items) {
       const earlier = this.items.findIndex((n) => key && n.userId === userId && n.key === key);
       if (earlier >= 0) this.items.splice(earlier, 1);
       this.items.unshift({
@@ -577,6 +588,20 @@ export class InMemoryUserDirectory implements UserDirectory {
   }
 }
 
+export class InMemoryEmailQuotaRepository implements EmailQuotaRepository {
+  private readonly days = new Map<string, number>();
+
+  async sentToday(userId: string) {
+    return this.days.get(emailDayKey(userId)) ?? 0;
+  }
+
+  async add(userId: string, emails: number) {
+    const sent = (await this.sentToday(userId)) + emails;
+    this.days.set(emailDayKey(userId), sent);
+    return sent;
+  }
+}
+
 /** The friends/notifications dependencies of buildApp, in memory, with every sent email recorded. */
 export function socialDeps(profileRepository: ProfileRepository = new InMemoryProfileRepository()) {
   const userDirectory = new InMemoryUserDirectory();
@@ -586,6 +611,7 @@ export function socialDeps(profileRepository: ProfileRepository = new InMemoryPr
     notificationRepository,
     profileRepository,
     userDirectory,
+    emailQuota: new InMemoryEmailQuotaRepository(),
     sendEmail: async (message) => void emails.push(message),
     appUrl: "http://app.test",
     log: { info: () => {}, error: () => {} },
@@ -594,6 +620,7 @@ export function socialDeps(profileRepository: ProfileRepository = new InMemoryPr
   const notifier: typeof background = {
     ...background,
     notify: (...args) => background.notify(...args).then(() => background.flush()),
+    notifyEach: (...args) => background.notifyEach(...args).then(() => background.flush()),
     invite: (...args) => background.invite(...args).then(() => background.flush()),
   };
   return {

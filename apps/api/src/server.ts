@@ -6,6 +6,7 @@ import { MongooseProfileRepository } from "./repositories/profile-repository.js"
 import { MongooseGroupRepository } from "./repositories/group-repository.js";
 import { MongooseFriendRepository } from "./repositories/friend-repository.js";
 import { MongooseNotificationRepository } from "./repositories/notification-repository.js";
+import { MongooseEmailQuotaRepository } from "./repositories/email-quota-repository.js";
 import { MongoUserDirectory } from "./repositories/user-directory.js";
 import { createPhotoStorage } from "./create-photo-storage.js";
 import { createNotifier, createBrevoMailer } from "./notifier.js";
@@ -33,6 +34,7 @@ async function runProduction(): Promise<void> {
     notificationRepository,
     profileRepository,
     userDirectory,
+    emailQuota: new MongooseEmailQuotaRepository(),
     sendEmail: createBrevoMailer(env.BREVO_API_KEY, env.EMAIL_FROM, log),
     appUrl: clientOrigins[0] ?? env.CLIENT_ORIGIN,
     log,

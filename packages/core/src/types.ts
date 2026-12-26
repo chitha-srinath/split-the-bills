@@ -35,7 +35,6 @@ export interface Bill {
   title: string;
   totalAmount: number;
   participants: string[];
-  splitAmount: number;
   currency?: string;
   paidBy?: string;
   splitMode?: SplitMode;
@@ -62,7 +61,6 @@ export interface PublicBillSummary {
   splitMode?: SplitMode;
   splits?: BillSplit[];
   participants: string[];
-  splitAmount: number;
   group?: string | null;
   category?: BillCategory;
   createdAt: string;
@@ -83,7 +81,6 @@ export interface LegacyBillRecord {
   title: string;
   totalAmount: number;
   participants: string[];
-  splitAmount?: number;
   currency?: string | null;
   paidBy?: string | null;
   splitMode?: SplitMode | string | null;

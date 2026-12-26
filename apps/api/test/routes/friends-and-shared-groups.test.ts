@@ -256,7 +256,7 @@ describe("friends", () => {
 
   it("refuses email invites, known address or not, once the sender's daily emails are spent", async () => {
     const { as, social } = await setup();
-    social.notifier.canEmail = () => false;
+    social.notifier.canEmail = async () => false;
     for (const query of ["stranger@example.com", "bob@example.com"])
       expect((await as("alice").post("/api/friends", { query })).statusCode).toBe(429);
     expect(social.friendRepository.rows).toEqual([]);
@@ -566,6 +566,65 @@ describe("shared groups", () => {
       expect((await as("alice").delete(url)).statusCode).toBe(200);
       await as("alice").post(`/api/groups/${own.id}/members`, { userId: "u-bob" });
     }
+  });
+
+  it("hands over a bill saved while its creator was being removed, and only that group's", async () => {
+    const { as, befriend, groupRepository, billRepository } = await setup();
+    await befriend("alice", "bob");
+    await as("alice").post("/api/groups", trip);
+    await as("alice").post("/api/groups", { ...trip, name: "Flat" });
+    const shared = (await as("bob").get("/api/groups")).json<GroupSummary[]>();
+    const idOf = (name: string) => shared.find((g) => g.name === name)!.id;
+    const add = (name: string) =>
+      as("bob").post("/api/bills", { ...dinner, sharedGroupId: idOf(name) });
+    const flat = (await add("Flat")).json<Bill>();
+    const old = (await add(trip.name)).json<Bill>();
+    const removeBob = () => groupRepository.unlinkMember(idOf(trip.name).slice(2), "u-bob");
+
+    // Removed after the access check, but before the save.
+    const create = billRepository.create.bind(billRepository);
+    billRepository.create = async (...args) => {
+      await removeBob();
+      return create(...args);
+    };
+    const late = await add(trip.name);
+    billRepository.create = create;
+    expect(late.statusCode).toBe(201);
+    for (const id of [late.json<Bill>().id, old.id])
+      expect((await as("alice").delete(`/api/bills/${id}`)).statusCode).toBe(200);
+    // Bob is still in the other group, so that bill stays his.
+    expect((await as("bob").delete(`/api/bills/${flat.id}`)).statusCode).toBe(200);
+  });
+
+  it("hands over a bill moved into, or saved during, a removal", async () => {
+    const { as, befriend, groupRepository, billRepository } = await setup();
+    await befriend("alice", "bob");
+    await as("alice").post("/api/groups", trip);
+    const { id } = (await as("bob").get("/api/groups")).json<GroupSummary[]>()[0]!;
+    const taxi = { ...dinner, title: "Taxi", sharedGroupId: id };
+
+    // Saved between the removal's handover and its unlink: Bob still has access when it's checked.
+    const unlinkMember = groupRepository.unlinkMember.bind(groupRepository);
+    let during!: Bill;
+    groupRepository.unlinkMember = async (...args) => {
+      during = (await as("bob").post("/api/bills", taxi)).json<Bill>();
+      return unlinkMember(...args);
+    };
+    await as("bob").delete(`/api/groups/${id}/members/u-bob`);
+    groupRepository.unlinkMember = unlinkMember;
+    expect((await as("alice").delete(`/api/bills/${during.id}`)).statusCode).toBe(200);
+
+    // His own bill, moved into the group as he is removed.
+    const own = (await as("alice").get("/api/groups")).json<GroupSummary[]>()[0]!;
+    await as("alice").post(`/api/groups/${own.id}/members`, { userId: "u-bob" });
+    const moved = (await as("bob").post("/api/bills", { ...dinner, group: null })).json<Bill>();
+    const update = billRepository.update.bind(billRepository);
+    billRepository.update = async (...args) => {
+      await unlinkMember(id.slice(2), "u-bob");
+      return update(...args);
+    };
+    expect((await as("bob").put(`/api/bills/${moved.id}`, taxi)).statusCode).toBe(200);
+    expect((await as("alice").delete(`/api/bills/${moved.id}`)).statusCode).toBe(200);
   });
 
   it("refuses changes to a bill whose creator lost access before it was handed over", async () => {

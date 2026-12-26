@@ -28,7 +28,6 @@ function makeBill(overrides: Partial<Bill> = {}): Bill {
     title: "Test Bill",
     totalAmount: 100,
     participants: ["You", "Maya"],
-    splitAmount: 50,
     currency: DEFAULT_CURRENCY,
     paidBy: "You",
     splitMode: "equal",
@@ -304,7 +303,6 @@ describe("selfOpenShares", () => {
     totalAmount: 90,
     currency: "USD",
     participants: participants ?? (splits ?? []).map((s) => s.participant),
-    splitAmount: 30,
     paidBy,
     splitMode: "equal",
     splits,
@@ -523,7 +521,7 @@ describe("ST-004 computeSpendAnalytics", () => {
     }
   });
 
-  it("converts cross-currency totals and legacy shares, allocates category percentages summing to 100 or 0", () => {
+  it("converts cross-currency totals and shares, allocates category percentages summing to 100 or 0", () => {
     const bills: Bill[] = [
       makeBill({
         id: "c1",
@@ -545,8 +543,10 @@ describe("ST-004 computeSpendAnalytics", () => {
         category: "transit",
         paidBy: "Maya",
         participants: ["Maya", "Sai Chithra"],
-        splitAmount: 50,
-        splits: undefined,
+        splits: [
+          { participant: "Maya", amount: 50, settled: true },
+          { participant: "Sai Chithra", amount: 50, settled: false },
+        ],
         createdAt: "2026-02-06T10:00:00.000Z",
       }),
       makeBill({

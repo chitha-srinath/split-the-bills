@@ -110,7 +110,6 @@ describe("ST-004 — API data layer & BillRepository", () => {
         title: "Team Lunch",
         totalAmount: 90,
         participants: ["Alice", "Bob", "Cara"],
-        splitAmount: 30,
         createdAt: new Date("2026-01-15T12:00:00.000Z"),
       };
 
@@ -140,7 +139,6 @@ describe("ST-004 — API data layer & BillRepository", () => {
         paidBy: "Alice",
         splitMode: "equal" as const,
         participants: ["Alice", "Bob", "Cara"],
-        splitAmount: 30,
         group: "Engineering",
         shareToken: "secret-token-1234567890123456",
         createdAt: "2026-01-15T12:00:00.000Z",
@@ -159,7 +157,6 @@ describe("ST-004 — API data layer & BillRepository", () => {
       expect(summary.paidBy).toBe("Alice");
       expect(summary.splitMode).toBe("equal");
       expect(summary.participants).toEqual(["Alice", "Bob", "Cara"]);
-      expect(summary.splitAmount).toBe(30);
       expect(summary.group).toBe("Engineering");
       expect(summary.createdAt).toBe("2026-01-15T12:00:00.000Z");
       expect(summary.splits).toHaveLength(3);
@@ -192,7 +189,6 @@ describe("ST-004 — API data layer & BillRepository", () => {
         paidBy: "Alice",
         splitMode: "equal",
         participants: ["Alice", "Bob"],
-        splitAmount: 25,
         splits: [
           { participant: "Alice", amount: 25, settled: false },
           { participant: "Bob", amount: 25, settled: false },
@@ -223,7 +219,6 @@ describe("ST-004 — API data layer & BillRepository", () => {
         title: "Coffee",
         totalAmount: 10,
         participants: ["Alice", "Bob"],
-        splitAmount: 5,
         currency: "USD",
         paidBy: "Alice",
         splitMode: "equal",
@@ -260,7 +255,6 @@ describe("ST-004 — API data layer & BillRepository", () => {
         title: "Coffee",
         totalAmount: 10,
         participants: ["Alice", "Bob"],
-        splitAmount: 5,
         createdAt: new Date("2026-01-01T00:00:00.000Z"),
       };
       const findOneAndUpdate = vi
@@ -299,7 +293,6 @@ describe("ST-004 — API data layer & BillRepository", () => {
         title: "Coffee",
         totalAmount: 10,
         participants: ["Alice", "Bob"],
-        splitAmount: 5,
         currency: "USD",
         paidBy: "Alice",
         splitMode: "equal",
@@ -330,7 +323,6 @@ describe("ST-004 — API data layer & BillRepository", () => {
         title: "Trip",
         totalAmount: 100,
         participants: ["Alice"],
-        splitAmount: 100,
         currency: "USD",
         paidBy: "Alice",
         splitMode: "equal",
@@ -387,7 +379,6 @@ describe("ST-004 — API data layer & BillRepository", () => {
         paidBy: "Alice",
         splitMode: "equal",
         participants: ["Alice", "Bob"],
-        splitAmount: 50,
         splits: [
           { participant: "Alice", amount: 50, settled: false },
           { participant: "Bob", amount: 50, settled: false },
@@ -457,7 +448,6 @@ describe("ST-004 — API data layer & BillRepository", () => {
           paidBy: "Alice",
           splitMode: "equal",
           participants: ["Alice", "Bob"],
-          splitAmount: 50,
           splits: [
             { participant: "Alice", amount: 50, settled: true },
             { participant: "Bob", amount: 50, settled: true },
@@ -475,7 +465,6 @@ describe("ST-004 — API data layer & BillRepository", () => {
           paidBy: "Bob",
           splitMode: "equal",
           participants: ["Alice", "Bob"],
-          splitAmount: 10,
           splits: [
             { participant: "Alice", amount: 10, settled: false },
             { participant: "Bob", amount: 10, settled: false },
@@ -613,7 +602,6 @@ describe("ST-005 — Node 24 ESM compatibility and additive category persistence
         title: "Legacy Shape",
         totalAmount: 20,
         participants: ["Alice"],
-        splitAmount: 20,
       });
       expect(omittedDoc.category).toBeUndefined();
       expect(omittedDoc.validateSync()).toBeUndefined();
@@ -623,7 +611,6 @@ describe("ST-005 — Node 24 ESM compatibility and additive category persistence
         title: "Ramen Night",
         totalAmount: 30,
         participants: ["Alice", "Bob"],
-        splitAmount: 15,
         category: "dining",
       }).validateSync();
       expect(validAdditive).toBeUndefined();
@@ -633,7 +620,6 @@ describe("ST-005 — Node 24 ESM compatibility and additive category persistence
         title: "Groceries",
         totalAmount: 30,
         participants: ["Alice"],
-        splitAmount: 30,
         category: "gadgets",
       }).validateSync();
       expect(invalidCategory).toBeDefined();
@@ -648,7 +634,6 @@ describe("ST-005 — Node 24 ESM compatibility and additive category persistence
         title: "Dinner",
         totalAmount: 24,
         participants: ["Alice", "Bob"],
-        splitAmount: 12,
         category: "dining" as const,
         shareToken: "secret-share-token-1234567890",
         createdAt: new Date("2026-12-05T00:00:00.000Z"),
@@ -670,7 +655,6 @@ describe("ST-005 — Node 24 ESM compatibility and additive category persistence
         title: "Taxi",
         totalAmount: 15,
         participants: ["Alice"],
-        splitAmount: 15,
         createdAt: new Date("2026-12-05T00:00:00.000Z"),
         updatedAt: new Date("2026-12-05T00:00:00.000Z"),
       });
@@ -689,7 +673,6 @@ describe("ST-005 — Node 24 ESM compatibility and additive category persistence
         title: "KTX",
         totalAmount: 50,
         participants: ["Alice", "Bob"],
-        splitAmount: 25,
         currency: "USD",
         paidBy: "Alice",
         splitMode: "equal" as const,
@@ -754,7 +737,6 @@ describe("ST-005 — Node 24 ESM compatibility and additive category persistence
         title: "Ramen Dinner",
         totalAmount: 40,
         participants: ["Alice", "Bob"],
-        splitAmount: 20,
         currency: "USD",
         paidBy: "Alice",
         splitMode: "equal" as const,

@@ -17,7 +17,6 @@ export interface BillDocument {
   title: string;
   totalAmount: number;
   participants: string[];
-  splitAmount: number;
   currency?: string;
   paidBy?: string;
   splitMode?: SplitMode;
@@ -47,7 +46,6 @@ export const billSchema = new Schema<BillDocument>(
     title: { type: String, required: true, trim: true },
     totalAmount: { type: Number, required: true, min: 0 },
     participants: { type: [String], required: true },
-    splitAmount: { type: Number, required: true, min: 0 },
     currency: { type: String, trim: true, uppercase: true, default: "USD" },
     paidBy: { type: String, trim: true },
     splitMode: { type: String, enum: [...SPLIT_MODES], default: "equal" },

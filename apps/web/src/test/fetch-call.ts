@@ -1,4 +1,4 @@
-/** A fetch call flattened for assertions: axios passes a Request, older callers pass (url, init). */
+/** A fetch call flattened for assertions: better-auth may pass a Request, the app passes (url, init). */
 export interface FetchCall {
   url: string;
   method: string;
@@ -7,14 +7,17 @@ export interface FetchCall {
   body?: string;
 }
 
+/** What a browser would send: Node's own Request refuses the app's same-origin paths. */
+export const toRequest = (input: RequestInfo | URL, init?: RequestInit) =>
+  input instanceof Request
+    ? input.clone()
+    : new Request(new URL(String(input), window.location.origin), init);
+
 export async function toFetchCall(
   input: RequestInfo | URL,
   init?: RequestInit,
 ): Promise<FetchCall> {
-  const request =
-    input instanceof Request
-      ? input.clone()
-      : new Request(new URL(String(input), window.location.origin), init);
+  const request = toRequest(input, init);
   const url = request.url.startsWith(window.location.origin)
     ? request.url.slice(window.location.origin.length)
     : request.url;

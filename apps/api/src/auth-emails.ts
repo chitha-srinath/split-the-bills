@@ -89,8 +89,6 @@ export function createAuthEmails(sendEmail: SendEmail, log: Log, appUrl: string)
   };
 }
 
-export type AuthEmails = ReturnType<typeof createAuthEmails>;
-
 /**
  * Whether a new session deserves a "new sign-in" email: not the first session right after
  * sign-up, and not a browser this user already has a session in.

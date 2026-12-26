@@ -4,6 +4,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { NotificationBell } from "../components/notification-bell";
+import { toRequest } from "./fetch-call";
 
 vi.mock("../lib/auth-client", () => ({
   authClient: { useSession: () => ({ data: { user: { id: "user-1", name: "Bob" } } }) },
@@ -45,7 +46,7 @@ describe("NotificationBell", () => {
     const user = userEvent.setup();
     const posts: unknown[] = [];
     vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
-      const request = input instanceof Request ? input : new Request(String(input), init);
+      const request = toRequest(input, init);
       if (request.method === "POST") {
         posts.push(await request.json());
         return new Response(null, { status: 204 });

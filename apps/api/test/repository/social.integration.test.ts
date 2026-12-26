@@ -9,6 +9,10 @@ import {
   INVITE_MAX_AGE_MS,
   MongooseFriendRepository,
 } from "../../src/repositories/friend-repository.js";
+import {
+  EmailDayModel,
+  MongooseEmailQuotaRepository,
+} from "../../src/repositories/email-quota-repository.js";
 import { GroupModel, MongooseGroupRepository } from "../../src/repositories/group-repository.js";
 import { MongooseNotificationRepository } from "../../src/repositories/notification-repository.js";
 import { MongoUserDirectory } from "../../src/repositories/user-directory.js";
@@ -29,7 +33,9 @@ describe.skipIf(!uri)("social repositories against a real MongoDB", () => {
     await mongoose.connect(uri!, {
       dbName: `bill-splitter-test-${randomBytes(4).toString("hex")}`,
     });
-    await Promise.all([FriendshipModel.init(), GroupModel.init(), ProfileModel.init()]);
+    await Promise.all(
+      [EmailDayModel, FriendshipModel, GroupModel, ProfileModel].map((model) => model.init()),
+    );
   });
 
   afterAll(async () => {
@@ -54,13 +60,33 @@ describe.skipIf(!uri)("social repositories against a real MongoDB", () => {
     const titles = async (userId: string) =>
       (await notifications.list(userId)).notifications.map((n) => n.data.billTitle);
     const add = (userIds: string[], billTitle: string, key?: string) =>
-      notifications.create(userIds, "bill_settled", { fromName: "A", billTitle }, key);
+      notifications.create(
+        userIds.map((userId) => ({ userId, data: { fromName: "A", billTitle }, key })),
+        "bill_settled",
+      );
     await add(["k1", "k2"], "old", "share-1");
     await add(["k1"], "other share", "share-2");
     await add(["k1"], "no key");
-    await add(["k1"], "new", "share-1");
+    // One write can replace different keys for different people.
+    await notifications.create(
+      [
+        { userId: "k1", data: { fromName: "A", billTitle: "new" }, key: "share-1" },
+        { userId: "k2", data: { fromName: "A", billTitle: "unrelated" }, key: "share-2" },
+      ],
+      "bill_settled",
+    );
     expect([...(await titles("k1"))].sort()).toEqual(["new", "no key", "other share"]);
-    expect(await titles("k2")).toEqual(["old"]);
+    expect([...(await titles("k2"))].sort()).toEqual(["old", "unrelated"]);
+  });
+
+  it("counts emails per sender and day in one shared place, even when sent at the same time", async () => {
+    const quota = new MongooseEmailQuotaRepository();
+    expect(await quota.sentToday("q-ana")).toBe(0);
+    const totals = await Promise.all(Array.from({ length: 10 }, () => quota.add("q-ana", 3)));
+    expect(totals.sort((a, b) => a - b)).toEqual(Array.from({ length: 10 }, (_, i) => (i + 1) * 3));
+    // A second instance (or a restart) sees the same count.
+    expect(await new MongooseEmailQuotaRepository().sentToday("q-ana")).toBe(30);
+    expect(await quota.sentToday("q-bo")).toBe(0);
   });
 
   it("stores only a token hash and refreshes a repeated invite", async () => {
@@ -185,10 +211,13 @@ describe.skipIf(!uri)("social repositories against a real MongoDB", () => {
   });
 
   it("batches: one write notifies many, opt-outs come in one read, find checks membership", async () => {
-    await notifications.create(["batch-1", "batch-2"], "bill_added", { fromName: "A" });
+    await notifications.create(
+      ["batch-1", "batch-2"].map((userId) => ({ userId, data: { fromName: "A" } })),
+      "bill_added",
+    );
     expect((await notifications.list("batch-1")).unreadCount).toBe(1);
     expect((await notifications.list("batch-2")).unreadCount).toBe(1);
-    await notifications.create([], "bill_added", { fromName: "A" }); // no-op, no error
+    await notifications.create([], "bill_added"); // no-op, no error
 
     const profiles = new MongooseProfileRepository();
     await profiles.updateProfile("opt-out", { emailNotifications: false });
@@ -204,8 +233,11 @@ describe.skipIf(!uri)("social repositories against a real MongoDB", () => {
   });
 
   it("lists newest notifications first and marks them read", async () => {
-    await notifications.create(["n"], "friend_request", { fromName: "A" });
-    await notifications.create(["n"], "bill_added", { fromName: "B", billTitle: "Tea" });
+    await notifications.create([{ userId: "n", data: { fromName: "A" } }], "friend_request");
+    await notifications.create(
+      [{ userId: "n", data: { fromName: "B", billTitle: "Tea" } }],
+      "bill_added",
+    );
     const { notifications: list, unreadCount } = await notifications.list("n");
     expect(unreadCount).toBe(2);
     await notifications.markRead("n", [list[0]!.id, "junk"]);
