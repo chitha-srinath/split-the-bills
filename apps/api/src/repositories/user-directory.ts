@@ -24,9 +24,13 @@ interface AuthUser {
   name?: string | null;
   email?: string | null;
   emailVerified?: boolean;
-  /** The Google account's picture. */
+  /** The Google account's picture, but users can set it to any text through better-auth's API. */
   image?: string | null;
 }
+
+/** Only Google's own pictures: any other link could track the people it is shown or emailed to. */
+const googlePhoto = (image: string | null | undefined) =>
+  image && /^https:\/\/[a-z0-9-]+\.googleusercontent\.com\//.test(image) ? image : null;
 
 export class MongoUserDirectory implements UserDirectory {
   constructor(
@@ -84,7 +88,7 @@ export class MongoUserDirectory implements UserDirectory {
             handle,
             email: user.email ?? null,
             emailVerified: user.emailVerified === true,
-            avatar: (profile && avatarUrl(profile, this.photoStorage)) ?? user.image ?? null,
+            avatar: (profile && avatarUrl(profile, this.photoStorage)) ?? googlePhoto(user.image),
           },
         ] as const;
       }),

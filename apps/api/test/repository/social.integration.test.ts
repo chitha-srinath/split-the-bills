@@ -254,7 +254,7 @@ describe.skipIf(!uri)("social repositories against a real MongoDB", () => {
       name: "Dana",
       email: "dana@example.com",
       emailVerified: true,
-      image: "https://google.test/dana",
+      image: "https://lh3.googleusercontent.com/a/dana",
     });
     await db.collection("user").insertOne({ name: "Squatter", email: "taken@example.com" });
     await ProfileModel.create({ userId: String(insertedId), handle: "Dana_K" });
@@ -266,13 +266,21 @@ describe.skipIf(!uri)("social repositories against a real MongoDB", () => {
       handle: "@Dana_K",
       email: "dana@example.com",
       emailVerified: true,
-      avatar: "https://google.test/dana",
+      avatar: "https://lh3.googleusercontent.com/a/dana",
     };
     expect(await directory.findByEmail(" DANA@example.com")).toEqual(expected);
     expect(await directory.findByEmail("taken@example.com")).toBeNull(); // unverified email
     expect(await directory.findByHandle("dana_k")).toEqual(expected);
     expect(await directory.findByHandle("@dana.k")).toBeNull(); // regex characters are literal
     expect((await directory.describe([String(insertedId), "missing"])).size).toBe(1);
+    // Users can set any image on their account; only Google's are shown to others.
+    for (const image of [
+      "https://evil.test/x.googleusercontent.com/",
+      "http://lh3.googleusercontent.com/a",
+    ]) {
+      await db.collection("user").updateOne({ _id: insertedId }, { $set: { image } });
+      expect((await directory.findByHandle("dana_k"))?.avatar).toBeNull();
+    }
     // An uploaded photo wins over the Google one.
     const avatar = "data:image/png;base64,AA==";
     await ProfileModel.updateOne({ userId: String(insertedId) }, { avatar });
