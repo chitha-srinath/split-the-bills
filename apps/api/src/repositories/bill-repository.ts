@@ -6,6 +6,7 @@ import {
   MAX_BILL_PHOTO_BYTES,
   MAX_BILL_PHOTOS,
   computeBillSplits,
+  formatCurrency,
   normalizeLegacyBill,
   roundToCurrency,
   type Bill,
@@ -41,6 +42,15 @@ export class RepositoryValidationError extends Error {
     this.name = "RepositoryValidationError";
     this.issues = issues;
   }
+}
+
+/** Refuses a settle for a different amount than the user agreed to: the bill was edited meanwhile. */
+export function checkAgreedShare(bill: Bill, participant: string, agreed: number | undefined) {
+  const share = bill.splits?.find((split) => split.participant === participant);
+  if (agreed === undefined || !share || share.amount === agreed) return;
+  throw new RepositoryValidationError(
+    `This bill has changed: ${participant}'s share is now ${formatCurrency(share.amount, bill.currency)}. Check it, then try again.`,
+  );
 }
 
 /** A bill document as `.lean()` or `.toObject()` returns it. */
@@ -415,10 +425,20 @@ export class MongooseBillRepository implements BillRepository {
       return null;
     }
     const participantName = input.participant.trim();
+    let share: QueryFilter<BillDocument> = { "splits.participant": participantName };
+    if (input.amount !== undefined) {
+      const found = await this.billModel.findOne({ _id: id, userId }).lean();
+      if (!found) return null;
+      checkAgreedShare(toBill(found), participantName, input.amount);
+      // Match the amount as stored (older bills may hold unrounded ones), so an edit landing now isn't settled.
+      const stored = found.splits?.find((split) => split.participant === participantName);
+      if (stored)
+        share = { splits: { $elemMatch: { participant: participantName, amount: stored.amount } } };
+    }
     // One atomic write per share, so settling two people at once never loses either change.
     const settled = await this.billModel
       .findOneAndUpdate(
-        { _id: id, userId, "splits.participant": participantName },
+        { _id: id, userId, ...share },
         { $set: { "splits.$.settled": input.settled } },
         { returnDocument: "after" },
       )

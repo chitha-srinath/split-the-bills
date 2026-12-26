@@ -229,6 +229,18 @@ describe("notification email content", () => {
     expect(email.subject).toBe("Maya settled ₹2,400.00 with you");
     expect(email.html).toContain("Alex Chen → Maya Lin");
   });
+
+  it("settled: tells the payer whose share came back", async () => {
+    const email = await emailOf(
+      "ana",
+      ["alex"],
+      "bill_settled",
+      { fromName: "Maya Lin", ...bill, amount: 2400, paidShareOf: "Zoya" },
+      { participant: "Zoya", paidBy: "Alex Chen" },
+    );
+    expect(email.html).toContain("You were paid back");
+    expect(email.html).toContain("Zoya → Alex Chen");
+  });
 });
 
 const log = { info: vi.fn(), error: vi.fn() };

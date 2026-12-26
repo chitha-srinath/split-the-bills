@@ -267,10 +267,10 @@ export interface SettleBillVariables extends SettleBillInput {
 }
 
 export const useSettleBill = () =>
-  useBillMutation(({ billId, participant, settled }: SettleBillVariables) =>
+  useBillMutation(({ billId, ...input }: SettleBillVariables) =>
     requestJson<Bill>(`/api/bills/${encodeURIComponent(billId)}/settle`, {
       method: "PATCH",
-      body: JSON.stringify({ participant, settled } satisfies SettleBillInput),
+      body: JSON.stringify(input satisfies SettleBillInput),
     }),
   );
 

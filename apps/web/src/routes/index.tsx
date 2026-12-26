@@ -20,21 +20,20 @@ import {
   Bone,
   EmptyState,
   ErrorState,
-  ErrorToast,
   GroupGridSkeleton,
   LoadingState,
 } from "../components/state-views";
 import { useCurrency } from "../hooks/use-currency";
 import { useSelfAliases } from "../hooks/use-self-aliases";
+import { useSettle } from "../hooks/use-settle";
 import { agoLabel } from "../lib/time";
 import {
   billsQueryOptions,
   groupsQueryOptions,
   profileQueryOptions,
-  useSettleBill,
+  type SettleBillVariables,
 } from "../lib/api-client";
 import { authClient } from "../lib/auth-client";
-import { showToast } from "../lib/toast";
 
 export const Route = createFileRoute("/")({ component: DashboardPage });
 
@@ -50,7 +49,7 @@ function DashboardPage() {
     ...groupsQueryOptions(session?.user?.id, currency),
   });
   useQuery({ ...profileQueryOptions(session?.user?.id) });
-  const settle = useSettleBill();
+  const { settle, settling, errorToast } = useSettle();
   if (sessionPending) return <DashboardSkeleton label="Loading your balances…" />;
   if (!session?.user?.id)
     return <p className="rounded-2xl bg-card p-6">Sign in to view your balances.</p>;
@@ -166,29 +165,11 @@ function DashboardPage() {
           open={open}
           userId={userId}
           format={format}
-          settling={settle.isPending}
-          onSettle={(billId, participant) =>
-            settle.mutate(
-              { billId, participant, settled: true },
-              {
-                onSuccess: () =>
-                  showToast("Marked as paid", {
-                    label: "Undo",
-                    onClick: () => settle.mutate({ billId, participant, settled: false }),
-                  }),
-              },
-            )
-          }
+          settling={settling}
+          onSettle={settle}
         />
       )}
-      {settle.isError && (
-        <ErrorToast
-          title={settle.variables?.settled ? "Settle failed" : "Undo failed"}
-          message={`Could not ${settle.variables?.settled ? "settle" : "reopen"} this bill. Check your connection.`}
-          onRetry={() => settle.variables && settle.mutate(settle.variables)}
-          onDismiss={() => settle.reset()}
-        />
-      )}
+      {errorToast}
     </main>
   );
 }
@@ -363,7 +344,7 @@ function OpenBills({
   userId: string;
   format: CurrencyTools["format"];
   settling: boolean;
-  onSettle: (billId: string, participant: string) => void;
+  onSettle: (share: SettleBillVariables) => void;
 }) {
   return (
     <section>
@@ -424,7 +405,12 @@ function OpenBills({
                       const amount = format(split.amount, bill.currency);
                       const share = owed ? `${split.participant}'s` : "your";
                       if (window.confirm(`Mark ${share} ${amount} for "${bill.title}" as paid?`))
-                        onSettle(bill.id, split.participant);
+                        onSettle({
+                          billId: bill.id,
+                          participant: split.participant,
+                          amount: split.amount,
+                          settled: true,
+                        });
                     }}
                     className="min-h-11 rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground"
                   >

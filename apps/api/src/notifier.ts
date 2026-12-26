@@ -203,12 +203,14 @@ function emailFor(
     case "bill_settled":
       return {
         subject: `${first} settled ${share ?? data.billTitle} with you`,
-        heading: "You're all settled up",
+        heading: data.paidShareOf ? "You were paid back" : "You're all settled up",
         actor,
         // Names the bill: settling one share doesn't clear the whole group balance.
-        message: `recorded a payment to clear your share of ${data.billTitle} in ${data.groupName}.`,
+        message: data.paidShareOf
+          ? `marked ${data.paidShareOf}'s share of ${data.billTitle} in ${data.groupName} as paid to you.`
+          : `recorded a payment to clear your share of ${data.billTitle} in ${data.groupName}.`,
         card: {
-          // Who paid whom: the recipient paid the bill's payer.
+          // Who paid whom: the share's owner paid the bill's payer.
           title:
             details.participant && details.paidBy
               ? `${details.participant} → ${details.paidBy}`

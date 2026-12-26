@@ -21,6 +21,7 @@ import { ArrowLeft, ChevronDown, LocateFixed, UserRoundPlus, X } from "lucide-re
 import { type FormEvent, useEffect, useMemo, useState } from "react";
 import { useSelfAliases } from "../hooks/use-self-aliases";
 import { useCurrency } from "../hooks/use-currency";
+import { useSettle } from "../hooks/use-settle";
 import { authClient } from "../lib/auth-client";
 import {
   ApiError,
@@ -421,6 +422,7 @@ export function SplitPage({
           formatAmount={(n) => format(n, currency)}
           onRemove={remove}
         />
+        {editing && <PaidBackSection bill={editing} format={format} />}
         <div className="sr-only">
           <label>
             Paid by
@@ -862,6 +864,60 @@ function ParticipantsSection({
           </button>
         </div>
       ))}
+    </section>
+  );
+}
+
+/** Who has paid back the saved bill: the only place to settle a debt between two others, or to reopen a share later. */
+function PaidBackSection({
+  bill,
+  format,
+}: {
+  bill: Bill;
+  format: ReturnType<typeof useCurrency>["format"];
+}) {
+  const { settle, settling, errorToast } = useSettle();
+  const paidBy = bill.paidBy ?? "";
+  const shares = (bill.splits ?? []).filter(
+    ({ participant, amount }) => amount > 0 && !sameName(participant, paidBy),
+  );
+  if (shares.length === 0) return null;
+  return (
+    <section className="participants-section" aria-labelledby="paid-back-title">
+      <div className="participants-heading">
+        <h2 id="paid-back-title">Paid back to {paidBy}</h2>
+        <span>As last saved</span>
+      </div>
+      {shares.map(({ participant, amount, settled }) => {
+        const owed = format(amount, bill.currency);
+        const label = settled ? "Reopen" : "Mark as paid";
+        return (
+          <div className="participant-row" key={participant}>
+            <div className="participant-name">
+              <strong>{participant}</strong>
+              <span className={settled ? "paid" : undefined}>
+                {settled ? `Paid ${owed}` : `Owes ${owed}`}
+              </span>
+            </div>
+            <button
+              type="button"
+              aria-label={`${label}: ${participant}`}
+              disabled={settling}
+              onClick={() => {
+                if (
+                  settled ||
+                  window.confirm(`Mark ${participant}'s ${owed} for "${bill.title}" as paid?`)
+                )
+                  settle({ billId: bill.id, participant, amount, settled: !settled });
+              }}
+              className="min-h-11 shrink-0 rounded-full bg-surface-container px-4 text-sm font-semibold"
+            >
+              {label}
+            </button>
+          </div>
+        );
+      })}
+      {errorToast}
     </section>
   );
 }

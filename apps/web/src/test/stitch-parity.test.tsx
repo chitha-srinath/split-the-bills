@@ -126,6 +126,26 @@ describe("editing a bill", () => {
     expect(await screen.findByRole("button", { name: "Share bill" })).toBeInTheDocument();
   });
 
+  it("settles and reopens anyone's share, for debts you're not part of too", async () => {
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    const sent: unknown[] = [];
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      const request = input instanceof Request ? input : new Request(String(input), init);
+      if (request.method === "PATCH") sent.push(await request.json());
+      return json(bill);
+    });
+    renderWithQuery(<SplitPage editing={{ ...bill, paidBy: "Ravi" }} />);
+    expect(screen.queryByRole("button", { name: "Mark as paid: Ravi" })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Mark as paid: Maya" }));
+    await userEvent.click(screen.getByRole("button", { name: "Reopen: Zoya" }));
+    await waitFor(() =>
+      expect(sent).toEqual([
+        { participant: "Maya", amount: 30, settled: true },
+        { participant: "Zoya", amount: 20, settled: false },
+      ]),
+    );
+  });
+
   it("offers the optional bill photo upload", () => {
     renderWithQuery(<SplitPage />);
     expect(screen.getByRole("heading", { name: "Bill photos" })).toBeInTheDocument();

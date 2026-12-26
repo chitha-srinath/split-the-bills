@@ -608,6 +608,22 @@ describe("shared groups", () => {
     expect(types.filter((type) => type === "bill_settled")).toHaveLength(1);
   });
 
+  it("tells the bill's payer whose share was paid back to them", async () => {
+    const { as, befriend } = await setup();
+    await befriend("alice", "bob");
+    await as("alice").post("/api/groups", trip);
+    const bill = (await as("alice").post("/api/bills", { ...dinner, paidBy: "Bob" })).json<{
+      id: string;
+    }>();
+    await as("alice").patch(`/api/bills/${bill.id}/settle`, { participant: "Cy", settled: true });
+    const settled = (await notificationsOf(as("bob"))).notifications.filter(
+      (n) => n.type === "bill_settled",
+    );
+    expect(settled.map((n) => n.data)).toEqual([
+      expect.objectContaining({ billTitle: "Dinner", amount: 30, paidShareOf: "Cy" }),
+    ]);
+  });
+
   it("owner links a friend to an existing bill-only group, and can unlink them", async () => {
     const { as, befriend, social } = await setup();
     await befriend("alice", "cy");

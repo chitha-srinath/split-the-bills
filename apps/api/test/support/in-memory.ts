@@ -26,6 +26,7 @@ import { normalizeHandle, type ProfileDocument } from "../../src/models/profile.
 import {
   RepositoryValidationError,
   carrySettled,
+  checkAgreedShare,
   toBill,
   toPublicBillSummary,
   type BillRepository,
@@ -223,6 +224,7 @@ export class InMemoryBillRepository implements BillRepository {
         { path: "participant", message: "Participant is not part of this bill" },
       ]);
     }
+    checkAgreedShare(read(record), target.participant, input.amount);
     target.settled = input.settled;
     record.splits = splits;
     return read(record);

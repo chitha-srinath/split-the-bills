@@ -154,7 +154,8 @@ export function ErrorToast({
 }: {
   title?: string;
   message: string;
-  onRetry: () => void;
+  /** Left out when trying again can't help. */
+  onRetry?: () => void;
   onDismiss: () => void;
 }) {
   return (
@@ -164,13 +165,15 @@ export function ErrorToast({
         {title && <p className="hidden text-xs font-medium md:block">{title}</p>}
         <p className="text-sm">{message}</p>
       </div>
-      <button
-        type="button"
-        onClick={onRetry}
-        className="min-h-9 shrink-0 rounded-full px-2 text-xs font-medium text-primary underline-offset-2 hover:underline"
-      >
-        Retry
-      </button>
+      {onRetry && (
+        <button
+          type="button"
+          onClick={onRetry}
+          className="min-h-9 shrink-0 rounded-full px-2 text-xs font-medium text-primary underline-offset-2 hover:underline"
+        >
+          Retry
+        </button>
+      )}
       <button
         type="button"
         onClick={onDismiss}

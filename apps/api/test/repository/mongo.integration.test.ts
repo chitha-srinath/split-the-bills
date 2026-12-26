@@ -54,6 +54,21 @@ describe.skipIf(!uri)("MongooseBillRepository against a real MongoDB", () => {
     ).toBeNull();
   });
 
+  it("settles only the agreed amount, even if an edit lands in between", async () => {
+    const bill = await repo.create("u1", dinner);
+    const amount = bill.splits!.find((s) => s.participant === "Bob")!.amount;
+    const bobSettled = async () =>
+      (await repo.findOwnedById(bill.id, "u1"))?.splits?.find((s) => s.participant === "Bob")
+        ?.settled;
+    const settle = (agreed: number) =>
+      repo.toggleSettle(bill.id, "u1", { participant: "Bob", settled: true, amount: agreed });
+    await settle(amount);
+    expect(await bobSettled()).toBe(true);
+    await repo.update(bill.id, "u1", { ...dinner, totalAmount: dinner.totalAmount * 2 });
+    await expect(settle(amount)).rejects.toThrow("Bob's share is now");
+    expect(await bobSettled()).toBe(false);
+  });
+
   it("keeps a share settled while the bill was being edited", async () => {
     const bill = await repo.create("u1", dinner);
     const inner = repo as unknown as { replaceUnchanged: (...args: unknown[]) => unknown };

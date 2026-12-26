@@ -240,6 +240,8 @@ export type CreateBillInput = z.infer<typeof createBillSchema>;
 export const settleBillSchema = z.object({
   participant: z.string().trim().min(1, "Participant name is required"),
   settled: z.boolean().default(true),
+  /** The share the user saw and agreed to; settling is refused if it has changed since. */
+  amount: z.number().nonnegative().optional(),
 });
 
 /** Inferred type for settling a bill */

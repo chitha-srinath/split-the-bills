@@ -166,6 +166,19 @@ describe("PUT /bills/:id", () => {
     ).toHaveLength(1);
   });
 
+  it("refuses to settle a share that isn't the amount agreed to", async () => {
+    const { as, bill } = await setup();
+    const settle = (amount: number) =>
+      as("alice").patch(`/api/bills/${bill.id}/settle`, { participant: "Bob", amount });
+    const bob = (bill as Bill).splits!.find((s) => s.participant === "Bob")!.amount;
+    const refused = await settle(bob + 1);
+    expect(refused.statusCode).toBe(400);
+    expect(refused.json<{ error: string }>().error).toContain("Bob's share is now");
+    const read = (await as("alice").get(`/api/bills/${bill.id}`)).json<Bill>();
+    expect(read.splits?.some((s) => s.settled)).toBe(false);
+    expect((await settle(bob)).statusCode).toBe(200);
+  });
+
   it("keeps a share settled only when its amount didn't change", async () => {
     const { as, bill } = await setup();
     await as("alice").patch(`/api/bills/${bill.id}/settle`, { participant: "Bob" });

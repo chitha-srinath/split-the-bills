@@ -222,8 +222,8 @@ describe("Loading, empty and error states", () => {
     await user.click(await screen.findByRole("button", { name: "Undo" }));
     await waitFor(() =>
       expect(bodies).toEqual([
-        { participant: "Ravi", settled: true },
-        { participant: "Ravi", settled: false },
+        { participant: "Ravi", amount: 20, settled: true },
+        { participant: "Ravi", amount: 20, settled: false },
       ]),
     );
     expect(screen.queryByRole("button", { name: "Undo" })).not.toBeInTheDocument();
@@ -252,6 +252,30 @@ describe("Loading, empty and error states", () => {
       "Settle Hotel with Ravi",
       "Settle Ramen with Ravi",
     ]);
+  });
+
+  it("an error replaces an earlier success, and a refused settle can't be retried", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    let refuse = false;
+    mockApi((url, method) =>
+      method === "PATCH"
+        ? refuse
+          ? json({ error: "Ravi's share is now $99.00." }, 400)
+          : json(BILL)
+        : url.startsWith("/api/bills")
+          ? json({ bills: [BILL] })
+          : json(url.startsWith("/api/groups") ? [] : profile),
+    );
+    renderRoute(HomeRoute);
+    const settle = await screen.findByRole("button", { name: /settle ichiran dinner for ravi/i });
+    await user.click(settle);
+    expect(await screen.findByText("Marked as paid")).toBeInTheDocument();
+    refuse = true;
+    await user.click(settle);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Ravi's share is now $99.00.");
+    expect(screen.queryByText("Marked as paid")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
   });
 
   it("a failed settle raises a toast that retries the same settle and can be dismissed", async () => {

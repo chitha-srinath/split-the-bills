@@ -88,6 +88,7 @@ export async function billsRoute(app: FastifyInstance, options: BillsRouteOption
   /**
    * Notifies everyone else with access to the bill's group, each with their own share.
    * `only` picks which member names to notify (default: all); returns how many were notified.
+   * `settledFor` is whose share was settled: the bill's payer is told about that share, not their own.
    */
   async function notifyMembers(
     userId: string,
@@ -96,6 +97,7 @@ export async function billsRoute(app: FastifyInstance, options: BillsRouteOption
     type: SentNotificationType,
     only?: (name: string) => boolean,
     before?: Bill,
+    settledFor?: string,
   ) {
     const ownerId = bill.groupOwnerId ?? userId;
     const group = bill.group ? await groupRepository.findOwned(ownerId, bill.group) : null;
@@ -112,8 +114,10 @@ export async function billsRoute(app: FastifyInstance, options: BillsRouteOption
     }
     const links = people.filter((person) => !only || only(person.name));
     await Promise.all(
-      links.map((link) =>
-        notifier.notify(
+      links.map((link) => {
+        const paidBack = settledFor !== undefined && !sameName(link.name, settledFor);
+        const shareName = paidBack ? settledFor : link.name;
+        return notifier.notify(
           userId,
           [link.userId],
           type,
@@ -122,7 +126,8 @@ export async function billsRoute(app: FastifyInstance, options: BillsRouteOption
             groupName: group.name,
             groupId: link.groupId,
             billTitle: bill.title,
-            amount: shareOf(bill, link.name),
+            amount: shareOf(bill, shareName),
+            ...(paidBack ? { paidShareOf: settledFor } : {}),
             ...(before
               ? {
                   previousAmount: shareOf(before, link.name),
@@ -135,11 +140,11 @@ export async function billsRoute(app: FastifyInstance, options: BillsRouteOption
             totalAmount: bill.totalAmount,
             paidBy: bill.paidBy,
             splitMode: bill.splitMode,
-            participant: link.name,
+            participant: shareName,
             previousPhotoCount: before?.photos?.length ?? 0,
           },
-        ),
-      ),
+        );
+      }),
     );
     return links.length;
   }
@@ -372,7 +377,9 @@ export async function billsRoute(app: FastifyInstance, options: BillsRouteOption
             request.userName,
             bill,
             "bill_settled",
-            (name) => sameName(name, participant),
+            (name) => sameName(name, participant) || sameName(name, bill.paidBy ?? ""),
+            undefined,
+            participant,
           );
           if (sent) markNotified(key);
         }
