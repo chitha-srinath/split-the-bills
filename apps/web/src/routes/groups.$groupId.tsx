@@ -7,12 +7,12 @@ import { AmountText } from "../components/amount-text";
 import { ApproxNote } from "../components/approx-note";
 import { BillRow, billBalance } from "../components/bill-row";
 import { AddMemberSheet, LeaveGroupMenu, SharedGroupBanner } from "../components/group-access";
-import { Bone, ErrorState, LoadingState } from "../components/state-views";
+import { Bone, ErrorState, GroupNoAccess, LoadingState } from "../components/state-views";
 import { InitialsAvatar } from "../components/initials-avatar";
 import { PageBell } from "../components/notification-bell";
 import { useCurrency } from "../hooks/use-currency";
 import { useSelfAliases } from "../hooks/use-self-aliases";
-import { groupQueryOptions } from "../lib/api-client";
+import { ApiError, groupQueryOptions } from "../lib/api-client";
 import { authClient } from "../lib/auth-client";
 
 export const Route = createFileRoute("/groups/$groupId")({
@@ -69,6 +69,7 @@ function GroupLedgerPage() {
         </div>
       </LoadingState>
     );
+  if (query.error instanceof ApiError && query.error.status === 404) return <GroupNoAccess />;
   if (query.isError)
     return (
       <ErrorState

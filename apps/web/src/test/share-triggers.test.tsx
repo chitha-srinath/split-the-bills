@@ -65,12 +65,13 @@ const GROUP = {
 };
 
 function mockApi(group: object = GROUP, groups: object[] = [GROUP], bill: object = BILL) {
+  const bills = Array.isArray(bill) ? bill : [bill];
   vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
     const { url } = await toFetchCall(input);
     const body = url.includes("/api/bills")
-      ? { bills: [bill] }
+      ? { bills }
       : url.includes(`/api/groups/${encodeURIComponent(GROUP_ID)}`)
-        ? { group, bills: [bill] }
+        ? { group, bills }
         : url.includes("/api/groups")
           ? groups
           : { userId: "user-1", handle: null, defaultCurrency: "USD" };
@@ -106,13 +107,29 @@ describe("Share bill triggers", () => {
   });
 
   it("home counts what you owe in groups shared with you", async () => {
-    mockApi(GROUP, [GROUP, { ...GROUP, id: "s-1", role: "member", netBalanceDisplay: -50 }]);
+    // One group, both ways: netting it would hide what you owe.
+    const split = (participant: string, amount: number) => ({
+      participant,
+      amount,
+      settled: false,
+    });
+    const shared = { ...BILL, participants: ["Olga", "May"], groupOwnerId: "olga" };
+    mockApi(
+      GROUP,
+      [{ ...GROUP, role: "member", ownerId: "olga", selfName: "May" }],
+      [
+        { ...shared, id: "s-1", title: "Taxi", paidBy: "May", splits: [split("Olga", 20)] },
+        { ...shared, id: "s-2", title: "Hotel", paidBy: "Olga", splits: [split("May", 50)] },
+      ],
+    );
     renderRoute(HomeRoute);
 
     expect(await screen.findByText(/Friends owe you/)).toHaveTextContent(
       "Friends owe you $20.00 · You owe $50.00",
     );
     expect(screen.getByText("-$30.00")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Hotel" })).toBeInTheDocument();
+    expect(screen.getByText(/You owe Olga/)).toBeInTheDocument();
   });
 
   it("home shows what to pay in the bill's own currency, and totals as approximate", async () => {
@@ -126,18 +143,25 @@ describe("Share bill triggers", () => {
 
   it("home and All groups call totals approximate only while a foreign debt is open", async () => {
     const settled = BILL.splits!.map((split) => ({ ...split, settled: true }));
-    const foreign = { ...GROUP, currencies: ["EUR"], role: "member" };
+    const foreign = {
+      ...GROUP,
+      currencies: ["EUR"],
+      role: "member",
+      ownerId: "olga",
+      selfName: "Maya",
+    };
+    const bill = { ...BILL, currency: "EUR", groupOwnerId: "olga" };
     const paidOff = { ...foreign, netBalanceDisplay: 0, transfers: [] };
     const owing = { ...foreign, transfers: [{ ...GROUP.transfers[0], currency: "EUR" }] };
-    for (const [group, shown] of [
-      [paidOff, 0],
-      [owing, 1],
+    for (const [group, shown, splits] of [
+      [paidOff, 0, settled],
+      [owing, 1, BILL.splits],
     ] as const)
       for (const [route, ready] of [
         [HomeRoute, /Friends owe you/],
         [GroupsRoute, /^Shared with you/],
       ] as const) {
-        mockApi(group, [group], { ...BILL, currency: "EUR", splits: settled });
+        mockApi(group, [group], { ...bill, splits });
         const { unmount } = renderRoute(route);
         await screen.findByText(ready);
         expect(screen.queryAllByText(/Totals are approx/)).toHaveLength(shown);

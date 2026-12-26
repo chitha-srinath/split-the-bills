@@ -6,8 +6,12 @@ import type { ComponentType, ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Toasts } from "../components/state-views";
 import { dismissToast } from "../lib/toast";
+import { Route as GroupRoute } from "../routes/groups.$groupId";
 import { Route as GroupsRoute } from "../routes/groups.index";
 import { Route as HomeRoute } from "../routes/index";
+import { Route as SplitRoute } from "../routes/split";
+
+let search: { groupId?: string; billId?: string } = {};
 
 vi.mock("../lib/auth-client", () => ({
   authClient: {
@@ -22,7 +26,11 @@ vi.mock("@tanstack/react-router", async (importOriginal) => {
     ...actual,
     createFileRoute:
       () =>
-      <TConfig extends object>(config: TConfig) => ({ ...config, useSearch: () => ({}) }),
+      <TConfig extends object>(config: TConfig) => ({
+        ...config,
+        useParams: () => ({ groupId: "trip" }),
+        useSearch: () => search,
+      }),
     Link: ({
       children,
       to,
@@ -84,6 +92,7 @@ function renderRoute(route: unknown) {
 
 afterEach(() => {
   act(dismissToast);
+  search = {};
   vi.restoreAllMocks();
 });
 
@@ -111,6 +120,37 @@ describe("Loading, empty and error states", () => {
     await user.click(screen.getByRole("button", { name: "Try again" }));
     expect(await screen.findByText("No groups or bills yet")).toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["a lost group", GroupRoute, {}, "Can't open this group"],
+    ["a bill you can't edit", SplitRoute, { billId: "b1" }, "Can't open this bill"],
+    ["adding to a lost group", SplitRoute, { groupId: "gone" }, "Can't open this group"],
+  ])("%s says so and leads back to All groups", async (_case, route, params, title) => {
+    search = params;
+    mockApi((url) =>
+      url === "/api/groups"
+        ? json([])
+        : url === "/api/profile"
+          ? json(profile)
+          : json({ error: "Not found" }, 404),
+    );
+    renderRoute(route);
+    expect(await screen.findByRole("alert")).toHaveTextContent(title);
+    expect(screen.getByRole("link", { name: "All groups" })).toHaveAttribute("href", "/groups");
+    expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
+  });
+
+  it("a bill that fails to load for another reason still offers a retry", async () => {
+    search = { billId: "b1" };
+    mockApi((url) =>
+      url.startsWith("/api/bills")
+        ? json({ error: "down" }, 500)
+        : json(url.startsWith("/api/groups") ? [] : profile),
+    );
+    renderRoute(SplitRoute);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Could not load this bill");
+    expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
   });
 
   it("a brand-new account sees one empty state with create and add-friend actions", async () => {

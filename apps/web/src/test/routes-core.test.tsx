@@ -19,7 +19,7 @@ describe("ST-010 Stitch core routes", () => {
 
   it("uses session-aware query factories for the dashboard", () => {
     const dashboard = read("routes/index.tsx");
-    expect(dashboard).toContain("billsQueryOptions(session?.user?.id)");
+    expect(dashboard).toContain("billsQueryOptions(session?.user?.id, { includeShared: true })");
     expect(dashboard).toContain("groupsQueryOptions(session?.user?.id, currency)");
     expect(dashboard).toContain("profileQueryOptions(session?.user?.id)");
     expect(dashboard).toContain("computeNetBalanceSummary");

@@ -22,6 +22,7 @@ import { useSelfAliases } from "../hooks/use-self-aliases";
 import { useCurrency } from "../hooks/use-currency";
 import { authClient } from "../lib/auth-client";
 import {
+  ApiError,
   billQueryOptions,
   groupsQueryOptions,
   useAddBillPhoto,
@@ -31,6 +32,7 @@ import {
   useUpdateBill,
 } from "../lib/api-client";
 import { ShareBillSheet } from "../components/share-bill-sheet";
+import { ErrorState, GroupNoAccess, NoAccess } from "../components/state-views";
 import { showToast } from "../lib/toast";
 import { BillPhotoPicker } from "../components/bill-photos";
 
@@ -48,7 +50,19 @@ function SplitRoute() {
   const groups = useQuery(groupsQueryOptions(session?.user?.id));
   const bill = useQuery(billQueryOptions(session?.user?.id, billId));
   if (billId && bill.isPending) return <p role="status">Loading bill…</p>;
-  if (billId && !bill.data) return <p role="alert">Could not load this bill.</p>;
+  if (billId && !bill.data)
+    return bill.error instanceof ApiError && bill.error.status === 404 ? (
+      <NoAccess
+        title="Can't open this bill"
+        body="Only people who can edit this bill can open it here, or it no longer exists."
+      />
+    ) : (
+      <ErrorState
+        title="Could not load this bill"
+        retrying={bill.isFetching}
+        onRetry={() => void bill.refetch()}
+      />
+    );
   const sharedOwner = bill.data?.groupOwnerId;
   const inSharedGroup = Boolean(sharedOwner && sharedOwner !== session?.user?.id);
   if ((groupId || inSharedGroup) && groups.isLoading) return <p role="status">Loading group…</p>;
@@ -57,7 +71,15 @@ function SplitRoute() {
   );
   // Without its group, saving would silently move the bill out of it.
   if ((groupId || inSharedGroup) && !selected)
-    return <p role="alert">Could not load the selected group.</p>;
+    return groups.isError ? (
+      <ErrorState
+        title="Could not load this group"
+        retrying={groups.isFetching}
+        onRetry={() => void groups.refetch()}
+      />
+    ) : (
+      <GroupNoAccess />
+    );
   return (
     <SplitPage
       key={`${groupId ?? ""}:${billId ?? ""}`}

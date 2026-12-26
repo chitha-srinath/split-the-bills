@@ -1,5 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { CircleAlert, CircleCheck, CloudOff, RefreshCw, WifiOff, X } from "lucide-react";
+import { Link } from "@tanstack/react-router";
+import { CircleAlert, CircleCheck, CloudOff, Lock, RefreshCw, WifiOff, X } from "lucide-react";
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { dismissToast, toastStore } from "../lib/toast";
 
@@ -109,6 +110,31 @@ export function EmptyState({
         {children}
       </div>
     </section>
+  );
+}
+
+/** For a 404: trying again won't help, so it offers the way back instead of a retry. */
+export function NoAccess({ title, body }: { title: string; body: string }) {
+  return (
+    <div role="alert" className="mx-auto max-w-5xl">
+      <EmptyState icon={<Lock size={32} aria-hidden="true" />} title={title} body={body}>
+        <Link
+          to="/groups"
+          className="inline-flex min-h-11 items-center justify-center rounded-full bg-primary px-6 text-sm font-semibold text-primary-foreground"
+        >
+          All groups
+        </Link>
+      </EmptyState>
+    </div>
+  );
+}
+
+export function GroupNoAccess() {
+  return (
+    <NoAccess
+      title="Can't open this group"
+      body="You no longer have access to this group, or it doesn't exist."
+    />
   );
 }
 

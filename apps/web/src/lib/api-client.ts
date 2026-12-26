@@ -66,7 +66,7 @@ async function requestNoContent(apiPath: string, init: RequestInit): Promise<voi
   await requestJson<unknown>(apiPath, init);
 }
 
-/** `includeShared` adds the bills others filed in groups shared with you, which balances must not count twice. */
+/** `includeShared` adds the bills others filed in groups shared with you; your name there comes from `selfAliasesFor`. */
 export function billsQueryOptions(
   userId: string | null | undefined,
   { includeShared = false } = {},

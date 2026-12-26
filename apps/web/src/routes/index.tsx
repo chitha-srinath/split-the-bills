@@ -2,8 +2,6 @@ import {
   canEditBill,
   computeNetBalanceSummary,
   convertCurrency,
-  isOwnLedgerBill,
-  roundToCurrency,
   selfAliasesFor,
   selfOpenShares,
   type Bill,
@@ -14,7 +12,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowRight, Plus, UserPlus } from "lucide-react";
 import { AddFriendSheet } from "../components/add-friend-sheet";
 import { AmountText } from "../components/amount-text";
-import { ApproxNote, openCurrencies } from "../components/approx-note";
+import { ApproxNote } from "../components/approx-note";
 import { GroupCard } from "../components/group-card";
 import { InitialsAvatar } from "../components/initials-avatar";
 import { PageBell } from "../components/notification-bell";
@@ -47,7 +45,7 @@ function DashboardPage() {
   const { data: session, isPending: sessionPending } = authClient.useSession();
   const { currency, setCurrency, supportedCurrencies, format } = useCurrency();
   const { selfAliases } = useSelfAliases();
-  const bills = useQuery({ ...billsQueryOptions(session?.user?.id) });
+  const bills = useQuery({ ...billsQueryOptions(session?.user?.id, { includeShared: true }) });
   const groups = useQuery({
     ...groupsQueryOptions(session?.user?.id, currency),
   });
@@ -71,39 +69,15 @@ function DashboardPage() {
     );
   const billRows = bills.data ?? [];
   const userId = session.user.id;
-  const ownSummary = computeNetBalanceSummary(
-    billRows.filter((bill) => isOwnLedgerBill(bill, userId)),
-    selfAliases,
-    currency,
-  );
-  // Groups shared with you come as each group's net, which covers the bills you added there.
-  const sharedNets = (groups.data ?? [])
-    .filter((group) => group.role === "member")
-    .map((group) => group.netBalanceDisplay);
-  const total = (amounts: number[]) =>
-    roundToCurrency(
-      amounts.reduce((sum, amount) => sum + amount, 0),
-      currency,
-    );
-  const summary = {
-    ...ownSummary,
-    netAmount: total([ownSummary.netAmount, ...sharedNets]),
-    owedToYou: total([ownSummary.owedToYou, ...sharedNets.filter((net) => net > 0)]),
-    youOwe: total([ownSummary.youOwe, ...sharedNets.filter((net) => net < 0).map((net) => -net)]),
-  };
+  // Bills in a shared group you left count for nothing.
+  const aliasesOn = (bill: Bill) =>
+    selfAliasesFor(bill, userId, selfAliases, groups.data ?? []) ?? [];
+  const summary = computeNetBalanceSummary(billRows, aliasesOn, currency);
   // "Top amount you owe" first: your debts, largest first, then what friends owe you.
   const shown = ({ bill, split }: OpenShare) =>
     convertCurrency(split.amount, bill.currency ?? currency, currency);
   const open = billRows
-    .flatMap((bill) => {
-      const aliases = selfAliasesFor(bill, userId, selfAliases, groups.data ?? []);
-      if (!aliases) return []; // you left that group
-      return selfOpenShares(bill, aliases).map(({ split, owedToYou }) => ({
-        bill,
-        split,
-        owedToYou,
-      }));
-    })
+    .flatMap((bill) => selfOpenShares(bill, aliasesOn(bill)).map((share) => ({ bill, ...share })))
     .sort(
       (a, b) =>
         Number(a.owedToYou) - Number(b.owedToYou) || (a.owedToYou ? 0 : shown(b) - shown(a)),
@@ -144,10 +118,7 @@ function DashboardPage() {
         ) : (
           <BalanceCard
             summary={summary}
-            currencies={[
-              ...open.map(({ bill }) => bill.currency),
-              ...openCurrencies((groups.data ?? []).filter((group) => group.role === "member")),
-            ]}
+            currencies={open.map(({ bill }) => bill.currency)}
             currency={currency}
             onCurrency={setCurrency}
             supportedCurrencies={supportedCurrencies}
@@ -194,7 +165,6 @@ function DashboardPage() {
         <OpenBills
           open={open}
           userId={userId}
-          sharedOpen={sharedNets.some((net) => net !== 0)}
           format={format}
           settling={settle.isPending}
           onSettle={(billId, participant) =>
@@ -385,15 +355,12 @@ function RecentGroups({
 function OpenBills({
   open,
   userId,
-  sharedOpen,
   format,
   settling,
   onSettle,
 }: {
   open: OpenShare[];
   userId: string;
-  /** A group shared with you still has a balance, from bills others added. */
-  sharedOpen: boolean;
   format: CurrencyTools["format"];
   settling: boolean;
   onSettle: (billId: string, participant: string) => void;
@@ -412,9 +379,7 @@ function OpenBills({
       </div>
       {open.length === 0 ? (
         <p className="rounded-3xl border border-border/40 bg-surface-container-low p-6">
-          {sharedOpen
-            ? "Nothing to settle here. Bills in shared groups are settled by whoever added them."
-            : "Nothing open. Nice work."}
+          Nothing open. Nice work.
         </p>
       ) : (
         <div className="grid gap-3 md:grid-cols-2">

@@ -141,6 +141,27 @@ describe("ST-004 computeNetBalanceSummary", () => {
     expect(computeNetBalanceSummary([bill], aliases, "USD").owedToYou).toBe(50);
   });
 
+  it("uses your name on each bill when given a function", () => {
+    const splits = ["Al", "Bo"].map((participant) => ({ participant, amount: 10, settled: false }));
+    const bill = {
+      totalAmount: 20,
+      currency: "USD",
+      participants: ["Al", "Bo"],
+      splits,
+    } satisfies Partial<Bill>;
+    const bills = [
+      makeBill({ ...bill, id: "mine", paidBy: "Al" }),
+      makeBill({ ...bill, id: "shared", paidBy: "Al" }),
+      makeBill({ ...bill, id: "left", paidBy: "Al" }),
+    ];
+    const names: Record<string, string[]> = { mine: ["Al"], shared: ["Bo"], left: [] };
+    expect(computeNetBalanceSummary(bills, ({ id }) => names[id] ?? [], "USD")).toMatchObject({
+      owedToYou: 10,
+      youOwe: 10,
+      netAmount: 0,
+    });
+  });
+
   const selfAliases = resolveSelfAliases({
     userName: "Sai Chithra",
     handle: "@sai",

@@ -327,15 +327,14 @@ function isOpenDebt(split: BillSplit, paidByKey: string): boolean {
 
 /**
  * Aggregate net unsettled balances for the current user across bills and currencies,
- * converted into `displayCurrency`.
+ * converted into `displayCurrency`. Pass a function when your name differs per bill (shared groups).
  */
 export function computeNetBalanceSummary(
   bills: readonly Bill[],
-  selfAliases: readonly string[],
+  selfAliases: readonly string[] | ((bill: Bill) => readonly string[]),
   displayCurrency: string = DEFAULT_CURRENCY,
 ): NetBalanceSummary {
   const targetCurrency = normalizeCurrencyCode(displayCurrency);
-  const aliasSet = buildAliasSet(selfAliases);
   const currencies = new Set<string>();
 
   let owedToYouRaw = 0;
@@ -345,8 +344,10 @@ export function computeNetBalanceSummary(
   for (const bill of bills) {
     const billCurrency = normalizeCurrencyCode(bill.currency);
     currencies.add(billCurrency);
+    const aliases = typeof selfAliases === "function" ? selfAliases(bill) : selfAliases;
+    const aliasSet = buildAliasSet(aliases);
 
-    for (const { split, owedToYou } of selfOpenShares(bill, selfAliases)) {
+    for (const { split, owedToYou } of selfOpenShares(bill, aliases)) {
       const converted = convertCurrencyExact(split.amount, billCurrency, targetCurrency);
       if (owedToYou) {
         owedToYouRaw += converted;
