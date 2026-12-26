@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { BarChart3, Users } from "lucide-react";
 import {
@@ -16,6 +16,7 @@ import { ApproxNote } from "../components/approx-note";
 import { CategoryDonut } from "../components/category-donut";
 import { InitialsAvatar } from "../components/initials-avatar";
 import { PageBell } from "../components/notification-bell";
+import { EmptyState, ErrorState } from "../components/state-views";
 import { useCurrency } from "../hooks/use-currency";
 import { useSelfAliases } from "../hooks/use-self-aliases";
 import { billsQueryOptions, groupsQueryOptions } from "../lib/api-client";
@@ -48,7 +49,7 @@ export function buildCategoryTotals(categories: SpendAnalyticsSummary["categorie
 } {
   const totals = categories.reduce(
     (acc, entry) => {
-      if (entry.category === "dining" || entry.category === "meal") {
+      if (["dining", "meal", "groceries"].includes(entry.category)) {
         acc.dining += entry.amount;
       } else if (entry.category === "transit") {
         acc.transit += entry.amount;
@@ -103,13 +104,14 @@ export function StatsPage() {
     );
   }
 
-  if (query.isError || groups.isError) {
+  // Checks for data, not errors: a failed refresh keeps the numbers already on screen.
+  if (!query.data || (hasShared && !groups.data)) {
     return (
-      <main
-        role="alert"
-        className="mx-auto max-w-5xl rounded-3xl bg-destructive/10 p-6 text-destructive"
-      >
-        We couldn’t load your spending analytics.
+      <main className="mx-auto max-w-5xl">
+        <ErrorState
+          title="Could not load your stats"
+          onRetry={() => void (query.data ? groups : query).refetch()}
+        />
       </main>
     );
   }
@@ -118,9 +120,20 @@ export function StatsPage() {
   const bills = query.data.filter((bill) => aliasesFor(bill) !== null);
   if (!bills.length) {
     return (
-      <main className="mx-auto max-w-5xl space-y-2 rounded-3xl border bg-card p-6">
-        <h1 className="text-2xl font-black">Spend Dashboard &amp; Analytics</h1>
-        <p className="text-muted-foreground">No bills yet. Add a split to see your trends.</p>
+      <main className="mx-auto max-w-5xl">
+        <h1 className="sr-only">Spend stats</h1>
+        <EmptyState
+          icon={<BarChart3 size={32} aria-hidden="true" />}
+          title="No bills yet"
+          body="Add a bill to see where your money goes."
+        >
+          <Link
+            to="/split"
+            className="inline-flex min-h-11 items-center justify-center rounded-full bg-primary px-6 text-sm font-semibold text-primary-foreground shadow-card-rest"
+          >
+            Add bill
+          </Link>
+        </EmptyState>
       </main>
     );
   }
@@ -151,13 +164,13 @@ export function StatsPage() {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <div role="group" aria-label="Analytics timeframe" className="flex flex-wrap gap-2">
-            {(["month", "quarter", "year"] as const).map((value) => (
+            {(["month", "quarter", "year", "all"] as const).map((value) => (
               <button
                 key={value}
                 type="button"
                 aria-pressed={range === value}
                 onClick={() => setRange(value)}
-                className="min-h-11 rounded-full border border-border/45 bg-card px-4 text-xs font-medium shadow-card-rest md:min-h-9 md:border-transparent md:bg-surface-container md:px-3 md:shadow-none aria-pressed:border-transparent aria-pressed:bg-primary aria-pressed:text-primary-foreground aria-pressed:shadow-pill"
+                className="min-h-11 rounded-full border border-border/45 bg-card px-3 text-xs font-medium shadow-card-rest md:min-h-9 md:border-transparent md:bg-surface-container md:shadow-none aria-pressed:border-transparent aria-pressed:bg-primary aria-pressed:text-primary-foreground aria-pressed:shadow-pill"
               >
                 {analyticsRangeLabel(value)}
               </button>
@@ -189,15 +202,15 @@ export function StatsPage() {
         currency={currency}
         className="text-xs text-muted-foreground"
       />
-      <div className="grid items-stretch gap-4 lg:grid-cols-3">
+      <div className="grid grid-cols-1 items-stretch gap-4 lg:grid-cols-3">
         <section
           className="grid grid-cols-2 gap-3 lg:col-span-2 lg:row-start-1 lg:gap-4"
           aria-label="Spend summary"
         >
-          <article className="flex h-full flex-col justify-between gap-2 rounded-3xl border border-border/45 bg-card p-4 shadow-card-elevated lg:justify-start lg:gap-1">
+          <article className="@container flex h-full flex-col justify-between gap-2 rounded-3xl border border-border/45 bg-card p-4 shadow-card-elevated lg:justify-start lg:gap-1">
             <p className="text-xs font-medium text-muted-foreground">Total split</p>
-            <p className="mt-1 font-display text-2xl font-bold tracking-tight tabular-nums break-words md:text-[32px] md:leading-9 md:font-extrabold">
-              {format(summary.totalSplit)}
+            <p className="mt-1 font-display text-2xl font-bold tracking-tight tabular-nums md:text-[32px] md:leading-9 md:font-extrabold">
+              <FittedAmount>{format(summary.totalSplit)}</FittedAmount>
             </p>
             <p className="text-xs font-medium text-success">
               <span>{summary.billCount}</span> {summary.billCount === 1 ? "bill" : "bills"} ·{" "}
@@ -205,10 +218,10 @@ export function StatsPage() {
             </p>
           </article>
 
-          <article className="flex h-full flex-col justify-between gap-2 rounded-3xl border border-border/45 bg-card p-4 shadow-card-elevated lg:justify-start lg:gap-1">
+          <article className="@container flex h-full flex-col justify-between gap-2 rounded-3xl border border-border/45 bg-card p-4 shadow-card-elevated lg:justify-start lg:gap-1">
             <p className="text-xs font-medium text-muted-foreground">Your share</p>
-            <p className="mt-1 font-display text-2xl font-bold tracking-tight text-primary tabular-nums break-words md:text-[32px] md:leading-9 md:font-extrabold">
-              {format(summary.yourShare)}
+            <p className="mt-1 font-display text-2xl font-bold tracking-tight text-primary tabular-nums md:text-[32px] md:leading-9 md:font-extrabold">
+              <FittedAmount>{format(summary.yourShare)}</FittedAmount>
             </p>
             <p className="text-xs font-medium text-muted-foreground">
               {summary.sharePercentage}% of group spend
@@ -247,7 +260,7 @@ export function StatsPage() {
                 </dd>
               </div>
               <div>
-                <dt>Stays &amp; Bills</dt>
+                <dt>Stays, bills &amp; other</dt>
                 <dd>
                   <AmountText>{format(categories.staysOther)}</AmountText>
                 </dd>
@@ -260,6 +273,18 @@ export function StatsPage() {
         </section>
       </div>
     </main>
+  );
+}
+
+/** Shrinks a long amount to fit its card (an `@container`) on one line. Characters average under 0.6em wide. */
+function FittedAmount({ children }: { children: string }) {
+  return (
+    <span
+      className="whitespace-nowrap"
+      style={{ fontSize: `min(1em, calc(100cqi / ${children.length * 0.6}))` }}
+    >
+      {children}
+    </span>
   );
 }
 
@@ -276,8 +301,11 @@ function PartnerBody({ partner }: { partner: SpendAnalyticsSummary["topPartner"]
       <InitialsAvatar name={partner.name} className="size-12 text-sm lg:size-10" />
       <div className="min-w-0 flex-1">
         <h2 className="text-xs font-medium text-muted-foreground">Top split partner</h2>
-        <p className="font-display text-base font-semibold">
-          {`${partner.name} · ${partner.billCount} ${partner.billCount === 1 ? "bill" : "bills"}`}
+        <p className="flex flex-wrap gap-x-1 font-display text-base font-semibold">
+          <span className="max-w-full truncate">{partner.name}</span>
+          <span className="whitespace-nowrap">
+            · {partner.billCount} {partner.billCount === 1 ? "bill" : "bills"}
+          </span>
         </p>
       </div>
       {partner.settledPercentage !== null && (

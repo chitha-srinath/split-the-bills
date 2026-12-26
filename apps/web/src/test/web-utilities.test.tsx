@@ -49,12 +49,24 @@ describe("web shared utilities", () => {
     const chart = screen.getByRole("img", { name: "Category spending breakdown" });
     expect(within(chart).getAllByText(/Dining & Boba: 40\.0%/).length).toBeGreaterThan(0);
     expect(within(chart).getAllByText(/Transit & Rail: 30\.0%/).length).toBeGreaterThan(0);
-    expect(within(chart).getAllByText(/Stays & Bills: 30\.0%/).length).toBeGreaterThan(0);
+    expect(within(chart).getAllByText(/Stays, bills & other: 30\.0%/).length).toBeGreaterThan(0);
     // Theme tokens are full oklch() colors; wrapping them in hsl() is invalid CSS and hides the ring.
     const strokes = [...chart.querySelectorAll("circle[stroke-dasharray]")].map((c) =>
       c.getAttribute("stroke"),
     );
     expect(strokes).toEqual(["var(--primary)", "var(--success)", "var(--color-chart-3)"]);
+  });
+
+  it.each([
+    [1, 1, 1],
+    [90, 90, 144],
+    [7, 7, 86],
+    [0, 0, 5],
+  ])("shows donut percentages that add up to 100 for %d, %d, %d", (dining, transit, staysOther) => {
+    render(<CategoryDonut {...{ dining, transit, staysOther }} />);
+    const shown = screen.getAllByText(/^\d+%$/).map((el) => parseInt(el.textContent!, 10));
+    expect(shown).toHaveLength(3);
+    expect(shown.reduce((sum, value) => sum + value)).toBe(100);
   });
 
   it("generates a QR code a scanner decodes back to the share link", () => {

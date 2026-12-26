@@ -318,8 +318,8 @@ describe("ST-012 Stitch analytics, profile, and public-share routes", () => {
     expect(within(summarySection).getByText(String(expected.groupCount))).toBeInTheDocument();
     expect(screen.getAllByText(/Dining & Boba:/i).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/Transit & Rail:/i).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/Stays & Bills:/i).length).toBeGreaterThan(0);
-    expect(screen.getByText(/Alex · 2 bills/i)).toBeInTheDocument();
+    expect(screen.getAllByText(/Stays, bills & other:/i).length).toBeGreaterThan(0);
+    expect(screen.getByText("Alex").parentElement).toHaveTextContent(/2 bills/);
   });
 
   it("1b. counts a bill you added to someone else's group under your name there", async () => {
@@ -357,14 +357,19 @@ describe("ST-012 Stitch analytics, profile, and public-share routes", () => {
     expect(within(summary).getByText("$80.00")).toBeInTheDocument();
   });
 
-  it("2. switches between This month, 3 months, and All time and updates active pills and totals", async () => {
+  it("2. switches between This month, 3 months, the year, and All time and updates active pills and totals", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(FIXED_NOW);
 
     vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
       const { url } = await toFetchCall(input);
       if (url.endsWith("/api/bills?include=shared")) {
-        return createJsonResponse({ bills: MOCK_BILLS });
+        return createJsonResponse({
+          bills: [
+            ...MOCK_BILLS,
+            { ...MOCK_BILLS[0], id: "last-year", createdAt: "2025-06-01T10:00:00.000Z" },
+          ],
+        });
       }
       if (url.includes("/api/profile")) {
         return createJsonResponse(MOCK_PROFILE);
@@ -378,7 +383,7 @@ describe("ST-012 Stitch analytics, profile, and public-share routes", () => {
     });
     const monthExpected = computeSpendAnalytics(MOCK_BILLS, "month", aliases, "USD", FIXED_NOW);
     const quarterExpected = computeSpendAnalytics(MOCK_BILLS, "quarter", aliases, "USD", FIXED_NOW);
-    const allExpected = computeSpendAnalytics(MOCK_BILLS, "year", aliases, "USD", FIXED_NOW);
+    const yearExpected = computeSpendAnalytics(MOCK_BILLS, "year", aliases, "USD", FIXED_NOW);
 
     renderWithQueryClient(<StatsPage />);
 
@@ -391,7 +396,7 @@ describe("ST-012 Stitch analytics, profile, and public-share routes", () => {
 
     const monthBtn = screen.getByRole("button", { name: "This month" });
     const quarterBtn = screen.getByRole("button", { name: "3 months" });
-    const allBtn = screen.getByRole("button", { name: String(FIXED_NOW.getFullYear()) });
+    const yearBtn = screen.getByRole("button", { name: String(FIXED_NOW.getFullYear()) });
     const summarySection = screen.getByLabelText("Spend summary");
 
     fireEvent.click(quarterBtn);
@@ -403,19 +408,22 @@ describe("ST-012 Stitch analytics, profile, and public-share routes", () => {
     expect(
       within(summarySection).getByText(formatCurrency(quarterExpected.yourShare, "USD")),
     ).toBeInTheDocument();
-    expect(screen.getByText(/Alex · 3 bills/i)).toBeInTheDocument();
+    expect(screen.getByText("Alex").parentElement).toHaveTextContent(/3 bills/);
 
-    fireEvent.click(allBtn);
-    expect(allBtn).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(yearBtn);
+    expect(yearBtn).toHaveAttribute("aria-pressed", "true");
     expect(quarterBtn).toHaveAttribute("aria-pressed", "false");
     expect(
-      within(summarySection).getByText(formatCurrency(allExpected.totalSplit, "USD")),
+      within(summarySection).getByText(formatCurrency(yearExpected.totalSplit, "USD")),
     ).toBeInTheDocument();
     expect(
-      within(summarySection).getByText(formatCurrency(allExpected.yourShare, "USD")),
+      within(summarySection).getByText(formatCurrency(yearExpected.yourShare, "USD")),
     ).toBeInTheDocument();
-    expect(within(summarySection).getByText(String(allExpected.billCount))).toBeInTheDocument();
-    expect(within(summarySection).getByText(String(allExpected.groupCount))).toBeInTheDocument();
+    expect(within(summarySection).getByText(String(yearExpected.billCount))).toBeInTheDocument();
+    expect(within(summarySection).getByText(String(yearExpected.groupCount))).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "All time" }));
+    expect(within(summarySection).getByText(String(MOCK_BILLS.length + 1))).toBeInTheDocument();
 
     fireEvent.click(monthBtn);
     expect(monthBtn).toHaveAttribute("aria-pressed", "true");
@@ -540,6 +548,29 @@ describe("ST-012 Stitch analytics, profile, and public-share routes", () => {
     mockUseSession.mockReturnValue({ data: null, isPending: false });
     renderWithQueryClient(<StatsPage />);
     expect(screen.getByText(/sign in/i)).toBeInTheDocument();
+  });
+
+  it("4b. retries a failed load, and keeps loaded numbers when a refresh fails", async () => {
+    const user = userEvent.setup();
+    let failing = true;
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const { url } = await toFetchCall(input);
+      if (!url.includes("/api/bills")) return createJsonResponse(MOCK_PROFILE);
+      return failing
+        ? createJsonResponse({ error: "Server exploded" }, 500)
+        : createJsonResponse({ bills: MOCK_BILLS });
+    });
+    const client = createTestQueryClient();
+    renderWithQueryClient(<StatsPage />, client);
+    await screen.findByRole("alert");
+    failing = false;
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByLabelText("Spend summary")).toBeInTheDocument();
+
+    failing = true;
+    await client.refetchQueries({ queryKey: ["bills"] });
+    expect(screen.getByLabelText("Spend summary")).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("5. loads ProfileResponse identity and enforces splitly_currency precedence rules", async () => {
@@ -908,8 +939,9 @@ describe("ST-012 Stitch analytics, profile, and public-share routes", () => {
         { category: "transit", amount: 20, percentage: 20 },
         { category: "stays", amount: 25, percentage: 25 },
         { category: "other", amount: 5, percentage: 5 },
+        { category: "groceries", amount: 7, percentage: 7 },
       ]),
-    ).toEqual({ dining: 50, transit: 20, staysOther: 30 });
+    ).toEqual({ dining: 57, transit: 20, staysOther: 30 });
 
     expect(profileInitials({ name: "Maya Chen", email: null, handle: "@maya" })).toBe("MC");
     expect(profileInitials({ name: null, email: "alex@example.com", handle: null })).toBe("A");

@@ -36,7 +36,7 @@ export function CategoryDonut({ dining, transit, staysOther, className }: Catego
     { label: "Dining & Boba", value: dining, color: "var(--primary)", swatch: "bg-primary" },
     { label: "Transit & Rail", value: transit, color: "var(--success)", swatch: "bg-success" },
     {
-      label: "Stays & Bills",
+      label: "Stays, bills & other",
       value: staysOther,
       color: "var(--color-chart-3)",
       swatch: "bg-chart-3",
@@ -44,6 +44,13 @@ export function CategoryDonut({ dining, transit, staysOther, className }: Catego
   ].map((segment) => ({ ...segment, percent: (segment.value / total) * 100 }));
 
   let start = 0;
+  // Rounding the running total, not each share, keeps the shown percentages adding up to 100.
+  let shown = 0;
+  const wholePercent = (percent: number) => {
+    const before = Math.round(shown);
+    shown += percent;
+    return Math.round(shown) - before;
+  };
   return (
     <div className={className} role="img" aria-label="Category spending breakdown">
       <svg viewBox="0 0 100 100" className="w-32 h-32">
@@ -83,7 +90,7 @@ export function CategoryDonut({ dining, transit, staysOther, className }: Catego
           <li key={s.label} className="flex items-center gap-1">
             <span className={`size-3 shrink-0 rounded-full ${s.swatch}`} aria-hidden="true" />
             <span className="flex-1">{s.label}</span>
-            <span className="font-mono font-medium tabular-nums">{Math.round(s.percent)}%</span>
+            <span className="font-mono font-medium tabular-nums">{wholePercent(s.percent)}%</span>
           </li>
         ))}
       </ul>
