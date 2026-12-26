@@ -197,6 +197,9 @@ describe("friends", () => {
     };
     expect(await views("bob@example.com")).toBe(await views("stranger@example.com"));
 
+    // Cancelling the invite entry also took back the request behind it.
+    expect((await as("bob").get("/api/friends")).json<FriendsResponse>().incoming).toEqual([]);
+
     await as("alice").post("/api/friends", { query: "bob@example.com" });
     const [request] = (await as("bob").get("/api/friends")).json<FriendsResponse>().incoming;
     await as("bob").post(`/api/friends/${request!.id}/accept`);
@@ -204,6 +207,31 @@ describe("friends", () => {
       friends: [{ name: "Bob" }],
       invited: [],
     });
+  });
+
+  it("never links an email to an @handle, whichever was added first", async () => {
+    const { as } = await setup();
+    const lookup = async (q: string) =>
+      (await as("alice").get(`/api/friends/lookup?q=${encodeURIComponent(q)}`)).json();
+    const list = async () => (await as("alice").get("/api/friends")).json<FriendsResponse>();
+    const add = async (query: string) => {
+      const { statusCode, body } = await as("alice").post("/api/friends", { query });
+      return [statusCode, JSON.parse(body).status];
+    };
+    const both = { outgoing: [{ handle: "@bob" }], invited: [{ email: "bob@example.com" }] };
+
+    await add("bob@example.com");
+    expect(await lookup("@bob")).toMatchObject({ status: "found" });
+    expect(await add("@bob")).toEqual([201, "requested"]);
+    expect(await list()).toMatchObject(both);
+
+    const { outgoing, invited } = await list();
+    for (const { id } of [...outgoing, ...invited]) await as("alice").delete(`/api/friends/${id}`);
+    await add("@bob");
+    expect(await lookup("bob@example.com")).toEqual({ status: "email" });
+    expect(await add("bob@example.com")).toEqual([201, "invited"]);
+    expect(await list()).toMatchObject(both);
+    expect((await as("bob").get("/api/friends")).json<FriendsResponse>().incoming).toHaveLength(1);
   });
 
   it("drops an open email invite once the two become friends another way", async () => {

@@ -84,6 +84,15 @@ describe.skipIf(!uri)("social repositories against a real MongoDB", () => {
     ]);
   });
 
+  it("shows or cancels only a request that was sent by email", async () => {
+    const sent = await friends.request("asker", "one", "one@example.com");
+    await friends.request("asker", "two", "two@example.com");
+    expect(await friends.showRequest(sent!.id)).toMatchObject({ inviteEmail: null });
+    await friends.dropHiddenRequest("asker", "one@example.com");
+    await friends.dropHiddenRequest("asker", "two@example.com");
+    expect((await friends.list("asker")).map((row) => row.addresseeId)).toEqual(["one"]);
+  });
+
   it("stops accepting an invite link once it is older than the limit", async () => {
     const token = await friends.invite("old-inviter", "late@example.com");
     const sentAt = new Date(Date.now() - INVITE_MAX_AGE_MS - 60_000);

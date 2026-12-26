@@ -23,7 +23,10 @@ const HOUR = 60 * 60 * 1000;
 
 const addFriendInput = z.strictObject({ query: z.string().trim().min(2).max(254) });
 const isEmail = (value: string) => z.email().safeParse(value).success;
-/** A request `me` sent by email. Until it is accepted it must look like an invite to someone without an account. */
+/**
+ * A request `me` sent by email. Only its addressee may see it: `me` gets the same invite entry as
+ * for an email without an account, or the two together would tell whose email it is.
+ */
 const isHiddenRequest = (row: Friendship, me: string) =>
   row.requesterId === me && row.status === "pending" && row.inviteEmail !== null;
 
@@ -73,7 +76,8 @@ export async function friendsRoute(app: FastifyInstance, options: FriendsRouteOp
     );
     const result: FriendsResponse = { friends: [], incoming: [], outgoing: [], invited: [] };
     for (const row of rows) {
-      if (!row.addresseeId || isHiddenRequest(row, me)) {
+      if (row.addresseeId && isHiddenRequest(row, me)) continue;
+      if (!row.addresseeId) {
         if (row.inviteEmail) result.invited.push({ id: row.id, email: row.inviteEmail });
         continue;
       }
@@ -123,16 +127,12 @@ export async function friendsRoute(app: FastifyInstance, options: FriendsRouteOp
       if (target.userId === request.userId) return { status: "self" };
       const person = { userId: target.userId, name: target.name, handle: target.handle };
       const existing = await friendRepository.between(request.userId, target.userId);
-      if (email && (!existing || isHiddenRequest(existing, request.userId)))
-        return { status: "email" };
-      if (!existing) return { status: "found", person };
-      const status =
-        existing.status === "accepted"
-          ? "friends"
-          : existing.requesterId === request.userId
-            ? "requested"
-            : "incoming";
-      return { status, person };
+      const sent = existing?.status === "pending" && existing.requesterId === request.userId;
+      if (email && (!existing || sent)) return { status: "email" };
+      if (!existing || isHiddenRequest(existing, request.userId))
+        return { status: "found", person };
+      if (sent) return { status: "requested", person };
+      return { status: existing.status === "accepted" ? "friends" : "incoming", person };
     },
   );
 
@@ -149,10 +149,10 @@ export async function friendsRoute(app: FastifyInstance, options: FriendsRouteOp
     const existing =
       target && target.userId !== me ? await friendRepository.between(me, target.userId) : null;
 
-    // An email with no connection gets the same reply whether or not it has an account,
-    // like the lookup preview, so it never reveals who is on the app. Sending again works for both.
-    const resend = existing && isHiddenRequest(existing, me) ? existing : null;
-    if (email && (!existing || resend) && target?.userId !== me) {
+    // An email gets the same reply and invite entry whether or not it has an account, like the
+    // lookup preview, so it never reveals who is on the app. Sending again works for both.
+    const sent = existing?.status === "pending" && existing.requesterId === me;
+    if (email && (!existing || sent) && target?.userId !== me) {
       if (email === request.userEmail?.toLowerCase())
         return reply.status(400).send({ error: "That's your own email." });
       // Sign-up needs no email check, so unverified accounts could mass-mail strangers from our sender.
@@ -166,16 +166,16 @@ export async function friendsRoute(app: FastifyInstance, options: FriendsRouteOp
         return reply
           .status(429)
           .send({ error: "You've sent a lot of emails today. Try again tomorrow." });
+      const token = await friendRepository.invite(me, email);
       if (target) {
         // Null means a request between the two appeared meanwhile; the reply stays the same.
-        const row = resend ?? (await friendRepository.request(me, target.userId, email));
+        const row = existing ?? (await friendRepository.request(me, target.userId, email));
         if (row)
           await notifier.notify(request.userId, [target.userId], "friend_request", {
             fromName: await myName(request),
             friendshipId: row.id,
           });
       } else {
-        const token = await friendRepository.invite(me, email);
         await notifier.invite(me, email, await myName(request), token);
       }
       return reply.status(201).send({ status: "invited" });
@@ -187,9 +187,10 @@ export async function friendsRoute(app: FastifyInstance, options: FriendsRouteOp
     const person = { userId: target.userId, name: target.name, handle: target.handle };
     if (existing?.status === "accepted")
       return reply.status(409).send({ error: `You're already friends with ${target.name}.` });
-    if (existing?.requesterId === me)
+    const hidden = existing && isHiddenRequest(existing, me) ? existing : null;
+    if (sent && !hidden)
       return reply.status(409).send({ error: `You already sent ${target.name} a request.` });
-    if (existing) {
+    if (existing && !hidden) {
       // They already asked us: adding them back is accepting.
       await friendRepository.accept(existing.id, me);
       await dropInvites(me, target.userId);
@@ -198,7 +199,9 @@ export async function friendsRoute(app: FastifyInstance, options: FriendsRouteOp
       });
       return reply.status(201).send({ status: "accepted", friend: person });
     }
-    const row = await friendRepository.request(me, target.userId);
+    const row = hidden
+      ? await friendRepository.showRequest(hidden.id)
+      : await friendRepository.request(me, target.userId);
     // Lost a race with a request between the same two people (double click, or both at once).
     if (!row)
       return reply
@@ -226,12 +229,12 @@ export async function friendsRoute(app: FastifyInstance, options: FriendsRouteOp
     if (!row) return reply.status(404).send({ error: "Friend not found." });
     // Group access needs a friendship, so ending one ends both people's access to each other's groups.
     // Revoke access before deleting the row: if any write fails, the row is still there to retry.
-    const { requesterId, addresseeId } = row;
+    const { requesterId, addresseeId, inviteEmail } = row;
     if (addresseeId) {
       await groupRepository.unlinkBetween(requesterId, addresseeId);
       await billRepository.handOver(requesterId, addresseeId);
       await billRepository.handOver(addresseeId, requesterId);
-    }
+    } else if (inviteEmail) await friendRepository.dropHiddenRequest(requesterId, inviteEmail);
     await friendRepository.remove(row.id, request.userId);
     return reply.status(204).send();
   });

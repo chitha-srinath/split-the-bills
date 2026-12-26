@@ -7,7 +7,7 @@ export interface Friendship {
   id: string;
   requesterId: string;
   addresseeId: string | null;
-  /** The email the requester typed, if they added someone by email rather than @handle. */
+  /** Set with `addresseeId` while pending: a request sent by email, hidden from its sender. */
   inviteEmail: string | null;
   status: "pending" | "accepted";
 }
@@ -63,6 +63,10 @@ export interface FriendRepository {
    * `email`: what the requester typed, when they added the person by email.
    */
   request(from: string, to: string, email?: string): Promise<Friendship | null>;
+  /** The sender now also asked by @handle, so they may see the request. Null when it is gone. */
+  showRequest(id: string): Promise<Friendship | null>;
+  /** Cancels the request behind an invite entry, if that email has an account. */
+  dropHiddenRequest(from: string, email: string): Promise<void>;
   /** Creates or refreshes an email invite; returns the new token (only its hash is stored). */
   invite(from: string, email: string): Promise<string>;
   /** Deletes the unclaimed invite `from` sent to this email, if any. */
@@ -131,6 +135,24 @@ export class MongooseFriendRepository implements FriendRepository {
       if (isDuplicateKey(error)) return null;
       throw error;
     }
+  }
+  async showRequest(id: string) {
+    const doc = await FriendshipModel.findOneAndUpdate(
+      { _id: id, status: "pending" },
+      { $set: { inviteEmail: null } },
+      { returnDocument: "after" },
+    )
+      .lean<Lean>()
+      .exec();
+    return doc ? toFriendship(doc) : null;
+  }
+  async dropHiddenRequest(from: string, email: string) {
+    await FriendshipModel.deleteMany({
+      requesterId: from,
+      addresseeId: { $ne: null },
+      inviteEmail: email.toLowerCase(),
+      status: "pending",
+    }).exec();
   }
   async invite(from: string, email: string) {
     const token = randomBytes(24).toString("base64url");

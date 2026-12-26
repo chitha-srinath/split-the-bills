@@ -441,6 +441,23 @@ export class InMemoryFriendRepository implements FriendRepository {
     return token;
   }
 
+  async showRequest(id: string) {
+    const row = this.rows.find((r) => r.id === id && r.status === "pending");
+    if (row) row.inviteEmail = null;
+    return row ?? null;
+  }
+
+  async dropHiddenRequest(from: string, email: string) {
+    const index = this.rows.findIndex(
+      (r) =>
+        r.requesterId === from &&
+        r.addresseeId &&
+        r.inviteEmail === email &&
+        r.status === "pending",
+    );
+    if (index >= 0) this.rows.splice(index, 1);
+  }
+
   async dropInvite(from: string, email: string) {
     const index = this.rows.findIndex(
       (r) => r.requesterId === from && r.addresseeId === null && r.inviteEmail === email,
