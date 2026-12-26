@@ -268,7 +268,7 @@ function PendingInvite() {
   return (
     <section aria-label="Friend invite" className={card}>
       <InitialsAvatar name={fromName} className="size-10 text-xs" />
-      <span className="min-w-0 flex-1 text-sm">
+      <span className="min-w-0 flex-1 text-sm break-words">
         <span className="font-semibold">{fromName}</span>
         {fromHandle ? ` (${fromHandle})` : ""} invited you to be friends.
         {claim.error && <span className="block text-destructive">{claim.error.message}</span>}
