@@ -97,7 +97,7 @@ export async function billsRoute(app: FastifyInstance, options: BillsRouteOption
     type: SentNotificationType,
     only?: (name: string) => boolean,
     before?: Bill,
-    settle?: { participant: string; reopened: boolean; inAppOnly: boolean },
+    settle?: { participant: string; reopened: boolean; inAppOnly: boolean; key: string },
   ) {
     const ownerId = bill.groupOwnerId ?? userId;
     const group = bill.group ? await groupRepository.findOwned(ownerId, bill.group) : null;
@@ -144,6 +144,7 @@ export async function billsRoute(app: FastifyInstance, options: BillsRouteOption
             participant: shareName,
             previousPhotoCount: before?.photos?.length ?? 0,
             inAppOnly: settle?.inAppOnly,
+            key: settle?.key,
           },
         );
       }),
@@ -378,7 +379,7 @@ export async function billsRoute(app: FastifyInstance, options: BillsRouteOption
         const changed = before?.splits?.some(
           (split) => split.participant === participant && split.settled !== settled,
         );
-        // The app always shows the latest state; only the first "settled" of the day is emailed too.
+        // The app keeps one notification per share, with the latest state; only the first "settled" of the day is emailed too.
         if (changed) {
           const inAppOnly = !settled || coolingDown(key);
           const sent = await notifySaved(
@@ -388,7 +389,7 @@ export async function billsRoute(app: FastifyInstance, options: BillsRouteOption
             "bill_settled",
             (name) => sameName(name, participant) || sameName(name, bill.paidBy ?? ""),
             undefined,
-            { participant, reopened: !settled, inAppOnly },
+            { participant, reopened: !settled, inAppOnly, key },
           );
           if (sent && !inAppOnly) markNotified(key);
         }

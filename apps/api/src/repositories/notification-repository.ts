@@ -10,6 +10,7 @@ interface NotificationDocument {
   userId: string;
   type: NotificationType;
   data: NotificationData;
+  key?: string;
   readAt: Date | null;
   createdAt: Date;
 }
@@ -19,6 +20,7 @@ const schema = new mongoose.Schema<NotificationDocument>(
     userId: { type: String, required: true },
     type: { type: String, enum: NOTIFICATION_TYPES, required: true },
     data: { type: mongoose.Schema.Types.Mixed, required: true },
+    key: { type: String },
     readAt: { type: Date, default: null },
   },
   { timestamps: { createdAt: true, updatedAt: false } },
@@ -33,8 +35,16 @@ export const NotificationModel =
 export const NOTIFICATION_PAGE = 50;
 
 export interface NotificationRepository {
-  /** One notification per recipient, in a single write. */
-  create(userIds: string[], type: NotificationType, data: NotificationData): Promise<void>;
+  /**
+   * One notification per recipient, in a single write. With a `key`, it takes the place of each
+   * recipient's earlier one with that key, so repeats can't fill their list.
+   */
+  create(
+    userIds: string[],
+    type: NotificationType,
+    data: NotificationData,
+    key?: string,
+  ): Promise<void>;
   /** The newest NOTIFICATION_PAGE notifications and the total unread count. */
   list(userId: string): Promise<{ notifications: AppNotification[]; unreadCount: number }>;
   /** Marks the given ids read (or every unread one when ids is omitted), limited to those created at or before `before`. */
@@ -42,9 +52,18 @@ export interface NotificationRepository {
 }
 
 export class MongooseNotificationRepository implements NotificationRepository {
-  async create(userIds: string[], type: NotificationType, data: NotificationData) {
+  async create(userIds: string[], type: NotificationType, data: NotificationData, key?: string) {
     if (userIds.length === 0) return;
-    await NotificationModel.insertMany(userIds.map((userId) => ({ userId, type, data })));
+    const [first] = await NotificationModel.insertMany(
+      userIds.map((userId) => ({ userId, type, data, key })),
+    );
+    // Add, then remove only older ones: a failure or two changes at once never leave the person with none.
+    if (key)
+      await NotificationModel.deleteMany({
+        userId: { $in: userIds },
+        key,
+        _id: { $lt: first!._id },
+      }).exec();
   }
   async list(userId: string) {
     const [docs, unreadCount] = await Promise.all([

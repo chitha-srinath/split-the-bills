@@ -156,17 +156,23 @@ describe("PUT /bills/:id", () => {
     expect(updates().map((n) => n.userId)).toEqual([people.bob.userId]);
   });
 
-  it("tells the member each time their share changes, but not when it's marked the same again", async () => {
+  it("keeps one notification per share, unread and with the latest state", async () => {
     const { as, social, bill } = await setup();
     const settle = (settled: boolean) =>
       as("alice").patch(`/api/bills/${bill.id}/settle`, { participant: "Bob", settled });
-    for (const settled of [true, true, false, true])
-      expect((await settle(settled)).statusCode).toBe(200);
-    expect(
+    const shown = () =>
       social.notificationRepository.items
         .filter((n) => n.type === "bill_settled")
-        .map((n) => Boolean(n.data.reopened)),
-    ).toEqual([false, true, false]);
+        .map((n) => [Boolean(n.data.reopened), n.read]);
+    await settle(true);
+    expect(shown()).toEqual([[false, false]]);
+    await as("bob").post("/api/notifications/read", {});
+    await settle(true); // no change, nothing new
+    expect(shown()).toEqual([[false, true]]);
+    await settle(false);
+    expect(shown()).toEqual([[true, false]]);
+    await settle(true);
+    expect(shown()).toEqual([[false, false]]);
   });
 
   it("refuses to settle a share that isn't the amount agreed to", async () => {

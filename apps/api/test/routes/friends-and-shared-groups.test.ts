@@ -604,9 +604,8 @@ describe("shared groups", () => {
     expect(social.emails.filter((e) => e.subject === "Alice settled $30.00 with you")).toEqual([
       expect.objectContaining({ to: "bob@example.com" }),
     ]);
-    // The app shows every change, so the newest one is always right.
     const types = (await notificationsOf(as("bob"))).notifications.map((n) => n.type);
-    expect(types.filter((type) => type === "bill_settled")).toHaveLength(3);
+    expect(types.filter((type) => type === "bill_settled")).toHaveLength(1);
   });
 
   it("tells the bill's payer whose share was paid back to them", async () => {

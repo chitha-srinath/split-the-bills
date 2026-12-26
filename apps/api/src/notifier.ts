@@ -60,7 +60,7 @@ type NotificationEmail = Omit<SplinzuEmailProps, "preview" | "name" | "footer"> 
   subject: string;
 };
 
-/** Email-only details the stored notification doesn't keep. */
+/** How to send it, and email-only details the stored notification doesn't keep. */
 export interface EmailDetails {
   totalAmount?: number;
   paidBy?: string;
@@ -73,6 +73,8 @@ export interface EmailDetails {
   previousPhotoCount?: number;
   /** Store the notification without emailing it. */
   inAppOnly?: boolean;
+  /** Takes the place of the recipient's earlier in-app notification with the same key. */
+  key?: string;
 }
 
 const firstName = (name: string) => name.trim().split(/\s+/)[0] ?? name;
@@ -318,7 +320,7 @@ export function createNotifier(deps: {
       if (userIds.length === 0) return;
       try {
         // A fixed number of queries however many recipients: one write, then two batched reads.
-        await notificationRepository.create(userIds, type, data);
+        await notificationRepository.create(userIds, type, data, details?.key);
         if (details?.inAppOnly) return;
         const email = emailFor(type, data, appUrl, details);
         const [optOuts, people] = await Promise.all([

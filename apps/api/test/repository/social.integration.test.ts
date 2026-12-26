@@ -50,6 +50,19 @@ describe.skipIf(!uri)("social repositories against a real MongoDB", () => {
     expect(await friends.remove(row.id, "b")).toMatchObject({ requesterId: "a", addresseeId: "b" });
   });
 
+  it("replaces a recipient's earlier notification with the same key, and no other", async () => {
+    const titles = async (userId: string) =>
+      (await notifications.list(userId)).notifications.map((n) => n.data.billTitle);
+    const add = (userIds: string[], billTitle: string, key?: string) =>
+      notifications.create(userIds, "bill_settled", { fromName: "A", billTitle }, key);
+    await add(["k1", "k2"], "old", "share-1");
+    await add(["k1"], "other share", "share-2");
+    await add(["k1"], "no key");
+    await add(["k1"], "new", "share-1");
+    expect([...(await titles("k1"))].sort()).toEqual(["new", "no key", "other share"]);
+    expect(await titles("k2")).toEqual(["old"]);
+  });
+
   it("stores only a token hash and refreshes a repeated invite", async () => {
     const first = await friends.invite("inviter", "Pal@Example.com");
     const second = await friends.invite("inviter", "pal@example.com");

@@ -511,11 +511,14 @@ export class InMemoryFriendRepository implements FriendRepository {
 }
 
 export class InMemoryNotificationRepository implements NotificationRepository {
-  readonly items: (AppNotification & { userId: string })[] = [];
+  readonly items: (AppNotification & { userId: string; key?: string })[] = [];
 
-  async create(userIds: string[], type: NotificationType, data: NotificationData) {
-    for (const userId of userIds)
+  async create(userIds: string[], type: NotificationType, data: NotificationData, key?: string) {
+    for (const userId of userIds) {
+      const earlier = this.items.findIndex((n) => key && n.userId === userId && n.key === key);
+      if (earlier >= 0) this.items.splice(earlier, 1);
       this.items.unshift({
+        key,
         id: randomBytes(12).toString("hex"),
         userId,
         type,
@@ -523,6 +526,7 @@ export class InMemoryNotificationRepository implements NotificationRepository {
         read: false,
         createdAt: new Date().toISOString(),
       });
+    }
   }
 
   async list(userId: string) {

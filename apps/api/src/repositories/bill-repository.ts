@@ -12,7 +12,6 @@ import {
   roundToCurrency,
   type Bill,
   type BillCategory,
-  type BillSplit,
   type CreateBillInput,
   type LegacyBillRecord,
   type PhotoUpload,
