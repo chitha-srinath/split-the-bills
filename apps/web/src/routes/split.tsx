@@ -5,6 +5,7 @@ import {
   computeBillSplits,
   createBillSchema,
   isBillsSharedGroup,
+  isFullPercentage,
   roundToCurrency,
   sameName,
   uniqueNames,
@@ -182,6 +183,7 @@ export function SplitPage({
   const formError = splitFormError({
     participants,
     paidBy,
+    amountUnreadable: !Number.isFinite(typedNumber(amount)),
     total,
     mode,
     exactSum,
@@ -437,12 +439,12 @@ export function SplitPage({
             ))}
           </section>
         </div>
-        <SplitStatus
-          error={error}
-          formError={amount ? formError : ""}
-          mode={mode}
-          savedBill={savedBill}
-        />
+        {savedBill && (
+          // The "Bill added/updated" toast announces success; only the share action stays inline.
+          <div className="flex flex-wrap items-center gap-3">
+            <ShareBillSheet bill={savedBill} />
+          </div>
+        )}
         {editing && (
           <button
             type="button"
@@ -454,6 +456,8 @@ export function SplitPage({
           </button>
         )}
         <SplitDock
+          error={error}
+          formError={amount ? formError : ""}
           mode={mode}
           symbol={symbol}
           count={participants.length}
@@ -473,6 +477,7 @@ type FormatAmount = (amount: number) => string;
 function splitFormError(input: {
   participants: string[];
   paidBy: string;
+  amountUnreadable: boolean;
   total: number;
   mode: SplitMode;
   exactSum: number;
@@ -484,11 +489,12 @@ function splitFormError(input: {
   const { participants, paidBy, total, mode, exactSum, percentSum } = input;
   if (!participants.length) return "Add at least one participant.";
   if (!participants.includes(paidBy)) return "Choose a payer.";
+  if (input.amountUnreadable) return "Enter the amount as a plain number, like 1234.50.";
   if (total <= 0) return "Amount must be greater than zero.";
   if (input.unreadable) return `Enter ${input.unreadable}'s share as a number.`;
   if (mode === "exact" && Math.round(exactSum * 100) !== Math.round(total * 100))
     return `Exact amounts must total ${input.formatAmount(total)}.`;
-  if (mode === "percentage" && Math.abs(percentSum - 100) > 0.01)
+  if (mode === "percentage" && !isFullPercentage(percentSum))
     return `Percentages must total 100% (currently ${percentSum || 0}%).`;
   return "";
 }
@@ -860,38 +866,9 @@ function ParticipantsSection({
   );
 }
 
-function SplitStatus({
+function SplitDock({
   error,
   formError,
-  mode,
-  savedBill,
-}: {
-  error: string;
-  formError: string;
-  mode: SplitMode;
-  savedBill: Bill | null;
-}) {
-  return (
-    <>
-      {(formError || error) && (
-        <p
-          className="split-error"
-          role={error || (mode !== "equal" && formError) ? "alert" : undefined}
-        >
-          {error || formError}
-        </p>
-      )}
-      {savedBill && (
-        // The "Bill added/updated" toast announces success; only the share action stays inline.
-        <div className="flex flex-wrap items-center gap-3">
-          <ShareBillSheet bill={savedBill} />
-        </div>
-      )}
-    </>
-  );
-}
-
-function SplitDock({
   mode,
   symbol,
   count,
@@ -901,6 +878,8 @@ function SplitDock({
   disabled,
   editing,
 }: {
+  error: string;
+  formError: string;
   mode: SplitMode;
   symbol: string;
   count: number;
@@ -918,6 +897,14 @@ function SplitDock({
         : "Unequal · Percentage (%)";
   return (
     <footer className="split-dock">
+      {(formError || error) && (
+        <p
+          className="split-error"
+          role={error || (mode !== "equal" && formError) ? "alert" : undefined}
+        >
+          {error || formError}
+        </p>
+      )}
       <div>
         <p>
           {modeLabel} · {count} {count === 1 ? "member" : "members"}

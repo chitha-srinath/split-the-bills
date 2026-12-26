@@ -63,7 +63,7 @@ export function BillRow({
         <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-surface-container-highest text-muted-foreground lg:size-9">
           <Icon size={20} aria-hidden="true" className="lg:size-[18px]" />
         </span>
-        <div className="min-w-0">
+        <div className="min-w-0 wrap-anywhere">
           <h3 className="font-display font-semibold">{bill.title}</h3>
           <p className="text-sm text-muted-foreground">
             {bill.paidBy && isSelf(bill.paidBy) ? "You" : (bill.paidBy ?? "Someone")} paid{" "}

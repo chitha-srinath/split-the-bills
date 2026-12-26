@@ -141,6 +141,9 @@ const exactSplits: SplitCalculator = (params, totalMinor, factor) => {
   }));
 };
 
+/** Whether percentages total 100, give or take 0.01: three people at 33.33 make 99.99, which floats put just past it. */
+export const isFullPercentage = (sum: number): boolean => Math.abs(sum - 100) <= 0.01 + 1e-9;
+
 const percentageSplits: SplitCalculator = (params, totalMinor, factor) => {
   const count = params.participants.length;
   const inputs = params.participants.map((participant) => {

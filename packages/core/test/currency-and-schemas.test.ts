@@ -512,6 +512,22 @@ describe("ST-002 Currency & Schemas", () => {
       expect(invalid.success).toBe(false);
     });
 
+    it("accepts three people at 33.33%, but not 99.98%", () => {
+      const bill = (last: number) => ({
+        title: "Dinner",
+        totalAmount: 100,
+        paidBy: "A",
+        participants: ["A", "B", "C"],
+        splitMode: "percentage",
+        splits: ["A", "B", "C"].map((participant, i) => ({
+          participant,
+          percentage: i === 2 ? last : 33.33,
+        })),
+      });
+      expect(createBillSchema.safeParse(bill(33.33)).success).toBe(true);
+      expect(createBillSchema.safeParse(bill(33.32)).success).toBe(false);
+    });
+
     it("validates percentage splits summing to 100 within 0.01 tolerance", () => {
       const valid = createBillSchema.safeParse({
         title: "Groceries",

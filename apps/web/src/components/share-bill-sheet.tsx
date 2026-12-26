@@ -77,7 +77,7 @@ export function ShareBillSheet({ bill }: ShareBillSheetProps) {
       </AdaptiveSheetTrigger>
       <AdaptiveSheetContent>
         <AdaptiveSheetHeader>
-          <AdaptiveSheetTitle>{bill.title}</AdaptiveSheetTitle>
+          <AdaptiveSheetTitle className="wrap-anywhere">{bill.title}</AdaptiveSheetTitle>
           <AdaptiveSheetDescription>
             Anyone with the link can see who owes what. They can't change anything.
           </AdaptiveSheetDescription>

@@ -89,7 +89,7 @@ function SharedBillView({ bill }: { bill: PublicBillSummary }) {
           </span>
           <span className="rounded-full bg-background/80 px-2.5 py-0.5">{currency}</span>
         </div>
-        <h1 className="text-3xl font-black">{bill.title}</h1>
+        <h1 className="text-3xl font-black wrap-anywhere">{bill.title}</h1>
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <AmountText className="text-2xl font-black">
             {formatCurrency(bill.totalAmount, currency)}

@@ -68,6 +68,10 @@ http.interceptors.request.use((config) => {
 
 // Response: unwrap nothing on success; turn every failure into an ApiError.
 http.interceptors.response.use(undefined, (error: unknown) => {
+  if (error instanceof AxiosError && error.code === AxiosError.ERR_NETWORK)
+    return Promise.reject(
+      new Error("Could not reach Splinzu. Check your connection and try again", { cause: error }),
+    );
   if (!(error instanceof AxiosError) || !error.response) {
     return Promise.reject(error);
   }

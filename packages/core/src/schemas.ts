@@ -6,7 +6,7 @@ import {
   SUPPORTED_CURRENCIES,
 } from "./constants.js";
 import type { SupportedCurrencyCode } from "./types.js";
-import { roundToCurrency } from "./utils.js";
+import { isFullPercentage, roundToCurrency } from "./utils.js";
 
 const CURRENCY_CODES = Object.keys(SUPPORTED_CURRENCIES) as [
   SupportedCurrencyCode,
@@ -72,7 +72,11 @@ export type BillSplitInput = z.infer<typeof billSplitInputSchema>;
 /** Zod schema for creating a bill */
 export const createBillSchema = z
   .object({
-    title: z.string().trim().min(1, "Title is required").max(120),
+    title: z
+      .string()
+      .trim()
+      .min(1, "Description is required")
+      .max(120, "Description must be 120 characters or fewer"),
     totalAmount: z
       .number()
       .finite("Total amount must be a valid number")
@@ -219,7 +223,7 @@ export const createBillSchema = z
         sumPct += s.percentage;
       }
 
-      if (Math.abs(sumPct - 100) > 0.01) {
+      if (!isFullPercentage(sumPct)) {
         ctx.addIssue({
           code: "custom",
           message: "Sum of percentage splits must equal 100%",

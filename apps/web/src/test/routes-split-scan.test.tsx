@@ -606,6 +606,8 @@ describe("ST-011 SplitPage RTL suite", () => {
     const save = screen.getByRole("button", { name: "Save bill" });
     await user.type(amount, "1,234");
     expect(save).toBeDisabled();
+    // Beside the save button, where it can be seen without scrolling.
+    expect(save.closest("footer")).toHaveTextContent("Enter the amount as a plain number");
     await user.clear(amount);
     await user.type(amount, "12,50");
     await user.click(screen.getByRole("button", { name: "Unequal" }));

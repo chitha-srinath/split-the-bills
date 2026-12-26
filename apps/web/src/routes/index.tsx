@@ -393,7 +393,7 @@ function OpenBills({
                   name={owed ? split.participant : (bill.paidBy ?? "?")}
                   className="size-11 text-sm lg:size-10"
                 />
-                <div className="min-w-0">
+                <div className="min-w-0 wrap-anywhere">
                   <h3 className="font-display font-semibold">{bill.title}</h3>
                   <p className="text-sm text-muted-foreground">
                     {owed ? `${split.participant} owes you` : `You owe ${bill.paidBy}`} ·{" "}
