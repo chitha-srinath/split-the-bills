@@ -114,6 +114,15 @@ describe("Share bill triggers", () => {
     expect(screen.getByText("-$30.00")).toBeInTheDocument();
   });
 
+  it("home shows what to pay in the bill's own currency, and totals as approximate", async () => {
+    mockApi(GROUP, [GROUP], { ...BILL, currency: "EUR", paidBy: "Ravi" });
+    renderRoute(HomeRoute);
+    expect(await screen.findByRole("button", { name: /with Ravi/ })).toHaveTextContent(
+      "Pay €20.00",
+    );
+    expect(screen.getByText(/Totals are approx/)).toBeInTheDocument();
+  });
+
   it("group bill rows offer a full Share bill button", async () => {
     const user = userEvent.setup();
     mockApi();
@@ -204,6 +213,13 @@ describe("Share bill triggers", () => {
     expect(screen.queryByRole("link", { name: /^edit/i })).not.toBeInTheDocument();
     expect(screen.getAllByText("Add bill").length).toBeGreaterThan(0);
     expect(screen.queryByRole("button", { name: "Add friend to group" })).toBeNull();
+  });
+
+  it("knows you in a shared group whatever the letter case of your name on a bill", async () => {
+    mockApi({ ...SHARED, selfName: "maya" }, [GROUP], { ...BILL, createdBy: "owner" });
+    renderRoute(GroupRoute);
+    expect(await screen.findByText(/^You paid/)).toBeInTheDocument();
+    expect(screen.queryByText(/Totals are approx/)).toBeNull();
   });
 
   it("the person who added a bill to a shared group can change it there", async () => {

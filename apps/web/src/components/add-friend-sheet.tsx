@@ -184,7 +184,7 @@ function Result({
       case "self":
         return <p className={row}>That's you.</p>;
       case "email":
-        // Whether this email has an account only shows after sending: a request or an invite.
+        // Never says whether this email has an account; the sender learns it only once they accept.
         return (
           <div className={row}>
             <span className="min-w-0 flex-1 break-words">

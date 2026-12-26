@@ -13,7 +13,6 @@ import { calculateNetBalances, convertCurrencyExact, roundToCurrency } from "./u
 export interface ResolveSelfAliasesInput {
   userName?: string | null;
   handle?: string | null;
-  extraAliases?: readonly (string | null | undefined)[];
 }
 
 /** Supported calendar timeframes for spend analytics aggregation. */
@@ -238,10 +237,6 @@ export function resolveSelfAliases(input?: ResolveSelfAliasesInput): string[] {
   const aliases = new Set<string>(["you"]);
   addNormalizedAlias(aliases, input?.userName, false);
   addNormalizedAlias(aliases, input?.handle, true);
-
-  for (const extra of input?.extraAliases ?? []) {
-    addNormalizedAlias(aliases, extra, false);
-  }
 
   return [...aliases];
 }

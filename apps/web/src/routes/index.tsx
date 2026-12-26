@@ -14,6 +14,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowRight, Plus, UserPlus } from "lucide-react";
 import { AddFriendSheet } from "../components/add-friend-sheet";
 import { AmountText } from "../components/amount-text";
+import { ApproxNote } from "../components/approx-note";
 import { GroupCard } from "../components/group-card";
 import { InitialsAvatar } from "../components/initials-avatar";
 import { PageBell } from "../components/notification-bell";
@@ -44,7 +45,7 @@ const actionClass =
 
 function DashboardPage() {
   const { data: session, isPending: sessionPending } = authClient.useSession();
-  const { currency, setCurrency, supportedCurrencies, format, convertAndFormat } = useCurrency();
+  const { currency, setCurrency, supportedCurrencies, format } = useCurrency();
   const { selfAliases } = useSelfAliases();
   const bills = useQuery({ ...billsQueryOptions(session?.user?.id) });
   const groups = useQuery({
@@ -143,6 +144,10 @@ function DashboardPage() {
         ) : (
           <BalanceCard
             summary={summary}
+            currencies={[
+              ...billRows.map((bill) => bill.currency),
+              ...(groups.data ?? []).flatMap((group) => group.currencies),
+            ]}
             currency={currency}
             onCurrency={setCurrency}
             supportedCurrencies={supportedCurrencies}
@@ -190,8 +195,7 @@ function DashboardPage() {
           open={open}
           userId={userId}
           sharedOpen={sharedNets.some((net) => net !== 0)}
-          currency={currency}
-          convertAndFormat={convertAndFormat}
+          format={format}
           settling={settle.isPending}
           onSettle={(billId, participant) =>
             settle.mutate(
@@ -224,12 +228,15 @@ type OpenShare = ReturnType<typeof selfOpenShares>[number] & { bill: Bill };
 
 function BalanceCard({
   summary,
+  currencies,
   currency,
   onCurrency,
   supportedCurrencies,
   format,
 }: {
   summary: ReturnType<typeof computeNetBalanceSummary>;
+  /** Every currency behind the totals. */
+  currencies: readonly (string | undefined)[];
   currency: string;
   onCurrency: CurrencyTools["setCurrency"];
   supportedCurrencies: CurrencyTools["supportedCurrencies"];
@@ -274,6 +281,7 @@ function BalanceCard({
           <p className="mt-1 text-sm">
             Friends owe you {format(summary.owedToYou)} · You owe {format(summary.youOwe)}
           </p>
+          <ApproxNote currencies={currencies} currency={currency} className="mt-1 text-xs" />
         </div>
       </div>
       <dl className="hidden shrink-0 gap-2 lg:flex">
@@ -378,8 +386,7 @@ function OpenBills({
   open,
   userId,
   sharedOpen,
-  currency,
-  convertAndFormat,
+  format,
   settling,
   onSettle,
 }: {
@@ -387,8 +394,7 @@ function OpenBills({
   userId: string;
   /** A group shared with you still has a balance, from bills others added. */
   sharedOpen: boolean;
-  currency: string;
-  convertAndFormat: CurrencyTools["convertAndFormat"];
+  format: CurrencyTools["format"];
   settling: boolean;
   onSettle: (billId: string, participant: string) => void;
 }) {
@@ -437,7 +443,7 @@ function OpenBills({
                     className={`text-sm font-medium ${owed ? "text-success" : "text-primary"}`}
                   >
                     {owed ? "+" : "-"}
-                    {convertAndFormat(split.amount, bill.currency ?? currency)}
+                    {format(split.amount, bill.currency)}
                   </AmountText>
                 )}
                 {canEditBill(bill, userId) && (
@@ -450,16 +456,15 @@ function OpenBills({
                     }
                     disabled={settling}
                     onClick={() => {
-                      const amount = convertAndFormat(split.amount, bill.currency ?? currency);
+                      const amount = format(split.amount, bill.currency);
                       const share = owed ? `${split.participant}'s` : "your";
                       if (window.confirm(`Mark ${share} ${amount} for "${bill.title}" as paid?`))
                         onSettle(bill.id, split.participant);
                     }}
                     className="min-h-11 rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground"
                   >
-                    {owed
-                      ? "Settle"
-                      : `Pay ${convertAndFormat(split.amount, bill.currency ?? currency)}`}
+                    {/* The bill's own currency: a converted amount would be the wrong one to pay. */}
+                    {owed ? "Settle" : `Pay ${format(split.amount, bill.currency)}`}
                   </button>
                 )}
               </div>

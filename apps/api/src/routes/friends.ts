@@ -4,7 +4,7 @@ import type { RequireAuth } from "../plugins/require-auth.js";
 import { z } from "zod";
 import type { Notifier } from "../notifier.js";
 import type { BillRepository } from "../repositories/bill-repository.js";
-import type { FriendRepository } from "../repositories/friend-repository.js";
+import type { FriendRepository, Friendship } from "../repositories/friend-repository.js";
 import type { GroupRepository } from "../repositories/group-repository.js";
 import type { UserDirectory } from "../repositories/user-directory.js";
 
@@ -23,6 +23,9 @@ const HOUR = 60 * 60 * 1000;
 
 const addFriendInput = z.strictObject({ query: z.string().trim().min(2).max(254) });
 const isEmail = (value: string) => z.email().safeParse(value).success;
+/** A request `me` sent by email. Until it is accepted it must look like an invite to someone without an account. */
+const isHiddenRequest = (row: Friendship, me: string) =>
+  row.requesterId === me && row.status === "pending" && row.inviteEmail !== null;
 
 export async function friendsRoute(app: FastifyInstance, options: FriendsRouteOptions) {
   const {
@@ -45,6 +48,23 @@ export async function friendsRoute(app: FastifyInstance, options: FriendsRouteOp
     );
   }
 
+  /** New friends need no open email invites between them. Never fails the accept that led here. */
+  async function dropInvites(a: string, b: string) {
+    try {
+      const people = await userDirectory.describe([a, b]);
+      for (const [from, to] of [
+        [a, b],
+        [b, a],
+      ] as const) {
+        const person = people.get(to);
+        if (person?.emailVerified && person.email)
+          await friendRepository.dropInvite(from, person.email.toLowerCase());
+      }
+    } catch (error) {
+      app.log.error(error, "dropping answered invites failed");
+    }
+  }
+
   app.get("/friends", async (request): Promise<FriendsResponse> => {
     const me = request.userId;
     const rows = await friendRepository.list(me);
@@ -53,7 +73,7 @@ export async function friendsRoute(app: FastifyInstance, options: FriendsRouteOp
     );
     const result: FriendsResponse = { friends: [], incoming: [], outgoing: [], invited: [] };
     for (const row of rows) {
-      if (!row.addresseeId) {
+      if (!row.addresseeId || isHiddenRequest(row, me)) {
         if (row.inviteEmail) result.invited.push({ id: row.id, email: row.inviteEmail });
         continue;
       }
@@ -103,7 +123,9 @@ export async function friendsRoute(app: FastifyInstance, options: FriendsRouteOp
       if (target.userId === request.userId) return { status: "self" };
       const person = { userId: target.userId, name: target.name, handle: target.handle };
       const existing = await friendRepository.between(request.userId, target.userId);
-      if (!existing) return email ? { status: "email" } : { status: "found", person };
+      if (email && (!existing || isHiddenRequest(existing, request.userId)))
+        return { status: "email" };
+      if (!existing) return { status: "found", person };
       const status =
         existing.status === "accepted"
           ? "friends"
@@ -128,8 +150,9 @@ export async function friendsRoute(app: FastifyInstance, options: FriendsRouteOp
       target && target.userId !== me ? await friendRepository.between(me, target.userId) : null;
 
     // An email with no connection gets the same reply whether or not it has an account,
-    // like the lookup preview, so it never reveals who is on the app.
-    if (email && !existing && target?.userId !== me) {
+    // like the lookup preview, so it never reveals who is on the app. Sending again works for both.
+    const resend = existing && isHiddenRequest(existing, me) ? existing : null;
+    if (email && (!existing || resend) && target?.userId !== me) {
       if (email === request.userEmail?.toLowerCase())
         return reply.status(400).send({ error: "That's your own email." });
       // Sign-up needs no email check, so unverified accounts could mass-mail strangers from our sender.
@@ -145,7 +168,7 @@ export async function friendsRoute(app: FastifyInstance, options: FriendsRouteOp
           .send({ error: "You've sent a lot of emails today. Try again tomorrow." });
       if (target) {
         // Null means a request between the two appeared meanwhile; the reply stays the same.
-        const row = await friendRepository.request(me, target.userId);
+        const row = resend ?? (await friendRepository.request(me, target.userId, email));
         if (row)
           await notifier.notify(request.userId, [target.userId], "friend_request", {
             fromName: await myName(request),
@@ -169,6 +192,7 @@ export async function friendsRoute(app: FastifyInstance, options: FriendsRouteOp
     if (existing) {
       // They already asked us: adding them back is accepting.
       await friendRepository.accept(existing.id, me);
+      await dropInvites(me, target.userId);
       await notifier.notify(request.userId, [target.userId], "friend_accepted", {
         fromName: await myName(request),
       });
@@ -190,6 +214,7 @@ export async function friendsRoute(app: FastifyInstance, options: FriendsRouteOp
   app.post<{ Params: { id: string } }>("/friends/:id/accept", async (request, reply) => {
     const row = await friendRepository.accept(request.params.id, request.userId);
     if (!row) return reply.status(404).send({ error: "Friend request not found." });
+    await dropInvites(request.userId, row.requesterId);
     await notifier.notify(request.userId, [row.requesterId], "friend_accepted", {
       fromName: await myName(request),
     });
@@ -228,6 +253,7 @@ export async function friendsRoute(app: FastifyInstance, options: FriendsRouteOp
         return reply.status(404).send({ error: "This invite has expired or was already used." });
       // The claimer may be the requester, when their own request was the one waiting.
       const inviter = row.requesterId === request.userId ? row.addresseeId! : row.requesterId;
+      await dropInvites(request.userId, inviter);
       await notifier.notify(request.userId, [inviter], "friend_accepted", {
         fromName: await myName(request),
       });

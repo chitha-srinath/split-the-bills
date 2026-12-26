@@ -49,25 +49,16 @@ describe("ST-004 resolveSelfAliases & isSelfParticipant", () => {
     const emptyInput: ResolveSelfAliasesInput = {
       userName: null,
       handle: undefined,
-      extraAliases: [null, undefined],
     };
     expect(resolveSelfAliases(emptyInput)).toEqual(["you"]);
   });
 
-  it("includes normalized 'you', userName, @-prefixed handle, and deduplicated extraAliases", () => {
+  it("includes normalized 'you', userName, and @-prefixed handle", () => {
     const withAt = resolveSelfAliases({
       userName: "  Sai Chithra ",
       handle: "  @Sai  ",
-      extraAliases: ["YOU", "sai", "  @SplitMaster ", "sai@example.com"],
     });
-    expect(withAt).toEqual([
-      "you",
-      "sai chithra",
-      "@sai",
-      "sai",
-      "@splitmaster",
-      "sai@example.com",
-    ]);
+    expect(withAt).toEqual(["you", "sai chithra", "@sai"]);
 
     const withoutAt = resolveSelfAliases({
       userName: "Maya Lin",
@@ -81,7 +72,6 @@ describe("ST-004 resolveSelfAliases & isSelfParticipant", () => {
       resolveSelfAliases({
         userName: "   ",
         handle: " @ ",
-        extraAliases: ["", "   ", "@", "@@@"],
       }),
     ).toEqual(["you"]);
   });

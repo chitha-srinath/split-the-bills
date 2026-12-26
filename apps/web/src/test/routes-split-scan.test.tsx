@@ -337,7 +337,7 @@ describe("ST-011 SplitPage RTL suite", () => {
     expect(saveBtn).toBeEnabled();
     expect(screen.getByText("Matches $30.00 · 100%")).toBeInTheDocument();
 
-    // Switch to Percent mode -> typed amounts carry over as percentages, rounding remainder on the last member
+    // Switch to Percent mode -> typed amounts carry over as percentages that still add up
     await user.click(screen.getByRole("button", { name: "Percentage (%)" }));
     expect(screen.getByRole("button", { name: "Percentage (%)" })).toHaveAttribute(
       "aria-pressed",
@@ -616,6 +616,20 @@ describe("ST-011 SplitPage RTL suite", () => {
     const input = mockMutateAsync.mock.calls[0]![0];
     expect(input.totalAmount).toBe(12.5);
     expect(input.splits?.map((split) => split.amount)).toEqual([10.25, 2.25]);
+  });
+
+  it("6g. /split never turns a zero share negative when switching to percent", async () => {
+    const user = userEvent.setup();
+    renderWithQuery(<SplitPage />);
+    await user.type(screen.getByLabelText(/^amount$/i), "60");
+    for (const name of ["C", "D", "E", "F", "Zero"])
+      await user.type(screen.getByLabelText("Add participant"), `${name}{Enter}`);
+    await user.click(screen.getByRole("button", { name: "Unequal" }));
+    for (const name of ["Maya Chen", "Friend", "C", "D", "E", "F", "Zero"])
+      await user.type(screen.getByLabelText(`${name} amount`), name === "Zero" ? "0" : "10");
+    await user.click(screen.getByRole("button", { name: "Percentage (%)" }));
+    expect(screen.getByLabelText("Zero percentage")).toHaveValue("0");
+    expect(screen.getByText("0% left")).toBeInTheDocument();
   });
 
   it("6f. /split previews typed unequal shares, percent as money, while they don't add up", async () => {

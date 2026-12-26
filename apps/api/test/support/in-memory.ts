@@ -402,7 +402,7 @@ export class InMemoryFriendRepository implements FriendRepository {
     );
   }
 
-  async request(from: string, to: string) {
+  async request(from: string, to: string, email?: string) {
     // Like the unique pairKey index: any row between the two, either direction.
     const pair = [from, to].sort().join(":");
     if (
@@ -415,7 +415,7 @@ export class InMemoryFriendRepository implements FriendRepository {
       id: randomBytes(12).toString("hex"),
       requesterId: from,
       addresseeId: to,
-      inviteEmail: null,
+      inviteEmail: email ?? null,
       status: "pending" as const,
       tokenHash: null,
     };
@@ -439,6 +439,13 @@ export class InMemoryFriendRepository implements FriendRepository {
         tokenHash: hashToken(token),
       });
     return token;
+  }
+
+  async dropInvite(from: string, email: string) {
+    const index = this.rows.findIndex(
+      (r) => r.requesterId === from && r.addresseeId === null && r.inviteEmail === email,
+    );
+    if (index >= 0) this.rows.splice(index, 1);
   }
 
   async accept(id: string, userId: string) {

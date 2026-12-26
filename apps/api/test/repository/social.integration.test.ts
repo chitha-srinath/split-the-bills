@@ -70,6 +70,20 @@ describe.skipIf(!uri)("social repositories against a real MongoDB", () => {
     expect(await FriendshipModel.countDocuments({ requesterId: "inviter" })).toBe(1);
   });
 
+  it("keeps the typed email on a request, and drops only that person's open invite", async () => {
+    expect(await friends.request("host", "guest", "guest@example.com")).toMatchObject({
+      inviteEmail: "guest@example.com",
+    });
+    await friends.invite("host", "guest@example.com");
+    await friends.invite("host", "other@example.com");
+    await friends.dropInvite("host", "Guest@example.com");
+    const left = await friends.list("host");
+    expect(left.map((row) => [row.addresseeId, row.inviteEmail])).toEqual([
+      ["guest", "guest@example.com"],
+      [null, "other@example.com"],
+    ]);
+  });
+
   it("stops accepting an invite link once it is older than the limit", async () => {
     const token = await friends.invite("old-inviter", "late@example.com");
     const sentAt = new Date(Date.now() - INVITE_MAX_AGE_MS - 60_000);

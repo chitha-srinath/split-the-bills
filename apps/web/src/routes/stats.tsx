@@ -11,6 +11,7 @@ import {
 } from "@bill-splitter/core";
 import { useState } from "react";
 import { AmountText } from "../components/amount-text";
+import { ApproxNote } from "../components/approx-note";
 import { CategoryDonut } from "../components/category-donut";
 import { InitialsAvatar } from "../components/initials-avatar";
 import { PageBell } from "../components/notification-bell";
@@ -180,6 +181,11 @@ export function StatsPage() {
         </div>
       </header>
 
+      <ApproxNote
+        currencies={bills.map((bill) => bill.currency)}
+        currency={currency}
+        className="text-xs text-muted-foreground"
+      />
       <div className="grid items-stretch gap-4 lg:grid-cols-3">
         <section
           className="grid grid-cols-2 gap-3 lg:col-span-2 lg:row-start-1 lg:gap-4"

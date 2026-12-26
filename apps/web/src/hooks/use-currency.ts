@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   SUPPORTED_CURRENCIES,
-  convertCurrency,
   formatCurrency,
   type CurrencyMetadata,
   type SupportedCurrencyCode,
@@ -73,9 +72,6 @@ export interface UseCurrencyReturn {
   currency: SupportedCurrencyCode;
   setCurrency: (code: string) => void;
   format: (amount: number, overrideCurrency?: string) => string;
-  convert: (amount: number, fromCurrency: string) => number;
-  convertAndFormat: (amount: number, fromCurrency: string) => string;
-  hasExplicitSelection: boolean;
   hydrateDefaultCurrency: (defaultCurrency: string | null | undefined) => void;
   symbol: string;
   supportedCurrencies: readonly CurrencyMetadata[];
@@ -129,12 +125,6 @@ export function useCurrency(): UseCurrencyReturn {
     return formatCurrency(amount, code);
   };
 
-  const convert = (amount: number, fromCurrency: string) =>
-    convertCurrency(amount, fromCurrency, state.currency);
-
-  const convertAndFormat = (amount: number, fromCurrency: string) =>
-    formatCurrency(convertCurrency(amount, fromCurrency, state.currency), state.currency);
-
   const meta: CurrencyMetadata = SUPPORTED_CURRENCIES[state.currency];
   const symbol = meta.symbol;
   const supportedCurrencies: readonly CurrencyMetadata[] = Object.values(SUPPORTED_CURRENCIES);
@@ -143,9 +133,6 @@ export function useCurrency(): UseCurrencyReturn {
     currency: state.currency,
     setCurrency,
     format,
-    convert,
-    convertAndFormat,
-    hasExplicitSelection: state.hasExplicitSelection,
     hydrateDefaultCurrency,
     symbol,
     supportedCurrencies,

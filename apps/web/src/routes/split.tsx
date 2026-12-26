@@ -478,7 +478,7 @@ function convertShares(input: {
   participants: string[];
   total: number;
   currency: SupportedCurrencyCode;
-  /** The source split added up, so any rounding remainder can go to the last member. */
+  /** The source split added up, so the converted one must too. */
   complete: boolean;
 }): Record<string, string> | null {
   const { toPct, source, total, currency } = input;
@@ -486,21 +486,23 @@ function convertShares(input: {
     (p) => source[p]?.trim() && Number.isFinite(typedNumber(source[p])),
   );
   if (total <= 0 || !filled.length) return null;
-  const round = (n: number) => (toPct ? Math.round(n * 100) / 100 : roundToCurrency(n, currency));
-  const target = toPct ? 100 : total;
-  const converted = Object.fromEntries(
-    filled.map((p) => [
-      p,
-      round(
-        toPct ? (typedNumber(source[p]) / total) * 100 : (total * typedNumber(source[p])) / 100,
-      ),
-    ]),
-  );
   if (input.complete) {
-    const last = filled[filled.length - 1];
-    converted[last] = round(target - filled.slice(0, -1).reduce((s, p) => s + converted[p], 0));
+    // The split engine shares out the rounding, so nobody ends up below zero. A percentage has
+    // two decimals, like dollars.
+    const weights = Object.fromEntries(filled.map((p) => [p, typedNumber(source[p])]));
+    const shares = computeBillSplits({
+      totalAmount: toPct ? 100 : total,
+      currency: toPct ? "USD" : currency,
+      participants: filled,
+      paidBy: filled[0],
+      splitMode: "percentage",
+      customPercentages: weights,
+    });
+    return Object.fromEntries(shares.map((s) => [s.participant, String(s.amount)]));
   }
-  return Object.fromEntries(Object.entries(converted).map(([k, v]) => [k, String(v)]));
+  const round = (n: number) => (toPct ? Math.round(n * 100) / 100 : roundToCurrency(n, currency));
+  const convert = (n: number) => round(toPct ? (n / total) * 100 : (total * n) / 100);
+  return Object.fromEntries(filled.map((p) => [p, String(convert(typedNumber(source[p])))]));
 }
 
 function remainingText(

@@ -8,7 +8,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   DEFAULT_CURRENCY,
   SUPPORTED_CURRENCIES,
-  convertCurrency,
   formatCurrency,
   type Bill,
   type CreateBillInput,
@@ -587,47 +586,14 @@ describe("ST-006: Web API Client, Currency Precedence & Intl Formatters", () => 
     expect(hookA.result.current.symbol).toBe("£");
   });
 
-  it("7. converts and formats amounts deterministically including zero-decimal JPY/KRW and non-finite inputs", () => {
-    const { result } = renderHook(() => useCurrency());
-
-    act(() => {
-      result.current.setCurrency("KRW");
-    });
-    expect(result.current.convert(10, "USD")).toBe(convertCurrency(10, "USD", "KRW"));
-    expect(result.current.convertAndFormat(10, "USD")).toBe(
-      formatCurrency(convertCurrency(10, "USD", "KRW"), "KRW"),
-    );
-    expect(result.current.convertAndFormat(10, "USD")).not.toContain(".");
-    expect(result.current.convert(Number.NaN, "USD")).toBe(0);
-    expect(result.current.convertAndFormat(Number.POSITIVE_INFINITY, "USD")).toBe(
-      formatCurrency(0, "KRW"),
-    );
-
-    act(() => {
-      result.current.setCurrency("JPY");
-    });
-    expect(result.current.convert(10, "USD")).toBe(convertCurrency(10, "USD", "JPY"));
-    expect(result.current.convertAndFormat(10, "USD")).not.toContain(".");
-
-    act(() => {
-      result.current.setCurrency("EUR");
-    });
-    expect(result.current.convert(100, "USD")).toBe(convertCurrency(100, "USD", "EUR"));
-    expect(result.current.convertAndFormat(100, "USD")).toBe(
-      formatCurrency(convertCurrency(100, "USD", "EUR"), "EUR"),
-    );
-  });
-
   it("8. enforces splitly_currency precedence over profile default hydration", () => {
     const emptyHook = renderHook(() => useCurrency());
-    expect(emptyHook.result.current.hasExplicitSelection).toBe(false);
 
     act(() => {
       emptyHook.result.current.hydrateDefaultCurrency("INVALID");
     });
     expect(emptyHook.result.current.currency).toBe(DEFAULT_CURRENCY);
     expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
-    expect(emptyHook.result.current.hasExplicitSelection).toBe(false);
 
     act(() => {
       emptyHook.result.current.hydrateDefaultCurrency("eur");
@@ -635,7 +601,6 @@ describe("ST-006: Web API Client, Currency Precedence & Intl Formatters", () => 
     expect(emptyHook.result.current.currency).toBe("EUR");
     // A profile default is not the user's pick, so it never blocks a later default.
     expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
-    expect(emptyHook.result.current.hasExplicitSelection).toBe(false);
 
     // The default changed on another device: the next load follows it.
     const laterHook = renderHook(() => useCurrency());
@@ -648,7 +613,6 @@ describe("ST-006: Web API Client, Currency Precedence & Intl Formatters", () => 
 
     localStorage.setItem(STORAGE_KEY, "JPY");
     const preselectedHook = renderHook(() => useCurrency());
-    expect(preselectedHook.result.current.hasExplicitSelection).toBe(true);
     act(() => {
       preselectedHook.result.current.hydrateDefaultCurrency("GBP");
     });
@@ -657,12 +621,10 @@ describe("ST-006: Web API Client, Currency Precedence & Intl Formatters", () => 
 
     localStorage.clear();
     const newlySelectedHook = renderHook(() => useCurrency());
-    expect(newlySelectedHook.result.current.hasExplicitSelection).toBe(false);
     act(() => {
       newlySelectedHook.result.current.setCurrency("KRW");
       newlySelectedHook.result.current.hydrateDefaultCurrency("EUR");
     });
-    expect(newlySelectedHook.result.current.hasExplicitSelection).toBe(true);
     expect(newlySelectedHook.result.current.currency).toBe("KRW");
     expect(localStorage.getItem(STORAGE_KEY)).toBe("KRW");
   });

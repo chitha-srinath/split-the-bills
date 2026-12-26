@@ -8,22 +8,33 @@ import { ArrowRight, CircleUserRound, Eye, EyeOff, MailDot } from "lucide-react"
 import { ModeToggle } from "../components/mode-toggle";
 
 export const Route = createFileRoute("/auth")({
-  // reset-password sends people back here with ?reset=done.
-  validateSearch: (search: Record<string, unknown>): { reset?: "done" } =>
-    search.reset === "done" ? { reset: "done" } : {},
+  // reset-password sends people back here with ?reset=done, a failed Google sign-in with ?error=code.
+  validateSearch: (search: Record<string, unknown>): { reset?: "done"; error?: string } => ({
+    ...(search.reset === "done" ? { reset: "done" } : {}),
+    ...(typeof search.error === "string" ? { error: search.error } : {}),
+  }),
   component: AuthPage,
 });
 
+function googleErrorText(code: string | undefined) {
+  if (!code) return "";
+  // The address was never confirmed, so it isn't safe to join it to the Google account.
+  if (code === "account_not_linked")
+    return "This email already has a password. Log in with it, then confirm your email in Profile to use Google.";
+  if (code === "access_denied") return "Google sign-in was cancelled.";
+  return "Google sign-in didn't work. Please try again.";
+}
+
 function AuthPage() {
   const navigate = useNavigate();
-  const { reset } = Route.useSearch();
+  const { reset, error: googleError } = Route.useSearch();
   const { currency, setCurrency, supportedCurrencies } = useCurrency();
   const { mutateAsync: updateProfile } = useUpdateProfile();
   const [mode, setMode] = useState<"sign-in" | "sign-up">("sign-in");
   const [pending, setPending] = useState(false);
   const [pendingProfileRetry, setPendingProfileRetry] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setError] = useState(() => googleErrorText(googleError));
   useEffect(() => () => endAuthSetup(), []);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -96,6 +107,7 @@ function AuthPage() {
       const result = await authClient.signIn.social({
         provider: "google",
         callbackURL: `${window.location.origin}/`,
+        errorCallbackURL: `${window.location.origin}/auth`,
       });
       if (result.error) throw new Error(result.error.message ?? "Google sign in failed");
     } catch (cause) {
@@ -180,7 +192,7 @@ function AuthPage() {
                   </label>
                   <label className={labelClass}>
                     Name
-                    <input name="name" className={fieldClass} />
+                    <input name="name" maxLength={100} className={fieldClass} />
                   </label>
                 </div>
               )}

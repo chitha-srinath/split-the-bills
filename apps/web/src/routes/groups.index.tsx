@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowLeft, Search, UserPlus, Users } from "lucide-react";
 import { useState } from "react";
+import { ApproxNote } from "../components/approx-note";
 import { BillRow } from "../components/bill-row";
 import { GroupCard } from "../components/group-card";
 import { PageBell } from "../components/notification-bell";
@@ -114,6 +115,11 @@ function AllGroupsPage() {
           <PageBell />
         </div>
       </header>
+      <ApproxNote
+        currencies={all.flatMap((group) => group.currencies)}
+        currency={currency}
+        className="text-xs text-muted-foreground"
+      />
       <section
         aria-label="Search, filter and sort groups"
         className="flex flex-wrap items-center gap-2 rounded-3xl border border-border/40 bg-surface-container-low p-4 shadow-card-rest md:gap-3"

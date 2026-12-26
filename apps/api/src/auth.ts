@@ -19,6 +19,12 @@ const log = {
     process.stderr.write(`${message}: ${error instanceof Error ? error.message : String(error)}\n`),
 };
 
+/** Same cap as a name on a bill: a longer one couldn't be saved as a participant. */
+const MAX_NAME_LENGTH = 100;
+const capName = async (user: { name?: string | null }) =>
+  user.name ? { data: { name: user.name.trim().slice(0, MAX_NAME_LENGTH) } } : undefined;
+const HOUR_SECONDS = 60 * 60;
+
 export const authClient = new MongoClient(env.MONGODB_URI);
 const sendEmail = createBrevoMailer(env.BREVO_API_KEY, env.EMAIL_FROM, log);
 const emails = createAuthEmails(sendEmail, log, clientOrigins[0] ?? env.CLIENT_ORIGIN);
@@ -29,6 +35,16 @@ export const auth = betterAuth({
   baseURL: env.BETTER_AUTH_URL,
   trustedOrigins: clientOrigins,
   advanced: { ipAddress: { trustedProxies: TRUSTED_PROXIES } },
+  // Per visitor address. These all send email from the one quota sign-in codes and resets need.
+  rateLimit: {
+    customRules: {
+      "/sign-up/email": { window: HOUR_SECONDS, max: 10 },
+      "/request-password-reset": { window: HOUR_SECONDS, max: 10 },
+      "/send-verification-email": { window: HOUR_SECONDS, max: 10 },
+      // More room: people behind one shared address sign in with these every day.
+      "/email-otp/send-verification-otp": { window: HOUR_SECONDS, max: 20 },
+    },
+  },
   emailAndPassword: {
     enabled: true,
     resetPasswordTokenExpiresIn: RESET_LINK_MINUTES * 60,
@@ -60,6 +76,7 @@ export const auth = betterAuth({
     }),
   ],
   databaseHooks: {
+    user: { create: { before: capName }, update: { before: capName } },
     session: {
       create: {
         after: async (session, context) => {
@@ -70,7 +87,8 @@ export const auth = betterAuth({
               adapter.findUserById(session.userId),
               adapter.listSessions(session.userId),
             ]);
-            if (user && isNewDevice(session, sessions, new Date(user.createdAt)))
+            // Unconfirmed, the address may be a stranger's: anyone can sign up with it.
+            if (user?.emailVerified && isNewDevice(session, sessions, new Date(user.createdAt)))
               void emails.newSignIn(user, session.userAgent, new Date(session.createdAt));
           } catch (error) {
             log.error(error, "new sign-in check failed");

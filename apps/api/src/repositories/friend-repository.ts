@@ -7,6 +7,7 @@ export interface Friendship {
   id: string;
   requesterId: string;
   addresseeId: string | null;
+  /** The email the requester typed, if they added someone by email rather than @handle. */
   inviteEmail: string | null;
   status: "pending" | "accepted";
 }
@@ -57,10 +58,15 @@ export interface FriendRepository {
   find(id: string, userId: string): Promise<Friendship | null>;
   /** The row between two users, in either direction. */
   between(a: string, b: string): Promise<Friendship | null>;
-  /** Null when the two users already have a row, in either direction. */
-  request(from: string, to: string): Promise<Friendship | null>;
+  /**
+   * Null when the two users already have a row, in either direction.
+   * `email`: what the requester typed, when they added the person by email.
+   */
+  request(from: string, to: string, email?: string): Promise<Friendship | null>;
   /** Creates or refreshes an email invite; returns the new token (only its hash is stored). */
   invite(from: string, email: string): Promise<string>;
+  /** Deletes the unclaimed invite `from` sent to this email, if any. */
+  dropInvite(from: string, email: string): Promise<void>;
   /** Only the addressee of a pending request can accept it. */
   accept(id: string, userId: string): Promise<Friendship | null>;
   /** Either side can decline, cancel or unfriend. Returns the removed row. */
@@ -111,11 +117,12 @@ export class MongooseFriendRepository implements FriendRepository {
     const doc = await FriendshipModel.findOne(pair(a, b)).lean<Lean>().exec();
     return doc ? toFriendship(doc) : null;
   }
-  async request(from: string, to: string) {
+  async request(from: string, to: string, email?: string) {
     try {
       const doc = await FriendshipModel.create({
         requesterId: from,
         addresseeId: to,
+        inviteEmail: email ?? null,
         pairKey: pairKey(from, to),
         status: "pending",
       });
@@ -133,6 +140,13 @@ export class MongooseFriendRepository implements FriendRepository {
       { upsert: true },
     ).exec();
     return token;
+  }
+  async dropInvite(from: string, email: string) {
+    await FriendshipModel.deleteMany({
+      requesterId: from,
+      addresseeId: null,
+      inviteEmail: email.toLowerCase(),
+    }).exec();
   }
   async accept(id: string, userId: string) {
     if (!mongoose.isValidObjectId(id)) return null;

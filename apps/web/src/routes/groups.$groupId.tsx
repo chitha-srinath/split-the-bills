@@ -1,9 +1,10 @@
-import { canEditBill, type Bill, type GroupSummary } from "@bill-splitter/core";
+import { canEditBill, sameName, type Bill, type GroupSummary } from "@bill-splitter/core";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowLeft, Plus } from "lucide-react";
 import { useState } from "react";
 import { AmountText } from "../components/amount-text";
+import { ApproxNote } from "../components/approx-note";
 import { BillRow, billBalance } from "../components/bill-row";
 import { AddMemberSheet, LeaveGroupMenu, SharedGroupBanner } from "../components/group-access";
 import { Bone, ErrorState, LoadingState } from "../components/state-views";
@@ -82,7 +83,7 @@ function GroupLedgerPage() {
   const selfName = detail.group.role === "member" ? detail.group.selfName : undefined;
   const readOnly = selfName !== undefined;
   const selfAliases = readOnly ? [selfName] : own.selfAliases;
-  const isSelf = readOnly ? (name: string) => name === selfName : own.isSelf;
+  const isSelf = readOnly ? (name: string) => sameName(name, selfName) : own.isSelf;
   const groupBills = detail.bills;
   const visible = groupBills.filter((bill) => {
     const balance = billBalance(bill, selfAliases);
@@ -98,6 +99,11 @@ function GroupLedgerPage() {
         format={format}
       />
       <div className="min-w-0 space-y-6 lg:space-y-4">
+        <ApproxNote
+          currencies={detail.group.currencies}
+          currency={currency}
+          className="text-xs text-muted-foreground"
+        />
         <LedgerBills
           filter={filter}
           onFilter={setFilter}

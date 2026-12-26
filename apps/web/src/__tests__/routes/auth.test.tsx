@@ -20,6 +20,7 @@ const mockSignUpEmail = vi.fn();
 const mockSignInSocial = vi.fn();
 const mockUseSession = vi.fn().mockReturnValue({ data: null, isPending: false });
 const mockEndAuthSetup = vi.fn();
+const mockUseSearch = vi.fn().mockReturnValue({});
 
 vi.mock("../../lib/auth-client", () => ({
   authClient: {
@@ -43,7 +44,7 @@ vi.mock("@tanstack/react-router", async (importOriginal) => {
     ...actual,
     createFileRoute: (_path: string) => (routeConfig: { component: unknown }) => ({
       ...routeConfig,
-      useSearch: () => ({}),
+      useSearch: () => mockUseSearch(),
     }),
     useNavigate: () => vi.fn(),
     Link: ({
@@ -138,6 +139,19 @@ describe("AuthPage — client-side validation", () => {
 });
 
 describe("AuthPage — Google OAuth fallback", () => {
+  it("brings a failed Google sign-in back here and says what to do", async () => {
+    mockUseSearch.mockReturnValue({ error: "account_not_linked" });
+    mockSignInSocial.mockResolvedValue({ data: {}, error: null });
+    await renderAuthPage();
+    mockUseSearch.mockReturnValue({});
+
+    expect(screen.getByRole("alert")).toHaveTextContent(/confirm your email in Profile/);
+    await userEvent.click(screen.getByRole("button", { name: /continue with google/i }));
+    expect(mockSignInSocial).toHaveBeenCalledWith(
+      expect.objectContaining({ errorCallbackURL: `${window.location.origin}/auth` }),
+    );
+  });
+
   it("resets pending state and shows role=alert banner when Google OAuth fails", async () => {
     mockSignInSocial.mockResolvedValue({
       data: null,

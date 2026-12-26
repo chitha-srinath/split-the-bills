@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi, onTestFinished } from "vitest";
 import type {
   Bill,
   FriendsResponse,
@@ -182,6 +182,41 @@ describe("friends", () => {
     );
   });
 
+  it("shows an email with an account like one without until the request is accepted", async () => {
+    const { as } = await setup();
+    const views = async (email: string) => {
+      await as("alice").post("/api/friends", { query: email });
+      const list = (await as("alice").get("/api/friends")).json<FriendsResponse>();
+      const lookup = await as("alice").get(`/api/friends/lookup?q=${encodeURIComponent(email)}`);
+      const again = await as("alice").post("/api/friends", { query: email });
+      const id = list.invited[0]!.id;
+      expect((await as("alice").delete(`/api/friends/${id}`)).statusCode).toBe(204);
+      return JSON.stringify([list, lookup.json(), again.statusCode, again.json()])
+        .replaceAll(id, "ID")
+        .replaceAll(email, "EMAIL");
+    };
+    expect(await views("bob@example.com")).toBe(await views("stranger@example.com"));
+
+    await as("alice").post("/api/friends", { query: "bob@example.com" });
+    const [request] = (await as("bob").get("/api/friends")).json<FriendsResponse>().incoming;
+    await as("bob").post(`/api/friends/${request!.id}/accept`);
+    expect((await as("alice").get("/api/friends")).json<FriendsResponse>()).toMatchObject({
+      friends: [{ name: "Bob" }],
+      invited: [],
+    });
+  });
+
+  it("drops an open email invite once the two become friends another way", async () => {
+    const { as, social, befriend } = await setup();
+    // Bob joined after Alice invited his address, without using the link.
+    await social.friendRepository.invite("u-alice", "bob@example.com");
+    await social.friendRepository.invite("u-alice", "stranger@example.com");
+    await befriend("alice", "bob");
+    expect((await as("alice").get("/api/friends")).json<FriendsResponse>().invited).toMatchObject([
+      { email: "stranger@example.com" },
+    ]);
+  });
+
   it("only lets users with a verified email send invite emails", async () => {
     const { as, social } = await setup();
     const sent = await as("nova").post("/api/friends", { query: "stranger@example.com" });
@@ -304,14 +339,15 @@ describe("shared groups", () => {
   });
 
   it("lists groups newest activity first, shared ones included", async () => {
-    const { as, befriend, billRepository } = await setup();
+    const { as, befriend } = await setup();
     await befriend("alice", "bob");
     await as("alice").post("/api/groups", trip);
+    vi.useFakeTimers({ toFake: ["Date"] });
+    onTestFinished(() => void vi.useRealTimers());
     const add = async (who: Who, group: string, createdAt: string) => {
       const bill = { ...dinner, group, participants: ["Alice", "Bob"], paidBy: "Alice" };
-      const { id } = (await as(who).post("/api/bills", bill)).json<Bill>();
-      const stored = await billRepository.findWithOwner(id);
-      stored!.bill.createdAt = createdAt;
+      vi.setSystemTime(createdAt);
+      await as(who).post("/api/bills", bill);
     };
     await as("bob").post("/api/groups", { name: "Empty", category: "Friends", members: ["Bob"] });
     await add("bob", "Old", "2026-01-01T00:00:00.000Z");
