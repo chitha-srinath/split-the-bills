@@ -1,6 +1,6 @@
 import type { FriendEntry } from "@bill-splitter/core";
 import { useQuery } from "@tanstack/react-query";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -13,6 +13,7 @@ import { PENDING_INVITE_KEY } from "../lib/pending-invite";
 import { AddFriendSheet } from "../components/add-friend-sheet";
 import { PageBell } from "../components/notification-bell";
 import { InitialsAvatar } from "../components/initials-avatar";
+import { ErrorState } from "../components/state-views";
 import {
   ApiError,
   friendsQueryOptions,
@@ -41,7 +42,12 @@ const card = `${cardBase} bg-surface-container-low`;
 
 function FriendsPage() {
   const { data: session } = authClient.useSession();
-  const friends = useQuery(friendsQueryOptions(session?.user?.id));
+  const navigate = useNavigate();
+  // Polled like the bell, so a request it announces shows up here too.
+  const friends = useQuery({
+    ...friendsQueryOptions(session?.user?.id),
+    refetchInterval: 30_000,
+  });
   const groups = useQuery(groupsQueryOptions(session?.user?.id));
   const { add: addQuery = "" } = Route.useSearch();
   // Groups you share with a friend: yours they're linked to, plus theirs you're linked to.
@@ -56,14 +62,33 @@ function FriendsPage() {
   const accept = useAcceptFriend();
   const remove = useRemoveFriend();
   if (friends.isPending) return <p role="status">Loading your friends…</p>;
-  if (friends.isError)
+  // A failed refresh keeps the list already on screen.
+  if (!friends.data)
     return (
-      <div role="alert" className="rounded-2xl bg-destructive/10 p-6 text-destructive">
-        Could not load your friends.
-      </div>
+      <ErrorState
+        title="Could not load your friends"
+        retrying={friends.isFetching}
+        onRetry={() => void friends.refetch()}
+      />
     );
   const { friends: accepted, incoming, outgoing, invited } = friends.data;
   const busy = accept.isPending || remove.isPending;
+  const answerError = accept.error ?? remove.error;
+  /** Each action starts clean, so the last one's result doesn't stay on screen. */
+  const clearResults = () => {
+    setMessage("");
+    add.reset();
+    accept.reset();
+    remove.reset();
+  };
+  const acceptRequest = (id: string) => {
+    clearResults();
+    accept.mutate(id);
+  };
+  const removeEntry = (id: string) => {
+    clearResults();
+    remove.mutate(id);
+  };
   const empty = accepted.length === 0 && incoming.length === 0;
 
   return (
@@ -74,6 +99,10 @@ function FriendsPage() {
           {/* The empty card has its own button; this sheet stays mounted because ?add= opens it. */}
           <AddFriendSheet
             initialQuery={addQuery}
+            // Otherwise a reload would open the scanned profile again.
+            onClose={() => {
+              if (addQuery) void navigate({ to: "/friends", search: {}, replace: true });
+            }}
             triggerClassName={
               empty
                 ? "hidden"
@@ -89,9 +118,9 @@ function FriendsPage() {
         </p>
       )}
 
-      {accept.error && (
+      {answerError && (
         <p role="alert" className="text-sm text-destructive">
-          {requestErrorText(accept.error)}
+          {requestErrorText(answerError)}
         </p>
       )}
 
@@ -103,14 +132,14 @@ function FriendsPage() {
             <Person key={entry.id} entry={entry} raised>
               <button
                 disabled={busy}
-                onClick={() => accept.mutate(entry.id)}
+                onClick={() => acceptRequest(entry.id)}
                 className="min-h-10 rounded-full bg-primary px-4 text-xs font-semibold text-primary-foreground disabled:opacity-50"
               >
                 Accept
               </button>
               <button
                 disabled={busy}
-                onClick={() => remove.mutate(entry.id)}
+                onClick={() => removeEntry(entry.id)}
                 className="min-h-10 rounded-full px-3 text-xs font-semibold text-muted-foreground hover:bg-surface-container disabled:opacity-50"
               >
                 Decline
@@ -168,7 +197,7 @@ function FriendsPage() {
                               `Remove ${entry.name} from your friends? You'll also stop sharing groups with each other.`,
                             )
                           )
-                            remove.mutate(entry.id);
+                            removeEntry(entry.id);
                         }}
                       >
                         <UserMinus size={16} aria-hidden="true" />
@@ -190,7 +219,7 @@ function FriendsPage() {
               <RemoveButton
                 label={`Cancel request to ${entry.name}`}
                 disabled={busy}
-                onClick={() => remove.mutate(entry.id)}
+                onClick={() => removeEntry(entry.id)}
               />
             </Person>
           ))}
@@ -200,18 +229,19 @@ function FriendsPage() {
                 <Mail size={18} aria-hidden="true" />
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm">{invite.email}</span>
+                <span className="line-clamp-2 text-sm wrap-anywhere">{invite.email}</span>
                 <span className="mt-1 inline-block rounded-full bg-surface-container-high px-2 py-1 text-xs font-medium text-muted-foreground">
                   Pending
                 </span>
               </span>
               <button
                 disabled={add.isPending}
-                onClick={() =>
+                onClick={() => {
+                  clearResults();
                   add.mutate(invite.email, {
                     onSuccess: () => setMessage(`Invite re-sent to ${invite.email}.`),
-                  })
-                }
+                  });
+                }}
                 className="min-h-10 rounded-full px-2 text-xs font-medium text-primary"
               >
                 Resend
@@ -219,7 +249,7 @@ function FriendsPage() {
               <RemoveButton
                 label={`Cancel invite to ${invite.email}`}
                 disabled={busy}
-                onClick={() => remove.mutate(invite.id)}
+                onClick={() => removeEntry(invite.id)}
               />
             </div>
           ))}
@@ -298,14 +328,14 @@ function Section({
   children,
 }: {
   title: string;
-  /** Three columns on desktop, as Stitch lays out friends and invites. */
+  /** Three columns on wide desktops, as Stitch lays out friends and invites. */
   wide?: boolean;
   children: ReactNode;
 }) {
   return (
     <section className="space-y-2">
       <h2 className="font-display text-base font-semibold">{title}</h2>
-      <div className={`grid gap-2 md:grid-cols-2 md:gap-3 ${wide ? "lg:grid-cols-3" : ""}`}>
+      <div className={`grid gap-2 md:grid-cols-2 md:gap-3 ${wide ? "xl:grid-cols-3" : ""}`}>
         {children}
       </div>
     </section>
@@ -329,8 +359,10 @@ function Person({
       <InitialsAvatar name={entry.name} photo={entry.avatar} className="size-10 text-xs" />
       <span className="min-w-0 flex-1">
         <span className="block truncate font-display text-base font-semibold">{entry.name}</span>
-        <span className="block truncate text-xs text-muted-foreground">
-          {[entry.handle, note].filter(Boolean).join(" · ")}
+        {/* A long handle is cut before the note is. */}
+        <span className="flex text-xs whitespace-pre text-muted-foreground">
+          <span className="truncate">{entry.handle}</span>
+          {note && <span className="shrink-0">{entry.handle ? ` · ${note}` : note}</span>}
         </span>
       </span>
       {children}

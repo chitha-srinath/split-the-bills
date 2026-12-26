@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ComponentType, ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -51,6 +51,7 @@ function renderFriends() {
       <Page />
     </QueryClientProvider>,
   );
+  return client;
 }
 
 const claimed = (calls: string[]) => calls.includes("POST /api/friends/invites/tok-1/claim");
@@ -161,5 +162,85 @@ describe("email invites", () => {
     expect(section).toHaveTextContent("priya@example.com");
     expect(section).toHaveTextContent("Pending");
     expect(screen.getByRole("button", { name: "Resend" })).toBeInTheDocument();
+  });
+});
+
+describe("when the server fails", () => {
+  const priya = { id: "f-1", userId: "user-2", name: "Priya", handle: "@priya" };
+
+  it("says why a decline failed, and clears that once a retry works", async () => {
+    localStorage.clear();
+    let failing = true;
+    let incoming = [priya];
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      const request = toRequest(input, init);
+      if (request.method === "DELETE") {
+        if (failing) return json({ error: "Something went wrong." }, 500);
+        incoming = [];
+        return new Response(null, { status: 204 });
+      }
+      return new URL(request.url).pathname === "/api/friends"
+        ? json({ friends: [], incoming, outgoing: [], invited: [] })
+        : json({ error: "unexpected" }, 500);
+    });
+    renderFriends();
+    await userEvent.click(await screen.findByRole("button", { name: "Decline" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Something went wrong.");
+    failing = false;
+    await userEvent.click(screen.getByRole("button", { name: "Decline" }));
+    expect(await screen.findByText("Add friends to split bills with them")).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("offers a retry, and keeps the loaded list when a later refresh fails", async () => {
+    localStorage.clear();
+    let failing = true;
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) =>
+      !failing && new URL(toRequest(input, init).url).pathname === "/api/friends"
+        ? json({ friends: [priya], incoming: [], outgoing: [], invited: [] })
+        : json({ error: "down" }, 500),
+    );
+    const client = renderFriends();
+    const retry = await screen.findByRole("button", { name: "Try again" });
+    failing = false;
+    await userEvent.click(retry);
+    await screen.findByText("Priya");
+    failing = true;
+    await act(() => client.refetchQueries({ queryKey: ["friends"] }));
+    expect(client.getQueryState(["friends", "user-1"])?.status).toBe("error");
+    expect(screen.getByText("Priya")).toBeInTheDocument();
+  });
+});
+
+describe("the Add friend lookup", () => {
+  it("looks the person up again after a request was sent", async () => {
+    localStorage.clear();
+    let sent = false;
+    const person = { userId: "user-2", name: "Priya", handle: "@priya" };
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      const request = toRequest(input, init);
+      const path = new URL(request.url).pathname;
+      if (path === "/api/friends/lookup")
+        return json({ status: sent ? "requested" : "found", person });
+      if (path === "/api/friends" && request.method === "POST") {
+        sent = true;
+        return json({ status: "requested", friend: person }, 201);
+      }
+      return path === "/api/friends"
+        ? json({ friends: [], incoming: [], outgoing: [], invited: [] })
+        : json({ error: "unexpected" }, 500);
+    });
+    renderFriends();
+    // The header's own button is hidden by CSS here, which jsdom does not apply.
+    await userEvent.click((await screen.findAllByRole("button", { name: "Add friend" })).at(-1)!);
+    const field = await screen.findByLabelText("Friend's @handle or email");
+    await userEvent.type(field, "p");
+    expect(field).toBeInvalid();
+    await userEvent.type(field, "riya{Enter}");
+    await userEvent.click(await screen.findByRole("button", { name: "Send request" }));
+    await screen.findByText("Friend request sent to Priya.");
+    await userEvent.click(screen.getByRole("button", { name: "Look up" }));
+    expect(await screen.findByText("Request sent")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Send request" })).toBeNull();
   });
 });

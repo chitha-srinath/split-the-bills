@@ -23,12 +23,14 @@ export function AddFriendSheet({
   triggerClassName = "inline-flex min-h-11 items-center gap-2 rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-card-rest",
   initialQuery = "",
   showIcon = true,
+  onClose,
 }: {
   triggerClassName?: string;
   /** Stitch's empty-state button is text only. */
   showIcon?: boolean;
   /** Opens the sheet already looking this up, e.g. from a scanned profile QR code. */
   initialQuery?: string;
+  onClose?: () => void;
 }) {
   const [open, setOpen] = useState(Boolean(initialQuery));
   const [draft, setDraft] = useState(initialQuery);
@@ -42,7 +44,9 @@ export function AddFriendSheet({
     event.preventDefault();
     setDone("");
     add.reset();
-    setQuery(draft.trim());
+    const next = draft.trim();
+    if (next === query) void lookup.refetch();
+    else setQuery(next);
   }
 
   function send() {
@@ -69,6 +73,7 @@ export function AddFriendSheet({
           setQuery("");
           setDone("");
           add.reset();
+          onClose?.();
         }
       }}
     >
@@ -101,6 +106,9 @@ export function AddFriendSheet({
               value={draft}
               onChange={(event) => setDraft(event.target.value)}
               placeholder="@handle or email"
+              required
+              pattern="\s*\S.*\S\s*"
+              title="Enter an @handle or an email."
               maxLength={254}
               autoComplete="off"
               enterKeyHint="search"

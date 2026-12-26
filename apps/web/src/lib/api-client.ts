@@ -364,12 +364,15 @@ function useFriendsMutation<TVariables, TResult>(
   mutationFn: (variables: TVariables) => Promise<TResult>,
 ) {
   const client = useQueryClient();
-  const refresh = () =>
-    Promise.all(
+  const refresh = () => {
+    // Look people up afresh next time. Not refetched now: each lookup spends the hourly budget.
+    void client.invalidateQueries({ queryKey: ["friend-lookup"], refetchType: "none" });
+    return Promise.all(
       ["friends", "groups", "notifications"].map((key) =>
         client.invalidateQueries({ queryKey: [key] }),
       ),
     );
+  };
   return useMutation({
     mutationFn,
     onSuccess: refresh,
