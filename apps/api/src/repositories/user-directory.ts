@@ -28,9 +28,9 @@ interface AuthUser {
   image?: string | null;
 }
 
-/** Only Google's own pictures: any other link could track the people it is shown or emailed to. */
+/** Only Google account pictures: any other link, even Google's image proxy, could track the people it is shown or emailed to. */
 const googlePhoto = (image: string | null | undefined) =>
-  image && /^https:\/\/[a-z0-9-]+\.googleusercontent\.com\//.test(image) ? image : null;
+  image && /^https:\/\/lh\d\.googleusercontent\.com\/a-?\/[\w=/-]+$/.test(image) ? image : null;
 
 export class MongoUserDirectory implements UserDirectory {
   constructor(

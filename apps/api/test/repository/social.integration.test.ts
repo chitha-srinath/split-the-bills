@@ -276,7 +276,8 @@ describe.skipIf(!uri)("social repositories against a real MongoDB", () => {
     // Users can set any image on their account; only Google's are shown to others.
     for (const image of [
       "https://evil.test/x.googleusercontent.com/",
-      "http://lh3.googleusercontent.com/a",
+      "http://lh3.googleusercontent.com/a/dana",
+      "https://images1-focus-opensocial.googleusercontent.com/gadgets/proxy?url=https://evil.test/x",
     ]) {
       await db.collection("user").updateOne({ _id: insertedId }, { $set: { image } });
       expect((await directory.findByHandle("dana_k"))?.avatar).toBeNull();
