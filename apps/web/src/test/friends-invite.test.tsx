@@ -244,3 +244,27 @@ describe("the Add friend lookup", () => {
     expect(screen.queryByRole("button", { name: "Send request" })).toBeNull();
   });
 });
+
+describe("removing a friend", () => {
+  it.each([
+    ["warns about unpaid money when you share a group", "user-2", true],
+    ["leaves the warning out when you share none", "someone-else", false],
+  ])("%s", async (_name, ownerId, warns) => {
+    localStorage.clear();
+    const friends = [{ id: "f-1", userId: "user-2", name: "Priya", handle: "@priya" }];
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      const path = new URL(toRequest(input, init).url).pathname;
+      if (path === "/api/groups") return json([{ role: "member", ownerId }]);
+      return path === "/api/friends"
+        ? json({ friends, incoming: [], outgoing: [], invited: [] })
+        : json({ error: "unexpected" }, 500);
+    });
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    renderFriends();
+    await screen.findByText(warns ? /In 1 group/ : /In 0 groups/);
+    await userEvent.click(screen.getByRole("button", { name: "Options for Priya" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Remove friend" }));
+    expect(confirm).toHaveBeenCalledOnce();
+    expect(confirm.mock.calls[0]![0]!.includes("Unpaid money")).toBe(warns);
+  });
+});

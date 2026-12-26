@@ -194,7 +194,11 @@ function FriendsPage() {
                         onClick={() => {
                           if (
                             confirm(
-                              `Remove ${entry.name} from your friends? You'll also stop sharing groups with each other.`,
+                              `Remove ${entry.name} from your friends? You'll also stop sharing groups with each other.${
+                                !groups.data || shared > 0
+                                  ? " Unpaid money in a shared group will then show only for the group's owner, so settle up first."
+                                  : ""
+                              }`,
                             )
                           )
                             removeEntry(entry.id);
