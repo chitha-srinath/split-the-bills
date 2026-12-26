@@ -15,7 +15,12 @@ import {
 import { useState, type FormEvent } from "react";
 import { InitialsAvatar } from "../components/initials-avatar";
 import { authClient } from "../lib/auth-client";
-import { friendsQueryOptions, groupsQueryOptions, useCreateGroup } from "../lib/api-client";
+import {
+  friendsQueryOptions,
+  groupsQueryOptions,
+  profileQueryOptions,
+  useCreateGroup,
+} from "../lib/api-client";
 import { useSelfAliases } from "../hooks/use-self-aliases";
 
 export const Route = createFileRoute("/groups/new")({
@@ -39,6 +44,8 @@ function CreateGroupPage() {
   const groups = useQuery(groupsQueryOptions(session?.user.id));
   const friends = useQuery(friendsQueryOptions(session?.user.id));
   const friendList = friends.data?.friends ?? [];
+  const profile = useQuery(profileQueryOptions(session?.user.id));
+  const myPhoto = profile.data?.avatar ?? session?.user.image;
   // Members are names, so two friends with one display name would collapse into one entry;
   // give each a distinct member name so the friend the user picks is the one linked. The same
   // goes for a friend who shares your own name.
@@ -197,7 +204,11 @@ function CreateGroupPage() {
                       key={member}
                       className={`flex min-h-9 items-center gap-1.5 rounded-full border py-0.5 pr-0.5 pl-1 ${custom ? "border-dashed border-border bg-surface-container-low" : "border-border/40 bg-surface-container"}`}
                     >
-                      <InitialsAvatar name={member} className="size-6 text-[10px]" />
+                      <InitialsAvatar
+                        name={member}
+                        photo={member === creatorName ? myPhoto : linkedFriend?.avatar}
+                        className="size-6 text-[10px]"
+                      />
                       <span className="min-w-0 pr-1">
                         <span className="block truncate text-xs font-semibold">
                           {member === creatorName ? "You" : member}
@@ -315,7 +326,11 @@ function CreateGroupPage() {
                       key={friend.userId}
                       className="flex min-w-0 items-center gap-3 rounded-3xl border border-border/40 bg-surface-container-low p-3 shadow-card-rest"
                     >
-                      <InitialsAvatar name={member} className="size-10 text-xs lg:size-9" />
+                      <InitialsAvatar
+                        name={member}
+                        photo={friend.avatar}
+                        className="size-10 text-xs lg:size-9"
+                      />
                       <span className="min-w-0 flex-1">
                         <span className="block truncate font-display font-semibold">
                           {friend.name}

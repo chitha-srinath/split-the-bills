@@ -125,8 +125,9 @@ describe("friends", () => {
     expect(social.emails[0]!.html).toContain(photo("alice"));
     const { incoming } = await list("bob");
     expect(incoming[0]!.avatar).toBe(photo("alice"));
-    // Bob hasn't agreed to connect yet.
-    expect((await list("alice")).outgoing[0]).not.toHaveProperty("avatar");
+    expect((await list("alice")).outgoing[0]!.avatar).toBe(photo("bob"));
+    const found = await as("cy").get("/api/friends/lookup?q=@bob");
+    expect(found.json().person.avatar).toBe(photo("bob"));
 
     await as("bob").post(`/api/friends/${incoming[0]!.id}/accept`);
     expect((await list("alice")).friends[0]!.avatar).toBe(photo("bob"));
@@ -312,7 +313,7 @@ describe("friend lookup", () => {
       (await as("alice").get(`/api/friends/lookup?q=${encodeURIComponent(q)}`)).json();
     expect(await lookup("@bob")).toEqual({
       status: "found",
-      person: { userId: "u-bob", name: "Bob", handle: "@bob" },
+      person: { userId: "u-bob", name: "Bob", handle: "@bob", avatar: null },
     });
     // Same answer for an email with no account and one with an unconnected account.
     expect(await lookup("stranger@example.com")).toEqual({ status: "email" });
@@ -435,6 +436,27 @@ describe("shared groups", () => {
     // The friendship survives the failed attempt, so the retry can finish the job.
     expect((await as("bob").delete(`/api/friends/${friend!.id}`)).statusCode).toBe(204);
     expect((await as("bob").get(`/api/groups/${shared.id}`)).statusCode).toBe(404);
+  });
+
+  it("sends the photos of the owner and linked members, in the order of the members", async () => {
+    const { as, befriend, social } = await setup();
+    const photo = (who: Who) => `https://photos.test/${who}`;
+    for (const who of ["alice", "bob", "cy"] as const)
+      social.userDirectory.add({ ...people[who], emailVerified: true, avatar: photo(who) });
+    await befriend("alice", "bob");
+    // Cy has an account, but the group only knows a name.
+    await as("alice").post("/api/groups", { ...trip, members: ["Cy", "Bob", "Alice"] });
+    const memberPhotos = [null, photo("bob"), photo("alice")];
+
+    for (const who of ["alice", "bob"] as const) {
+      const [listed] = (await as(who).get("/api/groups")).json<GroupSummary[]>();
+      const { group } = (await as(who).get(`/api/groups/${listed!.id}`)).json<GroupDetail>();
+      for (const view of [listed!, group]) {
+        expect(view.members).toEqual(["Cy", "Bob", "Alice"]);
+        expect(view.memberPhotos).toEqual(memberPhotos);
+        expect(view.ownerPhoto).toBe(who === "bob" ? photo("alice") : undefined);
+      }
+    }
   });
 
   it("lets a linked friend read the group from their side, and nobody else", async () => {

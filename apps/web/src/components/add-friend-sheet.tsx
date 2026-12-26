@@ -217,7 +217,7 @@ function Result({
           );
         return (
           <div className={row}>
-            <InitialsAvatar name={person.name} className="size-10 text-xs" />
+            <InitialsAvatar name={person.name} photo={person.avatar} className="size-10 text-xs" />
             <span className="min-w-0 flex-1">
               <span className="block truncate font-display text-base font-semibold">
                 {person.name}

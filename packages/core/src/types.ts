@@ -148,6 +148,9 @@ export interface GroupSummary {
   /** For a member: the owner's user id. */
   ownerId?: string;
   ownerName?: string | null;
+  ownerPhoto?: string | null;
+  /** Photo URLs in the order of `members`; null for a name without an account or a photo. */
+  memberPhotos?: (string | null)[];
   /** For a member: the member name that is you, so balances read from your side. */
   selfName?: string;
   /** When the newest bill was added, or undefined for a group with no bills. */
@@ -184,13 +187,13 @@ export interface FriendPerson {
   userId: string;
   name: string;
   handle: string | null;
+  /** Their photo's URL, when they have one. */
+  avatar?: string | null;
 }
 
 /** `id` is the friendship id used to accept or remove it. */
 export interface FriendEntry extends FriendPerson {
   id: string;
-  /** Their photo's URL. Left out of requests you sent: they haven't agreed to connect yet. */
-  avatar?: string | null;
 }
 
 export interface FriendsResponse {

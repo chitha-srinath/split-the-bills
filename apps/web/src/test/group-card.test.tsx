@@ -32,6 +32,27 @@ describe("GroupCard (Stitch All Groups)", () => {
     expect(screen.getByText("You owe $12.40")).toBeInTheDocument();
   });
 
+  it("shows the owner's and members' photos, and initials for members without one", () => {
+    const { container } = render(
+      <GroupCard
+        group={{
+          ...base,
+          role: "member",
+          ownerName: "Ananya",
+          ownerPhoto: "https://photos.test/ananya",
+          memberPhotos: ["https://photos.test/ananya", null, "https://photos.test/alex"],
+        }}
+        format={format}
+      />,
+    );
+    expect([...container.querySelectorAll("img")].map((img) => img.src)).toEqual([
+      "https://photos.test/ananya",
+      "https://photos.test/ananya",
+      "https://photos.test/alex",
+    ]);
+    expect(screen.getByText("R")).toBeInTheDocument();
+  });
+
   it("your groups show the item count beside how long a debt has been due", () => {
     render(
       <GroupCard

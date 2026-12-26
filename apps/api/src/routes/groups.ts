@@ -3,6 +3,7 @@ import type { RequireAuth } from "../plugins/require-auth.js";
 import {
   GROUP_CATEGORIES,
   isOwnLedgerBill,
+  isSelfParticipant,
   MAX_USER_GROUPS,
   resolveSelfAliases,
   sameName,
@@ -22,7 +23,7 @@ import type { GroupRepository, SavedGroup } from "../repositories/group-reposito
 import { hideShareToken, type BillRepository } from "../repositories/bill-repository.js";
 import type { FriendRepository } from "../repositories/friend-repository.js";
 import type { ProfileRepository } from "../repositories/profile-repository.js";
-import type { UserDirectory } from "../repositories/user-directory.js";
+import type { DirectoryUser, UserDirectory } from "../repositories/user-directory.js";
 
 export interface GroupsRouteOptions extends FastifyPluginOptions {
   billRepository: BillRepository;
@@ -95,6 +96,28 @@ async function invalidLinks(
     return "Link each friend to one member name.";
   const friends = new Set(await friendRepository.friendIds(me));
   return links.every((link) => friends.has(link.userId)) ? null : "You can only add your friends.";
+}
+
+/** Members are names: a photo needs the name to be linked to an account, or to be the owner's. */
+function memberPhotos(
+  members: string[],
+  links: MemberLink[] = [],
+  ownerId: string,
+  people: Map<string, DirectoryUser>,
+) {
+  const owner = people.get(ownerId);
+  const ownerAliases = owner
+    ? resolveSelfAliases({ userName: owner.name, handle: owner.handle })
+    : [];
+  return members.map((member) => {
+    const link = links.find((l) => sameName(l.name, member));
+    const person = link
+      ? people.get(link.userId)
+      : isSelfParticipant(member, ownerAliases)
+        ? owner
+        : undefined;
+    return person?.avatar ?? null;
+  });
 }
 
 const GROUP_LIMIT = `You can have up to ${MAX_USER_GROUPS} groups.`;
@@ -201,7 +224,7 @@ export async function groupsRoute(app: FastifyInstance, options: GroupsRouteOpti
     group: SavedGroup,
     me: string,
     currency: SupportedCurrencyCode,
-    ownerName: string | null,
+    people: Map<string, DirectoryUser>,
     groupBills: Bill[],
   ): { group: GroupSummary; bills: Bill[] } {
     const selfName = group.memberLinks.find((link) => link.userId === me)!.name;
@@ -214,31 +237,44 @@ export async function groupsRoute(app: FastifyInstance, options: GroupsRouteOpti
         memberLinks: undefined,
         role: "member",
         ownerId: group.ownerId,
-        ownerName,
+        ownerName: people.get(group.ownerId)?.name ?? null,
+        ownerPhoto: people.get(group.ownerId)?.avatar ?? null,
+        memberPhotos: memberPhotos(summary.members, group.memberLinks, group.ownerId, people),
         selfName,
       },
       bills,
     };
   }
 
-  async function ownerNames(groups: SavedGroup[]) {
-    const people = await userDirectory.describe(groups.map((group) => group.ownerId));
-    return (group: SavedGroup) => people.get(group.ownerId)?.name ?? null;
-  }
+  /** The accounts behind these groups' owners and linked members. */
+  const peopleIn = (groups: { ownerId: string; memberLinks?: MemberLink[] }[]) =>
+    userDirectory.describe(
+      groups.flatMap((group) => [
+        group.ownerId,
+        ...(group.memberLinks ?? []).map((link) => link.userId),
+      ]),
+    );
 
   app.get<{ Querystring: { currency?: string } }>("/groups", async (request, reply) => {
     const own = await loadOwnGroups(request);
     if (!own) return reply.status(400).send({ error: "Unsupported currency" });
     const shared = await groupRepository.listShared(request.userId);
-    const [ownerOf, billLists] = await Promise.all([
-      ownerNames(shared),
+    const [people, billLists] = await Promise.all([
+      peopleIn([
+        ...shared,
+        ...own.groups.map(({ memberLinks }) => ({ ownerId: request.userId, memberLinks })),
+      ]),
       billRepository.listGroups(shared),
     ]);
     const views = shared.map((group, i) =>
-      sharedView(group, request.userId, own.currency, ownerOf(group), billLists[i]!),
+      sharedView(group, request.userId, own.currency, people, billLists[i]!),
     );
+    const ownViews = own.groups.map((group) => ({
+      ...group,
+      memberPhotos: memberPhotos(group.members, group.memberLinks, request.userId, people),
+    }));
     // Newest activity first; groups without bills have none and stay last. ISO strings sort by time.
-    return [...own.groups, ...views.map((view) => view.group)].sort((a, b) =>
+    return [...ownViews, ...views.map((view) => view.group)].sort((a, b) =>
       (b.lastActivityAt ?? "").localeCompare(a.lastActivityAt ?? ""),
     );
   });
@@ -253,11 +289,11 @@ export async function groupsRoute(app: FastifyInstance, options: GroupsRouteOpti
         // The membership check lives in the query: non-members get the same 404 as a bad id.
         const group = await groupRepository.findShared(sharedMatch[1]!, request.userId);
         if (!group) return reply.status(404).send({ error: "Group not found" });
-        const [ownerOf, [bills]] = await Promise.all([
-          ownerNames([group]),
+        const [people, [bills]] = await Promise.all([
+          peopleIn([group]),
           billRepository.listGroups([group]),
         ]);
-        return sharedView(group, request.userId, currency, ownerOf(group), bills!);
+        return sharedView(group, request.userId, currency, people, bills!);
       }
 
       const { profile, currency } = await currencyFor(request);
@@ -281,8 +317,15 @@ export async function groupsRoute(app: FastifyInstance, options: GroupsRouteOpti
         summarizeGroups(groupBills, selfAliases, currency),
         saved ? [saved] : [],
       )[0]!;
+      const people = await peopleIn([
+        { ownerId: request.userId, memberLinks: summary.memberLinks },
+      ]);
       return {
-        group: { ...summary, role: "owner" },
+        group: {
+          ...summary,
+          role: "owner",
+          memberPhotos: memberPhotos(summary.members, summary.memberLinks, request.userId, people),
+        },
         bills: groupBills.map((bill) => hideShareToken(bill, request.userId)),
       };
     },

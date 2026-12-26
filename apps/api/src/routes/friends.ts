@@ -89,11 +89,10 @@ export async function friendsRoute(app: FastifyInstance, options: FriendsRouteOp
         userId: other.userId,
         name: other.name,
         handle: other.handle,
+        avatar: other.avatar,
       };
-      const { avatar } = other;
-      if (row.status === "accepted") result.friends.push({ ...entry, avatar });
-      else if (row.requesterId === me) result.outgoing.push(entry);
-      else result.incoming.push({ ...entry, avatar });
+      if (row.status === "accepted") result.friends.push(entry);
+      else (row.requesterId === me ? result.outgoing : result.incoming).push(entry);
     }
     result.friends.sort((a, b) => a.name.localeCompare(b.name));
     return result;
@@ -127,7 +126,8 @@ export async function friendsRoute(app: FastifyInstance, options: FriendsRouteOp
         : await userDirectory.findByHandle(query);
       if (!target) return email ? { status: "email" } : { status: "not_found" };
       if (target.userId === request.userId) return { status: "self" };
-      const person = { userId: target.userId, name: target.name, handle: target.handle };
+      const { userId, name, handle, avatar } = target;
+      const person = { userId, name, handle, avatar };
       const existing = await friendRepository.between(request.userId, target.userId);
       const sent = existing?.status === "pending" && existing.requesterId === request.userId;
       if (email && (!existing || sent)) return { status: "email" };

@@ -45,7 +45,7 @@ export function GroupCard({
       <Link {...href} className={`${cardClass} gap-3`}>
         <div className="flex w-full items-center justify-between gap-1">
           <span className="flex min-w-0 items-center gap-1.5 text-xs font-medium text-muted-foreground">
-            <InitialsAvatar name={owner} className="size-6 text-[10px]" />
+            <InitialsAvatar name={owner} photo={group.ownerPhoto} className="size-6 text-[10px]" />
             <span className="truncate">Owned by {owner}</span>
           </span>
           <Icon size={18} className="shrink-0 text-muted-foreground" aria-hidden="true" />
@@ -57,7 +57,7 @@ export function GroupCard({
               {net < 0 ? `You owe ${format(-net)}` : net > 0 ? `Owed ${format(net)}` : format(0)}
             </AmountText>
           </div>
-          <MemberStack members={group.members} />
+          <MemberStack group={group} />
         </div>
       </Link>
     );
@@ -88,7 +88,7 @@ export function GroupCard({
         </AmountText>
       </div>
       <div className="flex items-center justify-between gap-2">
-        <MemberStack members={group.members} />
+        <MemberStack group={group} />
         {age && (
           <time
             dateTime={group.lastActivityAt}
@@ -103,11 +103,16 @@ export function GroupCard({
   );
 }
 
-function MemberStack({ members }: { members?: readonly string[] }) {
+function MemberStack({ group }: { group: GroupSummary }) {
   return (
     <div className="flex shrink-0 -space-x-1">
-      {(members ?? []).slice(0, 4).map((member) => (
-        <InitialsAvatar key={member} name={member} className="size-7 text-xs" />
+      {(group.members ?? []).slice(0, 4).map((member, i) => (
+        <InitialsAvatar
+          key={member}
+          name={member}
+          photo={group.memberPhotos?.[i]}
+          className="size-7 text-xs"
+        />
       ))}
     </div>
   );

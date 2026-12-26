@@ -181,7 +181,11 @@ function LedgerHeader({
               title={group.ownerName}
               className="max-sm:hidden"
             >
-              <InitialsAvatar name={group.ownerName} className="size-10 text-xs" />
+              <InitialsAvatar
+                name={group.ownerName}
+                photo={group.ownerPhoto}
+                className="size-10 text-xs"
+              />
             </span>
           )}
         </section>
@@ -199,7 +203,7 @@ function LedgerHeader({
         </div>
         <div className="flex shrink-0 items-center gap-2">
           {/* Stitch web moves the member avatars into the balance card. */}
-          <MemberAvatars members={group.members} className="lg:hidden" />
+          <MemberAvatars group={group} className="lg:hidden" />
           <AddMemberSheet group={group} />
           <AddBillLink groupId={group.id} className="max-lg:hidden" />
           <PageBell />
@@ -219,18 +223,22 @@ function LedgerHeader({
           </p>
         </div>
         <AddBillLink groupId={group.id} className="lg:hidden" />
-        <MemberAvatars members={group.members} className="max-lg:hidden" />
+        <MemberAvatars group={group} className="max-lg:hidden" />
       </section>
     </header>
   );
 }
 
-function MemberAvatars({ members, className }: { members: readonly string[]; className: string }) {
+function MemberAvatars({ group, className }: { group: GroupSummary; className: string }) {
   return (
     <div className={`flex -space-x-1 ${className}`}>
-      {members.map((member) => (
+      {group.members.map((member, i) => (
         <span key={member} title={member} aria-label={member} role="img">
-          <InitialsAvatar name={member} className="size-8 text-xs" />
+          <InitialsAvatar
+            name={member}
+            photo={group.memberPhotos?.[i]}
+            className="size-8 text-xs"
+          />
         </span>
       ))}
     </div>

@@ -167,7 +167,11 @@ export function AddMemberSheet({ group }: { group: GroupSummary }) {
                     key={member.userId}
                     className="flex items-center gap-3 rounded-3xl border border-border/40 bg-surface-container-low p-3"
                   >
-                    <InitialsAvatar name={member.name} className="size-9 text-xs" />
+                    <InitialsAvatar
+                      name={member.name}
+                      photo={friends.data?.friends.find((f) => f.userId === member.userId)?.avatar}
+                      className="size-9 text-xs"
+                    />
                     <span className="min-w-0 flex-1 truncate text-sm font-semibold">
                       {member.name}
                     </span>
