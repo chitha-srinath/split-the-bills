@@ -792,7 +792,9 @@ describe("ST-012 Stitch analytics, profile, and public-share routes", () => {
     const user = userEvent.setup();
     vi.spyOn(globalThis, "fetch").mockResolvedValue(createJsonResponse(MOCK_PROFILE));
 
-    renderWithQueryClient(<ProfilePage />);
+    const client = createTestQueryClient();
+    client.setQueryData(["bills", "user-1"], "private");
+    renderWithQueryClient(<ProfilePage />, client);
 
     await screen.findByRole("button", { name: /save profile/i });
     expect(screen.queryByRole("region", { name: /payout rails/i })).toBeNull();
@@ -804,6 +806,7 @@ describe("ST-012 Stitch analytics, profile, and public-share routes", () => {
     expect(signOutButtons[1]).toHaveClass("lg:hidden");
     await user.click(signOutButtons[1]);
     expect(mockSignOut).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(client.getQueryData(["bills", "user-1"])).toBeUndefined());
   });
 
   it("10. renders public /shared/$token without session and omits private fields or mutation controls", async () => {

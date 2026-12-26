@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { LogOut, User } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import {
@@ -15,7 +15,7 @@ import { ProfileAvatar, ProfilePhotoControls } from "../components/profile-photo
 import { ProfileShareSheet } from "../components/profile-share-sheet";
 import { ErrorState } from "../components/state-views";
 import { initials } from "../lib/initials";
-import { isSupportedCurrency, useCurrency } from "../hooks/use-currency";
+import { clearStoredCurrency, isSupportedCurrency, useCurrency } from "../hooks/use-currency";
 import { profileQueryOptions, useUpdateProfile } from "../lib/api-client";
 import { authClient } from "../lib/auth-client";
 import { THEME_OPTIONS, useThemeStore, type Theme } from "../stores/theme-store";
@@ -222,12 +222,18 @@ export function ProfilePage() {
 
 /** Mobile and tablet put Sign out under the settings; desktop puts it in the identity card's action row. */
 function SignOutButton({ className }: { className: string }) {
+  const queryClient = useQueryClient();
   const [failure, setFailure] = useState("");
   async function signOut() {
     setFailure("");
     const { error } = await authClient.signOut().catch(offlineAuthError);
-    // On success the app root clears this account's data and opens the login page.
-    if (error) setFailure(`You're still signed in. ${error.message ?? "Try again."}`);
+    if (error) {
+      setFailure(`You're still signed in. ${error.message ?? "Try again."}`);
+      return;
+    }
+    // The app root clears this too, but only once its session check gets through.
+    queryClient.clear();
+    clearStoredCurrency();
   }
   return (
     <>
