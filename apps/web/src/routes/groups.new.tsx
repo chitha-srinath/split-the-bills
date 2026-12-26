@@ -51,29 +51,32 @@ function CreateGroupPage() {
   const myPhoto = profile.data?.avatar ?? session?.user.image;
   // Members are names, so two friends with one display name would collapse into one entry;
   // give each a distinct member name so the friend the user picks is the one linked. The same
-  // goes for a friend who shares your own name.
+  // goes for a friend who shares your own name, or whose name reads like someone's @handle.
   const memberName = (f: (typeof friendList)[number]) =>
-    isSelf(f.name) || friendList.some((o) => sameName(o.name, f.name) && o.userId !== f.userId)
+    isSelf(f.name) ||
+    f.name.startsWith("@") ||
+    friendList.some((o) => sameName(o.name, f.name) && o.userId !== f.userId)
       ? `${f.name} (${f.handle ?? f.userId})`
       : f.name;
   /** The friend a member name stands for, however its capitals were typed, or their @handle. */
   const friendFor = (name: string) =>
-    friendList.find((f) => sameName(memberName(f), name) || (f.handle && sameName(f.handle, name)));
+    friendList.find((f) => f.handle && sameName(f.handle, name)) ??
+    friendList.find((f) => sameName(memberName(f), name));
   const create = useCreateGroup();
   const navigate = useNavigate();
   const [name, setName] = useState("");
   const [category, setCategory] = useState<GroupCategory>("Home");
   const [draft, setDraft] = useState("");
   const [members, setMembers] = useState<string[]>([]);
-  // Typed-in names the user tied to a friend's account ("Link to friend…").
-  const [customLinks, setCustomLinks] = useState<Record<string, string>>({});
+  // Member name to friend's user id: friends added below, and names tied to one ("Link to friend…").
+  const [links, setLinks] = useState<Record<string, string>>({});
   const [linking, setLinking] = useState<string | null>(null);
   const [entryError, setEntryError] = useState("");
   const memberInput = useRef<HTMLInputElement>(null);
   const selected = uniqueNames([creatorName, ...members]);
   const isSelected = (name: string) => selected.some((member) => sameName(member, name));
   const linkFor = (member: string) =>
-    customLinks[member] ?? (member === creatorName ? undefined : friendFor(member)?.userId);
+    links[member] ?? (member === creatorName ? undefined : friendFor(member)?.userId);
   const usedFriendIds = new Set(selected.map(linkFor).filter(Boolean));
   // The member field doubles as friend search: typing narrows the suggestions below it.
   const query = draft.trim().toLowerCase();
@@ -87,8 +90,7 @@ function CreateGroupPage() {
   const pastMembers = uniqueNames((groups.data ?? []).flatMap((group) => group.members)).filter(
     (member) => !isSelected(member) && !friendFor(member) && !isSelf(member),
   );
-  function addMember(typed: string) {
-    const friend = friendFor(typed);
+  function addMember(typed: string, friend = friendFor(typed)) {
     const member = friend ? memberName(friend) : typed;
     if (!member) return setEntryError("Enter a member name.");
     if (!friend && isSelf(member)) return setEntryError("You're already added.");
@@ -97,12 +99,13 @@ function CreateGroupPage() {
     if (selected.length >= MAX_MEMBERS)
       return setEntryError(`A group can have up to ${MAX_MEMBERS} members.`);
     setMembers([...members, member]);
+    if (friend) setLinks((current) => ({ ...current, [member]: friend.userId }));
     setDraft("");
     setEntryError("");
   }
   function removeMember(member: string) {
     setMembers(members.filter((other) => other !== member));
-    setCustomLinks((links) => omit(links, member));
+    setLinks((current) => omit(current, member));
     if (linking === member) setLinking(null);
     setEntryError("");
   }
@@ -275,21 +278,19 @@ function CreateGroupPage() {
                   <label className="flex min-w-0 flex-1 flex-col gap-1 text-xs font-semibold md:flex-row md:items-center md:gap-2">
                     <span className="min-w-0 wrap-anywhere">Link {linking} to friend…</span>
                     <select
-                      value={customLinks[linking] ?? ""}
+                      value={links[linking] ?? ""}
                       onChange={(e) =>
-                        setCustomLinks((links) =>
+                        setLinks((current) =>
                           e.target.value
-                            ? { ...links, [linking]: e.target.value }
-                            : omit(links, linking),
+                            ? { ...current, [linking]: e.target.value }
+                            : omit(current, linking),
                         )
                       }
                       className="min-h-11 min-w-0 flex-1 rounded-2xl border border-input bg-card px-3 text-sm font-normal"
                     >
                       <option value="">Not linked</option>
                       {friendList
-                        .filter(
-                          (f) => f.userId === customLinks[linking] || !usedFriendIds.has(f.userId),
-                        )
+                        .filter((f) => f.userId === links[linking] || !usedFriendIds.has(f.userId))
                         .map((f) => (
                           <option key={f.userId} value={f.userId}>
                             {f.name}
@@ -383,7 +384,7 @@ function CreateGroupPage() {
                       <button
                         type="button"
                         aria-label={`Add ${friend.name}${friend.handle ? ` (${friend.handle})` : ""}`}
-                        onClick={() => addMember(memberName(friend))}
+                        onClick={() => addMember(friend.name, friend)}
                         className="grid size-10 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground"
                       >
                         <Plus size={18} aria-hidden="true" />

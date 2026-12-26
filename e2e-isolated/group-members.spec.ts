@@ -39,6 +39,18 @@ test("only a group's creator adds and removes friends, and a removed friend is t
   const bob = await signUp(browser, "Bob", stamp, 390);
   const bobGroup = bob.page.getByText("Goa Trip");
 
+  await test.step("Alice makes a group with bob as a plain name, before they are friends", async () => {
+    await alice.page.goto("/groups/new");
+    await alice.page.getByLabel("Group name").fill("Goa Trip");
+    for (const name of ["bob", "Cy"]) {
+      await alice.page.getByLabel("Member name").fill(name);
+      await alice.page.getByRole("button", { name: "Add", exact: true }).click();
+    }
+    await alice.page.getByRole("button", { name: "Create group" }).first().click();
+    await expect(alice.page).toHaveURL(/\/groups\/(?!new$)[^/]+$/);
+  });
+  const aliceUrl = alice.page.url();
+
   await test.step("become friends", async () => {
     await alice.page.goto("/friends");
     await alice.page.getByRole("button", { name: "Add friend" }).first().click();
@@ -52,17 +64,9 @@ test("only a group's creator adds and removes friends, and a removed friend is t
   });
 
   await test.step("the creator adds Bob to an existing group", async () => {
-    await alice.page.goto("/groups/new");
-    await alice.page.getByLabel("Group name").fill("Goa Trip");
-    for (const name of ["bob", "Cy"]) {
-      await alice.page.getByLabel("Member name").fill(name);
-      await alice.page.getByRole("button", { name: "Add", exact: true }).click();
-    }
-    await alice.page.getByRole("button", { name: "Create group" }).first().click();
-    await expect(alice.page).toHaveURL(/\/groups\/(?!new$)[^/]+$/);
+    await alice.page.goto(aliceUrl);
     await addBob(alice.page, bob.handle);
   });
-  const aliceUrl = alice.page.url();
 
   await bob.page.goto("/groups");
   await bobGroup.first().click();

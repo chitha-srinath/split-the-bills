@@ -118,6 +118,8 @@ describe("creating a group", () => {
           ? json({ error: "down" }, 500)
           : json({
               friends: [
+                // Named after someone else's @handle: typing that handle must not pick them.
+                { id: "f0", userId: "u-fake", name: "@bob_b", handle: "@fake" },
                 { id: "f1", userId: "u-cara", name: "Cara", handle: "@cara_c" },
                 { id: "f2", userId: "u-bob", name: "Bob", handle: "@bob_b" },
               ],
