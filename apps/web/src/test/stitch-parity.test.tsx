@@ -140,10 +140,39 @@ describe("editing a bill", () => {
     await userEvent.click(screen.getByRole("button", { name: "Reopen: Zoya" }));
     await waitFor(() =>
       expect(sent).toEqual([
-        { participant: "Maya", amount: 30, settled: true },
-        { participant: "Zoya", amount: 20, settled: false },
+        { participant: "Maya", amount: 30, currency: "USD", paidBy: "Ravi", settled: true },
+        { participant: "Zoya", amount: 20, currency: "USD", paidBy: "Ravi", settled: false },
       ]),
     );
+  });
+
+  it("asks before saving an edit that makes a paid share unpaid again", async () => {
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    let puts = 0;
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      const request = input instanceof Request ? input : new Request(String(input), init);
+      if (request.method === "PUT") puts++;
+      return json(bill);
+    });
+    renderWithQuery(<SplitPage editing={bill} />);
+    const save = screen.getByRole("button", { name: "Save changes" });
+    // Zoya paid 20. Moving 5 from Ravi to Maya leaves that alone; changing the currency doesn't.
+    for (const [name, value] of [
+      ["Maya amount", "35"],
+      ["Ravi amount", "35"],
+    ] as const) {
+      await userEvent.clear(screen.getByLabelText(name));
+      await userEvent.type(screen.getByLabelText(name), value);
+    }
+    await userEvent.click(save);
+    await waitFor(() => expect(puts).toBe(1));
+    expect(confirm).not.toHaveBeenCalled();
+
+    await waitFor(() => expect(save).toBeEnabled());
+    await userEvent.selectOptions(screen.getByLabelText("Currency"), "EUR");
+    await userEvent.click(save);
+    expect(confirm).toHaveBeenCalledWith(expect.stringContaining("unpaid again: Zoya."));
+    expect(puts).toBe(1);
   });
 
   it("offers the optional bill photo upload", () => {

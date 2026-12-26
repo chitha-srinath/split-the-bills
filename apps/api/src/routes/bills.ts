@@ -88,7 +88,7 @@ export async function billsRoute(app: FastifyInstance, options: BillsRouteOption
   /**
    * Notifies everyone else with access to the bill's group, each with their own share.
    * `only` picks which member names to notify (default: all); returns how many were notified.
-   * `settledFor` is whose share was settled: the bill's payer is told about that share, not their own.
+   * `settle` is the share that was marked: the bill's payer is told about that share, not their own.
    */
   async function notifyMembers(
     userId: string,
@@ -97,7 +97,7 @@ export async function billsRoute(app: FastifyInstance, options: BillsRouteOption
     type: SentNotificationType,
     only?: (name: string) => boolean,
     before?: Bill,
-    settledFor?: string,
+    settle?: { participant: string; reopened: boolean; inAppOnly: boolean },
   ) {
     const ownerId = bill.groupOwnerId ?? userId;
     const group = bill.group ? await groupRepository.findOwned(ownerId, bill.group) : null;
@@ -115,8 +115,8 @@ export async function billsRoute(app: FastifyInstance, options: BillsRouteOption
     const links = people.filter((person) => !only || only(person.name));
     await Promise.all(
       links.map((link) => {
-        const paidBack = settledFor !== undefined && !sameName(link.name, settledFor);
-        const shareName = paidBack ? settledFor : link.name;
+        const paidBack = settle !== undefined && !sameName(link.name, settle.participant);
+        const shareName = paidBack ? settle.participant : link.name;
         return notifier.notify(
           userId,
           [link.userId],
@@ -127,7 +127,8 @@ export async function billsRoute(app: FastifyInstance, options: BillsRouteOption
             groupId: link.groupId,
             billTitle: bill.title,
             amount: shareOf(bill, shareName),
-            ...(paidBack ? { paidShareOf: settledFor } : {}),
+            ...(paidBack ? { paidShareOf: shareName } : {}),
+            ...(settle?.reopened ? { reopened: true } : {}),
             ...(before
               ? {
                   previousAmount: shareOf(before, link.name),
@@ -142,6 +143,7 @@ export async function billsRoute(app: FastifyInstance, options: BillsRouteOption
             splitMode: bill.splitMode,
             participant: shareName,
             previousPhotoCount: before?.photos?.length ?? 0,
+            inAppOnly: settle?.inAppOnly,
           },
         );
       }),
@@ -361,6 +363,7 @@ export async function billsRoute(app: FastifyInstance, options: BillsRouteOption
       }
 
       try {
+        const before = await billRepository.findOwnedById(request.params.id, request.userId);
         const bill = await billRepository.toggleSettle(
           request.params.id,
           request.userId,
@@ -370,8 +373,14 @@ export async function billsRoute(app: FastifyInstance, options: BillsRouteOption
           return reply.status(404).send({ error: "Bill not found" });
         }
         const participant = result.data.participant.trim();
+        const { settled } = result.data;
         const key = `settled:${bill.id}:${participant.toLowerCase()}`;
-        if (result.data.settled && !coolingDown(key)) {
+        const changed = before?.splits?.some(
+          (split) => split.participant === participant && split.settled !== settled,
+        );
+        // The app always shows the latest state; only the first "settled" of the day is emailed too.
+        if (changed) {
+          const inAppOnly = !settled || coolingDown(key);
           const sent = await notifySaved(
             request.userId,
             request.userName,
@@ -379,9 +388,9 @@ export async function billsRoute(app: FastifyInstance, options: BillsRouteOption
             "bill_settled",
             (name) => sameName(name, participant) || sameName(name, bill.paidBy ?? ""),
             undefined,
-            participant,
+            { participant, reopened: !settled, inAppOnly },
           );
-          if (sent) markNotified(key);
+          if (sent && !inAppOnly) markNotified(key);
         }
         return bill;
       } catch (error) {

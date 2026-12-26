@@ -6,6 +6,7 @@ import {
   CircleCheck,
   FilePenLine,
   ReceiptText,
+  RotateCcw,
   UserCheck,
   UserMinus,
   UserPlus,
@@ -54,7 +55,7 @@ export function NotificationList({
   return (
     <ul className={dense ? "divide-y divide-border/25" : "grid gap-2"}>
       {items.map((item) => {
-        const Icon = ICONS[item.type];
+        const Icon = item.data.reopened ? RotateCcw : ICONS[item.type];
         const requestId =
           item.type === "friend_request" &&
           item.data.friendshipId &&

@@ -156,14 +156,17 @@ describe("PUT /bills/:id", () => {
     expect(updates().map((n) => n.userId)).toEqual([people.bob.userId]);
   });
 
-  it("sends one settled email a day however often the share is toggled", async () => {
+  it("tells the member each time their share changes, but not when it's marked the same again", async () => {
     const { as, social, bill } = await setup();
     const settle = (settled: boolean) =>
       as("alice").patch(`/api/bills/${bill.id}/settle`, { participant: "Bob", settled });
-    for (const settled of [true, false, true]) expect((await settle(settled)).statusCode).toBe(200);
+    for (const settled of [true, true, false, true])
+      expect((await settle(settled)).statusCode).toBe(200);
     expect(
-      social.notificationRepository.items.filter((n) => n.type === "bill_settled"),
-    ).toHaveLength(1);
+      social.notificationRepository.items
+        .filter((n) => n.type === "bill_settled")
+        .map((n) => Boolean(n.data.reopened)),
+    ).toEqual([false, true, false]);
   });
 
   it("refuses to settle a share that isn't the amount agreed to", async () => {
@@ -178,6 +181,26 @@ describe("PUT /bills/:id", () => {
     expect(read.splits?.some((s) => s.settled)).toBe(false);
     expect((await settle(bob)).statusCode).toBe(200);
   });
+
+  it.each([{ currency: "EUR" }, { paidBy: "Bob" }])(
+    "refuses to settle when the debt changed but not its size: %o",
+    async (change) => {
+      const { as, bill } = await setup();
+      const agreed = { participant: "Alice", amount: 50, currency: "USD", paidBy: "Alice" };
+      await as("alice").put(`/api/bills/${bill.id}`, {
+        title: "Dinner",
+        totalAmount: 100,
+        currency: "USD",
+        participants: ["Alice", "Bob"],
+        paidBy: "Alice",
+        group: "Trip",
+        ...change,
+      });
+      const settle = (input: object) => as("alice").patch(`/api/bills/${bill.id}/settle`, input);
+      expect((await settle(agreed)).statusCode).toBe(400);
+      expect((await settle({ ...agreed, ...change })).statusCode).toBe(200);
+    },
+  );
 
   it("keeps a share settled only when its amount didn't change", async () => {
     const { as, bill } = await setup();

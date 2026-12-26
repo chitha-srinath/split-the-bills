@@ -5,6 +5,7 @@ import {
   DEFAULT_CURRENCY,
   DEFAULT_PROFILE_CURRENCY,
   MAX_BILL_PHOTOS,
+  carrySettled,
   computeBillSplits,
   roundToCurrency,
   type Bill,
@@ -25,7 +26,6 @@ import type { BillDocument } from "../../src/models/bill.js";
 import { normalizeHandle, type ProfileDocument } from "../../src/models/profile.js";
 import {
   RepositoryValidationError,
-  carrySettled,
   checkAgreedShare,
   toBill,
   toPublicBillSummary,
@@ -224,7 +224,7 @@ export class InMemoryBillRepository implements BillRepository {
         { path: "participant", message: "Participant is not part of this bill" },
       ]);
     }
-    checkAgreedShare(read(record), target.participant, input.amount);
+    checkAgreedShare(read(record), target.participant, input);
     target.settled = input.settled;
     record.splits = splits;
     return read(record);

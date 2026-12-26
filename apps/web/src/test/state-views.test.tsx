@@ -222,8 +222,8 @@ describe("Loading, empty and error states", () => {
     await user.click(await screen.findByRole("button", { name: "Undo" }));
     await waitFor(() =>
       expect(bodies).toEqual([
-        { participant: "Ravi", amount: 20, settled: true },
-        { participant: "Ravi", amount: 20, settled: false },
+        { participant: "Ravi", amount: 20, currency: "USD", paidBy: "Maya", settled: true },
+        { participant: "Ravi", amount: 20, currency: "USD", paidBy: "Maya", settled: false },
       ]),
     );
     expect(screen.queryByRole("button", { name: "Undo" })).not.toBeInTheDocument();

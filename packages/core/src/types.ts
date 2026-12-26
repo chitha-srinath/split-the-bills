@@ -231,6 +231,8 @@ export interface NotificationData {
   amount?: number;
   /** bill_settled, sent to the bill's payer: whose share was paid back to them; `amount` is that share. */
   paidShareOf?: string;
+  /** bill_settled: the share was marked as unpaid again. A flag, not a type, so older open tabs can still show it. */
+  reopened?: boolean;
   /** bill_updated: the recipient's share before the edit. */
   previousAmount?: number;
   /** bill_updated: receipt photos now on the bill. */

@@ -2,6 +2,7 @@ import {
   BILL_CATEGORIES,
   SUPPORTED_CURRENCIES,
   billCategorySchema,
+  carrySettled,
   computeBillSplits,
   createBillSchema,
   isBillsSharedGroup,
@@ -299,6 +300,14 @@ export function SplitPage({
       setError(parsed.error.issues[0]?.message || "Check the split details.");
       return;
     }
+    const reopened = editing ? sharesReopened(editing, { ...parsed.data, splits }) : [];
+    if (
+      reopened.length > 0 &&
+      !window.confirm(
+        `Saving this marks these shares as unpaid again: ${reopened.join(", ")}. Save anyway?`,
+      )
+    )
+      return;
     try {
       setError("");
       setPending(true);
@@ -475,6 +484,22 @@ export function SplitPage({
 }
 
 type FormatAmount = (amount: number) => string;
+
+/** Who has paid their share but would owe again after this edit. */
+function sharesReopened(before: Bill, after: Parameters<typeof carrySettled>[1]): string[] {
+  const paid = (before.splits ?? []).filter(
+    (split) => split.settled && split.amount > 0 && split.participant !== before.paidBy,
+  );
+  return carrySettled(before, after)
+    .filter(
+      ({ participant, settled, amount }) =>
+        !settled &&
+        amount > 0 &&
+        participant !== after.paidBy &&
+        paid.some((split) => split.participant === participant),
+    )
+    .map(({ participant }) => participant);
+}
 
 function splitFormError(input: {
   participants: string[];
@@ -908,7 +933,14 @@ function PaidBackSection({
                   settled ||
                   window.confirm(`Mark ${participant}'s ${owed} for "${bill.title}" as paid?`)
                 )
-                  settle({ billId: bill.id, participant, amount, settled: !settled });
+                  settle({
+                    billId: bill.id,
+                    participant,
+                    amount,
+                    currency: bill.currency,
+                    paidBy: bill.paidBy,
+                    settled: !settled,
+                  });
               }}
               className="min-h-11 shrink-0 rounded-full bg-surface-container px-4 text-sm font-semibold"
             >

@@ -15,12 +15,18 @@ export function notificationText({ type, data }: AppNotification): string {
       return `New bill in ${data.groupName}: ${data.billTitle}${share(data)}`;
     case "bill_updated":
       return `${data.fromName} updated ${data.billTitle} in ${data.groupName}${share(data)}`;
-    case "bill_settled":
-      if (data.paidShareOf) {
-        const whose = sameName(data.paidShareOf, data.fromName) ? "their" : `${data.paidShareOf}'s`;
-        return `${data.fromName} marked ${whose} share of ${data.billTitle} as paid to you${share(data)}`;
-      }
-      return `${data.fromName} settled your share of ${data.billTitle}${share(data)}`;
+    case "bill_settled": {
+      const { fromName, paidShareOf, billTitle, reopened } = data;
+      if (!paidShareOf && !reopened)
+        return `${fromName} settled your share of ${billTitle}${share(data)}`;
+      const whose = !paidShareOf
+        ? "your"
+        : sameName(paidShareOf, fromName)
+          ? "their"
+          : `${paidShareOf}'s`;
+      const state = reopened ? "unpaid again" : "paid to you";
+      return `${fromName} marked ${whose} share of ${billTitle} as ${state}${share(data)}`;
+    }
     case "payment_reminder":
       return `${data.fromName} reminded you to settle ${data.billTitle}${share(data)}`;
   }

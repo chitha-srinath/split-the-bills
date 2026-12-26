@@ -409,6 +409,8 @@ function OpenBills({
                           billId: bill.id,
                           participant: split.participant,
                           amount: split.amount,
+                          currency: bill.currency,
+                          paidBy: bill.paidBy,
                           settled: true,
                         });
                     }}

@@ -215,6 +215,21 @@ export function computeBillSplits(params: ComputeBillSplitsParams): BillSplit[] 
 }
 
 /**
+ * Splits for an edited bill: a share stays settled only if its person and amount are unchanged,
+ * and the money still goes to the same payer in the same currency.
+ */
+export function carrySettled(
+  before: Bill,
+  after: { paidBy: string; currency: string; splits: BillSplit[] },
+): BillSplit[] {
+  const sameDebt = before.paidBy === after.paidBy && before.currency === after.currency;
+  return after.splits.map((split) => {
+    const old = before.splits?.find((s) => s.participant === split.participant);
+    return { ...split, settled: Boolean(sameDebt && old?.settled && old.amount === split.amount) };
+  });
+}
+
+/**
  * Normalizes legacy database records or partial inputs to strict Bill schema.
  */
 export function normalizeLegacyBill(raw: LegacyBillRecord): Bill {

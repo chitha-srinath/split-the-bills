@@ -67,6 +67,12 @@ describe.skipIf(!uri)("MongooseBillRepository against a real MongoDB", () => {
     await repo.update(bill.id, "u1", { ...dinner, totalAmount: dinner.totalAmount * 2 });
     await expect(settle(amount)).rejects.toThrow("Bob's share is now");
     expect(await bobSettled()).toBe(false);
+    const agreed = { participant: "Bob", settled: true, amount: amount * 2, paidBy: "You" };
+    await expect(repo.toggleSettle(bill.id, "u1", { ...agreed, currency: "EUR" })).rejects.toThrow(
+      "Bob's share is now",
+    );
+    await repo.toggleSettle(bill.id, "u1", { ...agreed, currency: "USD" });
+    expect(await bobSettled()).toBe(true);
   });
 
   it("keeps a share settled while the bill was being edited", async () => {

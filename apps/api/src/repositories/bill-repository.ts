@@ -5,6 +5,7 @@ import {
   DEFAULT_CURRENCY,
   MAX_BILL_PHOTO_BYTES,
   MAX_BILL_PHOTOS,
+  carrySettled,
   computeBillSplits,
   formatCurrency,
   normalizeLegacyBill,
@@ -44,12 +45,14 @@ export class RepositoryValidationError extends Error {
   }
 }
 
-/** Refuses a settle for a different amount than the user agreed to: the bill was edited meanwhile. */
-export function checkAgreedShare(bill: Bill, participant: string, agreed: number | undefined) {
+/** Refuses to settle a different debt than the user agreed to: the bill was edited meanwhile. */
+export function checkAgreedShare(bill: Bill, participant: string, agreed: SettleBillInput) {
   const share = bill.splits?.find((split) => split.participant === participant);
-  if (agreed === undefined || !share || share.amount === agreed) return;
+  if (!share) return;
+  const { amount = share.amount, currency = bill.currency, paidBy = bill.paidBy } = agreed;
+  if (amount === share.amount && currency === bill.currency && paidBy === bill.paidBy) return;
   throw new RepositoryValidationError(
-    `This bill has changed: ${participant}'s share is now ${formatCurrency(share.amount, bill.currency)}. Check it, then try again.`,
+    `This bill has changed: ${participant}'s share is now ${formatCurrency(share.amount, bill.currency)}, owed to ${bill.paidBy}. Check it, then try again.`,
   );
 }
 
@@ -90,21 +93,6 @@ export function toPublicBillSummary(bill: Bill): PublicBillSummary {
     ...(bill.category !== undefined ? { category: bill.category } : {}),
     createdAt: bill.createdAt,
   };
-}
-
-/**
- * Splits for an edited bill: a share stays settled only if its person and amount are unchanged,
- * and the money still goes to the same payer in the same currency.
- */
-export function carrySettled(
-  before: Bill,
-  after: { paidBy: string; currency: string; splits: BillSplit[] },
-): BillSplit[] {
-  const sameDebt = before.paidBy === after.paidBy && before.currency === after.currency;
-  return after.splits.map((split) => {
-    const old = before.splits?.find((s) => s.participant === split.participant);
-    return { ...split, settled: Boolean(sameDebt && old?.settled && old.amount === split.amount) };
-  });
 }
 
 /** A signed upload works for an hour; after that an unconfirmed one is abandoned. */
@@ -429,11 +417,16 @@ export class MongooseBillRepository implements BillRepository {
     if (input.amount !== undefined) {
       const found = await this.billModel.findOne({ _id: id, userId }).lean();
       if (!found) return null;
-      checkAgreedShare(toBill(found), participantName, input.amount);
-      // Match the amount as stored (older bills may hold unrounded ones), so an edit landing now isn't settled.
+      checkAgreedShare(toBill(found), participantName, input);
+      // Match the debt as stored (older bills may hold unrounded amounts), so an edit landing now isn't settled.
       const stored = found.splits?.find((split) => split.participant === participantName);
       if (stored)
-        share = { splits: { $elemMatch: { participant: participantName, amount: stored.amount } } };
+        share = {
+          splits: { $elemMatch: { participant: participantName, amount: stored.amount } },
+          // null also matches a missing field, on older bills.
+          currency: found.currency ?? null,
+          paidBy: found.paidBy ?? null,
+        } as QueryFilter<BillDocument>;
     }
     // One atomic write per share, so settling two people at once never loses either change.
     const settled = await this.billModel

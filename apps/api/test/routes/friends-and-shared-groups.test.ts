@@ -588,7 +588,7 @@ describe("shared groups", () => {
     expect(afterLeaving.map((r) => r.statusCode)).toEqual([403, 403, 403, 403, 403]);
   });
 
-  it("confirms settling once a day to the linked member, ignoring the name's case", async () => {
+  it("emails settling once a day to the linked member, ignoring the name's case", async () => {
     const { as, befriend, social } = await setup();
     await befriend("alice", "bob");
     await as("alice").post("/api/groups", trip);
@@ -604,8 +604,9 @@ describe("shared groups", () => {
     expect(social.emails.filter((e) => e.subject === "Alice settled $30.00 with you")).toEqual([
       expect.objectContaining({ to: "bob@example.com" }),
     ]);
+    // The app shows every change, so the newest one is always right.
     const types = (await notificationsOf(as("bob"))).notifications.map((n) => n.type);
-    expect(types.filter((type) => type === "bill_settled")).toHaveLength(1);
+    expect(types.filter((type) => type === "bill_settled")).toHaveLength(3);
   });
 
   it("tells the bill's payer whose share was paid back to them", async () => {
