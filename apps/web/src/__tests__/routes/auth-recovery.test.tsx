@@ -46,6 +46,20 @@ describe("reset password", () => {
     );
   });
 
+  it("offers a new link when this one runs out while typing", async () => {
+    mocks.search = { token: "tok" };
+    mocks.resetPassword.mockResolvedValue({
+      error: { code: "INVALID_TOKEN", message: "Invalid token" },
+    });
+    const user = userEvent.setup();
+    const Page = await page("../../routes/reset-password");
+    render(<Page />);
+    await user.type(screen.getByLabelText("New password"), "Splitly#2026");
+    await user.type(screen.getByLabelText("Confirm password"), "Splitly#2026");
+    await user.click(screen.getByRole("button", { name: /update password/i }));
+    expect(await screen.findByRole("link", { name: "Send a new link" })).toBeInTheDocument();
+  });
+
   it("checks strength and the confirmation before resetting with the token", async () => {
     mocks.search = { token: "tok" };
     mocks.resetPassword.mockResolvedValue({ error: null });

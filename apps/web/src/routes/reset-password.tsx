@@ -28,6 +28,7 @@ const passwordChecks = (password: string) => ({
 function ResetPasswordPage() {
   const { token, error: linkError } = Route.useSearch();
   const [done, setDone] = useState(false);
+  const [expired, setExpired] = useState(false);
   const [password, setPassword] = useState("");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
@@ -45,11 +46,13 @@ function ResetPasswordPage() {
       .resetPassword({ newPassword: password, token: token! })
       .catch(offlineAuthError)
       .finally(() => setPending(false));
+    // The link ran out, or another one was used, while this page was open.
+    if (result.error?.code === "INVALID_TOKEN") return setExpired(true);
     if (result.error) return setError(result.error.message ?? "Couldn't update the password.");
     setDone(true);
   }
 
-  if (!token || linkError)
+  if (!token || linkError || expired)
     return (
       <AuthCard
         icon={KeyRound}

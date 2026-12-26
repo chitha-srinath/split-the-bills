@@ -117,6 +117,26 @@ describe.skipIf(!uri)("sign-in rules", () => {
     expect(await users().findOne({ email })).toMatchObject({ name: "y".repeat(100), email });
   });
 
+  it("cancels every other reset link of that account once the password is reset", async () => {
+    const ip = "203.0.113.4";
+    const links = server.authClient.db().collection("verification");
+    const linksOf = async (email: string) => {
+      const user = await users().findOne({ email });
+      const rows = await links.find({ value: String(user!._id) }).toArray();
+      return rows.map((row) => String(row.identifier).replace("reset-password:", ""));
+    };
+    for (const email of ["rae@example.com", "other@example.com"]) {
+      await post("/sign-up/email", { name: "Rae", email, password }, ip);
+      for (let n = 0; n < 2; n++) await post("/request-password-reset", { email }, ip);
+    }
+    const [used, older] = await linksOf("rae@example.com");
+    const reset = (token?: string) =>
+      post("/reset-password", { token, newPassword: "another-long-password" }, ip);
+    expect((await reset(used)).status).toBe(200);
+    expect((await reset(older)).status).toBe(400);
+    expect(await linksOf("other@example.com")).toHaveLength(2);
+  });
+
   it("stops one address from signing up again and again", async () => {
     const signUp = (n: number) =>
       post(

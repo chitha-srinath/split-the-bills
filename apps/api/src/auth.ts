@@ -54,8 +54,15 @@ export const auth = betterAuth({
     // Not awaited, so response time doesn't reveal whether the email has an account.
     sendResetPassword: async (data) => void emails.sendResetPassword(data),
     revokeSessionsOnPasswordReset: true,
-    onPasswordReset: async (data, request) =>
-      void emails.passwordUpdated(data, request?.headers.get("user-agent")),
+    onPasswordReset: async (data, request) => {
+      // better-auth cancels only the link that was used; an older one in the inbox would still work.
+      await authClient
+        .db()
+        .collection("verification")
+        .deleteMany({ value: data.user.id, identifier: /^reset-password:/ })
+        .catch((error: unknown) => log.error(error, "cancelling old reset links failed"));
+      void emails.passwordUpdated(data, request?.headers.get("user-agent"));
+    },
   },
   // Password sign-ups start unverified; inviting friends by email needs a verified address.
   emailVerification: {
