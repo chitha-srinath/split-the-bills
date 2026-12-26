@@ -62,7 +62,10 @@ const read = (record: StoredBill) => toBill(record);
 
 export class InMemoryBillRepository implements BillRepository {
   private readonly storage = new Map<string, StoredBill>();
-  private readonly photos = new Map<string, StoredPhoto & { billId: string; userId: string }>();
+  private readonly photos = new Map<
+    string,
+    StoredPhoto & { billId: string; userId: string; handedOver?: boolean }
+  >();
 
   private owned(id: string, userId: string): StoredBill | null {
     const record = isObjectId(id) ? this.storage.get(id) : undefined;
@@ -208,7 +211,8 @@ export class InMemoryBillRepository implements BillRepository {
   }
 
   async countPhotos(userId: string) {
-    return [...this.photos.values()].filter((photo) => photo.userId === userId).length;
+    return [...this.photos.values()].filter((photo) => photo.userId === userId && !photo.handedOver)
+      .length;
   }
 
   async removePhoto(id: string, userId: string, photoId: string) {
@@ -261,7 +265,7 @@ export class InMemoryBillRepository implements BillRepository {
         handedOver: true,
       });
       for (const photo of this.photos.values())
-        if (photo.billId === bill._id) photo.userId = ownerId;
+        if (photo.billId === bill._id) Object.assign(photo, { userId: ownerId, handedOver: true });
     }
   }
 

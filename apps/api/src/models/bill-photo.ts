@@ -7,6 +7,8 @@ export interface BillPhotoDocument {
   billId: string;
   /** The bill owner's id; older photos have none. */
   userId?: string;
+  /** Came with a departed member's bill, so it isn't in the new owner's photo limit. */
+  handedOver?: boolean;
   data?: Buffer;
   storageKey?: string;
   /** Set from signing an upload until the file is confirmed to be in storage. */
@@ -23,6 +25,7 @@ export const billPhotoSchema = new Schema<BillPhotoDocument>(
   {
     billId: { type: String, required: true, index: true },
     userId: { type: String, index: true },
+    handedOver: { type: Boolean },
     data: { type: Buffer },
     storageKey: { type: String },
     pending: { type: Boolean },

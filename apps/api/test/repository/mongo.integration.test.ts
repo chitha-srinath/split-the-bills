@@ -199,7 +199,10 @@ describe.skipIf(!uri)("MongooseBillRepository against a real MongoDB", () => {
     const mine = await repo.findOwnedById(bill.id, "h-alice");
     expect(mine).toMatchObject({ createdBy: "h-alice", group: "Villa" });
     expect(mine?.groupOwnerId).toBeUndefined();
-    expect([await repo.countPhotos("h-bob"), await repo.countPhotos("h-alice")]).toEqual([0, 1]);
+    expect([await repo.countPhotos("h-bob"), await repo.countPhotos("h-alice")]).toEqual([0, 0]);
+    // Her own photo on that bill does count.
+    await repo.addPhoto(bill.id, "h-alice", { mime: "image/png", data: Buffer.from("y") });
+    expect(await repo.countPhotos("h-alice")).toBe(1);
     expect(await repo.findOwnedById(other.id, "h-bob")).not.toBeNull();
 
     await repo.handOver("h-bob", "h-alice");

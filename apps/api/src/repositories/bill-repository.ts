@@ -149,7 +149,7 @@ export interface BillRepository {
   finishPhotoUpload(id: string, userId: string, photoId: string): Promise<Bill | null>;
   /** The photo's bytes, or a signed link when it is in photo storage. */
   findPhoto(billId: string, photoId: string): Promise<StoredPhoto | { url: string } | null>;
-  /** Photos the user has stored across all their bills. */
+  /** Photos the user has stored across all their bills, without those handed over to them. */
   countPhotos(userId: string): Promise<number>;
   removePhoto(id: string, userId: string, photoId: string): Promise<Bill | null>;
   toggleSettle(id: string, userId: string, input: SettleBillInput): Promise<Bill | null>;
@@ -350,7 +350,9 @@ export class MongooseBillRepository implements BillRepository {
 
   countPhotos(userId: string): Promise<number> {
     const abandoned = { pending: true, createdAt: { $lt: this.uploadDeadline() } };
-    return this.photoModel.countDocuments({ userId, $nor: [abandoned] }).exec();
+    return this.photoModel
+      .countDocuments({ userId, $nor: [abandoned, { handedOver: true }] })
+      .exec();
   }
 
   async removePhoto(id: string, userId: string, photoId: string): Promise<Bill | null> {
@@ -486,7 +488,7 @@ export class MongooseBillRepository implements BillRepository {
     // Photos first: if the bill update then fails, the bills still match and a retry finishes.
     await this.photoModel.updateMany(
       { billId: { $in: ids.map(String) } },
-      { $set: { userId: ownerId } },
+      { $set: { userId: ownerId, handedOver: true } },
     );
     // The departing member knows the share link, so it stops working with their access.
     await this.billModel.updateMany(left, {
