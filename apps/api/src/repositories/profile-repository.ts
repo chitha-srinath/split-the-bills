@@ -11,7 +11,7 @@ import {
 } from "@bill-splitter/core";
 import { normalizeHandle, ProfileModel, type ProfileDocument } from "../models/profile.js";
 import type { PhotoStorage } from "../photo-storage.js";
-import { RepositoryValidationError } from "./bill-repository.js";
+import { RepositoryValidationError, UPLOAD_WINDOW_MS } from "./bill-repository.js";
 import { isDuplicateKey } from "./mongo-errors.js";
 
 export { RepositoryValidationError };
@@ -37,6 +37,9 @@ export const avatarUrl = (
   doc.avatarFile && photoStorage
     ? photoStorage.url(doc.avatarFile.key ?? avatarKey(doc.userId), doc.avatarFile.version)
     : (doc.avatar ?? null);
+
+/** Uploads a user may start within one upload window; each could leave a file until it is cleaned up. */
+export const MAX_AVATAR_UPLOADS = 10;
 
 const isHandleConflict = (error: unknown) =>
   isDuplicateKey(error) && "handle" in ((error as { keyPattern?: object }).keyPattern ?? {});
@@ -145,7 +148,17 @@ export class MongooseProfileRepository implements ProfileRepository {
     // Clears uploads that were never finished.
     await this.deleteAvatarFiles(userId, doc?.avatarKeys, this.currentKey(doc));
     const key = `${avatarKey(userId)}-${randomUUID()}`;
-    await this.profileModel.updateOne({ userId }, { $push: { avatarKeys: key } }, { upsert: true });
+    try {
+      // Checked and added in one write: with the list full nothing matches, and the upsert hits the unique userId.
+      await this.profileModel.updateOne(
+        { userId, [`avatarKeys.${MAX_AVATAR_UPLOADS - 1}`]: { $exists: false } },
+        { $push: { avatarKeys: { key, signedAt: new Date() } } },
+        { upsert: true },
+      );
+    } catch (error) {
+      if (!isDuplicateKey(error)) throw error;
+      throw new RepositoryValidationError("Too many photo changes. Try again in an hour.");
+    }
     return this.photoStorage.signUpload(key);
   }
 
@@ -153,18 +166,29 @@ export class MongooseProfileRepository implements ProfileRepository {
     return doc?.avatarFile ? (doc.avatarFile.key ?? avatarKey(doc.userId)) : undefined;
   }
 
-  /** Deletes the user's photos from storage except `keep`. Forgets a key only once its file is gone. */
-  private async deleteAvatarFiles(userId: string, keys: string[] = [], keep?: string) {
+  /**
+   * Deletes the user's photos from storage except `keep`. A key is forgotten only once its upload
+   * permission has expired, or a file sent after this would never be cleaned up.
+   */
+  private async deleteAvatarFiles(
+    userId: string,
+    keys: ProfileDocument["avatarKeys"] = [],
+    keep?: string,
+  ) {
     const storage = this.photoStorage;
     if (!storage) return;
-    const unused = [avatarKey(userId), ...keys].filter((key) => key !== keep);
+    const expired = new Date(Date.now() - UPLOAD_WINDOW_MS);
+    const unused = [avatarKey(userId), ...keys.map(({ key }) => key)].filter((key) => key !== keep);
     await Promise.all(unused.map((key) => storage.delete(key)));
-    await this.profileModel.updateOne({ userId }, { $pull: { avatarKeys: { $in: unused } } });
+    await this.profileModel.updateOne(
+      { userId },
+      { $pull: { avatarKeys: { key: { $in: unused }, signedAt: { $lt: expired } } } },
+    );
   }
 
   async finishAvatarUpload(userId: string): Promise<UserProfilePreferences> {
     const doc = await this.profileModel.findOne({ userId }).lean();
-    const key = doc?.avatarKeys?.at(-1);
+    const key = doc?.avatarKeys?.at(-1)?.key;
     const file = key && (await this.photoStorage?.find(key));
     if (!file) throw new RepositoryValidationError("The photo didn't upload. Try again.");
     if (file.bytes > MAX_BILL_PHOTO_BYTES) {

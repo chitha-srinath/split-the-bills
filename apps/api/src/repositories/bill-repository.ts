@@ -93,7 +93,7 @@ export function toPublicBillSummary(bill: Bill): PublicBillSummary {
 }
 
 /** A signed upload works for an hour; after that an unconfirmed one is abandoned. */
-const UPLOAD_WINDOW_MS = 60 * 60 * 1000;
+export const UPLOAD_WINDOW_MS = 60 * 60 * 1000;
 /** How often an edit starts over because the bill changed while it was being worked out. */
 const UPDATE_ATTEMPTS = 5;
 export const receiptKey = (photoId: string) => `splinzu/receipts/${photoId}`;

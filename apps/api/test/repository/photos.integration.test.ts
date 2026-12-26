@@ -8,7 +8,10 @@ import { BillPhotoModel } from "../../src/models/bill-photo.js";
 import type { PhotoFile, PhotoStorage, StoredPhoto } from "../../src/photo-storage.js";
 import { MongooseBillRepository } from "../../src/repositories/bill-repository.js";
 import { ProfileModel } from "../../src/models/profile.js";
-import { MongooseProfileRepository } from "../../src/repositories/profile-repository.js";
+import {
+  MAX_AVATAR_UPLOADS,
+  MongooseProfileRepository,
+} from "../../src/repositories/profile-repository.js";
 
 const uri = process.env.MONGODB_URI_TEST;
 const photo = { mime: "image/png", data: Buffer.from("receipt") };
@@ -159,6 +162,27 @@ describe.skipIf(!uri)("photo storage against a real MongoDB", () => {
     expect(unrelated.avatar).toBe(current);
     expect((await profiles.updateProfile("u3", { avatar: null })).avatar).toBeNull();
     expect(files.size).toBe(0);
+  });
+
+  it("limits profile photo uploads, and cleans up a file sent after its photo was replaced", async () => {
+    const late = await uploadAvatar("u8", Buffer.from("one"));
+    await profiles.finishAvatarUpload("u8");
+    const current = await uploadAvatar("u8", Buffer.from("two"));
+    await profiles.finishAvatarUpload("u8");
+    files.set(late, photo);
+    for (let i = 2; i < MAX_AVATAR_UPLOADS; i++) await profiles.signAvatarUpload("u8");
+    expect([...files.keys()]).toEqual([current]);
+    await expect(profiles.signAvatarUpload("u8")).rejects.toThrow("Too many photo changes");
+
+    files.set(late, photo);
+    await ProfileModel.collection.updateOne(
+      { userId: "u8" },
+      { $set: { "avatarKeys.$[].signedAt": new Date(Date.now() - 2 * 60 * 60 * 1000) } },
+    );
+    await profiles.signAvatarUpload("u8");
+    expect([...files.keys()]).toEqual([current]);
+    // The photo in use, and the upload just started.
+    expect((await ProfileModel.findOne({ userId: "u8" }).lean())!.avatarKeys).toHaveLength(2);
   });
 
   it("moves photos already in MongoDB, once", async () => {

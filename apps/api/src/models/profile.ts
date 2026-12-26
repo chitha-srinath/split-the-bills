@@ -19,8 +19,8 @@ export interface ProfileDocument {
   avatar: string | null;
   /** The photo in storage, under `key`; without one it is an older photo under avatarKey(userId). */
   avatarFile?: (PhotoFile & { key?: string }) | null;
-  /** Keys signed for upload and not deleted yet, newest last; the photo in use is one of them. */
-  avatarKeys?: string[];
+  /** Keys signed for upload, newest last, kept while they can still be uploaded to or hold the photo in use. */
+  avatarKeys?: { key: string; signedAt: Date }[];
   createdAt: Date;
   updatedAt: Date;
 }
@@ -70,7 +70,10 @@ export const profileSchema = new Schema<ProfileDocument>(
         { _id: false },
       ),
     },
-    avatarKeys: { type: [String], default: undefined },
+    avatarKeys: {
+      type: [new Schema({ key: String, signedAt: Date }, { _id: false })],
+      default: undefined,
+    },
   },
   { timestamps: true },
 );
