@@ -19,7 +19,12 @@ import { profileQueryOptions, useUpdateProfile } from "../lib/api-client";
 import { authClient } from "../lib/auth-client";
 import { useThemeStore } from "../stores/theme-store";
 
-export const Route = createFileRoute("/profile")({ component: ProfilePage });
+export const Route = createFileRoute("/profile")({
+  // An email confirmation link that didn't work comes back here with ?error=code.
+  validateSearch: (search: Record<string, unknown>): { error?: string } =>
+    typeof search.error === "string" ? { error: search.error } : {},
+  component: ProfilePage,
+});
 
 export function profileInitials(
   identity: Pick<ProfileResponse, "name" | "email" | "handle">,
@@ -425,6 +430,7 @@ function ProfileForm({
 
 /** Password sign-ups start unverified, and inviting friends by email needs a verified address. */
 function VerifyEmail({ email }: { email: string }) {
+  const { error: linkError } = Route.useSearch();
   const [state, setState] = useState<"idle" | "sending" | "sent" | "failed">("idle");
   if (state === "sent")
     return (
@@ -434,6 +440,12 @@ function VerifyEmail({ email }: { email: string }) {
     );
   return (
     <p className="text-sm">
+      {linkError && (
+        <span role="alert" className="block text-destructive">
+          {linkError === "TOKEN_EXPIRED" ? "That link has expired." : "That link didn't work."} Send
+          a new one.
+        </span>
+      )}
       <span className="text-muted-foreground">Email not verified. </span>
       <button
         type="button"

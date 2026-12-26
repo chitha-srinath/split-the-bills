@@ -117,6 +117,41 @@ describe("AuthPage — client-side validation", () => {
     });
   });
 
+  it("asks only for the profile once the account exists", async () => {
+    const reply = (status: number, body: object) =>
+      new Response(JSON.stringify(body), {
+        status,
+        headers: { "Content-Type": "application/json" },
+      });
+    vi.spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(reply(409, { error: "That handle is taken" }))
+      .mockResolvedValue(reply(200, { userId: "u", handle: "@zoe2", defaultCurrency: "USD" }));
+    mockSignUpEmail.mockClear();
+    const user = userEvent.setup();
+    await renderAuthPage();
+    await user.click(screen.getByRole("tab", { name: "Create account" }));
+    const handle = screen.getByLabelText("Claim your @handle");
+    await user.type(handle, "z!");
+    await user.type(screen.getByLabelText("Name"), "Zoe");
+    await user.type(screen.getByLabelText("Email"), "zoe@example.com");
+    await user.type(screen.getByLabelText("Password"), "long-enough");
+    await user.click(screen.getByRole("button", { name: "Start splitting" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("Handles use 2 to 30 letters");
+
+    await user.clear(handle);
+    await user.type(handle, "zoe");
+    await user.click(screen.getByRole("button", { name: "Start splitting" }));
+    expect(await screen.findByText("That handle is taken")).toBeInTheDocument();
+    // A new email or password typed now would be ignored, so neither is offered.
+    expect(screen.queryByLabelText("Email")).toBeNull();
+    expect(screen.queryByLabelText("Password")).toBeNull();
+
+    await user.type(screen.getByLabelText("Claim your @handle"), "2");
+    await user.click(screen.getByRole("button", { name: "Retry profile setup" }));
+    await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+    expect(mockSignUpEmail).toHaveBeenCalledTimes(1);
+  });
+
   it("renders all primary interactive controls with min-h-11 touch targets", async () => {
     await renderAuthPage();
     // Check Google button

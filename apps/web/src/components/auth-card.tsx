@@ -65,7 +65,10 @@ export const authSubmitClass =
 
 /** Auth client calls reject (instead of returning `error`) when the request never reaches the server. */
 export const offlineAuthError = () => ({
-  error: { message: "Couldn't reach Splinzu. Check your connection and try again." },
+  error: {
+    code: "OFFLINE",
+    message: "Couldn't reach Splinzu. Check your connection and try again.",
+  },
 });
 
 /** The green confirmation strip the 1a/1b screens show once the email is sent or the password is saved. */

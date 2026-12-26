@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi, onTestFinished } from "vitest";
 import {
   computeSpendAnalytics,
   formatCurrency,
@@ -23,6 +23,7 @@ const {
   mockSendVerificationEmail,
   mockNavigate,
   mockUseParams,
+  mockUseSearch,
   registeredRoutePaths,
 } = vi.hoisted(() => {
   const registeredRoutePaths: string[] = [];
@@ -32,6 +33,7 @@ const {
     mockSendVerificationEmail: vi.fn().mockResolvedValue({ data: { status: true }, error: null }),
     mockNavigate: vi.fn(),
     mockUseParams: vi.fn<() => Record<string, string | undefined>>(() => ({})),
+    mockUseSearch: vi.fn<() => { error?: string }>(() => ({})),
     registeredRoutePaths,
   };
 });
@@ -52,7 +54,7 @@ vi.mock("@tanstack/react-router", async (importOriginal) => {
     ...actual,
     createFileRoute: (routePath: string) => {
       registeredRoutePaths.push(routePath);
-      return <TConfig,>(routeConfig: TConfig): TConfig => routeConfig;
+      return <TConfig,>(routeConfig: TConfig) => ({ ...routeConfig, useSearch: mockUseSearch });
     },
     useParams: () => mockUseParams(),
     useNavigate: () => mockNavigate,
@@ -720,8 +722,11 @@ describe("ST-012 Stitch analytics, profile, and public-share routes", () => {
       isPending: false,
     });
     vi.spyOn(globalThis, "fetch").mockResolvedValue(createJsonResponse(MOCK_PROFILE));
+    mockUseSearch.mockReturnValue({ error: "TOKEN_EXPIRED" });
+    onTestFinished(() => void mockUseSearch.mockReturnValue({}));
     renderWithQueryClient(<ProfilePage />);
 
+    expect(await screen.findByText(/That link has expired/)).toBeInTheDocument();
     await user.click(await screen.findByRole("button", { name: /send verification link/i }));
     expect(mockSendVerificationEmail).toHaveBeenCalledWith({
       email: "maya@example.com",

@@ -122,6 +122,20 @@ describe("sign in with an email code", () => {
   });
 });
 
+it("explains a refused code in plain words", async () => {
+  mocks.sendOtp.mockResolvedValue({ error: null });
+  mocks.signInOtp.mockResolvedValue({ error: { code: "INVALID_OTP", message: "Invalid OTP" } });
+  const user = userEvent.setup();
+  const Page = await page("../../routes/sign-in-code");
+  render(<Page />);
+  await user.type(screen.getByLabelText("Email address"), "alex@campus.edu");
+  await user.click(screen.getByRole("button", { name: "Send code" }));
+  expect(await screen.findByText(/has a confirmed account, we sent it/)).toBeInTheDocument();
+  await user.type(screen.getByLabelText("6-digit verification code"), "111111");
+  await user.click(screen.getByRole("button", { name: /verify & sign in/i }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("That code didn't work.");
+});
+
 describe("when the server can't be reached", () => {
   it("shows a connection error and re-enables the button", async () => {
     mocks.sendOtp.mockRejectedValue(new TypeError("Failed to fetch"));

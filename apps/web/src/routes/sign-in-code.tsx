@@ -17,6 +17,12 @@ const CODE_LENGTH = 6;
 // Phones may drop the tab while the user reads the email; this brings the code step back on reload.
 const SENT_CODE_KEY = "splinzu.sentCode";
 
+const CODE_ERRORS: Record<string, string> = {
+  INVALID_OTP: "That code didn't work. Check it, or send a new one.",
+  OTP_EXPIRED: "That code has expired. Send a new one.",
+  TOO_MANY_ATTEMPTS: "Too many wrong tries. Send a new code.",
+};
+
 function readSentCode(): { email: string; sentAt: number } {
   return JSON.parse(sessionStorage.getItem(SENT_CODE_KEY) ?? '{"email":"","sentAt":0}');
 }
@@ -64,7 +70,10 @@ function SignInCodePage() {
       .emailOtp({ email: sentTo, otp: code })
       .catch(offlineAuthError)
       .finally(() => setPending(false));
-    if (result.error) return setError(result.error.message ?? "That code didn't work.");
+    if (result.error)
+      return setError(
+        CODE_ERRORS[result.error.code ?? ""] ?? result.error.message ?? "That code didn't work.",
+      );
     sessionStorage.removeItem(SENT_CODE_KEY);
     await navigate({ to: "/" });
   }
@@ -76,8 +85,9 @@ function SignInCodePage() {
       description={
         sentTo ? (
           <>
-            Enter the 6-digit code sent to{" "}
-            <strong className="font-medium text-foreground">{sentTo}</strong>.
+            {/* Unconfirmed and unknown emails get no code, and the page can't say which it was. */}
+            If <strong className="font-medium break-words text-foreground">{sentTo}</strong> has a
+            confirmed account, we sent it a 6-digit code.
           </>
         ) : (
           "We'll email you a 6-digit code. No password needed."

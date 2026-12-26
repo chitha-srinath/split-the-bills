@@ -33,6 +33,8 @@ function AuthPage() {
   const [mode, setMode] = useState<"sign-in" | "sign-up">("sign-in");
   const [pending, setPending] = useState(false);
   const [pendingProfileRetry, setPendingProfileRetry] = useState(false);
+  // The account exists but saving its profile failed, so only the profile can still change.
+  const finishing = mode === "sign-up" && pendingProfileRetry;
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState(() => googleErrorText(googleError));
   useEffect(() => () => endAuthSetup(), []);
@@ -51,14 +53,18 @@ function AuthPage() {
     const validHandle = !handle || isHandle(handle);
     // Log in takes an email or an @handle; the API looks the handle up.
     const validLogin = mode === "sign-in" ? validEmail || isHandle(email) : validEmail;
-    if (!validLogin || password.length < 8 || (mode === "sign-up" && (!name || !validHandle))) {
-      setError(
-        password.length < 8
-          ? "Password must be at least 8 characters."
-          : "Complete all required fields.",
-      );
-      return;
-    }
+    const problem = (() => {
+      if (!finishing) {
+        if (password.length < 8) return "Password must be at least 8 characters.";
+        if (!validLogin)
+          return mode === "sign-in" ? "Enter your email or @handle." : "Enter a valid email.";
+        if (mode === "sign-up" && !name) return "Enter your name.";
+      }
+      if (mode === "sign-up" && !validHandle)
+        return "Handles use 2 to 30 letters, numbers or underscores.";
+      return "";
+    })();
+    if (problem) return setError(problem);
     setPending(true);
     setError("");
     let signUpSucceeded = pendingProfileRetry;
@@ -185,58 +191,69 @@ function AuthPage() {
             </div>
             <form className="space-y-3 lg:space-y-2" noValidate onSubmit={submit}>
               {mode === "sign-up" && (
-                <div className="grid grid-cols-2 gap-2">
+                <div className={finishing ? undefined : "grid grid-cols-2 gap-2"}>
+                  {finishing && (
+                    <p className="mb-3 text-sm">
+                      Your account is created. Choose your @handle and currency to finish.
+                    </p>
+                  )}
                   <label className={labelClass}>
                     Claim your @handle
                     <input name="handle" placeholder="@yourname" className={fieldClass} />
                   </label>
-                  <label className={labelClass}>
-                    Name
-                    <input name="name" maxLength={100} className={fieldClass} />
-                  </label>
+                  {!finishing && (
+                    <label className={labelClass}>
+                      Name
+                      <input name="name" maxLength={100} className={fieldClass} />
+                    </label>
+                  )}
                 </div>
               )}
-              <label className={labelClass}>
-                {mode === "sign-in" ? "Email or @handle" : "Email"}
-                <input
-                  name="email"
-                  type={mode === "sign-in" ? "text" : "email"}
-                  autoComplete={mode === "sign-in" ? "username" : "email"}
-                  autoCapitalize="none"
-                  className={fieldClass}
-                />
-              </label>
-              <div className={labelClass}>
-                <span className="flex items-center justify-between">
-                  <label htmlFor="auth-password">Password</label>
-                  {mode === "sign-in" && (
-                    <Link to="/forgot-password" className="font-semibold text-primary">
-                      Forgot password?
-                    </Link>
-                  )}
-                </span>
-                <span className="relative mt-1 block">
-                  <input
-                    id="auth-password"
-                    name="password"
-                    type={showPassword ? "text" : "password"}
-                    minLength={8}
-                    className={`${fieldClass} mt-0 pr-12`}
-                  />
-                  <button
-                    type="button"
-                    className="absolute inset-y-0 right-0 grid w-11 place-items-center rounded-2xl text-foreground"
-                    aria-label={showPassword ? "Hide password" : "Show password"}
-                    onClick={() => setShowPassword((value) => !value)}
-                  >
-                    {showPassword ? (
-                      <EyeOff aria-hidden="true" size={18} />
-                    ) : (
-                      <Eye aria-hidden="true" size={18} />
-                    )}
-                  </button>
-                </span>
-              </div>
+              {!finishing && (
+                <>
+                  <label className={labelClass}>
+                    {mode === "sign-in" ? "Email or @handle" : "Email"}
+                    <input
+                      name="email"
+                      type={mode === "sign-in" ? "text" : "email"}
+                      autoComplete={mode === "sign-in" ? "username" : "email"}
+                      autoCapitalize="none"
+                      className={fieldClass}
+                    />
+                  </label>
+                  <div className={labelClass}>
+                    <span className="flex items-center justify-between">
+                      <label htmlFor="auth-password">Password</label>
+                      {mode === "sign-in" && (
+                        <Link to="/forgot-password" className="font-semibold text-primary">
+                          Forgot password?
+                        </Link>
+                      )}
+                    </span>
+                    <span className="relative mt-1 block">
+                      <input
+                        id="auth-password"
+                        name="password"
+                        type={showPassword ? "text" : "password"}
+                        minLength={8}
+                        className={`${fieldClass} mt-0 pr-12`}
+                      />
+                      <button
+                        type="button"
+                        className="absolute inset-y-0 right-0 grid w-11 place-items-center rounded-2xl text-foreground"
+                        aria-label={showPassword ? "Hide password" : "Show password"}
+                        onClick={() => setShowPassword((value) => !value)}
+                      >
+                        {showPassword ? (
+                          <EyeOff aria-hidden="true" size={18} />
+                        ) : (
+                          <Eye aria-hidden="true" size={18} />
+                        )}
+                      </button>
+                    </span>
+                  </div>
+                </>
+              )}
               {mode === "sign-up" && (
                 <fieldset>
                   <legend className={labelClass}>Home currency</legend>
