@@ -2,7 +2,7 @@ import { toGroupId, type GroupSummary } from "@bill-splitter/core";
 import { Link } from "@tanstack/react-router";
 import { House, ShoppingBag, Users, Utensils } from "lucide-react";
 import { shortAge } from "../lib/time";
-import { AmountText } from "./amount-text";
+import { AmountText, FittedAmount } from "./amount-text";
 import { InitialsAvatar } from "./initials-avatar";
 
 const icons = {
@@ -37,7 +37,7 @@ export function GroupCard({
     params: { groupId: group.id || toGroupId(group.name) },
   } as const;
   const cardClass =
-    "flex min-w-0 flex-col justify-between rounded-3xl border border-border/40 bg-surface-container-low p-3 shadow-card-rest transition-colors hover:bg-surface-container-lowest md:p-4";
+    "@container flex min-w-0 flex-col justify-between rounded-3xl border border-border/40 bg-surface-container-low p-3 shadow-card-rest transition-colors hover:bg-surface-container-lowest md:p-4";
   // Stitch "Shared with you" card: owner on top, your side of the balance beside the members.
   if (group.role === "member") {
     const owner = group.ownerName ?? "a friend";
@@ -50,11 +50,13 @@ export function GroupCard({
           </span>
           <Icon size={18} className="shrink-0 text-muted-foreground" aria-hidden="true" />
         </div>
-        <div className="flex items-center justify-between gap-2">
-          <div className="min-w-0">
+        {/* The members move below an amount too long to share the line. */}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="min-w-0 flex-1 basis-[min-content]">
             <h3 className="break-words font-display text-base font-semibold">{group.name}</h3>
             <AmountText className={`mt-1 block text-sm font-semibold lg:text-xl ${tone}`}>
-              {net < 0 ? `You owe ${format(-net)}` : net > 0 ? `Owed ${format(net)}` : format(0)}
+              {net < 0 ? "You owe " : net > 0 ? "Owed " : ""}
+              <FittedAmount>{format(Math.abs(net))}</FittedAmount>
             </AmountText>
           </div>
           <MemberStack group={group} />
@@ -83,8 +85,7 @@ export function GroupCard({
       <div>
         <h3 className="break-words font-display text-base font-semibold">{group.name}</h3>
         <AmountText className={`mt-1 block text-sm font-semibold lg:text-xl ${tone}`}>
-          {net > 0 ? "+" : ""}
-          {format(net)}
+          <FittedAmount>{(net > 0 ? "+" : "") + format(net)}</FittedAmount>
         </AmountText>
       </div>
       <div className="flex items-center justify-between gap-2">

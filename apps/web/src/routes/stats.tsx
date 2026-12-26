@@ -13,7 +13,7 @@ import {
   type SpendAnalyticsSummary,
 } from "@bill-splitter/core";
 import { useState } from "react";
-import { AmountText } from "../components/amount-text";
+import { AmountText, FittedAmount } from "../components/amount-text";
 import { ApproxNote } from "../components/approx-note";
 import { CategoryDonut } from "../components/category-donut";
 import { InitialsAvatar } from "../components/initials-avatar";
@@ -286,18 +286,6 @@ export function StatsPage() {
         </section>
       </div>
     </main>
-  );
-}
-
-/** Shrinks a long amount to fit its card (an `@container`) on one line. Characters average under 0.6em wide. */
-function FittedAmount({ children }: { children: string }) {
-  return (
-    <span
-      className="whitespace-nowrap"
-      style={{ fontSize: `min(1em, calc(100cqi / ${children.length * 0.6}))` }}
-    >
-      {children}
-    </span>
   );
 }
 

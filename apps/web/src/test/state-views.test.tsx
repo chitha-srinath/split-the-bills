@@ -1,4 +1,4 @@
-import type { Bill } from "@bill-splitter/core";
+import { convertCurrency, formatCurrency, type Bill } from "@bill-splitter/core";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -79,9 +79,11 @@ function mockApi(reply: Reply) {
 
 const profile = { userId: "user-1", handle: null, defaultCurrency: "USD" };
 
-function renderRoute(route: unknown) {
+function renderRoute(
+  route: unknown,
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+) {
   const Page = (route as { component: ComponentType }).component;
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
       <Page />
@@ -253,6 +255,71 @@ describe("Loading, empty and error states", () => {
       "Settle Hotel with Ravi",
       "Settle Ramen with Ravi",
     ]);
+  });
+
+  it("lists what friends owe you largest first, and only offers settling when you can", async () => {
+    const owed = (id: string, title: string, amount: number): Bill => ({
+      ...BILL,
+      id,
+      title,
+      splits: [{ participant: "Ravi", amount, settled: false }],
+    });
+    let bills = [owed("a", "Tea", 5), owed("b", "Rent", 500)];
+    mockApi((url) =>
+      json(url.startsWith("/api/bills") ? { bills } : url.startsWith("/api/groups") ? [] : profile),
+    );
+    const first = renderRoute(HomeRoute);
+    const rows = await screen.findAllByRole("button", { name: /for ravi/i });
+    expect(rows.map((row) => row.getAttribute("aria-label"))).toEqual([
+      "Settle Rent for Ravi",
+      "Settle Tea for Ravi",
+    ]);
+    expect(screen.getByText("Tap to settle")).toBeInTheDocument();
+    first.unmount();
+
+    bills = bills.map((bill) => ({ ...bill, createdBy: "ravi" }));
+    renderRoute(HomeRoute);
+    expect(await screen.findByText("Rent")).toBeInTheDocument();
+    expect(screen.queryByText("Tap to settle")).not.toBeInTheDocument();
+  });
+
+  it("home keeps its numbers through a currency change and a failed refresh", async () => {
+    const user = userEvent.setup();
+    let reply: "ok" | "slow" | "down" = "ok";
+    const group = {
+      id: "trip",
+      name: "Trip",
+      billCount: 1,
+      currencies: ["USD"],
+      members: ["Maya", "Ravi"],
+      totalSpendDisplay: 40,
+      netBalanceDisplay: 20,
+      transfers: [],
+    };
+    mockApi((url) => {
+      if (reply === "down") return json({ error: "down" }, 500);
+      if (url.startsWith("/api/bills")) return json({ bills: [BILL] });
+      if (!url.startsWith("/api/groups")) return json(profile);
+      return reply === "slow" ? new Promise<Response>(() => {}) : json([group]);
+    });
+    localStorage.setItem("splitly_currency", "USD");
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    renderRoute(HomeRoute, client);
+    const card = (await screen.findByRole("heading", { name: "Trip" })).closest("a")!;
+    expect(card).toHaveTextContent("+$20.00");
+
+    reply = "down";
+    await act(() => client.refetchQueries());
+    expect(card).toHaveTextContent("+$20.00");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+
+    reply = "slow";
+    const select = screen.getByLabelText("Display currency");
+    await user.selectOptions(select, "INR");
+    expect(select).toBeInTheDocument();
+    // Never the old number with the new sign.
+    expect(card).toHaveTextContent(`+${formatCurrency(convertCurrency(20, "USD", "INR"), "INR")}`);
+    localStorage.removeItem("splitly_currency");
   });
 
   it("an error replaces an earlier success, and a refused settle can't be retried", async () => {

@@ -29,7 +29,7 @@ describe("GroupCard (Stitch All Groups)", () => {
   it("shared groups lead with the owner and read the balance from your side", () => {
     render(<GroupCard group={{ ...base, role: "member", ownerName: "Ananya" }} format={format} />);
     expect(screen.getByText("Owned by Ananya")).toBeInTheDocument();
-    expect(screen.getByText("You owe $12.40")).toBeInTheDocument();
+    expect(screen.getByText("$12.40").parentElement).toHaveTextContent("You owe $12.40");
   });
 
   it("shows the owner's and members' photos, and initials for members without one", () => {

@@ -55,7 +55,8 @@ function AllGroupsPage() {
         <GroupGridSkeleton count={6} className="lg:grid-cols-3" />
       </LoadingState>
     );
-  if (groups.isError)
+  // Not isError: a failed refresh keeps the groups already on screen.
+  if (!groups.data)
     return (
       <ErrorState
         title="Could not load your groups"
@@ -63,7 +64,7 @@ function AllGroupsPage() {
         onRetry={() => void groups.refetch()}
       />
     );
-  const all = groups.data ?? [];
+  const all = groups.data;
   const ungrouped = (bills.data ?? []).filter((bill) => !bill.group);
   // Same "settled" rule as GroupCard's badge.
   const active = all.filter((g) => !(g.netBalanceDisplay === 0 && g.billCount > 0)).length;

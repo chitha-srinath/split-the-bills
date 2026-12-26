@@ -12,7 +12,7 @@ import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowRight, Plus, UserPlus } from "lucide-react";
 import { AddFriendSheet } from "../components/add-friend-sheet";
-import { AmountText } from "../components/amount-text";
+import { AmountText, FittedAmount } from "../components/amount-text";
 import { ApproxNote } from "../components/approx-note";
 import { GroupCard } from "../components/group-card";
 import { InitialsAvatar } from "../components/initials-avatar";
@@ -56,33 +56,30 @@ function DashboardPage() {
     return <p className="rounded-2xl bg-card p-6">Sign in to view your balances.</p>;
   if (bills.isPending || groups.isPending)
     return <DashboardSkeleton label="Loading your workspace…" />;
-  if (bills.isError || groups.isError)
+  // Not isError: a failed refresh keeps the balances already on screen.
+  if (!bills.data || !groups.data)
     return (
       <ErrorState
         title="Could not load your workspace"
         retrying={bills.isFetching || groups.isFetching}
         onRetry={() => {
-          if (bills.isError) void bills.refetch();
-          if (groups.isError) void groups.refetch();
+          if (!bills.data) void bills.refetch();
+          if (!groups.data) void groups.refetch();
         }}
       />
     );
-  const billRows = bills.data ?? [];
+  const billRows = bills.data;
   const userId = session.user.id;
   // Bills in a shared group you left count for nothing.
-  const aliasesOn = (bill: Bill) =>
-    selfAliasesFor(bill, userId, selfAliases, groups.data ?? []) ?? [];
+  const aliasesOn = (bill: Bill) => selfAliasesFor(bill, userId, selfAliases, groups.data) ?? [];
   const summary = computeNetBalanceSummary(billRows, aliasesOn, currency);
-  // "Top amount you owe" first: your debts, largest first, then what friends owe you.
+  // "Top amount you owe" first: your debts, then what friends owe you, each largest first.
   const shown = ({ bill, split }: OpenShare) =>
     convertCurrency(split.amount, bill.currency ?? currency, currency);
   const open = billRows
     .flatMap((bill) => selfOpenShares(bill, aliasesOn(bill)).map((share) => ({ bill, ...share })))
-    .sort(
-      (a, b) =>
-        Number(a.owedToYou) - Number(b.owedToYou) || (a.owedToYou ? 0 : shown(b) - shown(a)),
-    );
-  const brandNew = billRows.length === 0 && (groups.data ?? []).length === 0;
+    .sort((a, b) => Number(a.owedToYou) - Number(b.owedToYou) || shown(b) - shown(a));
+  const brandNew = billRows.length === 0 && groups.data.length === 0;
   return (
     <main className="mx-auto max-w-5xl space-y-6 pb-24 lg:space-y-4">
       <header className="flex flex-wrap items-center justify-between gap-4 max-md:sr-only">
@@ -99,10 +96,11 @@ function DashboardPage() {
           {/* Brand-new accounts get these actions from the empty card instead. */}
           {!brandNew && (
             <div className="hidden gap-2 lg:flex">
-              <Link
-                to="/groups/new"
-                className={`${actionClass} bg-primary text-primary-foreground`}
-              >
+              <Link to="/split" className={`${actionClass} bg-primary text-primary-foreground`}>
+                <Plus size={18} />
+                Add bill
+              </Link>
+              <Link to="/groups/new" className={`${actionClass} bg-surface-container-high`}>
                 <UserPlus size={18} />
                 Add group
               </Link>
@@ -158,13 +156,13 @@ function DashboardPage() {
             </Link>
           </EmptyState>
         ) : (
-          <RecentGroups groups={groups.data ?? []} format={format} />
+          <RecentGroups groups={groups.data} format={format} />
         )}
       </div>
       {!brandNew && (
         <OpenBills
           open={open}
-          groups={groups.data ?? []}
+          groups={groups.data}
           userId={userId}
           format={format}
           settling={settling}
@@ -197,7 +195,7 @@ function BalanceCard({
 }) {
   return (
     // --ring is the card's own purple, so focus rings inside it switch to the text colour.
-    <section className="flex flex-col gap-4 rounded-3xl bg-primary p-6 [--ring:var(--primary-foreground)] text-primary-foreground shadow-card-elevated md:flex-row md:items-center md:justify-between lg:p-4">
+    <section className="@container flex flex-col gap-4 rounded-3xl bg-primary p-6 [--ring:var(--primary-foreground)] text-primary-foreground shadow-card-elevated md:flex-row md:items-center md:justify-between lg:p-4">
       <div className="flex min-w-0 flex-col justify-between gap-4 lg:gap-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <label className="flex items-center gap-1 rounded-full bg-black/20 px-3 text-xs font-semibold">
@@ -228,8 +226,9 @@ function BalanceCard({
         </div>
         <div>
           <p className="font-display text-[32px] leading-9 font-extrabold tracking-tight tabular-nums">
-            {summary.netAmount > 0 ? "+" : ""}
-            {format(summary.netAmount)}
+            <FittedAmount>
+              {(summary.netAmount > 0 ? "+" : "") + format(summary.netAmount)}
+            </FittedAmount>
           </p>
           <p className="mt-1 text-sm">
             Friends owe you {format(summary.owedToYou)} · You owe {format(summary.youOwe)}
@@ -240,15 +239,28 @@ function BalanceCard({
       <dl className="hidden shrink-0 gap-2 lg:flex">
         <div className="rounded-2xl bg-black/20 px-4 py-2">
           <dt className="text-xs font-medium opacity-90">Owed to you</dt>
-          <dd className="font-semibold tabular-nums">+{format(summary.owedToYou)}</dd>
+          <dd className="font-semibold tabular-nums">
+            {summary.owedToYou > 0 && "+"}
+            {format(summary.owedToYou)}
+          </dd>
         </div>
         <div className="rounded-2xl bg-black/20 px-4 py-2">
           <dt className="text-xs font-medium opacity-90">You owe</dt>
-          <dd className="font-semibold tabular-nums">-{format(summary.youOwe)}</dd>
+          <dd className="font-semibold tabular-nums">
+            {summary.youOwe > 0 && "-"}
+            {format(summary.youOwe)}
+          </dd>
         </div>
       </dl>
       <div className="grid grid-cols-2 gap-3 md:w-64 md:grid-cols-1 lg:hidden">
-        <Link to="/groups/new" className={`${actionClass} rounded-2xl bg-card text-foreground`}>
+        <Link
+          to="/split"
+          className={`${actionClass} rounded-2xl bg-card text-foreground max-md:col-span-2`}
+        >
+          <Plus size={18} />
+          Add bill
+        </Link>
+        <Link to="/groups/new" className={`${actionClass} rounded-2xl bg-black/20`}>
           <UserPlus size={18} />
           Add group
         </Link>
@@ -356,11 +368,11 @@ function OpenBills({
         <h2 className="font-display text-xl font-bold lg:text-base lg:font-semibold">
           Top amount you owe &amp; IOUs
         </h2>
-        <div className="flex items-center gap-3">
+        {open.some(({ bill }) => canEditBill(bill, userId)) && (
           <span className="text-xs font-semibold whitespace-nowrap text-muted-foreground">
             Tap to settle
           </span>
-        </div>
+        )}
       </div>
       {open.length === 0 ? (
         <p className="rounded-3xl border border-border/40 bg-surface-container-low p-6">

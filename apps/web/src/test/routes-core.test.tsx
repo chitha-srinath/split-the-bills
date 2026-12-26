@@ -24,7 +24,8 @@ describe("ST-010 Stitch core routes", () => {
     expect(dashboard).toContain("profileQueryOptions(session?.user?.id)");
     expect(dashboard).toContain("computeNetBalanceSummary");
     expect(dashboard).not.toContain('to="/scan"');
-    // Stitch swapped the desktop "Add bill item" shortcut for Add group + Add friend.
+    // Stitch dropped the "Add bill item" shortcut; the user asked for "Add bill" back.
+    expect(dashboard).toContain('to="/split"');
     expect(dashboard).toContain('to="/groups/new"');
     expect(dashboard).toContain("<AddFriendSheet");
     expect(dashboard).toContain('to="/groups"');

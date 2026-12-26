@@ -5,24 +5,25 @@ import {
   useMutation,
   useQueryClient,
 } from "@tanstack/react-query";
-import type {
-  Bill,
-  CreateBillInput,
-  CreateGroupInput,
-  FriendPerson,
-  FriendLookup,
-  FriendsResponse,
-  GroupDetail,
-  MemberLink,
-  NotificationsResponse,
-  PhotoUpload,
-  GroupSummary,
-  ProfileResponse,
-  PublicBillSummary,
-  SettleBillInput,
-  ShareBillInput,
-  SupportedCurrencyCode,
-  UpdateProfileInput,
+import {
+  convertCurrency,
+  type Bill,
+  type CreateBillInput,
+  type CreateGroupInput,
+  type FriendPerson,
+  type FriendLookup,
+  type FriendsResponse,
+  type GroupDetail,
+  type MemberLink,
+  type NotificationsResponse,
+  type PhotoUpload,
+  type GroupSummary,
+  type ProfileResponse,
+  type PublicBillSummary,
+  type SettleBillInput,
+  type ShareBillInput,
+  type SupportedCurrencyCode,
+  type UpdateProfileInput,
 } from "@bill-splitter/core";
 import { getApiBaseUrl } from "./api-base";
 import { geoCurrency } from "./geo-currency";
@@ -83,6 +84,16 @@ export function groupsQueryOptions(
   const query = currency ? `?currency=${encodeURIComponent(currency)}` : "";
   return queryOptions({
     queryKey: ["groups", "list", normalizedUserId, currency ?? null] as const,
+    // Until the new currency's totals arrive, shows the old ones converted at the API's own rates.
+    placeholderData: (previous, previousQuery) => {
+      const [, , previousUserId, from] = previousQuery?.queryKey ?? [];
+      if (!from || !currency || previousUserId !== normalizedUserId) return undefined;
+      return previous?.map((group) => ({
+        ...group,
+        totalSpendDisplay: convertCurrency(group.totalSpendDisplay, from, currency),
+        netBalanceDisplay: convertCurrency(group.netBalanceDisplay, from, currency),
+      }));
+    },
     queryFn: normalizedUserId
       ? () => requestJson<GroupSummary[]>(`/api/groups${query}`)
       : skipToken,
