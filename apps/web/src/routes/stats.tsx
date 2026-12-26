@@ -5,6 +5,8 @@ import {
   computeSpendAnalytics,
   matchesAnalyticsRange,
   isOwnLedgerBill,
+  photoOnBill,
+  sameName,
   selfAliasesFor,
   type AnalyticsRange,
   type Bill,
@@ -72,9 +74,10 @@ export function StatsPage() {
   const { data: session, isPending: sessionPending } = authClient.useSession();
   const userId = session?.user?.id;
   const query = useQuery(billsQueryOptions(session?.user?.id, { includeShared: true }));
-  // Only bills in someone else's group need the groups, to know your name there.
+  // Bills in someone else's group need the groups, to know your name there; others only for photos.
   const hasShared = query.data?.some((bill) => !isOwnLedgerBill(bill, userId));
-  const groups = useQuery(groupsQueryOptions(hasShared ? userId : undefined));
+  const hasGroups = query.data?.some((bill) => bill.group);
+  const groups = useQuery(groupsQueryOptions(hasGroups ? userId : undefined));
   const { currency, setCurrency, supportedCurrencies, format } = useCurrency();
   const { selfAliases } = useSelfAliases();
   const [range, setRange] = useState<AnalyticsRange>("month");
@@ -96,7 +99,7 @@ export function StatsPage() {
     );
   }
 
-  if (query.isPending || groups.isLoading) {
+  if (query.isPending || (hasShared && groups.isLoading)) {
     return (
       <main aria-busy="true" aria-label="Loading spend analytics" className="mx-auto max-w-5xl p-6">
         Loading analytics…
@@ -141,6 +144,16 @@ export function StatsPage() {
   const summary = computeSpendAnalytics(bills, range, (bill) => aliasesFor(bill) ?? [], currency);
   const categories = buildCategoryTotals(summary.categories);
   const partner = summary.topPartner;
+  const partnerPhotos = new Set(
+    partner &&
+      bills
+        .filter((bill) =>
+          [bill.paidBy, ...bill.participants].some((name) => name && sameName(name, partner.name)),
+        )
+        .flatMap((bill) => photoOnBill(bill, partner.name, userId, groups.data ?? []) ?? []),
+  );
+  // Two people can share a name across groups; then neither photo is right.
+  const partnerPhoto = partnerPhotos.size === 1 ? [...partnerPhotos][0] : null;
 
   return (
     <main className="mx-auto max-w-5xl space-y-6 lg:space-y-4">
@@ -269,7 +282,7 @@ export function StatsPage() {
           </div>
         </section>
         <section className="flex flex-wrap items-center gap-3 rounded-3xl border border-border/40 bg-surface-container-low p-6 shadow-card-rest lg:col-start-3 lg:row-start-1 lg:gap-2 lg:p-4">
-          <PartnerBody partner={partner} />
+          <PartnerBody partner={partner} photo={partnerPhoto} />
         </section>
       </div>
     </main>
@@ -288,7 +301,13 @@ function FittedAmount({ children }: { children: string }) {
   );
 }
 
-function PartnerBody({ partner }: { partner: SpendAnalyticsSummary["topPartner"] }) {
+function PartnerBody({
+  partner,
+  photo,
+}: {
+  partner: SpendAnalyticsSummary["topPartner"];
+  photo: string | null | undefined;
+}) {
   if (!partner)
     return (
       <>
@@ -298,7 +317,7 @@ function PartnerBody({ partner }: { partner: SpendAnalyticsSummary["topPartner"]
     );
   return (
     <>
-      <InitialsAvatar name={partner.name} className="size-12 text-sm lg:size-10" />
+      <InitialsAvatar name={partner.name} photo={photo} className="size-12 text-sm lg:size-10" />
       <div className="min-w-0 flex-1">
         <h2 className="text-xs font-medium text-muted-foreground">Top split partner</h2>
         <p className="flex flex-wrap gap-x-1 font-display text-base font-semibold">

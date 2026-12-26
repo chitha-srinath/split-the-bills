@@ -3,6 +3,7 @@ import {
   computeNetBalanceSummary,
   convertCurrency,
   selfAliasesFor,
+  photoOnBill,
   selfOpenShares,
   type Bill,
   type GroupSummary,
@@ -163,6 +164,7 @@ function DashboardPage() {
       {!brandNew && (
         <OpenBills
           open={open}
+          groups={groups.data ?? []}
           userId={userId}
           format={format}
           settling={settling}
@@ -335,12 +337,14 @@ function RecentGroups({
 
 function OpenBills({
   open,
+  groups,
   userId,
   format,
   settling,
   onSettle,
 }: {
   open: OpenShare[];
+  groups: GroupSummary[];
   userId: string;
   format: CurrencyTools["format"];
   settling: boolean;
@@ -364,65 +368,69 @@ function OpenBills({
         </p>
       ) : (
         <div className="grid gap-3 md:grid-cols-2">
-          {open.map(({ bill, split, owedToYou: owed }) => (
-            <article
-              key={`${bill.id}-${split.participant}`}
-              className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-border/40 bg-surface-container-low p-4 shadow-card-rest lg:p-3"
-            >
-              <div className="flex min-w-0 flex-1 basis-44 items-center gap-3">
-                <InitialsAvatar
-                  name={owed ? split.participant : (bill.paidBy ?? "?")}
-                  className="size-11 text-sm lg:size-10"
-                />
-                <div className="min-w-0 wrap-anywhere">
-                  <h3 className="font-display font-semibold">{bill.title}</h3>
-                  <p className="text-sm text-muted-foreground">
-                    {owed ? `${split.participant} owes you` : `You owe ${bill.paidBy}`} ·{" "}
-                    {bill.group ?? agoLabel(bill.createdAt)}
-                  </p>
+          {open.map(({ bill, split, owedToYou: owed }) => {
+            const other = owed ? split.participant : (bill.paidBy ?? "?");
+            return (
+              <article
+                key={`${bill.id}-${split.participant}`}
+                className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-border/40 bg-surface-container-low p-4 shadow-card-rest lg:p-3"
+              >
+                <div className="flex min-w-0 flex-1 basis-44 items-center gap-3">
+                  <InitialsAvatar
+                    name={other}
+                    photo={photoOnBill(bill, other, userId, groups)}
+                    className="size-11 text-sm lg:size-10"
+                  />
+                  <div className="min-w-0 wrap-anywhere">
+                    <h3 className="font-display font-semibold">{bill.title}</h3>
+                    <p className="text-sm text-muted-foreground">
+                      {owed ? `${split.participant} owes you` : `You owe ${bill.paidBy}`} ·{" "}
+                      {bill.group ?? agoLabel(bill.createdAt)}
+                    </p>
+                  </div>
                 </div>
-              </div>
-              <div className="ml-auto flex items-center gap-2">
-                {/* Rows you owe show the amount on the Pay button, as in Stitch. */}
-                {(owed || !canEditBill(bill, userId)) && (
-                  <AmountText
-                    className={`text-sm font-medium ${owed ? "text-success" : "text-primary"}`}
-                  >
-                    {owed ? "+" : "-"}
-                    {format(split.amount, bill.currency)}
-                  </AmountText>
-                )}
-                {canEditBill(bill, userId) && (
-                  <button
-                    type="button"
-                    aria-label={
-                      owed
-                        ? `Settle ${bill.title} for ${split.participant}`
-                        : `Settle ${bill.title} with ${bill.paidBy}`
-                    }
-                    disabled={settling}
-                    onClick={() => {
-                      const amount = format(split.amount, bill.currency);
-                      const share = owed ? `${split.participant}'s` : "your";
-                      if (window.confirm(`Mark ${share} ${amount} for "${bill.title}" as paid?`))
-                        onSettle({
-                          billId: bill.id,
-                          participant: split.participant,
-                          amount: split.amount,
-                          currency: bill.currency,
-                          paidBy: bill.paidBy,
-                          settled: true,
-                        });
-                    }}
-                    className="min-h-11 rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground"
-                  >
-                    {/* The bill's own currency: a converted amount would be the wrong one to pay. */}
-                    {owed ? "Settle" : `Pay ${format(split.amount, bill.currency)}`}
-                  </button>
-                )}
-              </div>
-            </article>
-          ))}
+                <div className="ml-auto flex items-center gap-2">
+                  {/* Rows you owe show the amount on the Pay button, as in Stitch. */}
+                  {(owed || !canEditBill(bill, userId)) && (
+                    <AmountText
+                      className={`text-sm font-medium ${owed ? "text-success" : "text-primary"}`}
+                    >
+                      {owed ? "+" : "-"}
+                      {format(split.amount, bill.currency)}
+                    </AmountText>
+                  )}
+                  {canEditBill(bill, userId) && (
+                    <button
+                      type="button"
+                      aria-label={
+                        owed
+                          ? `Settle ${bill.title} for ${split.participant}`
+                          : `Settle ${bill.title} with ${bill.paidBy}`
+                      }
+                      disabled={settling}
+                      onClick={() => {
+                        const amount = format(split.amount, bill.currency);
+                        const share = owed ? `${split.participant}'s` : "your";
+                        if (window.confirm(`Mark ${share} ${amount} for "${bill.title}" as paid?`))
+                          onSettle({
+                            billId: bill.id,
+                            participant: split.participant,
+                            amount: split.amount,
+                            currency: bill.currency,
+                            paidBy: bill.paidBy,
+                            settled: true,
+                          });
+                      }}
+                      className="min-h-11 rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground"
+                    >
+                      {/* The bill's own currency: a converted amount would be the wrong one to pay. */}
+                      {owed ? "Settle" : `Pay ${format(split.amount, bill.currency)}`}
+                    </button>
+                  )}
+                </div>
+              </article>
+            );
+          })}
         </div>
       )}
     </section>

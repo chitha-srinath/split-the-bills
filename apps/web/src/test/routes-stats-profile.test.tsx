@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import type { ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi, onTestFinished } from "vitest";
 import {
@@ -345,7 +345,14 @@ describe("ST-012 Stitch analytics, profile, and public-share routes", () => {
         return createJsonResponse({ bills: [MOCK_BILLS[0], shared, left] });
       if (url.includes("/api/groups"))
         return createJsonResponse([
-          { id: "s-1", name: "Trip", role: "member", ownerId: "sam", selfName: "Mayu" },
+          {
+            id: "s-1",
+            name: "Trip",
+            role: "member",
+            ownerId: "sam",
+            selfName: "Mayu",
+            members: ["Sam", "Mayu"],
+          },
         ]);
       return createJsonResponse({ ...MOCK_PROFILE, defaultCurrency: "USD" });
     });
@@ -355,6 +362,51 @@ describe("ST-012 Stitch analytics, profile, and public-share routes", () => {
     const summary = await screen.findByLabelText("Spend summary");
     expect(within(summary).getByText("$200.00")).toBeInTheDocument();
     expect(within(summary).getByText("$80.00")).toBeInTheDocument();
+  });
+
+  it("1c. shows the top partner's photo, but not when two people share the name", async () => {
+    const trip = { ...MOCK_BILLS[0]!, id: "trip", group: "Trip" };
+    const home = { ...trip, id: "home", group: "Home" };
+    let bills = [trip];
+    let groupLoads = 0;
+    const group = (name: string, photo: string) => ({
+      id: name,
+      name,
+      role: "owner",
+      members: ["You", "Alex"],
+      memberPhotos: [null, photo],
+    });
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const { url } = await toFetchCall(input);
+      if (url.includes("/api/bills")) return createJsonResponse({ bills });
+      if (url.includes("/api/groups")) {
+        groupLoads += 1;
+        return createJsonResponse([
+          group("Trip", "https://photos.test/alex-a"),
+          group("Home", "https://photos.test/alex-b"),
+        ]);
+      }
+      return createJsonResponse({ ...MOCK_PROFILE, defaultCurrency: "USD" });
+    });
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(FIXED_NOW);
+    const partnerImage = () =>
+      screen.getByText("Top split partner").closest("section")!.querySelector("img");
+
+    const first = renderWithQueryClient(<StatsPage />);
+    await screen.findByText("Top split partner");
+    await waitFor(() =>
+      expect(partnerImage()).toHaveAttribute("src", "https://photos.test/alex-a"),
+    );
+    first.unmount();
+
+    bills = [trip, home];
+    renderWithQueryClient(<StatsPage />);
+    await screen.findByText(/2 bills/);
+    // Give the photos time to arrive, or this would pass before they load.
+    await waitFor(() => expect(groupLoads).toBe(2));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    expect(partnerImage()).toBeNull();
   });
 
   it("2. switches between This month, 3 months, the year, and All time and updates active pills and totals", async () => {

@@ -105,6 +105,15 @@ describe("Share bill triggers", () => {
     expect(screen.queryByRole("button", { name: /^remind/i })).toBeNull();
   });
 
+  it("home rows show the photo of whoever owes you", async () => {
+    mockApi(GROUP, [{ ...GROUP, memberPhotos: [null, "https://photos.test/ravi"] }]);
+    renderRoute(HomeRoute);
+    const row = (await screen.findByRole("heading", { name: "Ichiran dinner" })).closest(
+      "article",
+    )!;
+    expect(row.querySelector("img")).toHaveAttribute("src", "https://photos.test/ravi");
+  });
+
   it("home counts what you owe in groups shared with you", async () => {
     // One group, both ways: netting it would hide what you owe.
     const split = (participant: string, amount: number) => ({

@@ -9,6 +9,7 @@ import {
   convertCurrency,
   describeUserAgent,
   isSelfParticipant,
+  photoOnBill,
   resolveSelfAliases,
   selfOpenShares,
   roundToCurrency,
@@ -41,6 +42,34 @@ function makeBill(overrides: Partial<Bill> = {}): Bill {
     ...overrides,
   };
 }
+
+describe("photoOnBill", () => {
+  const group = (photo: string, extra: Partial<GroupSummary>) =>
+    ({
+      name: "Trip",
+      members: ["You", "Maya"],
+      memberPhotos: [null, photo],
+      ...extra,
+    }) as GroupSummary;
+  const groups = [
+    group("theirs", { role: "member", ownerId: "sam" }),
+    group("mine", { role: "owner" }),
+  ];
+  const photo = (bill: Partial<Bill>, name = "maya ") =>
+    photoOnBill(makeBill(bill), name, "me", groups);
+
+  it("comes from the bill's own group, even when a shared one has the same name", () => {
+    expect(photo({ group: "Trip" })).toBe("mine");
+    expect(photo({ group: "Trip", groupOwnerId: "sam" })).toBe("theirs");
+  });
+
+  it("is null without a group, a photo, or a matching member", () => {
+    expect(photo({ group: null })).toBeNull();
+    expect(photo({ group: "Trip", groupOwnerId: "zoe" })).toBeNull();
+    expect(photo({ group: "Trip" }, "You")).toBeNull();
+    expect(photo({ group: "Trip" }, "Ravi")).toBeNull();
+  });
+});
 
 describe("ST-004 resolveSelfAliases & isSelfParticipant", () => {
   it("returns ['you'] when called with no arguments or nullish userName/handle", () => {

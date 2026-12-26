@@ -7,7 +7,7 @@ import type {
   NetBalanceSummary,
   SpendAnalyticsSummary,
 } from "./types.js";
-import { calculateNetBalances, convertCurrencyExact, roundToCurrency } from "./utils.js";
+import { calculateNetBalances, convertCurrencyExact, roundToCurrency, sameName } from "./utils.js";
 
 /** Input accepted when deriving normalized participant aliases for the current user. */
 export interface ResolveSelfAliasesInput {
@@ -252,6 +252,22 @@ export const isOwnLedgerBill = (bill: Bill, userId: string | undefined): boolean
 /** True for the shared group (as its member sees it) that a member's bill is filed in. */
 export const isBillsSharedGroup = (group: GroupSummary, bill: Bill): boolean =>
   group.role === "member" && group.ownerId === bill.groupOwnerId && group.name === bill.group;
+
+/** The photo of someone named on a bill, from the bill's group: a name means nothing outside it. */
+export function photoOnBill(
+  bill: Bill,
+  name: string,
+  userId: string | undefined,
+  groups: readonly GroupSummary[],
+): string | null {
+  const group = groups.find((g) =>
+    isOwnLedgerBill(bill, userId)
+      ? bill.group && g.role !== "member" && g.name === bill.group
+      : isBillsSharedGroup(g, bill),
+  );
+  const index = group?.members.findIndex((member) => sameName(member, name)) ?? -1;
+  return group?.memberPhotos?.[index] ?? null;
+}
 
 /** The user's names on a bill, or null for a bill in a shared group they have left. */
 export function selfAliasesFor(
