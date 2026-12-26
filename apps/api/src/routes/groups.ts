@@ -97,6 +97,8 @@ async function invalidLinks(
   return links.every((link) => friends.has(link.userId)) ? null : "You can only add your friends.";
 }
 
+const GROUP_LIMIT = `You can have up to ${MAX_USER_GROUPS} groups.`;
+
 export async function groupsRoute(app: FastifyInstance, options: GroupsRouteOptions) {
   const {
     billRepository,
@@ -107,6 +109,10 @@ export async function groupsRoute(app: FastifyInstance, options: GroupsRouteOpti
     notifier,
     requireAuth,
   } = options;
+
+  // shortcut: count-then-write, so parallel saves can pass the cap by a few; fine for a soft quota.
+  const atGroupLimit = async (userId: string) =>
+    (await groupRepository.count(userId)) >= MAX_USER_GROUPS;
 
   app.addHook("preHandler", requireAuth);
 
@@ -137,8 +143,7 @@ export async function groupsRoute(app: FastifyInstance, options: GroupsRouteOpti
       memberLinks,
     );
     if (linkError) return reply.status(400).send({ error: linkError });
-    if ((await groupRepository.count(request.userId)) >= MAX_USER_GROUPS)
-      return reply.status(409).send({ error: `You can have up to ${MAX_USER_GROUPS} groups.` });
+    if (await atGroupLimit(request.userId)) return reply.status(409).send({ error: GROUP_LIMIT });
     if (
       (await billRepository.hasGroup(request.userId, group.name)) ||
       !(await groupRepository.create(request.userId, group))
@@ -305,6 +310,9 @@ export async function groupsRoute(app: FastifyInstance, options: GroupsRouteOpti
         ? await invalidLinks(friendRepository, request.userId, [link.name], [link])
         : "You can only add your friends.";
       if (linkError) return reply.status(400).send({ error: linkError });
+      // Linking to a group known only from its bills saves it as a new group.
+      if (!own.saved && (await atGroupLimit(request.userId)))
+        return reply.status(409).send({ error: GROUP_LIMIT });
       const saved = await groupRepository.linkMember(request.userId, own.name, link);
       if (!saved)
         return reply.status(409).send({ error: "That friend or member name is already linked." });

@@ -1,10 +1,11 @@
 import { describe, expect, it, vi, onTestFinished } from "vitest";
-import type {
-  Bill,
-  FriendsResponse,
-  GroupDetail,
-  GroupSummary,
-  NotificationsResponse,
+import {
+  MAX_USER_GROUPS,
+  type Bill,
+  type FriendsResponse,
+  type GroupDetail,
+  type GroupSummary,
+  type NotificationsResponse,
 } from "@bill-splitter/core";
 import { buildApp } from "../../src/app.js";
 import { ADD_FRIEND_LIMIT } from "../../src/routes/friends.js";
@@ -684,10 +685,18 @@ describe("shared groups", () => {
   });
 
   it("owner links a friend to an existing bill-only group, and can unlink them", async () => {
-    const { as, befriend, social } = await setup();
+    const { as, befriend, social, groupRepository } = await setup();
     await befriend("alice", "cy");
     await as("alice").post("/api/bills", dinner);
     const own = (await as("alice").get("/api/groups")).json<GroupSummary[]>()[0]!;
+
+    // Linking saves the group, so it counts towards the owner's limit.
+    const count = groupRepository.count.bind(groupRepository);
+    groupRepository.count = async () => MAX_USER_GROUPS;
+    expect(
+      (await as("alice").post(`/api/groups/${own.id}/members`, { userId: "u-cy" })).statusCode,
+    ).toBe(409);
+    groupRepository.count = count;
 
     const linked = await as("alice").post(`/api/groups/${own.id}/members`, { userId: "u-cy" });
     expect(linked.statusCode).toBe(201);
