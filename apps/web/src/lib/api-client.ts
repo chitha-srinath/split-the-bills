@@ -322,7 +322,7 @@ export function inviteQueryOptions(token: string | null) {
     queryKey: ["invite", token] as const,
     queryFn: token
       ? () =>
-          requestJson<{ fromName: string; fromHandle: string | null }>(
+          requestJson<{ fromName: string; fromHandle: string | null; fromAvatar?: string | null }>(
             `/api/friends/invites/${encodeURIComponent(token)}`,
           )
       : skipToken,

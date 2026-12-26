@@ -114,6 +114,24 @@ describe("friends", () => {
     expect((await as("alice").post("/api/friends", { query: "@bob" })).statusCode).toBe(409);
   });
 
+  it("shows photos of friends and people who asked you, and emails the sender's", async () => {
+    const { as, social } = await setup();
+    const photo = (who: Who) => `https://photos.test/${who}`;
+    for (const who of ["alice", "bob"] as const)
+      social.userDirectory.add({ ...people[who], emailVerified: true, avatar: photo(who) });
+    const list = async (who: Who) => (await as(who).get("/api/friends")).json<FriendsResponse>();
+
+    await as("alice").post("/api/friends", { query: "@bob" });
+    expect(social.emails[0]!.html).toContain(photo("alice"));
+    const { incoming } = await list("bob");
+    expect(incoming[0]!.avatar).toBe(photo("alice"));
+    // Bob hasn't agreed to connect yet.
+    expect((await list("alice")).outgoing[0]).not.toHaveProperty("avatar");
+
+    await as("bob").post(`/api/friends/${incoming[0]!.id}/accept`);
+    expect((await list("alice")).friends[0]!.avatar).toBe(photo("bob"));
+  });
+
   it("adding someone who already asked you accepts their request", async () => {
     const { as } = await setup();
     await as("alice").post("/api/friends", { query: "@bob" });
@@ -146,6 +164,7 @@ describe("friends", () => {
     expect((await as("cy").get(`/api/friends/invites/${token}`)).json()).toEqual({
       fromName: "Alice",
       fromHandle: "@alice",
+      fromAvatar: null,
     });
     expect((await as("alice").post(`/api/friends/invites/${token}/claim`)).statusCode).toBe(404);
     expect((await as("cy").post(`/api/friends/invites/${token}/claim`)).statusCode).toBe(200);

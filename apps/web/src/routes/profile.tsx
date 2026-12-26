@@ -257,11 +257,12 @@ function IdentityCard({
   unverifiedEmail?: string;
   signOut: ReactNode;
 }) {
+  const { data: session } = authClient.useSession();
   return (
     <section className="grid grid-cols-[1fr_auto] items-center gap-3 rounded-3xl border border-border/45 bg-card p-6 shadow-card-elevated md:flex md:p-4 lg:grid lg:grid-cols-4 lg:gap-2">
       <div className="flex min-w-0 items-center gap-3 md:flex-1 lg:col-span-4 lg:mb-1">
         <ProfileAvatar
-          avatar={profile.avatar}
+          avatar={profile.avatar ?? session?.user?.image}
           initials={profileInitials(profile)}
           className="size-16 text-xl"
         />

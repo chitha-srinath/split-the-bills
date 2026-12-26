@@ -90,8 +90,10 @@ export async function friendsRoute(app: FastifyInstance, options: FriendsRouteOp
         name: other.name,
         handle: other.handle,
       };
-      if (row.status === "accepted") result.friends.push(entry);
-      else (row.requesterId === me ? result.outgoing : result.incoming).push(entry);
+      const { avatar } = other;
+      if (row.status === "accepted") result.friends.push({ ...entry, avatar });
+      else if (row.requesterId === me) result.outgoing.push(entry);
+      else result.incoming.push({ ...entry, avatar });
     }
     result.friends.sort((a, b) => a.name.localeCompare(b.name));
     return result;
@@ -245,7 +247,11 @@ export async function friendsRoute(app: FastifyInstance, options: FriendsRouteOp
     if (!invite)
       return reply.status(404).send({ error: "This invite has expired or was already used." });
     const from = (await userDirectory.describe([invite.requesterId])).get(invite.requesterId);
-    return { fromName: from?.name ?? "Someone", fromHandle: from?.handle ?? null };
+    return {
+      fromName: from?.name ?? "Someone",
+      fromHandle: from?.handle ?? null,
+      fromAvatar: from?.avatar ?? null,
+    };
   });
 
   app.post<{ Params: { token: string } }>(

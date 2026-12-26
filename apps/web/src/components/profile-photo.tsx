@@ -17,7 +17,12 @@ export function ProfileAvatar({
   className: string;
 }) {
   return avatar ? (
-    <img src={avatar} alt="" className={`${className} shrink-0 rounded-full object-cover`} />
+    <img
+      src={avatar}
+      alt=""
+      referrerPolicy="no-referrer"
+      className={`${className} shrink-0 rounded-full object-cover`}
+    />
   ) : (
     <span
       aria-hidden="true"

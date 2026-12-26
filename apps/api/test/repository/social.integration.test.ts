@@ -250,9 +250,12 @@ describe.skipIf(!uri)("social repositories against a real MongoDB", () => {
 
   it("finds better-auth users by email and handle", async () => {
     const db = mongoose.connection.db!;
-    const { insertedId } = await db
-      .collection("user")
-      .insertOne({ name: "Dana", email: "dana@example.com", emailVerified: true });
+    const { insertedId } = await db.collection("user").insertOne({
+      name: "Dana",
+      email: "dana@example.com",
+      emailVerified: true,
+      image: "https://google.test/dana",
+    });
     await db.collection("user").insertOne({ name: "Squatter", email: "taken@example.com" });
     await ProfileModel.create({ userId: String(insertedId), handle: "Dana_K" });
     const directory = new MongoUserDirectory(db);
@@ -263,12 +266,17 @@ describe.skipIf(!uri)("social repositories against a real MongoDB", () => {
       handle: "@Dana_K",
       email: "dana@example.com",
       emailVerified: true,
+      avatar: "https://google.test/dana",
     };
     expect(await directory.findByEmail(" DANA@example.com")).toEqual(expected);
     expect(await directory.findByEmail("taken@example.com")).toBeNull(); // unverified email
     expect(await directory.findByHandle("dana_k")).toEqual(expected);
     expect(await directory.findByHandle("@dana.k")).toBeNull(); // regex characters are literal
     expect((await directory.describe([String(insertedId), "missing"])).size).toBe(1);
+    // An uploaded photo wins over the Google one.
+    const avatar = "data:image/png;base64,AA==";
+    await ProfileModel.updateOne({ userId: String(insertedId) }, { avatar });
+    expect(await directory.findByHandle("dana_k")).toEqual({ ...expected, avatar });
     // Handles are unique ignoring case; null handles never collide.
     await expect(ProfileModel.create({ userId: "other", handle: "dana_k" })).rejects.toMatchObject({
       code: 11000,

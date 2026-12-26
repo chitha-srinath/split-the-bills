@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ComponentType, ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -115,6 +115,29 @@ describe("the header's Add friend button", () => {
 
   it("shows once there are friends", async () => {
     expect(await headerButton([friend])).not.toHaveClass("hidden");
+  });
+});
+
+describe("friend photos", () => {
+  it("show in the list, and fall back to initials when one can't load", async () => {
+    localStorage.clear();
+    const avatar = "https://photos.test/ravi";
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) =>
+      new URL(toRequest(input, init).url).pathname === "/api/friends"
+        ? json({
+            friends: [{ id: "f1", userId: "u-ravi", name: "Ravi Kumar", handle: null, avatar }],
+            incoming: [],
+            outgoing: [],
+            invited: [],
+          })
+        : json({ error: "unexpected" }, 500),
+    );
+    renderFriends();
+    await screen.findByText("Ravi Kumar");
+    const image = document.querySelector(`img[src="${avatar}"]`)!;
+    expect(image).toBeInTheDocument();
+    fireEvent.error(image);
+    expect(screen.getByText("RK")).toBeInTheDocument();
   });
 });
 

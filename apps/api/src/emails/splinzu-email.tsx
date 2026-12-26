@@ -6,6 +6,7 @@ import {
   Head,
   Heading,
   Html,
+  Img,
   Link,
   Preview,
   Section,
@@ -54,6 +55,8 @@ export interface SplinzuEmailProps {
   heading?: string;
   /** Bold lead-in (usually who did it), followed by `message`. */
   actor?: string;
+  /** The actor's photo, shown beside the message. */
+  actorPhoto?: string;
   message: string;
   /** Shorthand for a card with just the group's name. */
   group?: string | null;
@@ -83,6 +86,7 @@ export function SplinzuEmail({
   preview,
   name,
   actor,
+  actorPhoto,
   message,
   heading,
   group,
@@ -168,6 +172,15 @@ export function SplinzuEmail({
               >
                 {title}
               </Heading>
+            )}
+            {actorPhoto && (
+              <Img
+                src={actorPhoto}
+                alt=""
+                width={48}
+                height={48}
+                style={{ borderRadius: "999px", objectFit: "cover", margin: "8px 0" }}
+              />
             )}
             <Text
               style={{

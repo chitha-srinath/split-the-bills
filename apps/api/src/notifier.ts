@@ -9,7 +9,7 @@ import { renderEmail, type SplinzuEmailProps } from "./emails/splinzu-email.js";
 import type { EmailQuotaRepository } from "./repositories/email-quota-repository.js";
 import type { NotificationRepository } from "./repositories/notification-repository.js";
 import type { ProfileRepository } from "./repositories/profile-repository.js";
-import type { UserDirectory } from "./repositories/user-directory.js";
+import type { DirectoryUser, UserDirectory } from "./repositories/user-directory.js";
 
 export interface EmailMessage {
   to: string;
@@ -77,6 +77,13 @@ export interface EmailDetails {
   /** Takes the place of the recipient's earlier in-app notification with the same key. */
   key?: string;
 }
+
+/**
+ * Mail apps load photos only from https links, not from the data URLs kept without photo storage.
+ * shortcut: S3 links expire after 3 hours, so later opens miss the photo; serve avatars from a lasting URL if S3 is used.
+ */
+const emailPhoto = (account: DirectoryUser | undefined) =>
+  account?.avatar?.startsWith("https://") ? account.avatar : undefined;
 
 const firstName = (name: string) => name.trim().split(/\s+/)[0] ?? name;
 const splitLabels: Record<SplitMode, string> = {
@@ -335,7 +342,7 @@ export function createNotifier(deps: {
       const userIds = emailed.map(({ userId }) => userId);
       const [optOuts, accounts] = await Promise.all([
         profileRepository.emailOptOuts(userIds),
-        userDirectory.describe(userIds),
+        userDirectory.describe([...userIds, senderId]),
       ]);
       const messages = emailed.flatMap(({ userId, data, details }) => {
         const account = accounts.get(userId);
@@ -344,6 +351,7 @@ export function createNotifier(deps: {
           : [];
       });
       if (messages.length === 0) return;
+      const actorPhoto = emailPhoto(accounts.get(senderId));
       // Counted before sending, in one write, so saves at the same time can't pass the limit.
       const total = await emailQuota.add(senderId, messages.length);
       const left = Math.max(0, EMAIL_DAILY_LIMIT - (total - messages.length));
@@ -355,6 +363,7 @@ export function createNotifier(deps: {
               const email = emailFor(type, data, appUrl, details);
               const html = await renderEmail({
                 ...email,
+                actorPhoto,
                 preview: email.subject,
                 name,
                 footer: `Sent by ${APP_NAME}`,
@@ -390,12 +399,15 @@ export function createNotifier(deps: {
       const subject = `${firstName(fromName)} invited you to ${APP_NAME}`;
       inBackground(async () => {
         try {
+          // The photo is optional: failing to load it must not lose the invite.
+          const sender = await userDirectory.describe([senderId]).catch(() => null);
           await sendEmail({
             to: email,
             subject,
             html: await renderEmail({
               preview: subject,
               actor: fromName,
+              actorPhoto: emailPhoto(sender?.get(senderId)),
               message: `invited you to join ${APP_NAME} to split bills together.`,
               action: "Join and connect",
               url: `${appUrl}/friends?invite=${encodeURIComponent(token)}`,

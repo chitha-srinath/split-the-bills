@@ -83,7 +83,11 @@ function Navigation({ region }: { region: "mobile" | "tablet" | "desktop" }) {
         >
           {region === "desktop" && (
             <Link to="/profile" className="flex min-w-0 items-center gap-2">
-              <InitialsAvatar name={who.replace(/^@/, "")} className="size-8 text-xs" />
+              <InitialsAvatar
+                name={who.replace(/^@/, "")}
+                photo={profile.data?.avatar ?? session?.user?.image}
+                className="size-8 text-xs"
+              />
               <span className="truncate text-xs font-medium">{who}</span>
             </Link>
           )}
@@ -126,14 +130,11 @@ export function AppShell() {
           <NotificationBell variant="link" />
           <ModeToggle />
           <Link to="/profile" aria-label="Profile">
-            {profile.data?.avatar ? (
-              <img src={profile.data.avatar} alt="" className="size-11 rounded-full object-cover" />
-            ) : (
-              <InitialsAvatar
-                name={(profile.data?.handle ?? session?.user?.name ?? APP_NAME).replace(/^@/, "")}
-                className="size-11 text-sm"
-              />
-            )}
+            <InitialsAvatar
+              name={(profile.data?.handle ?? session?.user?.name ?? APP_NAME).replace(/^@/, "")}
+              photo={profile.data?.avatar ?? session?.user?.image}
+              className="size-11 text-sm"
+            />
           </Link>
         </header>
         {/* Each page renders its own <main>; nesting two would duplicate the landmark. */}

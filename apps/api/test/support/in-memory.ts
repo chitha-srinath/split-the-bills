@@ -575,8 +575,8 @@ export class InMemoryNotificationRepository implements NotificationRepository {
 export class InMemoryUserDirectory implements UserDirectory {
   readonly users = new Map<string, DirectoryUser>();
 
-  add(user: DirectoryUser) {
-    this.users.set(user.userId, user);
+  add(user: Omit<DirectoryUser, "avatar"> & { avatar?: string | null }) {
+    this.users.set(user.userId, { avatar: null, ...user });
     return this;
   }
 

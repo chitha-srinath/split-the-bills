@@ -189,6 +189,8 @@ export interface FriendPerson {
 /** `id` is the friendship id used to accept or remove it. */
 export interface FriendEntry extends FriendPerson {
   id: string;
+  /** Their photo's URL. Left out of requests you sent: they haven't agreed to connect yet. */
+  avatar?: string | null;
 }
 
 export interface FriendsResponse {

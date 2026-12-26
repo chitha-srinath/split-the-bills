@@ -25,6 +25,15 @@ export class HandleTakenError extends RepositoryValidationError {
 /** One file per user, so a new photo replaces the old one. Renaming this path would lose saved avatars. */
 export const avatarKey = (userId: string) => `splinzu/avatars/${userId}`;
 
+/** The photo to show for a profile: the file in storage, else the one kept in the profile. */
+export const avatarUrl = (
+  doc: Pick<ProfileDocument, "userId" | "avatar" | "avatarFile">,
+  photoStorage?: PhotoStorage,
+): string | null =>
+  doc.avatarFile && photoStorage
+    ? photoStorage.url(avatarKey(doc.userId), doc.avatarFile.version)
+    : (doc.avatar ?? null);
+
 const isHandleConflict = (error: unknown) =>
   isDuplicateKey(error) && "handle" in ((error as { keyPattern?: object }).keyPattern ?? {});
 
@@ -77,10 +86,7 @@ export class MongooseProfileRepository implements ProfileRepository {
   ) {}
 
   private toPreferences(doc: ProfileDocument): UserProfilePreferences {
-    const preferences = toUserProfilePreferences(doc);
-    if (!doc.avatarFile || !this.photoStorage) return preferences;
-    const avatar = this.photoStorage.url(avatarKey(doc.userId), doc.avatarFile.version);
-    return { ...preferences, avatar };
+    return { ...toUserProfilePreferences(doc), avatar: avatarUrl(doc, this.photoStorage) };
   }
 
   async getOrCreateDefault(

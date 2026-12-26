@@ -1,11 +1,15 @@
 import type { FriendPerson } from "@bill-splitter/core";
 import { ObjectId, type Db } from "mongodb";
 import { HANDLE_COLLATION, normalizeHandle, ProfileModel } from "../models/profile.js";
+import type { PhotoStorage } from "../photo-storage.js";
+import { avatarUrl } from "./profile-repository.js";
 
 export type DirectoryUser = FriendPerson & {
   email: string | null;
   /** Only send notifications to a confirmed address: anyone can sign up with someone else's. */
   emailVerified: boolean;
+  /** Their uploaded photo, else their Google account's. */
+  avatar: string | null;
 };
 
 /** Looks up accounts. better-auth owns the `user` collection; handles live on profiles. */
@@ -20,10 +24,15 @@ interface AuthUser {
   name?: string | null;
   email?: string | null;
   emailVerified?: boolean;
+  /** The Google account's picture. */
+  image?: string | null;
 }
 
 export class MongoUserDirectory implements UserDirectory {
-  constructor(private readonly authDb: Db) {}
+  constructor(
+    private readonly authDb: Db,
+    private readonly photoStorage?: PhotoStorage,
+  ) {}
 
   private get users() {
     return this.authDb.collection<AuthUser>("user");
@@ -55,13 +64,17 @@ export class MongoUserDirectory implements UserDirectory {
     const keys = ids.flatMap((id) => (ObjectId.isValid(id) ? [new ObjectId(id), id] : [id]));
     const [users, profiles] = await Promise.all([
       this.users.find({ _id: { $in: keys } }).toArray(),
-      ProfileModel.find({ userId: { $in: ids } }, { userId: 1, handle: 1 }).lean(),
+      ProfileModel.find(
+        { userId: { $in: ids } },
+        { userId: 1, handle: 1, avatar: 1, avatarFile: 1 },
+      ).lean(),
     ]);
-    const handles = new Map(profiles.map((profile) => [profile.userId, profile.handle ?? null]));
+    const byUser = new Map(profiles.map((profile) => [profile.userId, profile]));
     return new Map(
       users.map((user) => {
         const userId = String(user._id);
-        const handle = handles.get(userId) ?? null;
+        const profile = byUser.get(userId);
+        const handle = profile?.handle ?? null;
         const name = user.name?.trim() || handle?.replace(/^@/, "") || "Someone";
         return [
           userId,
@@ -71,6 +84,7 @@ export class MongoUserDirectory implements UserDirectory {
             handle,
             email: user.email ?? null,
             emailVerified: user.emailVerified === true,
+            avatar: (profile && avatarUrl(profile, this.photoStorage)) ?? user.image ?? null,
           },
         ] as const;
       }),

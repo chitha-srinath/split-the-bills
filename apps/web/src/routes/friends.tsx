@@ -271,10 +271,10 @@ function PendingInvite() {
       </div>
     );
   }
-  const { fromName, fromHandle } = invite.data;
+  const { fromName, fromHandle, fromAvatar } = invite.data;
   return (
     <section aria-label="Friend invite" className={card}>
-      <InitialsAvatar name={fromName} className="size-10 text-xs" />
+      <InitialsAvatar name={fromName} photo={fromAvatar} className="size-10 text-xs" />
       <span className="min-w-0 flex-1 text-sm break-words">
         <span className="font-semibold">{fromName}</span>
         {fromHandle ? ` (${fromHandle})` : ""} invited you to be friends.
@@ -326,7 +326,7 @@ function Person({
 }) {
   return (
     <div className={raised ? `${cardBase} bg-card` : card}>
-      <InitialsAvatar name={entry.name} className="size-10 text-xs" />
+      <InitialsAvatar name={entry.name} photo={entry.avatar} className="size-10 text-xs" />
       <span className="min-w-0 flex-1">
         <span className="block truncate font-display text-base font-semibold">{entry.name}</span>
         <span className="block truncate text-xs text-muted-foreground">
