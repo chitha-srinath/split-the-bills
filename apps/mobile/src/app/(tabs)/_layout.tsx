@@ -21,6 +21,7 @@ export default function TabsLayout() {
         tabBarInactiveTintColor: c.mutedForeground,
         tabBarStyle: {
           height: TAB_BAR_HEIGHT + insets.bottom,
+          paddingHorizontal: 16,
           backgroundColor: c.card,
           borderTopColor: c.containerHigh,
         },

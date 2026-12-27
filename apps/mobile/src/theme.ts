@@ -89,18 +89,21 @@ export const fonts = {
     "500": "Rubik_500Medium",
     "600": "Rubik_600SemiBold",
     "700": "Rubik_600SemiBold",
+    "800": "Rubik_600SemiBold",
   },
   display: {
     "400": "PlusJakartaSans_600SemiBold",
     "500": "PlusJakartaSans_600SemiBold",
     "600": "PlusJakartaSans_600SemiBold",
     "700": "PlusJakartaSans_700Bold",
+    "800": "PlusJakartaSans_800ExtraBold",
   },
   mono: {
     "400": "RedHatMono_500Medium",
     "500": "RedHatMono_500Medium",
     "600": "RedHatMono_600SemiBold",
     "700": "RedHatMono_600SemiBold",
+    "800": "RedHatMono_600SemiBold",
   },
 } satisfies Record<string, Record<string, NonNullable<TextStyle["fontFamily"]>>>;
 export type Weight = keyof (typeof fonts)["body"];

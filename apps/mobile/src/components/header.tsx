@@ -39,6 +39,7 @@ export function ThemeButton({ small }: { small?: boolean }) {
       <IconButton
         small={small}
         icon={dark ? Sun : Moon}
+        iconSize={small ? 16 : 18}
         label="Choose color theme"
         onPress={() => setOpen(true)}
       />
@@ -216,6 +217,7 @@ export function GroupsTabBar() {
       accessibilityRole="tablist"
       style={{
         flexDirection: "row",
+        paddingHorizontal: 16,
         paddingBottom: insets.bottom,
         borderTopWidth: 1,
         borderTopColor: c.containerHigh,
@@ -235,6 +237,8 @@ export function GroupsTabBar() {
             style={{
               flex: 1,
               minHeight: TAB_BAR_HEIGHT,
+              // Lines the labels up with the main tab bar's.
+              paddingTop: 4,
               gap: 4,
               alignItems: "center",
               justifyContent: "center",

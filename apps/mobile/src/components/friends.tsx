@@ -35,8 +35,12 @@ export function AddFriendButton({
   kind = "tonal",
   small,
   grow,
+  plain,
   style,
-}: Pick<Parameters<typeof Button>[0], "kind" | "small" | "grow" | "style">) {
+}: Pick<Parameters<typeof Button>[0], "kind" | "small" | "grow" | "style"> & {
+  /** No icon. */
+  plain?: boolean;
+}) {
   const c = useColors();
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState("");
@@ -83,7 +87,7 @@ export function AddFriendButton({
         small={small}
         grow={grow}
         style={style}
-        icon={UserPlus}
+        icon={plain ? undefined : UserPlus}
         label="Add friend"
         onPress={() => setOpen(true)}
       />

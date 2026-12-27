@@ -293,7 +293,7 @@ export default function AuthPage() {
               kind="card"
               icon={MailOpen}
               label="Sign in with Email OTP"
-              style={{ backgroundColor: c.containerLow }}
+              style={{ backgroundColor: c.containerLow, minHeight: 36, marginTop: 4 }}
               disabled={pending}
               onPress={() => router.push("/sign-in-code")}
             />
@@ -301,6 +301,7 @@ export default function AuthPage() {
               small
               icon={CircleUserRound}
               label="Continue with Google"
+              style={{ minHeight: 34, marginTop: 4 }}
               disabled={pending}
               onPress={() => void google()}
             />

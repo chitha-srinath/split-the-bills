@@ -88,6 +88,7 @@ function CodeInput({
 }
 
 export default function SignInCodePage() {
+  const c = useColors();
   const router = useRouter();
   const [sent, setSent] = useState(readSent);
   const [email, setEmail] = useState(sent?.email ?? "");
@@ -170,6 +171,8 @@ export default function SignInCodePage() {
       <Row style={{ alignItems: "flex-end" }}>
         <Field
           style={{ flex: 1 }}
+          inputStyle={{ minHeight: 38, paddingVertical: 8, paddingHorizontal: 12 }}
+          hitSlop={3}
           label="Email address"
           value={email}
           onChangeText={setEmail}
@@ -180,11 +183,12 @@ export default function SignInCodePage() {
         />
         <Button
           small
+          kind="text"
           label="Send code"
           disabled={waiting}
           busy={pending && !code}
           onPress={() => void sendCode()}
-          style={{ marginBottom: 4 }}
+          style={{ marginBottom: 3, backgroundColor: c.container }}
         />
       </Row>
       <CodeInput value={code} onChange={setCode} onSubmit={() => void verify()} disabled={!sent} />

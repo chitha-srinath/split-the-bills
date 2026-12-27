@@ -1,6 +1,7 @@
 import {
   PlusJakartaSans_600SemiBold,
   PlusJakartaSans_700Bold,
+  PlusJakartaSans_800ExtraBold,
 } from "@expo-google-fonts/plus-jakarta-sans";
 import { RedHatMono_500Medium, RedHatMono_600SemiBold } from "@expo-google-fonts/red-hat-mono";
 import { Rubik_400Regular, Rubik_500Medium, Rubik_600SemiBold } from "@expo-google-fonts/rubik";
@@ -26,6 +27,7 @@ export default function RootLayout() {
   const [loaded, failed] = useFonts({
     PlusJakartaSans_600SemiBold,
     PlusJakartaSans_700Bold,
+    PlusJakartaSans_800ExtraBold,
     RedHatMono_500Medium,
     RedHatMono_600SemiBold,
     Rubik_400Regular,

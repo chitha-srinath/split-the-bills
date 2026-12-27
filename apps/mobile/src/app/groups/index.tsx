@@ -106,7 +106,7 @@ export default function AllGroupsPage() {
       <Screen gap={12} onRefresh={refresh}>
         <ApproxNote currencies={openCurrencies(all)} currency={currency} />
         <Card style={{ padding: 12, gap: 8 }}>
-          <Row>
+          <Row gap={4}>
             <View style={{ flex: 1 }}>
               <Input
                 accessibilityLabel="Search groups"

@@ -180,7 +180,12 @@ export function splitPreview(input: {
     const typed = typedNumber(values[p] ?? "") || 0;
     return mode === "exact" ? typed : roundToCurrency((total * typed) / 100, currency);
   };
-  return { total, exactSum, percentSum, formError, splits, shareOf };
+  // An equal split has its percentages before there is an amount.
+  const percentShareOf = (p: string) => {
+    const share = total ? shareOf(p) / total : mode === "equal" ? 1 / participants.length : 0;
+    return Math.round(share * 1000) / 10;
+  };
+  return { total, exactSum, percentSum, formError, splits, shareOf, percentShareOf };
 }
 
 /** Swaps your name in a bill's people and typed shares, for when it leaves a group that knows you by another. */

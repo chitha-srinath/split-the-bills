@@ -164,7 +164,7 @@ export function SplitPage({
   const paidBy = participants.includes(pickedPayer)
     ? pickedPayer
     : (sharedGroup?.selfName ?? participants.find(isSelf) ?? creatorName);
-  const { total, exactSum, percentSum, formError, splits, shareOf } = splitPreview({
+  const { total, exactSum, percentSum, formError, splits, shareOf, percentShareOf } = splitPreview({
     amount,
     currency,
     participants,
@@ -379,7 +379,7 @@ export function SplitPage({
           values={mode === "exact" ? exact : percent}
           onShare={setShare}
           shareOf={shareOf}
-          total={total}
+          percentShareOf={percentShareOf}
           formatAmount={(n) => format(n, currency)}
           onRemove={remove}
         />
@@ -657,7 +657,7 @@ function ParticipantsSection({
   values,
   onShare,
   shareOf,
-  total,
+  percentShareOf,
   formatAmount,
   onRemove,
 }: {
@@ -671,7 +671,7 @@ function ParticipantsSection({
   values: Record<string, string>;
   onShare: (name: string, value: string) => void;
   shareOf: (name: string) => number;
-  total: number;
+  percentShareOf: (name: string) => number;
   formatAmount: FormatAmount;
   onRemove: (name: string) => void;
 }) {
@@ -720,9 +720,7 @@ function ParticipantsSection({
               onChange={(e) => onShare(p, e.target.value)}
             />
           )}
-          <span className="member-share">
-            {total ? Math.round((shareOf(p) / total) * 1000) / 10 : 0}%
-          </span>
+          <span className="member-share">{percentShareOf(p)}%</span>
           <span className="participant-amount">{formatAmount(shareOf(p))}</span>
           <button
             type="button"

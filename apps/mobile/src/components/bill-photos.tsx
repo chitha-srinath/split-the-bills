@@ -130,7 +130,12 @@ export function BillPhotoPicker({
   onAdded: (update: (photos: string[]) => string[]) => void;
 }) {
   const c = useColors();
-  const upload = { borderRadius: 16, borderStyle: "dashed", borderColor: c.input } as const;
+  const upload = {
+    borderRadius: 16,
+    borderStyle: "dashed",
+    borderColor: c.border,
+    minHeight: 44,
+  } as const;
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const room = MAX_BILL_PHOTOS - stored.length - added.length;
@@ -182,7 +187,9 @@ export function BillPhotoPicker({
         <Row>
           <Button
             grow
+            small
             kind="card"
+            iconColor="primary"
             style={upload}
             icon={Camera}
             label="Take photo"
@@ -191,7 +198,9 @@ export function BillPhotoPicker({
           />
           <Button
             grow
+            small
             kind="card"
+            iconColor="primary"
             style={upload}
             icon={ImagePlus}
             label="From gallery"

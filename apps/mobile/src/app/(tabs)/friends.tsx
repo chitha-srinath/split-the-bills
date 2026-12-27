@@ -111,25 +111,27 @@ export default function FriendsPage() {
           {incoming.map((entry) => (
             <Card key={entry.id} tone="card" style={{ padding: 12 }}>
               <Person entry={entry}>
-                <Button
-                  tiny
-                  kind="primary"
-                  label="Accept"
-                  accessibilityLabel={`Accept ${entry.name}`}
-                  disabled={busy}
-                  onPress={() => {
-                    clearResults();
-                    accept.mutate(entry.id);
-                  }}
-                />
-                <Button
-                  tiny
-                  kind="quiet"
-                  label="Decline"
-                  accessibilityLabel={`Decline ${entry.name}`}
-                  disabled={busy}
-                  onPress={() => removeEntry(entry.id)}
-                />
+                <Row gap={4}>
+                  <Button
+                    tiny
+                    kind="primary"
+                    label="Accept"
+                    accessibilityLabel={`Accept ${entry.name}`}
+                    disabled={busy}
+                    onPress={() => {
+                      clearResults();
+                      accept.mutate(entry.id);
+                    }}
+                  />
+                  <Button
+                    tiny
+                    kind="quiet"
+                    label="Decline"
+                    accessibilityLabel={`Decline ${entry.name}`}
+                    disabled={busy}
+                    onPress={() => removeEntry(entry.id)}
+                  />
+                </Row>
               </Person>
             </Card>
           ))}
@@ -143,7 +145,7 @@ export default function FriendsPage() {
             <T size={16} center>
               Add friends to split bills with them
             </T>
-            <AddFriendButton kind="primary" />
+            <AddFriendButton plain kind="primary" style={{ minHeight: 36 }} />
           </Card>
         </View>
       ) : (

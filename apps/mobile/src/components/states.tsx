@@ -43,7 +43,7 @@ function Bone({
         height: h,
         borderRadius: round,
         flexShrink: 1,
-        backgroundColor: onPrimary ? tint(c.primaryForeground, 0.25) : c.containerHighest,
+        backgroundColor: onPrimary ? tint(c.primaryForeground, 0.25) : c.container,
       }}
     />
   );
@@ -191,12 +191,14 @@ export function ErrorState({
       style={{ alignItems: "center", padding: 24, borderColor: tint(c.destructive, 0.4) }}
     >
       <IconTile icon={CloudOff} tone="destructiveContainer" color="onDestructiveContainer" />
-      <Title center accessibilityLiveRegion="assertive">
-        {title}
-      </Title>
-      <T color="mutedForeground" center>
-        Check your connection and try again. Nothing you saved was lost.
-      </T>
+      <View style={{ gap: 4 }}>
+        <Title center accessibilityLiveRegion="assertive">
+          {title}
+        </Title>
+        <T color="mutedForeground" center>
+          Check your connection and try again. Nothing you saved was lost.
+        </T>
+      </View>
       <Button
         kind="primary"
         icon={RefreshCw}
@@ -226,11 +228,13 @@ export function EmptyState({
       style={{ alignItems: "center", padding: 24, flexGrow: 1, justifyContent: "center" }}
     >
       <IconTile icon={icon} size={64} />
-      <Title center>{title}</Title>
-      <T color="mutedForeground" center>
-        {body}
-      </T>
-      <View style={{ alignSelf: "stretch", gap: 8 }}>{children}</View>
+      <View style={{ gap: 4 }}>
+        <Title center>{title}</Title>
+        <T color="mutedForeground" center>
+          {body}
+        </T>
+      </View>
+      <View style={{ alignSelf: "stretch", gap: 8, marginTop: 4 }}>{children}</View>
     </Card>
   );
 }

@@ -40,6 +40,12 @@ describe("the bill form both apps share", () => {
     expect(preview("exact", { Maya: "1,234" }).formError).toContain("Maya's share");
   });
 
+  it("knows an equal split's percentages before an amount is typed", () => {
+    expect(preview("equal", {}, "").percentShareOf("Rohan")).toBe(50);
+    expect(preview("equal", {}).percentShareOf("Rohan")).toBe(50);
+    expect(preview("exact", {}, "").percentShareOf("Rohan")).toBe(0);
+  });
+
   it("swaps your name in the people and their shares", () => {
     const swap = nameSwap("Mayu", "Maya");
     expect(["mayu", "Rohan"].map(swap.name)).toEqual(["Maya", "Rohan"]);

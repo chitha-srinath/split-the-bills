@@ -124,23 +124,24 @@ export default function GroupPage() {
           </>
         ) : (
           <Card tone="card" style={{ padding: 24 }}>
-            <Row between gap={12} style={{ alignItems: "flex-start" }}>
-              <View style={{ flex: 1, gap: 4 }}>
-                <Title size={24}>{group.name}</Title>
-                <T color="mutedForeground">
-                  {group.billCount} bill {group.billCount === 1 ? "item" : "items"} · Total spend{" "}
-                  {format(group.totalSpendDisplay)}
-                </T>
-              </View>
-              <AvatarStack
-                names={group.members}
-                photos={group.memberPhotos}
-                max={4}
-                shown={3}
-                size={32}
-                ring="card"
-              />
-            </Row>
+            <View style={{ gap: 4 }}>
+              <Row between style={{ alignItems: "flex-start" }}>
+                <Title size={24} style={{ flex: 1 }}>
+                  {group.name}
+                </Title>
+                <AvatarStack
+                  names={group.members}
+                  photos={group.memberPhotos}
+                  max={4}
+                  shown={3}
+                  ring="card"
+                />
+              </Row>
+              <T color="mutedForeground">
+                {group.billCount} bill {group.billCount === 1 ? "item" : "items"} · Total spend{" "}
+                {format(group.totalSpendDisplay)}
+              </T>
+            </View>
             <Card style={{ padding: 12, borderRadius: 16, boxShadow: undefined }}>
               <Row between>
                 <View style={{ flex: 1 }}>

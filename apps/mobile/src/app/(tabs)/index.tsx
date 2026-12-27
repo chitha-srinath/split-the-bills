@@ -80,18 +80,18 @@ export default function HomePage() {
       <Screen gap={24} onRefresh={refresh}>
         <Card style={{ padding: 24, gap: 8 }}>
           <Row between>
-            <Pill color="mutedForeground" label="Net balance" />
+            <Pill wide color="mutedForeground" label="Net balance" />
             <T size={12} weight="500" color="mutedForeground">
               All settled
             </T>
           </Row>
-          <Amount font="display" weight="700" size={32}>
+          <Amount font="display" weight="800" size={32}>
             {format(0)}
           </Amount>
           <T color="mutedForeground">No active balances yet</T>
         </Card>
         <EmptyState
-          icon={UserPlus}
+          icon={Users}
           title="No groups or bills yet"
           body="Create your first group to start splitting dinner, rent, or trips with friends."
         >
@@ -155,7 +155,7 @@ export default function HomePage() {
           </View>
         </Row>
         <View style={{ gap: 4 }}>
-          <Amount font="display" weight="700" size={32} color="primaryForeground">
+          <Amount font="display" weight="800" size={32} color="primaryForeground">
             {(summary.netAmount > 0 ? "+" : "") + format(summary.netAmount)}
           </Amount>
           <T color="primaryForeground">

@@ -271,7 +271,7 @@ function SplitPage({
     : (sharedGroup?.selfName ?? participants.find(isSelf) ?? creatorName);
   const money = (n: number) => format(n, currency);
   const values = mode === "exact" ? exact : percent;
-  const { total, exactSum, percentSum, formError, splits, shareOf } = splitPreview({
+  const { total, exactSum, percentSum, formError, splits, shareOf, percentShareOf } = splitPreview({
     amount,
     currency,
     participants,
@@ -531,7 +531,7 @@ function SplitPage({
             </View>
           </Row>
           <Row gap={4}>
-            <T font="display" weight="700" size={32} color="mutedForeground">
+            <T font="display" weight="800" size={32} color="mutedForeground">
               {symbol}
             </T>
             <Input
@@ -545,14 +545,18 @@ function SplitPage({
               }}
               style={{
                 flex: 1,
-                minHeight: 36,
+                // 40 fits Android's line box; the margins keep the row at 36.
+                height: 40,
+                minHeight: 40,
+                marginVertical: -2,
                 paddingHorizontal: 0,
                 paddingVertical: 0,
                 borderWidth: 0,
                 borderRadius: 0,
                 backgroundColor: "transparent",
-                fontFamily: fonts.display["700"],
+                fontFamily: fonts.display["800"],
                 fontSize: 32,
+                letterSpacing: -0.64,
               }}
             />
           </Row>
@@ -565,7 +569,7 @@ function SplitPage({
               setTitle(text);
             }}
           />
-          <Row style={{ alignItems: "flex-end" }}>
+          <Row style={{ alignItems: "flex-end", marginTop: 4 }}>
             <Select
               label="Group"
               value={group}
@@ -618,7 +622,7 @@ function SplitPage({
         <Card>
           <Row between>
             <Title size={16}>Who paid</Title>
-            <Pill label={`Paid by ${isSelf(paidBy) ? "You" : paidBy}`} />
+            <Pill wide label={`Paid by ${isSelf(paidBy) ? "You" : paidBy}`} />
           </Row>
           <Chips
             tiny
@@ -743,11 +747,7 @@ function SplitPage({
                     </T>
                   </View>
                   <Row gap={4}>
-                    {box(
-                      "percentage",
-                      String(total ? Math.round((share / total) * 1000) / 10 : 0),
-                      70,
-                    )}
+                    {box("percentage", String(percentShareOf(name)), 70)}
                     {box(
                       "exact",
                       share.toFixed(SUPPORTED_CURRENCIES[currency].decimals),

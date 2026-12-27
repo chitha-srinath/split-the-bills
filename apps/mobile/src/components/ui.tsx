@@ -62,6 +62,8 @@ export function T({
           lineHeight: LINE_HEIGHTS[size] ?? Math.round(size * 1.4),
           color: c[color],
         },
+        // Only the big balances use the heaviest weight; Stitch sets those tighter.
+        weight === "800" && { letterSpacing: -0.64 },
         center && { textAlign: "center" },
         style,
       ]}
@@ -226,6 +228,7 @@ export function Button({
   small,
   tiny,
   grow,
+  iconColor,
   accessibilityLabel,
   style,
 }: {
@@ -242,6 +245,7 @@ export function Button({
   tiny?: boolean;
   /** Share the row evenly. */
   grow?: boolean;
+  iconColor?: ColorName;
   accessibilityLabel?: string;
   style?: StyleProp<ViewStyle>;
 }) {
@@ -250,7 +254,9 @@ export function Button({
     primary: [c.primary, c.primaryForeground],
     tonal: [c.container, c.foreground],
     card: [c.card, c.foreground],
-    danger: [c.destructiveContainer, c.onDestructiveContainer],
+    danger: tiny
+      ? [tint(c.destructiveContainer, 0.5), c.destructive]
+      : [c.destructiveContainer, c.onDestructiveContainer],
     dangerOutline: ["transparent", c.destructive],
     onPrimary: ["#00000033", c.primaryForeground],
     text: ["transparent", c.primary],
@@ -262,7 +268,7 @@ export function Button({
   const image = busy ? (
     <ActivityIndicator size="small" color={text} />
   ) : (
-    Icon && <Icon size={compact ? 16 : 18} color={text} />
+    Icon && <Icon size={compact ? 16 : 18} color={iconColor ? c[iconColor] : text} />
   );
   return (
     <Pressable
@@ -315,6 +321,7 @@ export function IconButton({
   badge = 0,
   small,
   tiny,
+  iconSize,
 }: {
   icon: LucideIcon;
   label: string;
@@ -327,6 +334,7 @@ export function IconButton({
   small?: boolean;
   /** Inside a list row or a sheet's title. */
   tiny?: boolean;
+  iconSize?: number;
 }) {
   const c = useColors();
   const size = tiny ? 32 : small ? 36 : 40;
@@ -348,7 +356,7 @@ export function IconButton({
         opacity: disabled ? 0.5 : pressed ? 0.7 : 1,
       })}
     >
-      <Icon size={size < 40 ? 18 : 20} color={c[color]} />
+      <Icon size={iconSize ?? (size < 40 ? 18 : 20)} color={c[color]} />
       {badge > 0 && (
         <View
           style={{
@@ -492,11 +500,12 @@ export const Label = ({ children }: { children: ReactNode }) => (
 export const Field = ({
   label,
   style,
+  inputStyle,
   ...props
-}: Parameters<typeof Input>[0] & { label: string }) => (
+}: Parameters<typeof Input>[0] & { label: string; inputStyle?: TextInputProps["style"] }) => (
   <View style={[{ gap: 4 }, style as StyleProp<ViewStyle>]}>
     <Label>{label}</Label>
-    <Input accessibilityLabel={label} {...props} />
+    <Input accessibilityLabel={label} style={inputStyle} {...props} />
   </View>
 );
 
@@ -623,7 +632,7 @@ export function Select<V extends string>({
         <T size={compact ? 12 : 14} color={color} numberOfLines={1} style={{ flexShrink: 1 }}>
           {compact ? (picked?.short ?? value) : (picked?.label ?? "")}
         </T>
-        <ChevronDown size={16} color={c[color]} />
+        <ChevronDown size={16} color={c[color === "foreground" ? "mutedForeground" : color]} />
       </Pressable>
       <Sheet open={open} onClose={() => setOpen(false)} title={label}>
         {options.map((option) => (
@@ -730,7 +739,8 @@ export function AvatarStack({
           style={{
             padding: 2,
             borderRadius: 999,
-            marginLeft: i ? -12 : 0,
+            // 4 px of overlap, like the website: more would cut the initials.
+            marginLeft: i ? -8 : 0,
             backgroundColor: c[ring],
           }}
         >
@@ -742,13 +752,21 @@ export function AvatarStack({
 }
 
 /** A small tinted label. */
-export function Pill({ label, color = "success" }: { label: string; color?: ColorName }) {
+export function Pill({
+  label,
+  color = "success",
+  wide,
+}: {
+  label: string;
+  color?: ColorName;
+  wide?: boolean;
+}) {
   const c = useColors();
   return (
     <View
       style={{
         borderRadius: 999,
-        paddingHorizontal: 8,
+        paddingHorizontal: wide ? 12 : 8,
         paddingVertical: 4,
         flexShrink: 1,
         backgroundColor: color === "mutedForeground" ? c.containerHigh : tint(c[color], 0.15),
@@ -820,6 +838,8 @@ export function Screen({
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{
           padding: 16,
+          // A page header already has 8 under it.
+          paddingTop: top ? 16 : 8,
           paddingBottom: 32 + (footer ? 0 : insets.bottom),
           gap,
           flexGrow: 1,
