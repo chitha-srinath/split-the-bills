@@ -1,24 +1,31 @@
 import { Tabs } from "expo-router";
 import { ChartColumn, LayoutGrid, User, Users, type LucideIcon } from "lucide-react-native";
 import type { ColorValue } from "react-native";
-import { TabHeader } from "../../components/header";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { TAB_BAR_HEIGHT, TabHeader, TabIcon } from "../../components/header";
 import { fonts, useColors } from "../../theme";
 
 const icon = (Icon: LucideIcon) =>
-  function TabIcon({ color }: { color: ColorValue }) {
-    return <Icon size={22} color={color as string} />;
+  function TabBarIcon({ color, focused }: { color: ColorValue; focused: boolean }) {
+    return <TabIcon icon={Icon} on={focused} color={color} />;
   };
 
 export default function TabsLayout() {
   const c = useColors();
+  const insets = useSafeAreaInsets();
   return (
     <Tabs
       screenOptions={{
         header: () => <TabHeader />,
         tabBarActiveTintColor: c.primary,
         tabBarInactiveTintColor: c.mutedForeground,
-        tabBarStyle: { backgroundColor: c.card, borderTopColor: c.containerHigh },
-        tabBarLabelStyle: { fontFamily: fonts.body["600"], fontSize: 11 },
+        tabBarStyle: {
+          height: TAB_BAR_HEIGHT + insets.bottom,
+          backgroundColor: c.card,
+          borderTopColor: c.containerHigh,
+        },
+        tabBarItemStyle: { paddingVertical: 6 },
+        tabBarLabelStyle: { fontFamily: fonts.body["500"], fontSize: 12, lineHeight: 16 },
         tabBarHideOnKeyboard: true,
       }}
     >

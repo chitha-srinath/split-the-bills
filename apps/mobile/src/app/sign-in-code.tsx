@@ -1,9 +1,12 @@
+import { useRouter } from "expo-router";
 import { ArrowRight, MailOpen } from "lucide-react-native";
 import { useEffect, useState } from "react";
+import { TextInput, View } from "react-native";
 import { AuthCard } from "../components/auth-card";
-import { Button, ErrorText, Field } from "../components/ui";
+import { Button, ErrorText, Field, Label, Row, T, TextLink } from "../components/ui";
 import { authClient, isEmail, offlineAuthError } from "../lib/auth-client";
 import { readStored, removeStored, writeStored } from "../lib/storage";
+import { useColors } from "../theme";
 
 const RESEND_SECONDS = 60;
 const CODE_LENGTH = 6;
@@ -23,7 +26,69 @@ function readSent() {
   return sent && Date.now() - sent.at < KEEP_MS ? sent : null;
 }
 
+/** Six boxes drawn under one invisible field, so pasting and the keyboard's code suggestion work. */
+function CodeInput({
+  value,
+  onChange,
+  onSubmit,
+  disabled,
+}: {
+  value: string;
+  onChange: (code: string) => void;
+  onSubmit: () => void;
+  disabled: boolean;
+}) {
+  const c = useColors();
+  const [focused, setFocused] = useState(false);
+  const next = Math.min(value.length, CODE_LENGTH - 1);
+  return (
+    <View style={{ gap: 4, opacity: disabled ? 0.5 : 1 }}>
+      <Label>6-digit verification code</Label>
+      <View>
+        <Row gap={4}>
+          {Array.from({ length: CODE_LENGTH }, (_, i) => (
+            <View
+              key={i}
+              importantForAccessibility="no-hide-descendants"
+              accessibilityElementsHidden
+              style={{
+                flex: 1,
+                height: 48,
+                borderRadius: 16,
+                alignItems: "center",
+                justifyContent: "center",
+                borderWidth: focused && i === next ? 2 : 1,
+                borderColor: focused && i === next ? c.primary : c.input,
+                backgroundColor: c.containerLow,
+              }}
+            >
+              <T font="mono" size={16} allowFontScaling={false}>
+                {value[i] ?? ""}
+              </T>
+            </View>
+          ))}
+        </Row>
+        <TextInput
+          accessibilityLabel="6-digit verification code"
+          value={value}
+          onChangeText={(text) => onChange(text.replace(/\D/g, "").slice(0, CODE_LENGTH))}
+          onSubmitEditing={onSubmit}
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
+          editable={!disabled}
+          keyboardType="number-pad"
+          autoComplete="one-time-code"
+          caretHidden
+          selectionColor="transparent"
+          style={{ position: "absolute", inset: 0, color: "transparent" }}
+        />
+      </View>
+    </View>
+  );
+}
+
 export default function SignInCodePage() {
+  const router = useRouter();
   const [sent, setSent] = useState(readSent);
   const [email, setEmail] = useState(sent?.email ?? "");
   const [code, setCode] = useState("");
@@ -75,41 +140,58 @@ export default function SignInCodePage() {
   return (
     <AuthCard
       icon={MailOpen}
-      title="Sign in with an email code"
+      title="Sign in with Email OTP"
       description={
         // Unconfirmed and unknown emails get no code, and the page can't say which it was.
         sent
           ? `If ${sent.email} has a confirmed account, we sent it a 6-digit code.`
           : "We'll email you a 6-digit code. No password needed."
       }
+      footer={
+        <>
+          {sent ? (
+            <TextLink
+              color="primary"
+              label={
+                waiting
+                  ? `Resend code (${Math.floor(wait / 60)}:${String(wait % 60).padStart(2, "0")})`
+                  : "Resend code"
+              }
+              disabled={waiting || pending}
+              onPress={() => void sendCode()}
+            />
+          ) : (
+            <View />
+          )}
+          <TextLink label="Use password" onPress={() => router.dismissTo("/auth")} />
+        </>
+      }
     >
-      <Field
-        label="Email address"
-        value={email}
-        onChangeText={setEmail}
-        keyboardType="email-address"
-        autoComplete="email"
-        autoCapitalize="none"
-        autoCorrect={false}
-      />
-      <Button
-        label={waiting ? `Send again in ${wait}s` : sent ? "Send a new code" : "Send code"}
-        disabled={waiting}
-        busy={pending && !code}
-        onPress={() => void sendCode()}
-      />
-      <Field
-        label="6-digit verification code"
-        value={code}
-        onChangeText={(text) => setCode(text.replace(/\D/g, "").slice(0, CODE_LENGTH))}
-        editable={Boolean(sent)}
-        keyboardType="number-pad"
-        autoComplete="one-time-code"
-        onSubmitEditing={() => void verify()}
-      />
+      <Row style={{ alignItems: "flex-end" }}>
+        <Field
+          style={{ flex: 1 }}
+          label="Email address"
+          value={email}
+          onChangeText={setEmail}
+          keyboardType="email-address"
+          autoComplete="email"
+          autoCapitalize="none"
+          autoCorrect={false}
+        />
+        <Button
+          small
+          label="Send code"
+          disabled={waiting}
+          busy={pending && !code}
+          onPress={() => void sendCode()}
+          style={{ marginBottom: 4 }}
+        />
+      </Row>
+      <CodeInput value={code} onChange={setCode} onSubmit={() => void verify()} disabled={!sent} />
       <ErrorText>{error}</ErrorText>
       <Button
         kind="primary"
+        iconAfter
         icon={ArrowRight}
         label="Verify & sign in"
         disabled={!sent}

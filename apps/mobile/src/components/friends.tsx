@@ -1,7 +1,7 @@
 import { sameName, type FriendLookup, type GroupSummary } from "@bill-splitter/core";
 import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
-import { Info, LogOut, UserPlus } from "lucide-react-native";
+import { Ellipsis, Info, LogOut, Search, UserPlus } from "lucide-react-native";
 import { useState } from "react";
 import { View } from "react-native";
 import { useSelfAliases } from "../hooks/use-self-aliases";
@@ -20,8 +20,9 @@ import {
   Card,
   confirm,
   ErrorText,
-  Field,
   IconButton,
+  Input,
+  Pill,
   Row,
   Select,
   Sheet,
@@ -32,11 +33,11 @@ import {
 /** Find someone by @handle or email, then send a request or an emailed invite. */
 export function AddFriendButton({
   kind = "tonal",
+  small,
   grow,
-}: {
-  kind?: "tonal" | "primary" | "onPrimary";
-  grow?: boolean;
-}) {
+  style,
+}: Pick<Parameters<typeof Button>[0], "kind" | "small" | "grow" | "style">) {
+  const c = useColors();
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState("");
   // Looked up on submit, not per keystroke: each lookup spends the hourly friend-lookup budget.
@@ -79,25 +80,33 @@ export function AddFriendButton({
     <>
       <Button
         kind={kind}
+        small={small}
         grow={grow}
+        style={style}
         icon={UserPlus}
         label="Add friend"
         onPress={() => setOpen(true)}
       />
       <Sheet open={open} onClose={close} title="Add a friend">
-        <Field
-          label="Friend's @handle or email"
-          placeholder="@handle or email"
-          value={draft}
-          onChangeText={setDraft}
-          onSubmitEditing={search}
-          returnKeyType="search"
-          keyboardType="email-address"
-          autoCapitalize="none"
-          autoCorrect={false}
-          autoFocus
-          maxLength={254}
-        />
+        <View>
+          <Input
+            accessibilityLabel="Friend's @handle or email"
+            placeholder="@handle or email"
+            style={{ paddingLeft: 40 }}
+            value={draft}
+            onChangeText={setDraft}
+            onSubmitEditing={search}
+            returnKeyType="search"
+            keyboardType="email-address"
+            autoCapitalize="none"
+            autoCorrect={false}
+            autoFocus
+            maxLength={254}
+          />
+          <View pointerEvents="none" style={{ position: "absolute", left: 12, top: 14 }}>
+            <Search size={18} color={c.mutedForeground} />
+          </View>
+        </View>
         <Button kind="primary" label="Look up" busy={lookup.isFetching} onPress={search} />
         <ErrorText>{problem || (lookup.isError && lookup.error.message)}</ErrorText>
         {lookup.data && !lookup.isFetching && (
@@ -130,41 +139,56 @@ function LookupResult({
   onSend: () => void;
 }) {
   const action = (label: string) =>
-    done ? null : <Button small kind="primary" label={label} busy={busy} onPress={onSend} />;
+    done ? null : <Button tiny kind="primary" label={label} busy={busy} onPress={onSend} />;
   if (lookup.status === "not_found") return <T>No one on Splinzu has the handle {query}.</T>;
   if (lookup.status === "self") return <T>That&apos;s you.</T>;
   // Never says whether this email has an account; the sender learns it only once they accept.
   if (!("person" in lookup))
     return (
-      <Card>
-        <T weight="600">{query}</T>
-        <T size={13} color="mutedForeground">
-          We&apos;ll send a friend request, or an invite if they&apos;re not on Splinzu yet.
-        </T>
-        {action("Send")}
+      <Card style={{ padding: 12 }}>
+        <Row>
+          <View style={{ flex: 1 }}>
+            <T weight="600">{query}</T>
+            <T size={13} color="mutedForeground">
+              We&apos;ll send a friend request, or an invite if they&apos;re not on Splinzu yet.
+            </T>
+          </View>
+          {action("Send")}
+        </Row>
       </Card>
     );
   const { person, status } = lookup;
+  if (status === "friends")
+    return (
+      <Card style={{ padding: 12 }}>
+        <Row between>
+          <T color="mutedForeground" style={{ flexShrink: 1 }}>
+            You&apos;re already friends with {person.name.split(" ")[0]}
+          </T>
+          <Pill color="mutedForeground" label="Friends" />
+        </Row>
+      </Card>
+    );
   return (
-    <Card>
-      <Row gap={12}>
+    <Card style={{ padding: 12 }}>
+      <Row gap={8}>
         <Avatar name={person.name} photo={person.avatar} />
         <View style={{ flex: 1 }}>
-          <T weight="600">{person.name}</T>
+          <T font="display" weight="600" size={16}>
+            {person.name}
+          </T>
           {person.handle && (
-            <T size={13} color="mutedForeground">
+            <T size={12} color="mutedForeground">
               {person.handle}
             </T>
           )}
         </View>
+        {status === "requested" ? (
+          <Pill color="mutedForeground" label="Request sent" />
+        ) : (
+          action(status === "incoming" ? "Accept request" : "Send request")
+        )}
       </Row>
-      {status === "friends" ? (
-        <T color="mutedForeground">You&apos;re already friends with {person.name.split(" ")[0]}.</T>
-      ) : status === "requested" ? (
-        <T color="mutedForeground">Request sent</T>
-      ) : (
-        action(status === "incoming" ? "Accept request" : "Send request")
-      )}
     </Card>
   );
 }
@@ -220,7 +244,7 @@ export function GroupMembersButton({ group }: { group: GroupSummary }) {
   }
   return (
     <>
-      <IconButton icon={UserPlus} label="Add friend to group" onPress={show} />
+      <IconButton small icon={UserPlus} label="Add friend to group" onPress={show} />
       <Sheet
         open={open}
         onClose={() => setOpen(false)}
@@ -319,10 +343,12 @@ export function GroupMembersButton({ group }: { group: GroupSummary }) {
 export function SharedGroupBanner({ group }: { group: GroupSummary }) {
   const c = useColors();
   return (
-    <Card>
-      <Row gap={10}>
+    <Card
+      style={{ paddingVertical: 8, paddingHorizontal: 12, borderRadius: 16, boxShadow: undefined }}
+    >
+      <Row>
         <Info size={18} color={c.mutedForeground} />
-        <T size={13} color="mutedForeground" style={{ flex: 1 }}>
+        <T color="mutedForeground" style={{ flex: 1 }}>
           {group.ownerName ?? "A friend"} manages this group. You can add bills and change the ones
           you added.
         </T>
@@ -331,8 +357,20 @@ export function SharedGroupBanner({ group }: { group: GroupSummary }) {
   );
 }
 
-/** Member view: "Leave group". */
-export function LeaveGroupButton({ group }: { group: GroupSummary }) {
+/** Member view: the "…" menu. */
+export function GroupOptionsButton({ group }: { group: GroupSummary }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <IconButton small icon={Ellipsis} label="Group options" onPress={() => setOpen(true)} />
+      <Sheet open={open} onClose={() => setOpen(false)} title={group.name}>
+        <LeaveGroupButton group={group} />
+      </Sheet>
+    </>
+  );
+}
+
+function LeaveGroupButton({ group }: { group: GroupSummary }) {
   const user = useUser();
   const router = useRouter();
   const leave = useUnlinkGroupMember();

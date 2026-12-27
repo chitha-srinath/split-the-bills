@@ -2,7 +2,7 @@ import type { SupportedCurrencyCode } from "@bill-splitter/core";
 import { useRouter } from "expo-router";
 import { ArrowRight, CircleUserRound, Eye, EyeOff, MailOpen } from "lucide-react-native";
 import { useState } from "react";
-import { Pressable, View } from "react-native";
+import { Image, Pressable, View } from "react-native";
 import { Brand, ThemeButton } from "../components/header";
 import {
   Button,
@@ -23,6 +23,8 @@ import { authClient, authSetup, isEmail, offlineAuthError } from "../lib/auth-cl
 import { WEB_ORIGIN } from "../lib/config";
 import { signInWithGoogle } from "../lib/google";
 import { useColors } from "../theme";
+
+const hero = require("../../assets/auth-stickers.webp") as number;
 
 const isHandle = (value: string) => /^@?[a-zA-Z0-9_]{2,30}$/.test(value);
 
@@ -111,16 +113,56 @@ export default function AuthPage() {
   }
 
   return (
-    <Screen top>
+    <Screen top gap={24}>
       <Row between>
         <Brand />
         <ThemeButton />
       </Row>
-      <View style={{ gap: 4 }}>
-        <Title size={28}>Good times. Even splits.</Title>
-        <T color="mutedForeground">Add groups, log bill items, and settle in one tap.</T>
-      </View>
-      <Card tone="card" style={{ padding: 20, gap: 14 }}>
+      <Card style={{ padding: 0, gap: 0 }}>
+        <View
+          style={{
+            height: 176,
+            overflow: "hidden",
+            borderTopLeftRadius: 23,
+            borderTopRightRadius: 23,
+          }}
+        >
+          <Image
+            source={hero}
+            resizeMode="cover"
+            accessibilityLabel="Travel tickets, a ramen bowl and currency coins"
+            style={{ width: "100%", height: "100%" }}
+          />
+          <View
+            style={{
+              position: "absolute",
+              inset: 0,
+              padding: 16,
+              alignItems: "flex-start",
+              justifyContent: "flex-end",
+              backgroundColor: "#322b4259",
+            }}
+          >
+            <View
+              style={{
+                borderRadius: 999,
+                paddingHorizontal: 12,
+                paddingVertical: 4,
+                backgroundColor: c.primaryContainer,
+              }}
+            >
+              <T size={12} weight="500" style={{ color: "#ffffff" }}>
+                Location-based · Zero math
+              </T>
+            </View>
+          </View>
+        </View>
+        <View style={{ gap: 4, padding: 16 }}>
+          <Title size={24}>Good times. Even splits.</Title>
+          <T color="mutedForeground">Add groups, log bill items, and settle in one tap.</T>
+        </View>
+      </Card>
+      <Card tone="card" style={{ padding: 24 }}>
         {!accountMade && (
           <Chips
             even
@@ -211,6 +253,7 @@ export default function AuthPage() {
           <View style={{ gap: 6 }}>
             <Label>Home currency</Label>
             <Chips
+              tiny
               label="Home currency"
               value={homeCurrency}
               options={currencyOptions.map(({ value }) => ({ value, label: value }))}
@@ -221,6 +264,7 @@ export default function AuthPage() {
         <ErrorText>{error}</ErrorText>
         <Button
           kind="primary"
+          iconAfter
           icon={ArrowRight}
           busy={pending}
           label={
@@ -245,12 +289,16 @@ export default function AuthPage() {
               />
             )}
             <Button
+              small
+              kind="card"
               icon={MailOpen}
-              label="Sign in with an email code"
+              label="Sign in with Email OTP"
+              style={{ backgroundColor: c.containerLow }}
               disabled={pending}
               onPress={() => router.push("/sign-in-code")}
             />
             <Button
+              small
               icon={CircleUserRound}
               label="Continue with Google"
               disabled={pending}

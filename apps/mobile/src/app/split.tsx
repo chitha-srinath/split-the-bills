@@ -26,7 +26,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useLocalSearchParams, usePreventRemove, useRouter } from "expo-router";
 import { Trash2, UserRoundPlus, X } from "lucide-react-native";
 import { useEffect, useState, type ReactNode } from "react";
-import { View } from "react-native";
+import { Pressable, TextInput, View } from "react-native";
 import { BillPhotoPicker } from "../components/bill-photos";
 import { PageHeader } from "../components/header";
 import { ShareBillButton } from "../components/share";
@@ -42,6 +42,8 @@ import {
   Field,
   IconButton,
   Input,
+  Label,
+  Pill,
   Row,
   Screen,
   Select,
@@ -67,6 +69,7 @@ import { ApiError } from "../lib/http";
 import { photoExists, recoverPhotos } from "../lib/image";
 import { readStored, removeStored, writeStored } from "../lib/storage";
 import { showToast } from "../lib/toast";
+import { fonts, tint, useColors } from "../theme";
 
 export default function SplitRoute() {
   const { groupId, billId } = useLocalSearchParams<{ groupId?: string; billId?: string }>();
@@ -147,6 +150,7 @@ function SplitPage({
   const { creatorName, isSelf } = useSelfAliases();
   const { currency: preferredCurrency, format } = useCurrency();
   const createBill = useCreateBill();
+  const c = useColors();
   const updateBill = useUpdateBill();
   const addPhoto = useAddBillPhoto();
   const removePhoto = useRemoveBillPhoto();
@@ -453,11 +457,14 @@ function SplitPage({
 
   const { symbol } = SUPPORTED_CURRENCIES[currency];
   const count = participants.length;
+  const pickedGroup = groups.find((item) => groupValue(item) === group);
+  const photoOf = (name: string) =>
+    pickedGroup?.memberPhotos?.[pickedGroup.members.findIndex((member) => sameName(member, name))];
   const knownGroup = !group || groups.some((item) => groupValue(item) === group);
   const shownError = error || (amount ? formError : "");
   return (
     <>
-      <PageHeader title={editing ? "Edit bill" : "New expense"} subtitle="Split a bill">
+      <PageHeader large title={editing ? "Edit bill" : "New expense"} subtitle="Split a bill">
         {!editing && worthKeeping && (
           <IconButton
             icon={Trash2}
@@ -482,7 +489,7 @@ function SplitPage({
                       : "Unequal · Percentage (%)"}{" "}
                   · {count} {count === 1 ? "member" : "members"}
                 </T>
-                <Amount weight="600">
+                <Amount weight="600" size={20} color="success">
                   {mode === "equal" && count > 0
                     ? `${money(total / count)} each (${Math.round(1000 / count) / 10}%)`
                     : `${money(total)} total`}
@@ -509,19 +516,22 @@ function SplitPage({
         {photosLost && !savedBill && (
           <ErrorText>Some photos are no longer on this phone. Add them again.</ErrorText>
         )}
-        <Card tone="card">
+        <Card tone="card" style={{ padding: 24 }}>
           <Row between>
-            <T weight="600">Amount</T>
-            <Select
-              compact
-              label="Currency"
-              value={currency}
-              options={currencyOptions}
-              onChange={setPickedCurrency}
-            />
+            <Label>Amount</Label>
+            <View style={{ borderRadius: 999, backgroundColor: c.container }}>
+              <Select
+                compact
+                label="Currency"
+                color="mutedForeground"
+                value={currency}
+                options={currencyOptions}
+                onChange={setPickedCurrency}
+              />
+            </View>
           </Row>
-          <Row>
-            <T font="display" weight="700" size={28} color="mutedForeground">
+          <Row gap={4}>
+            <T font="display" weight="700" size={32} color="mutedForeground">
               {symbol}
             </T>
             <Input
@@ -533,7 +543,17 @@ function SplitPage({
                 setError("");
                 setAmount(text);
               }}
-              style={{ flex: 1, fontSize: 26, minHeight: 60 }}
+              style={{
+                flex: 1,
+                minHeight: 36,
+                paddingHorizontal: 0,
+                paddingVertical: 0,
+                borderWidth: 0,
+                borderRadius: 0,
+                backgroundColor: "transparent",
+                fontFamily: fonts.display["700"],
+                fontSize: 32,
+              }}
             />
           </Row>
           <Field
@@ -545,9 +565,9 @@ function SplitPage({
               setTitle(text);
             }}
           />
-          <Row gap={12} style={{ alignItems: "flex-end" }}>
+          <Row style={{ alignItems: "flex-end" }}>
             <Select
-              label="Group (optional)"
+              label="Group"
               value={group}
               options={[
                 { value: "", label: "No group" },
@@ -595,19 +615,27 @@ function SplitPage({
           onAdded={setNewPhotos}
         />
 
-        <Card tone="card">
-          <Title size={16}>Who paid</Title>
+        <Card>
+          <Row between>
+            <Title size={16}>Who paid</Title>
+            <Pill label={`Paid by ${isSelf(paidBy) ? "You" : paidBy}`} />
+          </Row>
           <Chips
+            tiny
             label="Who paid"
             value={paidBy}
-            options={participants.map((name) => ({ value: name, label: name }))}
+            options={participants.map((name) => ({
+              value: name,
+              label: isSelf(name) ? "You" : name,
+            }))}
             onChange={setPickedPayer}
           />
           <Row between wrap>
             <Title size={16}>Split type</Title>
-            <T size={12} weight="600" color={formError ? "mutedForeground" : "success"}>
-              {formError ? money(total) : `Matches ${money(total)} · 100%`}
-            </T>
+            <Pill
+              color={formError ? "mutedForeground" : "success"}
+              label={formError ? money(total) : `Matches ${money(total)} · 100%`}
+            />
           </Row>
           <Chips
             even
@@ -624,26 +652,121 @@ function SplitPage({
             }}
           />
           {mode !== "equal" && (
-            <Chips
-              even
-              label="Split by"
-              value={mode}
-              options={[
-                { value: "percentage", label: "Percentage (%)" },
-                { value: "exact", label: `Amount (${symbol})` },
-              ]}
-              onChange={switchTo}
-            />
+            <Row between gap={12}>
+              <Label>Split by</Label>
+              <View style={{ flex: 1, maxWidth: 244 }}>
+                <Chips
+                  even
+                  tiny
+                  label="Split by"
+                  value={mode}
+                  options={[
+                    { value: "percentage", label: "Percentage (%)" },
+                    { value: "exact", label: `Amount (${symbol})` },
+                  ]}
+                  onChange={switchTo}
+                />
+              </View>
+            </Row>
           )}
         </Card>
 
-        <Card tone="card">
+        <View style={{ gap: 8 }}>
           <Row between wrap>
             <Title size={16}>Members ({count})</Title>
             <T size={12} color="mutedForeground">
               {remainingText(mode, total, exactSum, percentSum, money)}
             </T>
           </Row>
+          {participants.map((name) => {
+            const share = shareOf(name);
+            // The boxes show both sides of a share; only the one being split by can be typed in.
+            const box = (kind: "percentage" | "exact", shown: string, width: number) => (
+              <Row
+                gap={0}
+                style={{
+                  minHeight: 30,
+                  width,
+                  paddingHorizontal: 8,
+                  borderRadius: 16,
+                  borderWidth: 1,
+                  borderColor: mode === kind ? c.input : tint(c.border, 0.5),
+                  backgroundColor: mode === kind ? c.card : c.container,
+                }}
+              >
+                {kind === "exact" && (
+                  <T font="mono" color="mutedForeground">
+                    {symbol}
+                  </T>
+                )}
+                {mode === kind ? (
+                  <TextInput
+                    accessibilityLabel={`${name} ${kind === "exact" ? "amount" : "percentage"}`}
+                    placeholder={kind === "exact" ? "0.00" : "0"}
+                    placeholderTextColor={c.mutedForeground}
+                    keyboardType="decimal-pad"
+                    value={values[name] ?? ""}
+                    onChangeText={(value) => {
+                      setError("");
+                      (kind === "exact" ? setExact : setPercent)((x) => ({ ...x, [name]: value }));
+                    }}
+                    hitSlop={7}
+                    style={{
+                      flex: 1,
+                      padding: 0,
+                      textAlign: "right",
+                      color: c.foreground,
+                      fontFamily: fonts.mono["500"],
+                      fontSize: 14,
+                    }}
+                  />
+                ) : (
+                  <Amount style={{ flex: 1, textAlign: "right" }}>{shown}</Amount>
+                )}
+                {kind === "percentage" && (
+                  <T font="mono" color="mutedForeground">
+                    %
+                  </T>
+                )}
+              </Row>
+            );
+            return (
+              <Card key={name} style={{ padding: 12 }}>
+                <Row>
+                  <Avatar name={name} photo={photoOf(name)} size={36} />
+                  <View style={{ flex: 1, gap: 4 }}>
+                    <T font="display" weight="600" size={16} numberOfLines={1}>
+                      {isSelf(name) ? "You" : name}
+                    </T>
+                    <T size={12} color={name === paidBy ? "success" : "mutedForeground"}>
+                      {name === paidBy ? "Paid" : "Owes"}
+                    </T>
+                  </View>
+                  <Row gap={4}>
+                    {box(
+                      "percentage",
+                      String(total ? Math.round((share / total) * 1000) / 10 : 0),
+                      70,
+                    )}
+                    {box(
+                      "exact",
+                      share.toFixed(SUPPORTED_CURRENCIES[currency].decimals),
+                      82 + 8 * (symbol.length - 1),
+                    )}
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={`Remove ${name}`}
+                      hitSlop={{ top: 12, bottom: 12, left: 0, right: 12 }}
+                      onPress={() => removeMember(name)}
+                      style={{ padding: 2 }}
+                    >
+                      <X size={16} color={c.mutedForeground} />
+                    </Pressable>
+                  </Row>
+                </Row>
+              </Card>
+            );
+          })}
           <Row>
             <Input
               accessibilityLabel="Add participant"
@@ -653,39 +776,11 @@ function SplitPage({
               onChangeText={setMemberDraft}
               submitBehavior="submit"
               onSubmitEditing={addMember}
-              style={{ flex: 1 }}
+              style={{ flex: 1, minHeight: 38, paddingHorizontal: 12, paddingVertical: 8 }}
             />
-            <Button icon={UserRoundPlus} label="Add" onPress={addMember} />
+            <Button small icon={UserRoundPlus} label="Add" onPress={addMember} />
           </Row>
-          {participants.map((name) => (
-            <View key={name} style={{ gap: 6 }}>
-              <Row gap={10}>
-                <Avatar name={name} size={36} />
-                <View style={{ flex: 1 }}>
-                  <T weight="600">{name}</T>
-                  <T size={12} color={name === paidBy ? "success" : "mutedForeground"}>
-                    {name === paidBy ? "Paid" : "Owes"} ·{" "}
-                    {total ? Math.round((shareOf(name) / total) * 1000) / 10 : 0}%
-                  </T>
-                </View>
-                <Amount style={{ maxWidth: "35%" }}>{money(shareOf(name))}</Amount>
-                <IconButton icon={X} label={`Remove ${name}`} onPress={() => removeMember(name)} />
-              </Row>
-              {mode !== "equal" && (
-                <Input
-                  accessibilityLabel={`${name} ${mode === "exact" ? "amount" : "percentage"}`}
-                  placeholder={mode === "exact" ? `${symbol} 0.00` : "0 %"}
-                  keyboardType="decimal-pad"
-                  value={values[name] ?? ""}
-                  onChangeText={(value) => {
-                    setError("");
-                    (mode === "exact" ? setExact : setPercent)((x) => ({ ...x, [name]: value }));
-                  }}
-                />
-              )}
-            </View>
-          ))}
-        </Card>
+        </View>
 
         {editing && <PaidBackSection bill={editing} />}
         {editing && (

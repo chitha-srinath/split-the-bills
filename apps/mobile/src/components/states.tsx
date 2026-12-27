@@ -12,20 +12,155 @@ import {
   type LucideIcon,
 } from "lucide-react-native";
 import { useEffect, useState, type ReactNode } from "react";
-import { ActivityIndicator, Pressable, View } from "react-native";
+import { ActivityIndicator, Pressable, View, type DimensionValue } from "react-native";
+import Animated, {
+  useAnimatedStyle,
+  useSharedValue,
+  withRepeat,
+  withTiming,
+} from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { dismissToast, showToast, toast } from "../lib/toast";
-import { dark, useColors } from "../theme";
-import { Button, Card, IconTile, T, Title } from "./ui";
+import { dark, tint, useColors } from "../theme";
+import { Button, Card, IconTile, Row, T, Title } from "./ui";
+
+function Bone({
+  w,
+  h,
+  onPrimary,
+  round = 999,
+}: {
+  w: DimensionValue;
+  h: number;
+  onPrimary?: boolean;
+  round?: number;
+}) {
+  const c = useColors();
+  return (
+    <View
+      style={{
+        width: w,
+        height: h,
+        borderRadius: round,
+        flexShrink: 1,
+        backgroundColor: onPrimary ? tint(c.primaryForeground, 0.25) : c.containerHighest,
+      }}
+    />
+  );
+}
+
+/** Fades its bones in and out; reanimated keeps them still when the phone reduces motion. */
+function Pulse({ children }: { children: ReactNode }) {
+  const opacity = useSharedValue(1);
+  useEffect(() => {
+    opacity.value = withRepeat(withTiming(0.5, { duration: 800 }), -1, true);
+  }, [opacity]);
+  const style = useAnimatedStyle(() => ({ opacity: opacity.value }));
+  return <Animated.View style={[{ gap: 16 }, style]}>{children}</Animated.View>;
+}
+
+const GroupBones = () => (
+  <Row wrap gap={12}>
+    {[0, 1, 2, 3].map((key) => (
+      <Card key={key} style={{ flexGrow: 1, flexBasis: "45%", padding: 12 }}>
+        <Row between>
+          <Bone w={56} h={20} />
+          <Bone w={20} h={20} />
+        </Row>
+        <View style={{ gap: 4 }}>
+          <Bone w={112} h={20} round={6} />
+          <Bone w={80} h={16} round={6} />
+        </View>
+        <Row gap={2}>
+          <Bone w={28} h={28} />
+          <Bone w={28} h={28} />
+        </Row>
+      </Card>
+    ))}
+  </Row>
+);
+const RowBones = () =>
+  [0, 1, 2].map((key) => (
+    <Card key={key}>
+      <Row between>
+        <Row>
+          <Bone w={40} h={40} />
+          <View style={{ gap: 4 }}>
+            <Bone w={120} h={16} />
+            <Bone w={88} h={12} />
+          </View>
+        </Row>
+        <Bone w={64} h={20} />
+      </Row>
+    </Card>
+  ));
+
+/** The page's own shape while it loads. */
+const SHAPES = {
+  home: () => (
+    <>
+      <HomeBones />
+      <Row between>
+        <Bone w={144} h={24} />
+        <Bone w={112} h={28} />
+      </Row>
+      <GroupBones />
+      <Bone w={160} h={24} />
+      <RowBones />
+    </>
+  ),
+  groups: () => <GroupBones />,
+  rows: () => <RowBones />,
+};
+
+function HomeBones() {
+  const c = useColors();
+  return (
+    <Card style={{ backgroundColor: c.primary, borderWidth: 0, padding: 24, gap: 16 }}>
+      <Row between>
+        <Bone onPrimary w={96} h={24} />
+        <Bone onPrimary w={80} h={24} />
+      </Row>
+      <View style={{ gap: 4 }}>
+        <Bone onPrimary w={160} h={40} round={16} />
+        <Bone onPrimary w={224} h={16} />
+      </View>
+      <Row>
+        <Bone onPrimary w="49%" h={44} round={16} />
+        <Bone onPrimary w="49%" h={44} round={16} />
+      </Row>
+    </Card>
+  );
+}
 
 /** After a few seconds it says why: the free server is waking up, which is not "no internet". */
-export function Loading({ label }: { label: string }) {
+export function Loading({ label, shape }: { label: string; shape?: keyof typeof SHAPES }) {
   const c = useColors();
   const [slow, setSlow] = useState(false);
   useEffect(() => {
     const timer = setTimeout(() => setSlow(true), 5000);
     return () => clearTimeout(timer);
   }, []);
+  const text = slow ? "Waking up Splinzu. This can take a minute." : label;
+  const Shape = shape && SHAPES[shape];
+  if (Shape)
+    return (
+      <View
+        accessible
+        accessibilityLabel={text}
+        accessibilityLiveRegion="polite"
+        style={{ gap: 16 }}
+      >
+        {slow && (
+          <T center color="mutedForeground">
+            {text}
+          </T>
+        )}
+        <Pulse>
+          <Shape />
+        </Pulse>
+      </View>
+    );
   return (
     <View
       accessibilityLiveRegion="polite"
@@ -33,7 +168,7 @@ export function Loading({ label }: { label: string }) {
     >
       <ActivityIndicator size="large" color={c.primary} />
       <T color="mutedForeground" center>
-        {slow ? "Waking up Splinzu. This can take a minute." : label}
+        {text}
       </T>
     </View>
   );
@@ -49,9 +184,13 @@ export function ErrorState({
   onRetry: () => void;
   retrying?: boolean;
 }) {
+  const c = useColors();
   return (
-    <Card tone="card" style={{ alignItems: "center", padding: 24 }}>
-      <IconTile icon={CloudOff} color="destructive" />
+    <Card
+      tone="card"
+      style={{ alignItems: "center", padding: 24, borderColor: tint(c.destructive, 0.4) }}
+    >
+      <IconTile icon={CloudOff} tone="destructiveContainer" color="onDestructiveContainer" />
       <Title center accessibilityLiveRegion="assertive">
         {title}
       </Title>
@@ -82,7 +221,10 @@ export function EmptyState({
   children?: ReactNode;
 }) {
   return (
-    <Card tone="card" style={{ alignItems: "center", padding: 24, paddingVertical: 40 }}>
+    <Card
+      tone="card"
+      style={{ alignItems: "center", padding: 24, flexGrow: 1, justifyContent: "center" }}
+    >
       <IconTile icon={icon} size={64} />
       <Title center>{title}</Title>
       <T color="mutedForeground" center>
@@ -135,12 +277,12 @@ function ToastBar({
         bottom: insets.bottom + 140,
         flexDirection: "row",
         alignItems: "center",
-        gap: 10,
+        gap: 8,
         padding: 12,
-        borderRadius: 20,
+        borderRadius: 24,
         borderLeftWidth: 4,
         borderLeftColor: dark[tone],
-        backgroundColor: dark.containerHighest,
+        backgroundColor: "#322b42",
         elevation: 6,
       }}
     >
@@ -150,10 +292,10 @@ function ToastBar({
         <Pressable
           accessibilityRole="button"
           onPress={action.onClick}
-          hitSlop={8}
-          style={{ minHeight: 40, justifyContent: "center", paddingHorizontal: 8 }}
+          hitSlop={10}
+          style={{ minHeight: 24, justifyContent: "center", paddingHorizontal: 8 }}
         >
-          <T weight="600" style={{ color: dark.primary }}>
+          <T size={12} style={{ color: dark.primary }}>
             {action.label}
           </T>
         </Pressable>

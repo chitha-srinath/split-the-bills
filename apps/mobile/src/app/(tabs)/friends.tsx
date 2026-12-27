@@ -1,23 +1,26 @@
 import type { FriendEntry } from "@bill-splitter/core";
 import { useQuery } from "@tanstack/react-query";
-import { Mail, UserMinus, Users, X } from "lucide-react-native";
+import { Ellipsis, Mail, Users, X } from "lucide-react-native";
 import { useState, type ReactNode } from "react";
 import { View } from "react-native";
 import { AddFriendButton } from "../../components/friends";
-import { EmptyState, ErrorState, Loading } from "../../components/states";
+import { ErrorState, Loading } from "../../components/states";
 import {
   Avatar,
   Button,
   Card,
-  confirm,
   ErrorText,
   IconButton,
   IconTile,
+  Pill,
   Row,
   Screen,
+  Section,
+  Sheet,
   StatusText,
   T,
   Title,
+  confirm,
 } from "../../components/ui";
 import {
   friendsQueryOptions,
@@ -38,10 +41,11 @@ export default function FriendsPage() {
   const accept = useAcceptFriend();
   const remove = useRemoveFriend();
   const [message, setMessage] = useState("");
+  const [openId, setOpenId] = useState<string | null>(null);
   if (friends.isPending)
     return (
       <Screen>
-        <Loading label="Loading your friends…" />
+        <Loading shape="rows" label="Loading your friends…" />
       </Screen>
     );
   // A failed refresh keeps the list already on screen.
@@ -92,10 +96,10 @@ export default function FriendsPage() {
   const empty = accepted.length === 0 && incoming.length === 0;
 
   return (
-    <Screen onRefresh={() => Promise.all([friends.refetch(), groups.refetch()])}>
+    <Screen gap={24} onRefresh={() => Promise.all([friends.refetch(), groups.refetch()])}>
       <Row between>
         <Title size={24}>Friends</Title>
-        {!empty && <AddFriendButton kind="primary" />}
+        {!empty && <AddFriendButton small kind="primary" />}
       </Row>
       <StatusText>{message}</StatusText>
       <ErrorText>
@@ -105,12 +109,10 @@ export default function FriendsPage() {
       {incoming.length > 0 && (
         <Section title={`Requests (${incoming.length})`}>
           {incoming.map((entry) => (
-            <Card key={entry.id} tone="card">
-              <Person entry={entry} />
-              <Row>
+            <Card key={entry.id} tone="card" style={{ padding: 12 }}>
+              <Person entry={entry}>
                 <Button
-                  grow
-                  small
+                  tiny
                   kind="primary"
                   label="Accept"
                   accessibilityLabel={`Accept ${entry.name}`}
@@ -121,27 +123,29 @@ export default function FriendsPage() {
                   }}
                 />
                 <Button
-                  grow
-                  small
+                  tiny
+                  kind="quiet"
                   label="Decline"
                   accessibilityLabel={`Decline ${entry.name}`}
                   disabled={busy}
                   onPress={() => removeEntry(entry.id)}
                 />
-              </Row>
+              </Person>
             </Card>
           ))}
         </Section>
       )}
 
       {empty ? (
-        <EmptyState
-          icon={Users}
-          title="Add friends to split bills with them"
-          body="Find them by @handle or email."
-        >
-          <AddFriendButton kind="primary" />
-        </EmptyState>
+        <View style={{ flex: 1, justifyContent: "center" }}>
+          <Card style={{ alignItems: "center", padding: 32 }}>
+            <IconTile round icon={Users} size={48} tone="surfaceVariant" color="mutedForeground" />
+            <T size={16} center>
+              Add friends to split bills with them
+            </T>
+            <AddFriendButton kind="primary" />
+          </Card>
+        </View>
       ) : (
         <Section title={`Your friends (${accepted.length})`}>
           {accepted.length === 0 && (
@@ -152,19 +156,35 @@ export default function FriendsPage() {
           {accepted.map((entry) => {
             const shared = groupsWith(entry.userId);
             return (
-              <Card key={entry.id}>
+              <Card key={entry.id} style={{ padding: 12 }}>
                 <Person
                   entry={entry}
                   note={groups.data && `In ${shared} ${shared === 1 ? "group" : "groups"}`}
                 >
                   <IconButton
-                    icon={UserMinus}
-                    label={`Remove ${entry.name}`}
+                    tiny
+                    icon={Ellipsis}
+                    label={`Options for ${entry.name}`}
+                    tone="containerLow"
                     color="mutedForeground"
-                    disabled={busy}
-                    onPress={() => void removeFriend(entry)}
+                    onPress={() => setOpenId(entry.id)}
                   />
                 </Person>
+                <Sheet
+                  open={openId === entry.id}
+                  onClose={() => setOpenId(null)}
+                  title={entry.name}
+                  description={entry.handle ?? undefined}
+                >
+                  <Button
+                    kind="danger"
+                    label="Remove friend"
+                    accessibilityLabel={`Remove ${entry.name}`}
+                    busy={busy}
+                    onPress={() => void removeFriend(entry)}
+                  />
+                  <ErrorText>{remove.error && requestErrorText(remove.error)}</ErrorText>
+                </Sheet>
               </Card>
             );
           })}
@@ -174,9 +194,10 @@ export default function FriendsPage() {
       {outgoing.length + invited.length > 0 && (
         <Section title="Invited">
           {outgoing.map((entry) => (
-            <Card key={entry.id}>
+            <Card key={entry.id} style={{ padding: 12 }}>
               <Person entry={entry} note="Request sent">
                 <IconButton
+                  tiny
                   icon={X}
                   label={`Cancel request to ${entry.name}`}
                   disabled={busy}
@@ -186,17 +207,15 @@ export default function FriendsPage() {
             </Card>
           ))}
           {invited.map(({ id, email }) => (
-            <Card key={id}>
-              <Row>
-                <IconTile icon={Mail} size={40} color="mutedForeground" />
-                <View style={{ flex: 1 }}>
+            <Card key={id} style={{ padding: 12 }}>
+              <Row gap={12}>
+                <IconTile round icon={Mail} size={40} color="mutedForeground" />
+                <View style={{ flex: 1, gap: 4, alignItems: "flex-start" }}>
                   <T numberOfLines={2}>{email}</T>
-                  <T size={12} color="mutedForeground">
-                    Pending
-                  </T>
+                  <Pill color="mutedForeground" label="Pending" />
                 </View>
                 <Button
-                  small
+                  tiny
                   kind="text"
                   label="Resend"
                   accessibilityLabel={`Resend invite to ${email}`}
@@ -209,6 +228,7 @@ export default function FriendsPage() {
                   }}
                 />
                 <IconButton
+                  tiny
                   icon={X}
                   label={`Cancel invite to ${email}`}
                   disabled={busy}
@@ -222,13 +242,6 @@ export default function FriendsPage() {
     </Screen>
   );
 }
-
-const Section = ({ title, children }: { title: string; children: ReactNode }) => (
-  <View style={{ gap: 8 }}>
-    <Title size={16}>{title}</Title>
-    {children}
-  </View>
-);
 
 const Person = ({
   entry,

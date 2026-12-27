@@ -8,7 +8,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { billPhotoUrl } from "../lib/api";
 import { pickPhotos, shrinkReceipts } from "../lib/image";
 import { useColors } from "../theme";
-import { Button, Card, ErrorText, IconButton, Row, T } from "./ui";
+import { Button, Card, ErrorText, IconButton, Pill, Row, T } from "./ui";
 
 /** Full screen, with pinch to read the small print; a double tap resets it. */
 function PhotoViewer({ uri, label, onClose }: { uri: string; label: string; onClose: () => void }) {
@@ -88,17 +88,17 @@ function Thumb({ uri, label, onRemove }: { uri: string; label: string; onRemove?
           hitSlop={10}
           style={{
             position: "absolute",
-            top: -6,
-            right: -6,
-            width: 26,
-            height: 26,
-            borderRadius: 13,
+            top: 4,
+            right: 4,
+            width: 20,
+            height: 20,
+            borderRadius: 10,
             alignItems: "center",
             justifyContent: "center",
-            backgroundColor: c.foreground,
+            backgroundColor: "#322b42cc",
           }}
         >
-          <X size={14} color={c.background} />
+          <X size={12} color="#f5f1fd" />
         </Pressable>
       )}
       {open && <PhotoViewer uri={uri} label={label} onClose={() => setOpen(false)} />}
@@ -129,6 +129,8 @@ export function BillPhotoPicker({
   /** Takes an update, not a list: photos picked while others are still being read must all stay. */
   onAdded: (update: (photos: string[]) => string[]) => void;
 }) {
+  const c = useColors();
+  const upload = { borderRadius: 16, borderStyle: "dashed", borderColor: c.input } as const;
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const room = MAX_BILL_PHOTOS - stored.length - added.length;
@@ -153,9 +155,7 @@ export function BillPhotoPicker({
         <T font="display" weight="600" size={16} accessibilityRole="header">
           Bill photos
         </T>
-        <T size={12} color="mutedForeground">
-          Optional · up to {MAX_BILL_PHOTOS}
-        </T>
+        <Pill color="mutedForeground" label={`Optional · up to ${MAX_BILL_PHOTOS}`} />
       </Row>
       {stored.length + added.length > 0 && (
         <Row wrap gap={12}>
@@ -182,6 +182,8 @@ export function BillPhotoPicker({
         <Row>
           <Button
             grow
+            kind="card"
+            style={upload}
             icon={Camera}
             label="Take photo"
             disabled={busy}
@@ -189,6 +191,8 @@ export function BillPhotoPicker({
           />
           <Button
             grow
+            kind="card"
+            style={upload}
             icon={ImagePlus}
             label="From gallery"
             disabled={busy}

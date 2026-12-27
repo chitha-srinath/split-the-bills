@@ -1,11 +1,13 @@
-import { KeyRound, Send } from "lucide-react-native";
+import { useRouter } from "expo-router";
+import { RotateCcwKey, Send } from "lucide-react-native";
 import { useState } from "react";
 import { AuthCard } from "../components/auth-card";
-import { Button, ErrorText, Field, StatusText } from "../components/ui";
+import { Button, ErrorText, Field, StatusText, TextLink } from "../components/ui";
 import { authClient, isEmail, offlineAuthError } from "../lib/auth-client";
 import { WEB_ORIGIN } from "../lib/config";
 
 export default function ForgotPasswordPage() {
+  const router = useRouter();
   const [email, setEmail] = useState("");
   const [pending, setPending] = useState(false);
   const [sentTo, setSentTo] = useState("");
@@ -27,9 +29,19 @@ export default function ForgotPasswordPage() {
 
   return (
     <AuthCard
-      icon={KeyRound}
+      icon={RotateCcwKey}
       title="Forgot password?"
-      description="Enter the email tied to your Splinzu account and we'll send a reset link. Choose the new password on the page it opens, then log in here."
+      description="Enter the email tied to your Splinzu account and we'll send a reset link."
+      footer={
+        <>
+          <TextLink
+            color="primary"
+            label="Sign in with Email OTP"
+            onPress={() => router.replace("/sign-in-code")}
+          />
+          <TextLink label="Back to login" onPress={() => router.dismissTo("/auth")} />
+        </>
+      }
     >
       <Field
         label="Email address"
@@ -44,6 +56,7 @@ export default function ForgotPasswordPage() {
       <ErrorText>{error}</ErrorText>
       <Button
         kind="primary"
+        iconAfter
         icon={Send}
         busy={pending}
         label={pending ? "Sending…" : sentTo ? "Send again" : "Send reset link"}
@@ -51,7 +64,8 @@ export default function ForgotPasswordPage() {
       />
       {/* Same message whether or not the account exists, so this page can't probe for emails. */}
       <StatusText>
-        {sentTo && `If ${sentTo} has an account, a reset link is on its way. Check your inbox.`}
+        {sentTo &&
+          `If ${sentTo} has an account, a reset link is on its way. Choose the new password on the page it opens, then log in here.`}
       </StatusText>
     </AuthCard>
   );

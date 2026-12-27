@@ -3,8 +3,8 @@ import Svg, { Circle } from "react-native-svg";
 import { useColors } from "../theme";
 import { Amount, Row, T } from "./ui";
 
-const RADIUS = 40;
-const STROKE = 12;
+const RADIUS = 44;
+const STROKE = 14;
 const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 
 export function CategoryDonut({
@@ -33,11 +33,17 @@ export function CategoryDonut({
     return { ...segment, from, to: start, shown: Math.round(start) - Math.round(from) };
   });
   return (
-    <Row gap={20} wrap>
-      <Svg width={128} height={128} viewBox="0 0 100 100" importantForAccessibility="no">
+    <View style={{ gap: 16 }}>
+      <Svg
+        style={{ alignSelf: "center" }}
+        width={144}
+        height={144}
+        viewBox="0 0 120 120"
+        importantForAccessibility="no"
+      >
         <Circle
-          cx={50}
-          cy={50}
+          cx={60}
+          cy={60}
           r={RADIUS}
           fill="none"
           stroke={c.containerHigh}
@@ -48,33 +54,33 @@ export function CategoryDonut({
           return length > 0 ? (
             <Circle
               key={label}
-              cx={50}
-              cy={50}
+              cx={60}
+              cy={60}
               r={RADIUS}
               fill="none"
               stroke={color}
               strokeWidth={STROKE}
               strokeDasharray={[length, CIRCUMFERENCE - length]}
               strokeDashoffset={(-from / 100) * CIRCUMFERENCE}
-              transform="rotate(-90 50 50)"
+              transform="rotate(-90 60 60)"
             />
           ) : null;
         })}
       </Svg>
-      <View style={{ flex: 1, minWidth: 180, gap: 10 }}>
+      <View style={{ gap: 8 }}>
         {segments.map(({ label, color, value, shown }) => (
           <View key={label} accessible>
-            <Row>
+            <Row gap={4}>
               <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: color }} />
               <T style={{ flex: 1 }}>{label}</T>
-              <T weight="600">{shown}%</T>
+              <T font="mono">{shown}%</T>
             </Row>
-            <Amount size={12} color="mutedForeground" style={{ marginLeft: 20 }}>
+            <Amount size={12} color="mutedForeground" style={{ marginLeft: 16 }}>
               {format(value)}
             </Amount>
           </View>
         ))}
       </View>
-    </Row>
+    </View>
   );
 }

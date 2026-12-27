@@ -24,10 +24,21 @@ import { fonts, tint, useColors, type Colors, type Weight } from "../theme";
 
 type ColorName = keyof Colors;
 
+/** The design's line heights; any other size gets 1.4 times itself. */
+const LINE_HEIGHTS: Record<number, number> = { 12: 16, 20: 26, 24: 30, 32: 36 };
+
+/** Small controls keep the drawn size of the design but react to touches in a 44-point area. */
+const slop = (height: number) => ({
+  top: (44 - height) / 2,
+  bottom: (44 - height) / 2,
+  left: 2,
+  right: 2,
+});
+
 /** All text: the brand fonts, theme colours, and the phone's own text size setting. */
 export function T({
   size = 14,
-  weight = "400",
+  weight = size === 12 ? "500" : "400",
   color = "foreground",
   font = "body",
   center,
@@ -48,7 +59,7 @@ export function T({
         {
           fontFamily: fonts[font][weight],
           fontSize: size,
-          lineHeight: Math.round(size * 1.4),
+          lineHeight: LINE_HEIGHTS[size] ?? Math.round(size * 1.4),
           color: c[color],
         },
         center && { textAlign: "center" },
@@ -128,6 +139,10 @@ export function Card({
           borderRadius: 24,
           padding: 16,
           gap: 12,
+          boxShadow:
+            tone === "card"
+              ? "0 2px 6px rgba(28,28,24,0.05), 0 10px 24px -4px rgba(28,28,24,0.08)"
+              : "0 1px 2px rgba(28,28,24,0.04), 0 4px 12px rgba(28,28,24,0.04)",
         },
         style,
       ]}
@@ -137,16 +152,79 @@ export function Card({
   );
 }
 
-type Kind = "primary" | "tonal" | "card" | "danger" | "dangerOutline" | "onPrimary" | "text";
+/** A titled part of a page. */
+export const Section = ({
+  title,
+  gap = 8,
+  action,
+  children,
+}: {
+  title: string;
+  gap?: number;
+  /** Sits at the end of the title's line. */
+  action?: ReactNode;
+  children: ReactNode;
+}) => (
+  <View style={{ gap }}>
+    <Row between>
+      <Title size={16}>{title}</Title>
+      {action}
+    </Row>
+    {children}
+  </View>
+);
+
+/** A small text link. */
+export function TextLink({
+  label,
+  onPress,
+  color = "mutedForeground",
+  disabled,
+  accessibilityLabel,
+}: {
+  label: string;
+  onPress: () => void;
+  color?: ColorName;
+  disabled?: boolean;
+  accessibilityLabel?: string;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel ?? label}
+      accessibilityState={{ disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      hitSlop={14}
+      style={{ justifyContent: "center", opacity: disabled ? 0.6 : 1 }}
+    >
+      <T size={12} weight="500" color={color}>
+        {label}
+      </T>
+    </Pressable>
+  );
+}
+
+type Kind =
+  | "primary"
+  | "tonal"
+  | "card"
+  | "danger"
+  | "dangerOutline"
+  | "onPrimary"
+  | "text"
+  | "quiet";
 
 export function Button({
   label,
   onPress,
   kind = "tonal",
   icon: Icon,
+  iconAfter,
   disabled,
   busy,
   small,
+  tiny,
   grow,
   accessibilityLabel,
   style,
@@ -155,9 +233,13 @@ export function Button({
   onPress: () => void;
   kind?: Kind;
   icon?: LucideIcon;
+  /** Puts the icon behind the label, for "go on" actions. */
+  iconAfter?: boolean;
   disabled?: boolean;
   busy?: boolean;
   small?: boolean;
+  /** The smallest pill, for actions inside a list row. */
+  tiny?: boolean;
   /** Share the row evenly. */
   grow?: boolean;
   accessibilityLabel?: string;
@@ -166,14 +248,22 @@ export function Button({
   const c = useColors();
   const [background, text] = {
     primary: [c.primary, c.primaryForeground],
-    tonal: [c.containerHigh, c.foreground],
+    tonal: [c.container, c.foreground],
     card: [c.card, c.foreground],
-    danger: [tint(c.destructive, 0.15), c.destructive],
+    danger: [c.destructiveContainer, c.onDestructiveContainer],
     dangerOutline: ["transparent", c.destructive],
     onPrimary: ["#00000033", c.primaryForeground],
     text: ["transparent", c.primary],
+    quiet: ["transparent", c.mutedForeground],
   }[kind] as [string, string];
   const off = disabled || busy;
+  const compact = small || tiny;
+  const height = tiny ? 24 : small ? 32 : 44;
+  const image = busy ? (
+    <ActivityIndicator size="small" color={text} />
+  ) : (
+    Icon && <Icon size={compact ? 16 : 18} color={text} />
+  );
   return (
     <Pressable
       accessibilityRole="button"
@@ -181,33 +271,36 @@ export function Button({
       accessibilityState={{ disabled: off, busy }}
       disabled={off}
       onPress={onPress}
-      hitSlop={small ? 4 : 0}
+      hitSlop={slop(height)}
       style={({ pressed }) => [
         {
-          minHeight: small ? 40 : 48,
-          paddingHorizontal: small ? 14 : 20,
-          paddingVertical: 8,
+          minHeight: height,
+          paddingHorizontal: tiny ? 12 : small || grow ? 16 : 24,
+          paddingVertical: compact ? 4 : 8,
           borderRadius: 999,
           backgroundColor: background,
           flexDirection: "row",
           alignItems: "center",
           justifyContent: "center",
-          gap: 8,
+          gap: iconAfter && !compact ? 8 : 4,
           opacity: off ? 0.55 : pressed ? 0.75 : 1,
         },
         kind === "dangerOutline" && { borderWidth: 1, borderColor: c.destructive },
+        kind === "card" && { borderWidth: 1, borderColor: tint(c.border, 0.5) },
         grow && { flex: 1 },
         style,
       ]}
     >
-      {busy ? (
-        <ActivityIndicator size="small" color={text} />
-      ) : (
-        Icon && <Icon size={small ? 16 : 18} color={text} />
-      )}
-      <T size={small ? 13 : 14} weight="600" center style={{ color: text, flexShrink: 1 }}>
+      {!iconAfter && image}
+      <T
+        size={compact ? 12 : 14}
+        weight={compact ? "500" : "600"}
+        center
+        style={{ color: text, flexShrink: 1 }}
+      >
         {label}
       </T>
+      {iconAfter && image}
     </Pressable>
   );
 }
@@ -220,6 +313,8 @@ export function IconButton({
   tone = "container",
   color = "foreground",
   badge = 0,
+  small,
+  tiny,
 }: {
   icon: LucideIcon;
   label: string;
@@ -228,8 +323,13 @@ export function IconButton({
   tone?: ColorName;
   color?: ColorName;
   badge?: number;
+  /** For the bar on top of a page; still a 44-point touch target. */
+  small?: boolean;
+  /** Inside a list row or a sheet's title. */
+  tiny?: boolean;
 }) {
   const c = useColors();
+  const size = tiny ? 32 : small ? 36 : 40;
   return (
     <Pressable
       accessibilityRole="button"
@@ -237,33 +337,34 @@ export function IconButton({
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}
+      hitSlop={(44 - size) / 2}
       style={({ pressed }) => ({
-        width: 44,
-        height: 44,
-        borderRadius: 22,
+        width: size,
+        height: size,
+        borderRadius: size / 2,
         alignItems: "center",
         justifyContent: "center",
         backgroundColor: c[tone],
         opacity: disabled ? 0.5 : pressed ? 0.7 : 1,
       })}
     >
-      <Icon size={20} color={c[color]} />
+      <Icon size={size < 40 ? 18 : 20} color={c[color]} />
       {badge > 0 && (
         <View
           style={{
             position: "absolute",
-            top: -2,
-            right: -2,
-            minWidth: 20,
-            height: 20,
-            borderRadius: 10,
+            top: -4,
+            right: -4,
+            minWidth: 16,
+            height: 16,
+            borderRadius: 8,
             paddingHorizontal: 4,
             alignItems: "center",
             justifyContent: "center",
-            backgroundColor: c.primary,
+            backgroundColor: c.destructive,
           }}
         >
-          <T size={10} weight="600" color="primaryForeground" allowFontScaling={false}>
+          <T size={12} color="background" allowFontScaling={false}>
             {badge > 9 ? "9+" : badge}
           </T>
         </View>
@@ -279,20 +380,38 @@ export function Chips<V extends string>({
   onChange,
   label,
   even,
+  tiny,
+  flat,
 }: {
   options: readonly { value: V; label: string; icon?: LucideIcon }[];
   value: V;
   onChange: (value: V) => void;
   label: string;
-  /** Equal widths on one line, like tabs. */
+  /** Equal widths in one joined switch, like tabs. */
   even?: boolean;
+  tiny?: boolean;
+  /** Tinted instead of outlined, on a white card. */
+  flat?: boolean;
 }) {
   const c = useColors();
+  const plain = even || flat;
+  const height = (tiny ? 24 : 32) + (plain ? 0 : 2);
   return (
     <View
       accessibilityRole="radiogroup"
       accessibilityLabel={label}
-      style={{ flexDirection: "row", flexWrap: even ? "nowrap" : "wrap", gap: 8 }}
+      style={[
+        { flexDirection: "row", flexWrap: "wrap", gap: tiny ? 4 : options.length > 3 ? 6 : 8 },
+        even && {
+          flexWrap: "nowrap",
+          gap: 4,
+          padding: 4,
+          borderRadius: 999,
+          borderWidth: 1,
+          borderColor: tint(c.border, 0.4),
+          backgroundColor: c.container,
+        },
+      ]}
     >
       {options.map(({ value: option, label: text, icon: Icon }) => {
         const on = option === value;
@@ -303,20 +422,23 @@ export function Chips<V extends string>({
             accessibilityLabel={text}
             accessibilityState={{ checked: on }}
             onPress={() => onChange(option)}
+            hitSlop={slop(height)}
             style={{
-              minHeight: 44,
+              minHeight: height,
               flex: even ? 1 : undefined,
-              paddingHorizontal: even ? 6 : 16,
+              paddingHorizontal: even ? 6 : tiny ? 12 : 16,
               borderRadius: 999,
               flexDirection: "row",
-              gap: 6,
+              gap: 4,
               alignItems: "center",
               justifyContent: "center",
-              backgroundColor: on ? c.primary : c.container,
+              borderWidth: plain ? 0 : 1,
+              borderColor: on ? c.primary : tint(c.border, 0.5),
+              backgroundColor: on ? c.primary : even ? "transparent" : flat ? c.container : c.card,
             }}
           >
             {Icon && <Icon size={16} color={on ? c.primaryForeground : c.foreground} />}
-            <T size={13} weight="600" center color={on ? "primaryForeground" : "foreground"}>
+            <T size={12} center color={on ? "primaryForeground" : "foreground"}>
               {text}
             </T>
           </Pressable>
@@ -343,7 +465,7 @@ export function Input({ style, ...props }: TextInputProps & { ref?: Ref<TextInpu
       }}
       style={[
         {
-          minHeight: 48,
+          minHeight: 46,
           borderRadius: 16,
           borderWidth: focused ? 2 : 1,
           borderColor: focused ? c.primary : c.input,
@@ -352,7 +474,7 @@ export function Input({ style, ...props }: TextInputProps & { ref?: Ref<TextInpu
           paddingHorizontal: 16,
           paddingVertical: 10,
           fontFamily: fonts.body["400"],
-          fontSize: 16,
+          fontSize: 14,
           opacity: props.editable === false ? 0.5 : 1,
         },
         style,
@@ -408,28 +530,42 @@ export function Sheet({
           accessibilityRole="button"
           accessibilityLabel="Close"
           onPress={onClose}
-          style={{ position: "absolute", inset: 0, backgroundColor: "#00000066" }}
+          style={{ position: "absolute", inset: 0, backgroundColor: "#322b428c" }}
         />
         <View
           accessibilityViewIsModal
           style={{
             maxHeight: "88%",
-            backgroundColor: c.background,
-            borderTopLeftRadius: 28,
-            borderTopRightRadius: 28,
-            paddingTop: 16,
+            backgroundColor: c.card,
+            borderTopLeftRadius: 24,
+            borderTopRightRadius: 24,
+            paddingTop: 8,
           }}
         >
-          <Row between style={{ paddingHorizontal: 20, paddingBottom: 8 }}>
+          <View
+            style={{
+              width: 40,
+              height: 4,
+              borderRadius: 2,
+              marginBottom: 12,
+              alignSelf: "center",
+              backgroundColor: c.border,
+            }}
+          />
+          <Row between style={{ paddingHorizontal: 16, paddingBottom: 12 }}>
             <View style={{ flex: 1 }}>
               <Title>{title}</Title>
               {description && <T color="mutedForeground">{description}</T>}
             </View>
-            <IconButton icon={X} label="Close" onPress={onClose} />
+            <IconButton tiny icon={X} label="Close" onPress={onClose} />
           </Row>
           <ScrollView
             keyboardShouldPersistTaps="handled"
-            contentContainerStyle={{ padding: 20, paddingBottom: 24 + insets.bottom, gap: 12 }}
+            contentContainerStyle={{
+              paddingHorizontal: 16,
+              paddingBottom: 24 + insets.bottom,
+              gap: 12,
+            }}
           >
             {children}
           </ScrollView>
@@ -451,9 +587,9 @@ export function Select<V extends string>({
 }: {
   label: string;
   value: V;
-  options: readonly { value: V; label: string }[];
+  options: readonly { value: V; label: string; short?: string }[];
   onChange: (value: V) => void;
-  /** A small pill that shows only the value itself. */
+  /** A small pill that shows only the short name, or the value itself. */
   compact?: boolean;
   showLabel?: boolean;
   color?: ColorName;
@@ -470,9 +606,10 @@ export function Select<V extends string>({
         accessibilityValue={{ text: picked?.label ?? "" }}
         accessibilityState={{ expanded: open }}
         onPress={() => setOpen(true)}
+        hitSlop={slop(compact ? 24 : 38)}
         style={{
-          minHeight: compact ? 44 : 48,
-          paddingHorizontal: compact ? 12 : 16,
+          minHeight: compact ? 24 : 38,
+          paddingHorizontal: 12,
           borderRadius: compact ? 999 : 16,
           borderWidth: compact ? 0 : 1,
           borderColor: c.input,
@@ -483,14 +620,8 @@ export function Select<V extends string>({
           gap: 4,
         }}
       >
-        <T
-          size={compact ? 13 : 15}
-          weight={compact ? "600" : "400"}
-          color={color}
-          numberOfLines={1}
-          style={{ flexShrink: 1 }}
-        >
-          {compact ? value : (picked?.label ?? "")}
+        <T size={compact ? 12 : 14} color={color} numberOfLines={1} style={{ flexShrink: 1 }}>
+          {compact ? (picked?.short ?? value) : (picked?.label ?? "")}
         </T>
         <ChevronDown size={16} color={c[color]} />
       </Pressable>
@@ -554,8 +685,77 @@ export function Avatar({
         { backgroundColor: c.surfaceVariant, alignItems: "center", justifyContent: "center" },
       ]}
     >
-      <T size={size * 0.36} weight="600" color="mutedForeground" allowFontScaling={false}>
+      <T
+        size={size < 28 ? 10 : size < 64 ? 12 : 24}
+        weight="500"
+        color="mutedForeground"
+        allowFontScaling={false}
+      >
         {text}
+      </T>
+    </View>
+  );
+}
+
+/** Overlapping photos; the ring is the colour of the card behind them. */
+export function AvatarStack({
+  names,
+  photos,
+  max,
+  shown = max,
+  size = 28,
+  ring = "containerLow",
+}: {
+  names: readonly string[];
+  photos?: readonly (string | null)[];
+  /** The most people drawn without a "+N". */
+  max: number;
+  /** How many are drawn when there is a "+N". */
+  shown?: number;
+  size?: number;
+  ring?: ColorName;
+}) {
+  const c = useColors();
+  const count = names.length > max ? shown : names.length;
+  const avatars = names
+    .slice(0, count)
+    .map((name, i) => <Avatar key={name} name={name} photo={photos?.[i]} size={size} />);
+  if (names.length > count)
+    avatars.push(<Avatar key="+" name="more" text={`+${names.length - count}`} size={size} />);
+  return (
+    <View style={{ flexDirection: "row", marginLeft: -2 }}>
+      {avatars.map((avatar, i) => (
+        <View
+          key={avatar.key}
+          style={{
+            padding: 2,
+            borderRadius: 999,
+            marginLeft: i ? -12 : 0,
+            backgroundColor: c[ring],
+          }}
+        >
+          {avatar}
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/** A small tinted label. */
+export function Pill({ label, color = "success" }: { label: string; color?: ColorName }) {
+  const c = useColors();
+  return (
+    <View
+      style={{
+        borderRadius: 999,
+        paddingHorizontal: 8,
+        paddingVertical: 4,
+        flexShrink: 1,
+        backgroundColor: color === "mutedForeground" ? c.containerHigh : tint(c[color], 0.15),
+      }}
+    >
+      <T size={12} weight="500" color={color} numberOfLines={1}>
+        {label}
       </T>
     </View>
   );
@@ -564,11 +764,13 @@ export function Avatar({
 export function IconTile({
   icon: Icon,
   size = 56,
+  round,
   tone = "containerHigh",
   color = "primary",
 }: {
   icon: LucideIcon;
   size?: number;
+  round?: boolean;
   tone?: ColorName;
   color?: ColorName;
 }) {
@@ -578,7 +780,7 @@ export function IconTile({
       style={{
         width: size,
         height: size,
-        borderRadius: size * 0.29,
+        borderRadius: size * (round ? 0.5 : 0.29),
         alignItems: "center",
         justifyContent: "center",
         backgroundColor: c[tone],
@@ -595,6 +797,7 @@ export function Screen({
   onRefresh,
   footer,
   top,
+  gap = 16,
 }: {
   children: ReactNode;
   /** Pull down to refresh. */
@@ -603,6 +806,7 @@ export function Screen({
   footer?: ReactNode;
   /** The page has no header of its own, so it starts below the status bar. */
   top?: boolean;
+  gap?: number;
 }) {
   const c = useColors();
   const insets = useSafeAreaInsets();
@@ -617,7 +821,7 @@ export function Screen({
         contentContainerStyle={{
           padding: 16,
           paddingBottom: 32 + (footer ? 0 : insets.bottom),
-          gap: 16,
+          gap,
           flexGrow: 1,
         }}
         refreshControl={

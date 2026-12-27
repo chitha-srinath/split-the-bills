@@ -1,10 +1,11 @@
 import { billBalance, canEditBill, isSettled, openCurrencies } from "@bill-splitter/core";
 import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
-import { Plus, Users } from "lucide-react-native";
+import { Plus, Search, UserPlus, Users } from "lucide-react-native";
 import { useState } from "react";
+import { View } from "react-native";
 import { ApproxNote, BillRow, GroupCard } from "../../components/bits";
-import { PageHeader } from "../../components/header";
+import { GroupsTabBar, NotificationsButton, PageHeader } from "../../components/header";
 import { EmptyState, ErrorState, Loading } from "../../components/states";
 import {
   Button,
@@ -14,25 +15,27 @@ import {
   Input,
   Row,
   Screen,
+  Section,
   Select,
   T,
-  Title,
 } from "../../components/ui";
 import { useCurrency } from "../../hooks/use-currency";
 import { useSelfAliases } from "../../hooks/use-self-aliases";
 import { billsQueryOptions, groupsQueryOptions } from "../../lib/api";
 import { useUser } from "../../lib/auth-client";
+import { useColors } from "../../theme";
 
 const FILTERS = ["All", "Owed to you", "You owe", "Settled"] as const;
 const SORTS = [
   // The API lists groups in activity order, so "recent" keeps it as-is.
-  { value: "recent", label: "Recent activity" },
-  { value: "balance", label: "Highest balance" },
-  { value: "name", label: "Alphabetical (A–Z)" },
-  { value: "items", label: "Most bill items" },
+  { value: "recent", label: "Recent activity", short: "Recent" },
+  { value: "balance", label: "Highest balance", short: "Highest" },
+  { value: "name", label: "Alphabetical (A–Z)", short: "A–Z" },
+  { value: "items", label: "Most bill items", short: "Most items" },
 ] as const;
 
 export default function AllGroupsPage() {
+  const c = useColors();
   const router = useRouter();
   const user = useUser();
   const { currency, format } = useCurrency();
@@ -51,7 +54,7 @@ export default function AllGroupsPage() {
         <PageHeader title="All groups" />
         <Screen>
           {groups.isPending ? (
-            <Loading label="Loading your groups…" />
+            <Loading shape="groups" label="Loading your groups…" />
           ) : (
             <ErrorState
               title="Could not load your groups"
@@ -60,6 +63,7 @@ export default function AllGroupsPage() {
             />
           )}
         </Screen>
+        <GroupsTabBar />
       </>
     );
 
@@ -96,30 +100,64 @@ export default function AllGroupsPage() {
         title="All groups"
         subtitle={`${active} active ${active === 1 ? "group" : "groups"}`}
       >
-        <Button small kind="primary" icon={Plus} label="Create group" onPress={createGroup} />
+        <Button tiny kind="primary" icon={UserPlus} label="Create group" onPress={createGroup} />
+        <NotificationsButton small />
       </PageHeader>
-      <Screen onRefresh={refresh}>
+      <Screen gap={12} onRefresh={refresh}>
         <ApproxNote currencies={openCurrencies(all)} currency={currency} />
-        <Input
-          accessibilityLabel="Search groups"
-          placeholder="Search groups…"
-          value={query}
-          onChangeText={setQuery}
-          autoCorrect={false}
-          returnKeyType="search"
-        />
-        <Chips
-          label="Filter groups by balance"
-          value={filter}
-          options={FILTERS.map((value) => ({
-            value,
-            label: value === "All" ? `All (${all.length})` : value,
-          }))}
-          onChange={setFilter}
-        />
-        <Row>
-          <Select label="Sort" value={sort} options={SORTS} onChange={setSort} />
-        </Row>
+        <Card style={{ padding: 12, gap: 8 }}>
+          <Row>
+            <View style={{ flex: 1 }}>
+              <Input
+                accessibilityLabel="Search groups"
+                placeholder="Search groups…"
+                value={query}
+                onChangeText={setQuery}
+                autoCorrect={false}
+                returnKeyType="search"
+                style={{
+                  minHeight: 30,
+                  borderRadius: 999,
+                  paddingLeft: 36,
+                  paddingVertical: 4,
+                  backgroundColor: c.card,
+                }}
+              />
+              <View
+                pointerEvents="none"
+                style={{
+                  position: "absolute",
+                  left: 12,
+                  top: 0,
+                  bottom: 0,
+                  justifyContent: "center",
+                }}
+              >
+                <Search size={18} color={c.mutedForeground} />
+              </View>
+            </View>
+            <View
+              style={{
+                borderRadius: 999,
+                borderWidth: 1,
+                borderColor: c.input,
+                backgroundColor: c.card,
+              }}
+            >
+              <Select compact label="Sort" value={sort} options={SORTS} onChange={setSort} />
+            </View>
+          </Row>
+          <Chips
+            tiny
+            label="Filter groups by balance"
+            value={filter}
+            options={FILTERS.map((value) => ({
+              value,
+              label: value === "All" ? `All (${all.length})` : value,
+            }))}
+            onChange={setFilter}
+          />
+        </Card>
         {all.length === 0 ? (
           <EmptyState
             icon={Users}
@@ -136,14 +174,13 @@ export default function AllGroupsPage() {
           )
         )}
         {sections.map(({ title, list }) => (
-          <Row key={title} wrap gap={12} style={{ alignItems: "stretch" }}>
-            <Title size={16} style={{ width: "100%" }}>
-              {title}
-            </Title>
-            {list.map((group) => (
-              <GroupCard key={group.id} group={group} format={format} showAge />
-            ))}
-          </Row>
+          <Section key={title} title={title}>
+            <Row wrap gap={12} style={{ alignItems: "stretch" }}>
+              {list.map((group) => (
+                <GroupCard key={group.id} group={group} format={format} showAge />
+              ))}
+            </Row>
+          </Section>
         ))}
         {/* These bills are on no group page, so this is the only place to edit or share them. */}
         {bills.isError && !bills.data && (
@@ -156,18 +193,22 @@ export default function AllGroupsPage() {
             />
           </>
         )}
-        {ungrouped.length > 0 && <Title size={16}>No group</Title>}
-        {ungrouped.map((bill) => (
-          <BillRow
-            key={bill.id}
-            bill={bill}
-            aliases={selfAliases}
-            isSelf={isSelf}
-            format={format}
-            canEdit={canEditBill(bill, user?.id)}
-          />
-        ))}
+        {ungrouped.length > 0 && (
+          <Section title="No group">
+            {ungrouped.map((bill) => (
+              <BillRow
+                key={bill.id}
+                bill={bill}
+                aliases={selfAliases}
+                isSelf={isSelf}
+                format={format}
+                canEdit={canEditBill(bill, user?.id)}
+              />
+            ))}
+          </Section>
+        )}
       </Screen>
+      <GroupsTabBar />
     </>
   );
 }

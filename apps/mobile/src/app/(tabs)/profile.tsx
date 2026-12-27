@@ -20,11 +20,14 @@ import {
   confirm,
   ErrorText,
   Field,
+  Pill,
   Row,
   Screen,
+  Section,
   Select,
   StatusText,
   T,
+  TextLink,
   Title,
 } from "../../components/ui";
 import { clearStoredCurrency, currencyOptions, setCurrency } from "../../hooks/use-currency";
@@ -43,7 +46,7 @@ export default function ProfilePage() {
   if (!session || query.isPending)
     return (
       <Screen>
-        <Loading label="Loading profile…" />
+        <Loading shape="rows" label="Loading profile…" />
       </Screen>
     );
   if (!query.data)
@@ -59,7 +62,7 @@ export default function ProfilePage() {
     );
   const { user } = session;
   return (
-    <Screen onRefresh={() => query.refetch()}>
+    <Screen gap={24} onRefresh={() => query.refetch()}>
       <Title size={24}>Profile</Title>
       <IdentityCard
         profile={query.data}
@@ -67,9 +70,10 @@ export default function ProfilePage() {
         unverifiedEmail={user.emailVerified ? undefined : user.email}
       />
       <ActiveSessions currentToken={session.session.token} />
-      <Title size={16}>Preferences</Title>
-      <Preferences profile={query.data} />
-      <ProfileForm profile={query.data} />
+      <Section title="Preferences" gap={12}>
+        <Preferences profile={query.data} />
+        <ProfileForm profile={query.data} />
+      </Section>
       <SignOutButton userId={user.id} />
       <T size={12} center color="mutedForeground">
         Splinzu {Constants.expoConfig?.version}
@@ -87,6 +91,7 @@ function IdentityCard({
   photo?: string | null;
   unverifiedEmail?: string;
 }) {
+  const c = useColors();
   const update = useUpdateProfile();
   const [pickError, setPickError] = useState("");
   async function editPhoto() {
@@ -100,8 +105,8 @@ function IdentityCard({
     }
   }
   return (
-    <Card tone="card" style={{ padding: 20 }}>
-      <Row gap={14}>
+    <Card tone="card" style={{ padding: 24 }}>
+      <Row gap={12}>
         <Avatar
           name={profile.name ?? "Splinzu"}
           text={profileInitials(profile)}
@@ -109,7 +114,7 @@ function IdentityCard({
           size={64}
         />
         <View style={{ flex: 1 }}>
-          <T font="display" weight="600" size={17} numberOfLines={1}>
+          <T font="display" weight="600" size={16} numberOfLines={1}>
             {profile.name ?? profile.handle ?? "Splinzu member"}
           </T>
           {profile.handle && (
@@ -121,12 +126,18 @@ function IdentityCard({
             {profile.email ?? "Email unavailable"}
           </T>
         </View>
+        {profile.handle && <ShareProfileButton handle={profile.handle} />}
       </Row>
+      {!profile.handle && (
+        <T size={12} color="mutedForeground">
+          Claim an @handle below to share it.
+        </T>
+      )}
       {unverifiedEmail && <VerifyEmail email={unverifiedEmail} />}
-      <Row wrap>
-        <ShareProfileButton handle={profile.handle} />
+      <Row style={{ borderTopWidth: 1, borderTopColor: c.containerHigh, paddingTop: 8 }}>
         <Button
-          small
+          grow
+          tiny
           icon={Camera}
           label={update.isPending ? "Saving…" : "Edit photo"}
           disabled={update.isPending}
@@ -134,7 +145,8 @@ function IdentityCard({
         />
         {profile.avatar && (
           <Button
-            small
+            grow
+            tiny
             kind="danger"
             icon={Trash2}
             label="Delete photo"
@@ -222,45 +234,47 @@ function ActiveSessions({ currentToken }: { currentToken: string }) {
       new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime(),
   );
   return (
-    <>
-      <Row between>
-        <Title size={16}>Active sessions</Title>
-        {list.length > 1 && (
-          <Button
-            small
-            kind="danger"
+    <Section
+      title="Active sessions"
+      gap={12}
+      action={
+        list.length > 1 && (
+          <TextLink
+            color="destructive"
             label="Sign out others"
             accessibilityLabel="Sign out all other devices"
             disabled={revoke.isPending}
             onPress={() => revoke.mutate(null)}
           />
-        )}
-      </Row>
+        )
+      }
+    >
       <Card>
         {sessions.isPending && <T color="mutedForeground">Loading…</T>}
         <ErrorText>{sessions.error?.message}</ErrorText>
-        {list.map((item) => {
+        {list.map((item, i) => {
           const current = item.token === currentToken;
           const Icon = deviceIcon(item.userAgent);
           const device = describeUserAgent(item.userAgent);
           return (
-            <Row key={item.id} gap={12}>
+            <Row
+              key={item.id}
+              style={i > 0 && { borderTopWidth: 1, borderTopColor: c.containerHigh, paddingTop: 8 }}
+            >
               <Icon size={20} color={current ? c.primary : c.mutedForeground} />
               <View style={{ flex: 1 }}>
                 <T weight="600">{device}</T>
-                <T size={13} color="mutedForeground">
+                <T color="mutedForeground">
                   {current
                     ? "Active now"
                     : `Last active ${new Date(item.updatedAt).toLocaleDateString()}`}
                 </T>
               </View>
               {current ? (
-                <T size={12} weight="600" color="success">
-                  Current
-                </T>
+                <Pill label="Current" />
               ) : (
                 <Button
-                  small
+                  tiny
                   kind="danger"
                   label="Sign out"
                   accessibilityLabel={`Sign out ${device}`}
@@ -273,7 +287,7 @@ function ActiveSessions({ currentToken }: { currentToken: string }) {
         })}
         <ErrorText>{revoke.error?.message}</ErrorText>
       </Card>
-    </>
+    </Section>
   );
 }
 
@@ -286,13 +300,13 @@ function Preferences({ profile }: { profile: ProfileResponse }) {
     (update.isPending ? update.variables.emailNotifications : profile.emailNotifications) ?? true;
   return (
     <Card>
-      <T font="display" weight="600">
+      <T font="display" weight="600" size={16}>
         Appearance
       </T>
       <Chips even label="Appearance" value={theme} options={THEME_OPTIONS} onChange={setTheme} />
       <Row between>
         <View style={{ flex: 1 }}>
-          <T font="display" weight="600">
+          <T font="display" weight="600" size={16}>
             Email notifications
           </T>
           <T color="mutedForeground">Friend requests, groups, and bills</T>

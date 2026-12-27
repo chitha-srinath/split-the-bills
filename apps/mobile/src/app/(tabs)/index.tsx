@@ -21,6 +21,7 @@ import {
   Button,
   Card,
   confirm,
+  Pill,
   Row,
   Screen,
   Select,
@@ -48,7 +49,7 @@ export default function HomePage() {
   if (!user || bills.isPending || groups.isPending)
     return (
       <Screen>
-        <Loading label="Loading your balances…" />
+        <Loading shape="home" label="Loading your balances…" />
       </Screen>
     );
   const refresh = () => Promise.all([bills.refetch(), groups.refetch()]);
@@ -76,11 +77,14 @@ export default function HomePage() {
 
   if (bills.data.length === 0 && groupList.length === 0)
     return (
-      <Screen onRefresh={refresh}>
-        <Card>
-          <T weight="600" color="mutedForeground">
-            Net balance
-          </T>
+      <Screen gap={24} onRefresh={refresh}>
+        <Card style={{ padding: 24, gap: 8 }}>
+          <Row between>
+            <Pill color="mutedForeground" label="Net balance" />
+            <T size={12} weight="500" color="mutedForeground">
+              All settled
+            </T>
+          </Row>
           <Amount font="display" weight="700" size={32}>
             {format(0)}
           </Amount>
@@ -124,12 +128,21 @@ export default function HomePage() {
   }
 
   return (
-    <Screen onRefresh={refresh}>
-      <Card style={{ backgroundColor: c.primary, borderWidth: 0, padding: 20, gap: 14 }}>
+    <Screen gap={24} onRefresh={refresh}>
+      <Card style={{ backgroundColor: c.primary, borderWidth: 0, padding: 24, gap: 16 }}>
         <Row between>
-          <T weight="600" color="primaryForeground">
-            Net balance
-          </T>
+          <View
+            style={{
+              borderRadius: 999,
+              paddingHorizontal: 12,
+              paddingVertical: 4,
+              backgroundColor: "#00000033",
+            }}
+          >
+            <T size={12} weight="500" color="primaryForeground">
+              Net balance
+            </T>
+          </View>
           <View style={{ borderRadius: 999, backgroundColor: "#00000033" }}>
             <Select
               compact
@@ -142,7 +155,7 @@ export default function HomePage() {
           </View>
         </Row>
         <View style={{ gap: 4 }}>
-          <Amount font="display" weight="700" size={34} color="primaryForeground">
+          <Amount font="display" weight="700" size={32} color="primaryForeground">
             {(summary.netAmount > 0 ? "+" : "") + format(summary.netAmount)}
           </Amount>
           <T color="primaryForeground">
@@ -154,82 +167,114 @@ export default function HomePage() {
             currency={currency}
           />
         </View>
-        <Button kind="card" icon={Plus} label="Add bill" onPress={() => router.push("/split")} />
+        <Button
+          kind="card"
+          icon={Plus}
+          label="Add bill"
+          style={{ borderRadius: 16 }}
+          onPress={() => router.push("/split")}
+        />
         <Row>
           <Button
             grow
             kind="onPrimary"
             icon={Users}
             label="Add group"
+            style={{ borderRadius: 16 }}
             onPress={() => router.push("/groups/new")}
           />
-          <AddFriendButton grow kind="onPrimary" />
+          <AddFriendButton grow kind="onPrimary" style={{ borderRadius: 16 }} />
         </Row>
       </Card>
 
-      <Row between>
-        <Title>Recent groups</Title>
-        <Button small icon={ArrowRight} label="All groups" onPress={() => router.push("/groups")} />
-      </Row>
-      {groupList.length === 0 ? (
-        <Card>
-          <T>No active groups yet.</T>
-        </Card>
-      ) : (
-        <Row wrap gap={12} style={{ alignItems: "stretch" }}>
-          {groupList.slice(0, 4).map((group) => (
-            <GroupCard key={group.id} group={group} format={format} />
-          ))}
+      <View style={{ gap: 12 }}>
+        <Row between>
+          <Title>Recent groups</Title>
+          <Button
+            tiny
+            kind="card"
+            iconAfter
+            icon={ArrowRight}
+            label="Show all groups"
+            onPress={() => router.push("/groups")}
+          />
         </Row>
-      )}
-
-      <Title>Top amount you owe & IOUs</Title>
-      {open.length === 0 && (
-        <Card>
-          <T>Nothing open. Nice work.</T>
-        </Card>
-      )}
-      {open.map((share) => {
-        const { bill, split, owedToYou } = share;
-        const other = owedToYou ? split.participant : (bill.paidBy ?? "?");
-        const amount = format(split.amount, bill.currency);
-        const canSettle = canEditBill(bill, user.id);
-        return (
-          <Card key={`${bill.id}-${split.participant}`}>
-            <Row gap={12}>
-              <Avatar name={other} photo={photoOnBill(bill, other, user.id, groupList)} size={44} />
-              <View style={{ flex: 1 }}>
-                <T font="display" weight="600" size={15}>
-                  {bill.title}
-                </T>
-                <T size={13} color="mutedForeground">
-                  {owedToYou ? `${split.participant} owes you` : `You owe ${bill.paidBy}`} ·{" "}
-                  {bill.group ?? agoLabel(bill.createdAt)}
-                </T>
-              </View>
-              {(owedToYou || !canSettle) && (
-                <Amount color={owedToYou ? "success" : "primary"} style={{ maxWidth: "35%" }}>
-                  {owedToYou ? "+" : "-"}
-                  {amount}
-                </Amount>
-              )}
-            </Row>
-            {canSettle && (
-              <Button
-                kind="primary"
-                label={owedToYou ? "Settle" : `Pay ${amount}`}
-                accessibilityLabel={
-                  owedToYou
-                    ? `Settle ${bill.title} for ${split.participant}`
-                    : `Settle ${bill.title} with ${bill.paidBy}`
-                }
-                disabled={settling}
-                onPress={() => void askToSettle(share)}
-              />
-            )}
+        {groupList.length === 0 ? (
+          <Card>
+            <T>No active groups yet.</T>
           </Card>
-        );
-      })}
+        ) : (
+          <Row wrap gap={12} style={{ alignItems: "stretch" }}>
+            {groupList.slice(0, 4).map((group) => (
+              <GroupCard key={group.id} group={group} format={format} />
+            ))}
+          </Row>
+        )}
+      </View>
+
+      <View style={{ gap: 8 }}>
+        <Row between style={{ marginBottom: 4 }}>
+          <Title style={{ flexShrink: 1 }}>Top amount you owe & IOUs</Title>
+          {open.some(({ bill }) => canEditBill(bill, user.id)) && (
+            <T size={12} weight="500" color="mutedForeground">
+              Tap to settle
+            </T>
+          )}
+        </Row>
+        {open.length === 0 && (
+          <Card>
+            <T>Nothing open. Nice work.</T>
+          </Card>
+        )}
+        {open.map((share) => {
+          const { bill, split, owedToYou } = share;
+          const other = owedToYou ? split.participant : (bill.paidBy ?? "?");
+          const amount = format(split.amount, bill.currency);
+          const canSettle = canEditBill(bill, user.id);
+          return (
+            <Card key={`${bill.id}-${split.participant}`}>
+              <Row gap={12}>
+                <Avatar
+                  name={other}
+                  photo={photoOnBill(bill, other, user.id, groupList)}
+                  size={44}
+                />
+                <View style={{ flex: 1 }}>
+                  <T font="display" weight="600" size={16}>
+                    {bill.title}
+                  </T>
+                  <T color="mutedForeground">
+                    {owedToYou ? `${split.participant} owes you` : `You owe ${bill.paidBy}`} ·{" "}
+                    {bill.group ?? agoLabel(bill.createdAt)}
+                  </T>
+                </View>
+                <View style={{ maxWidth: "42%", alignItems: "flex-end", gap: 6 }}>
+                  {(owedToYou || !canSettle) && (
+                    <Amount color={owedToYou ? "success" : "primary"}>
+                      {owedToYou ? "+" : "-"}
+                      {amount}
+                    </Amount>
+                  )}
+                  {canSettle && (
+                    <Button
+                      small
+                      kind={owedToYou ? "card" : "primary"}
+                      label={owedToYou ? "Settle" : `Pay ${amount}`}
+                      accessibilityLabel={
+                        owedToYou
+                          ? `Settle ${bill.title} for ${split.participant}`
+                          : `Settle ${bill.title} with ${bill.paidBy}`
+                      }
+                      disabled={settling}
+                      onPress={() => void askToSettle(share)}
+                    />
+                  )}
+                </View>
+              </Row>
+            </Card>
+          );
+        })}
+      </View>
     </Screen>
   );
 }

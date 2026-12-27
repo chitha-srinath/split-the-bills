@@ -19,7 +19,7 @@ import {
   type LucideIcon,
 } from "lucide-react-native";
 import { useEffect, useRef } from "react";
-import { Pressable } from "react-native";
+import { Pressable, View } from "react-native";
 import { PageHeader } from "../components/header";
 import { ErrorState, Loading } from "../components/states";
 import { Button, Card, ErrorText, IconTile, Row, Screen, T } from "../components/ui";
@@ -32,7 +32,7 @@ import {
   useRemoveFriend,
 } from "../lib/api";
 import { useUser } from "../lib/auth-client";
-import { useColors } from "../theme";
+import { tint, useColors } from "../theme";
 
 const ICONS: Record<NotificationType, LucideIcon> = {
   friend_request: UserPlus,
@@ -69,10 +69,10 @@ export default function NotificationsPage() {
 
   return (
     <>
-      <PageHeader title="Notifications">
+      <PageHeader divider title="Notifications" theme={false}>
         {unread > 0 && (
           <Button
-            small
+            tiny
             kind="text"
             label="Mark all as read"
             disabled={markRead.isPending}
@@ -80,7 +80,7 @@ export default function NotificationsPage() {
           />
         )}
       </PageHeader>
-      <Screen onRefresh={() => query.refetch()}>
+      <Screen gap={8} onRefresh={() => query.refetch()}>
         <ErrorText>{markRead.error?.message}</ErrorText>
         {/* A failed background check keeps the list already shown. */}
         {query.data ? (
@@ -92,7 +92,7 @@ export default function NotificationsPage() {
             onRetry={() => void query.refetch()}
           />
         ) : (
-          <Loading label="Loading notifications…" />
+          <Loading shape="rows" label="Loading notifications…" />
         )}
       </Screen>
     </>
@@ -126,50 +126,67 @@ function List({ items }: { items: AppNotification[] }) {
     return (
       <Card
         key={item.id}
-        style={[{ padding: 12 }, !item.read && { backgroundColor: c.surfaceVariant }]}
+        style={[
+          { padding: 12 },
+          !item.read && { backgroundColor: tint(c.surfaceVariant, 0.35), boxShadow: undefined },
+        ]}
       >
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={`${text}, ${timeAgo(item.createdAt)}${item.read ? "" : ", unread"}`}
-          onPress={() => {
-            if (groupId) router.push(`/groups/${groupId}`);
-            else if (item.type === "removed_from_group") router.push("/groups");
-            else router.navigate("/friends");
-          }}
-        >
-          <Row gap={12} style={{ alignItems: "flex-start" }}>
-            <IconTile
-              icon={reopened ? RotateCcw : ICONS[item.type]}
-              size={40}
-              tone={item.read ? "container" : "card"}
-              color={item.read ? "mutedForeground" : "primary"}
-            />
-            <T style={{ flex: 1 }} color={item.read ? "mutedForeground" : "foreground"}>
-              {text}
-            </T>
-            <T size={12} weight="500" color="mutedForeground">
-              {timeAgo(item.createdAt)}
-            </T>
-          </Row>
-        </Pressable>
-        {requestId && (
-          <Row>
-            <Button
-              small
-              kind="primary"
-              label="Accept"
-              disabled={busy}
-              onPress={() => answerWith(accept, requestId)}
-            />
-            <Button
-              small
-              kind="text"
-              label="Decline"
-              disabled={busy}
-              onPress={() => answerWith(decline, requestId)}
-            />
-          </Row>
-        )}
+        <Row gap={12} style={{ alignItems: "flex-start" }}>
+          <IconTile
+            round
+            icon={reopened ? RotateCcw : ICONS[item.type]}
+            size={40}
+            tone={item.read ? "container" : "card"}
+            color={item.read ? "mutedForeground" : "primary"}
+          />
+          <View style={{ flex: 1, gap: 8 }}>
+            <Pressable
+              // Reaches over the icon and up to the card's edge.
+              hitSlop={{ top: 12, bottom: requestId ? 0 : 24, left: 64, right: 12 }}
+              accessibilityRole="button"
+              accessibilityLabel={`${text}, ${timeAgo(item.createdAt)}${item.read ? "" : ", unread"}`}
+              onPress={() => {
+                if (groupId) router.push(`/groups/${groupId}`);
+                else if (item.type === "removed_from_group") router.push("/groups");
+                else router.navigate("/friends");
+              }}
+            >
+              <Row gap={12} style={{ alignItems: "flex-start" }}>
+                <T style={{ flex: 1 }} color={item.read ? "mutedForeground" : "foreground"}>
+                  {text}
+                </T>
+                <Row gap={4}>
+                  {!item.read && (
+                    <View
+                      style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: c.primary }}
+                    />
+                  )}
+                  <T size={12} weight="500" color="mutedForeground">
+                    {timeAgo(item.createdAt)}
+                  </T>
+                </Row>
+              </Row>
+            </Pressable>
+            {requestId && (
+              <Row gap={4}>
+                <Button
+                  tiny
+                  kind="primary"
+                  label="Accept"
+                  disabled={busy}
+                  onPress={() => answerWith(accept, requestId)}
+                />
+                <Button
+                  tiny
+                  kind="quiet"
+                  label="Decline"
+                  disabled={busy}
+                  onPress={() => answerWith(decline, requestId)}
+                />
+              </Row>
+            )}
+          </View>
+        </Row>
         {failed?.error && friendshipId === failed.variables && (
           <ErrorText>{requestErrorText(failed.error)}</ErrorText>
         )}

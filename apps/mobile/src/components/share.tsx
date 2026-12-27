@@ -7,7 +7,7 @@ import Svg, { Path } from "react-native-svg";
 import { encode } from "uqr";
 import { useShareBill } from "../lib/api";
 import { WEB_ORIGIN } from "../lib/config";
-import { QR_COLOR } from "../theme";
+import { QR_COLOR, useColors } from "../theme";
 import { Button, ErrorText, Row, Sheet, StatusText, T } from "./ui";
 
 /** Always dark on white, whatever the theme: cameras need the contrast. */
@@ -63,6 +63,7 @@ function LinkBody({ link, message }: { link: string; message: string }) {
 
 /** Creates a public read-only link for a bill; nothing is shared until "Create link" is pressed. */
 export function ShareBillButton({ bill }: { bill: Pick<Bill, "id" | "title" | "shareToken"> }) {
+  const c = useColors();
   const share = useShareBill();
   const [open, setOpen] = useState(false);
   const [token, setToken] = useState(bill.shareToken ?? null);
@@ -84,7 +85,7 @@ export function ShareBillButton({ bill }: { bill: Pick<Bill, "id" | "title" | "s
         small
         icon={Share2}
         label="Share bill"
-        style={{ minHeight: 44 }}
+        style={{ backgroundColor: c.containerHigh }}
         onPress={() => {
           setOpen(true);
           if (share.isPending) return;
@@ -137,17 +138,11 @@ export function ShareBillButton({ bill }: { bill: Pick<Bill, "id" | "title" | "s
 }
 
 /** A QR code friends scan to add you by your @handle. */
-export function ShareProfileButton({ handle }: { handle: string | null }) {
+export function ShareProfileButton({ handle }: { handle: string }) {
   const [open, setOpen] = useState(false);
-  if (!handle)
-    return (
-      <T size={12} color="mutedForeground">
-        Claim an @handle below to share it.
-      </T>
-    );
   return (
     <>
-      <Button small icon={QrCode} label="Share" onPress={() => setOpen(true)} />
+      <Button small kind="card" icon={QrCode} label="Share" onPress={() => setOpen(true)} />
       <Sheet
         open={open}
         onClose={() => setOpen(false)}

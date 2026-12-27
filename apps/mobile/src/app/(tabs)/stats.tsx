@@ -25,6 +25,7 @@ import {
   Button,
   Card,
   Chips,
+  Pill,
   Row,
   Screen,
   Select,
@@ -55,7 +56,7 @@ export default function StatsPage() {
   if (!user || query.isPending || (hasShared && groups.isLoading))
     return (
       <Screen>
-        <Loading label="Loading your stats…" />
+        <Loading shape="rows" label="Loading your stats…" />
       </Screen>
     );
   const refresh = () => Promise.all([query.refetch(), hasGroups ? groups.refetch() : null]);
@@ -101,50 +102,51 @@ export default function StatsPage() {
   const partnerPhoto = partnerPhotos.size === 1 ? [...partnerPhotos][0] : null;
 
   return (
-    <Screen onRefresh={refresh}>
-      <Row between>
-        <Title size={24}>Spend stats</Title>
-        <View style={{ borderRadius: 999, backgroundColor: c.container }}>
-          <Select
-            compact
-            label="Display currency"
-            value={currency}
-            options={currencyOptions}
-            onChange={setCurrency}
-          />
-        </View>
-      </Row>
-      <Chips
-        even
-        label="Time range"
-        value={range}
-        options={RANGES.map((value) => ({ value, label: analyticsRangeLabel(value) }))}
-        onChange={setRange}
-      />
-      <ApproxNote
-        currencies={bills
-          .filter((bill) => matchesAnalyticsRange(bill.createdAt, range))
-          .map((bill) => bill.currency)}
-        currency={currency}
-      />
+    <Screen gap={24} onRefresh={refresh}>
+      <View style={{ gap: 12 }}>
+        <Row between>
+          <Title size={24}>Spend stats</Title>
+          <View style={{ borderRadius: 999, backgroundColor: c.container }}>
+            <Select
+              compact
+              label="Display currency"
+              value={currency}
+              options={currencyOptions}
+              onChange={setCurrency}
+            />
+          </View>
+        </Row>
+        <Chips
+          label="Time range"
+          value={range}
+          options={RANGES.map((value) => ({ value, label: analyticsRangeLabel(value) }))}
+          onChange={setRange}
+        />
+        <ApproxNote
+          currencies={bills
+            .filter((bill) => matchesAnalyticsRange(bill.createdAt, range))
+            .map((bill) => bill.currency)}
+          currency={currency}
+        />
+      </View>
       <Row gap={12} style={{ alignItems: "stretch" }}>
-        <Card style={{ flex: 1, backgroundColor: c.primary, borderWidth: 0, gap: 4 }}>
-          <T size={12} weight="500" color="primaryForeground">
+        <Card tone="card" style={{ flex: 1, gap: 8 }}>
+          <T size={12} weight="500" color="mutedForeground">
             Total split
           </T>
-          <Amount font="display" weight="700" size={24} color="primaryForeground">
+          <Amount font="display" weight="700" size={24}>
             {format(summary.totalSplit)}
           </Amount>
-          <T size={12} color="primaryForeground">
+          <T size={12} weight="500" color="success">
             {summary.billCount} {summary.billCount === 1 ? "bill" : "bills"} · {summary.groupCount}{" "}
             {summary.groupCount === 1 ? "group" : "groups"}
           </T>
         </Card>
-        <Card style={{ flex: 1, gap: 4 }}>
+        <Card tone="card" style={{ flex: 1, gap: 8 }}>
           <T size={12} weight="500" color="mutedForeground">
             Your share
           </T>
-          <Amount font="display" weight="700" size={24}>
+          <Amount font="display" weight="700" size={24} color="primary">
             {format(summary.yourShare)}
           </Amount>
           <T size={12} color="mutedForeground">
@@ -152,16 +154,16 @@ export default function StatsPage() {
           </T>
         </Card>
       </Row>
-      <Card style={{ gap: 16 }}>
+      <Card style={{ padding: 24, gap: 16 }}>
         <Row between>
-          <Title size={16}>By category</Title>
+          <Title>By category</Title>
           <T size={12} color="mutedForeground">
             {categoryPeriodLabel(range)}
           </T>
         </Row>
         <CategoryDonut {...buildCategoryTotals(summary.categories)} format={format} />
       </Card>
-      <Card>
+      <Card style={{ padding: 24 }}>
         {partner ? (
           <Row gap={12}>
             <Avatar name={partner.name} photo={partnerPhoto} size={48} />
@@ -170,13 +172,12 @@ export default function StatsPage() {
                 Top split partner
               </T>
               <T font="display" weight="600" size={16}>
-                {partner.name}
-              </T>
-              <T size={13} color="mutedForeground">
-                {partner.billCount} {partner.billCount === 1 ? "bill" : "bills"}
-                {partner.settledPercentage !== null && ` · ${partner.settledPercentage}% settled`}
+                {partner.name} · {partner.billCount} {partner.billCount === 1 ? "bill" : "bills"}
               </T>
             </View>
+            {partner.settledPercentage !== null && (
+              <Pill label={`${partner.settledPercentage}% settled`} />
+            )}
           </Row>
         ) : (
           <T color="mutedForeground">No partner data yet</T>
