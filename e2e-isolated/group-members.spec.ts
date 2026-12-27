@@ -124,7 +124,8 @@ test("only a group's creator adds and removes friends, and a removed friend is t
     await bob.page.getByRole("menuitem", { name: "Leave group" }).click();
     await expect(bob.page).toHaveURL(/\/groups$/);
     await bob.page.goto("/notifications");
-    await expect(bob.page.getByText("Alice added you to Goa Trip")).toHaveCount(2);
-    await expect(bob.page.getByText("Alice removed you from Goa Trip")).toHaveCount(1);
+    // One notice per group, the latest: adding and removing over and over can't fill his list.
+    await expect(bob.page.getByText("Alice added you to Goa Trip")).toHaveCount(1);
+    await expect(bob.page.getByText("Alice removed you from Goa Trip")).toHaveCount(0);
   });
 });

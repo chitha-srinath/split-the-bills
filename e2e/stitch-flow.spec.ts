@@ -26,7 +26,10 @@ test("demo user can log in, split a group bill, share it, and view analytics", a
   if (seeded) {
     await page.getByLabel("Squad selector").selectOption("Weekend crew");
     // The seeded group lists the demo user by their handle; only one self entry may appear.
-    const payers = await page.getByLabel("Paid by").locator("option").allTextContents();
+    const payers = await page
+      .getByRole("group", { name: "Paid by" })
+      .getByRole("button")
+      .allTextContents();
     expect(payers.filter((name) => ["@aarav", "Aarav Sharma"].includes(name))).toHaveLength(1);
   }
   await page.getByLabel("Category").selectOption("dining");
