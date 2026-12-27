@@ -8,7 +8,6 @@ import {
   AdaptiveSheetContent,
   AdaptiveSheetHeader,
   AdaptiveSheetBody,
-  AdaptiveSheetFooter,
   AdaptiveSheetTitle,
   AdaptiveSheetDescription,
 } from "../src/components/adaptive-sheet";
@@ -68,9 +67,7 @@ describe("AdaptiveSheet", () => {
               <AdaptiveSheetDescription>Review shares</AdaptiveSheetDescription>
             </AdaptiveSheetHeader>
             <AdaptiveSheetBody>Body content</AdaptiveSheetBody>
-            <AdaptiveSheetFooter>
-              <AdaptiveSheetClose>Close</AdaptiveSheetClose>
-            </AdaptiveSheetFooter>
+            <AdaptiveSheetClose>Close</AdaptiveSheetClose>
           </AdaptiveSheetContent>
         </AdaptiveSheet>,
       );
@@ -96,9 +93,7 @@ describe("AdaptiveSheet", () => {
               <AdaptiveSheetDescription>Review shares</AdaptiveSheetDescription>
             </AdaptiveSheetHeader>
             <AdaptiveSheetBody>Body content</AdaptiveSheetBody>
-            <AdaptiveSheetFooter>
-              <AdaptiveSheetClose>Close</AdaptiveSheetClose>
-            </AdaptiveSheetFooter>
+            <AdaptiveSheetClose>Close</AdaptiveSheetClose>
           </AdaptiveSheetContent>
         </AdaptiveSheet>,
       );

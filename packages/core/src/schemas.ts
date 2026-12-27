@@ -117,6 +117,11 @@ export const createBillSchema = z
       .optional(),
     splits: z.array(billSplitInputSchema).max(MAX_PARTICIPANTS, MANY_PARTICIPANTS).optional(),
     category: billCategorySchema.optional(),
+    /** Names one new bill, so sending it again after a lost reply can't add it twice. */
+    requestId: z
+      .string()
+      .regex(/^[\w-]{8,64}$/, "Invalid request id")
+      .optional(),
   })
   // A yen bill has no half yen: store only amounts the currency can hold.
   .transform((data) => ({

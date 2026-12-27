@@ -25,6 +25,8 @@ export interface BillDocument {
   splits?: BillSplit[];
   group?: string | null;
   shareToken?: string | null;
+  /** The sender's own id for the new bill, so a repeated request finds this one. */
+  requestId?: string;
   category?: BillCategory;
   photos?: string[];
   createdAt: Date;
@@ -55,6 +57,7 @@ export const billSchema = new Schema<BillDocument>(
     splits: { type: [billSplitSchema], default: undefined },
     group: { type: String, trim: true, default: null },
     shareToken: { type: String, default: null },
+    requestId: { type: String },
     category: { type: String, enum: [...BILL_CATEGORIES], default: undefined },
     photos: { type: [String], default: undefined },
   },
@@ -70,6 +73,10 @@ billSchema.index(
 billSchema.index(
   { shareToken: 1 },
   { unique: true, partialFilterExpression: { shareToken: { $type: "string" } } },
+);
+billSchema.index(
+  { userId: 1, requestId: 1 },
+  { unique: true, partialFilterExpression: { requestId: { $type: "string" } } },
 );
 
 export const BillModel: Model<BillDocument> =

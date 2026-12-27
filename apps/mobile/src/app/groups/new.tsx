@@ -1,4 +1,4 @@
-import { sameName, uniqueNames, type FriendEntry, type GroupCategory } from "@bill-splitter/core";
+import { groupMembers, type FriendEntry, type GroupCategory } from "@bill-splitter/core";
 import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import { Plus, X } from "lucide-react-native";
@@ -31,8 +31,6 @@ import {
 } from "../../lib/api";
 import { useUser } from "../../lib/auth-client";
 
-/** The API's own limit. */
-const MAX_MEMBERS = 100;
 const CATEGORIES = Object.keys(groupIcons) as GroupCategory[];
 
 const omit = (record: Record<string, string>, key: string) =>
@@ -46,19 +44,6 @@ export default function CreateGroupPage() {
   const friends = useQuery(friendsQueryOptions(user?.id));
   const profile = useQuery(profileQueryOptions(user?.id));
   const friendList = friends.data?.friends ?? [];
-  // Members are names, so two friends with one display name would collapse into one entry;
-  // give each a distinct member name so the friend the user picks is the one linked. The same
-  // goes for a friend who shares your own name, or whose name reads like someone's @handle.
-  const memberName = (f: FriendEntry) =>
-    isSelf(f.name) ||
-    f.name.startsWith("@") ||
-    friendList.some((o) => sameName(o.name, f.name) && o.userId !== f.userId)
-      ? `${f.name} (${f.handle ?? f.userId})`
-      : f.name;
-  /** The friend a member name stands for, however its capitals were typed, or their @handle. */
-  const friendFor = (name: string) =>
-    friendList.find((f) => f.handle && sameName(f.handle, name)) ??
-    friendList.find((f) => sameName(memberName(f), name));
   const create = useCreateGroup();
   const [name, setName] = useState("");
   const [category, setCategory] = useState<GroupCategory>("Home");
@@ -68,34 +53,22 @@ export default function CreateGroupPage() {
   const [links, setLinks] = useState<Record<string, string>>({});
   const [entryError, setEntryError] = useState("");
   const memberInput = useRef<TextInputInstance>(null);
-  const selected = uniqueNames([creatorName, ...members]);
-  const isSelected = (member: string) => selected.some((other) => sameName(other, member));
-  const linkFor = (member: string) =>
-    links[member] ?? (member === creatorName ? undefined : friendFor(member)?.userId);
-  const usedFriendIds = new Set(selected.map(linkFor).filter(Boolean));
-  // The member field doubles as friend search: typing narrows the suggestions below it.
-  const query = draft.trim().toLowerCase();
-  const friendsToAdd = friendList.filter(
-    (friend) =>
-      !isSelected(memberName(friend)) &&
-      !usedFriendIds.has(friend.userId) &&
-      (!query || `${friend.name} ${friend.handle ?? ""}`.toLowerCase().includes(query)),
-  );
-  // People from your other groups who aren't friends: quick to re-add, but they get no access.
-  const pastMembers = uniqueNames((groups.data ?? []).flatMap((group) => group.members)).filter(
-    (member) => !isSelected(member) && !friendFor(member) && !isSelf(member),
-  );
+  const { selected, friendFor, linkFor, usedFriendIds, memberLinks, ...form } = groupMembers({
+    friends: friendList,
+    creatorName,
+    isSelf,
+    members,
+    links,
+  });
+  const friendsToAdd = form.friendsToAdd(draft);
+  const pastMembers = form.pastMembers(groups.data ?? []);
 
-  function addMember(typed: string, friend = friendFor(typed)) {
-    const member = friend ? memberName(friend) : typed;
-    if (!member) return setEntryError("Enter a member name.");
-    if (!friend && isSelf(member)) return setEntryError("You're already added.");
-    if (isSelected(member) || (friend && usedFriendIds.has(friend.userId)))
-      return setEntryError("This member is already added.");
-    if (selected.length >= MAX_MEMBERS)
-      return setEntryError(`A group can have up to ${MAX_MEMBERS} members.`);
+  function addMember(typed: string, friend?: FriendEntry) {
+    const added = form.resolve(typed, friend);
+    if (added.error !== undefined) return setEntryError(added.error);
+    const { member, friendId } = added;
     setMembers([...members, member]);
-    if (friend) setLinks((current) => ({ ...current, [member]: friend.userId }));
+    if (friendId) setLinks((current) => ({ ...current, [member]: friendId }));
     setDraft("");
     setEntryError("");
   }
@@ -116,11 +89,7 @@ export default function CreateGroupPage() {
         name: name.trim(),
         category,
         members: selected,
-        // Linked friends get access to the group and a notification.
-        memberLinks: selected.flatMap((member) => {
-          const userId = linkFor(member);
-          return userId ? [{ name: member, userId }] : [];
-        }),
+        memberLinks,
       },
       { onSuccess: (group) => router.replace(`/groups/${group.id}`) },
     );

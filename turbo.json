@@ -1,5 +1,6 @@
 {
   "$schema": "https://turbo.build/schema.json",
+  "globalDependencies": ["oxlint.config.ts", "tsconfig.base.json"],
   "tasks": {
     "build": {
       "dependsOn": ["^build"],
@@ -11,22 +12,38 @@
     },
     "typecheck": {
       "dependsOn": ["^build"],
-      "inputs": ["src/**", "test/**", "scripts/**", "tsconfig*.json"]
+      "inputs": ["src/**", "test/**", "scripts/**", "*.ts", "tsconfig*.json"]
     },
     "test": {
       "dependsOn": ["build", "^build"],
       "env": ["MONGODB_URI_TEST", "S3_ENDPOINT_TEST"],
-      "inputs": ["src/**", "test/**", "scripts/**", "tsconfig*.json", "vitest.config.ts"],
+      "inputs": [
+        "src/**",
+        "test/**",
+        "scripts/**",
+        "index.html",
+        "public/**",
+        "*.ts",
+        "tsconfig*.json"
+      ],
       "outputs": ["coverage/**"]
     },
     "test:coverage": {
       "dependsOn": ["build", "^build"],
       "env": ["MONGODB_URI_TEST", "S3_ENDPOINT_TEST"],
-      "inputs": ["src/**", "test/**", "scripts/**", "tsconfig*.json", "vitest.config.ts"],
+      "inputs": [
+        "src/**",
+        "test/**",
+        "scripts/**",
+        "index.html",
+        "public/**",
+        "*.ts",
+        "tsconfig*.json"
+      ],
       "outputs": ["coverage/**"]
     },
     "lint": {
-      "inputs": ["src/**", "test/**", "scripts/**", "oxlint.json", "tsconfig*.json"]
+      "inputs": ["src/**", "test/**", "scripts/**", "*.ts", "*.js", "tsconfig*.json"]
     },
     "clean": {
       "cache": false

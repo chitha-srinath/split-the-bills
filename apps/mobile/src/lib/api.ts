@@ -363,13 +363,14 @@ export type AddFriendResult =
   | { status: "requested" | "accepted"; friend: FriendPerson }
   | { status: "invited" };
 
-export const useAddFriend = () =>
-  useFriendsMutation((query: string) =>
-    requestJson<AddFriendResult>("/api/friends", {
-      method: "POST",
-      body: JSON.stringify({ query }),
-    }),
-  );
+const postFriend = singleFlight((query: string) =>
+  requestJson<AddFriendResult>("/api/friends", {
+    method: "POST",
+    body: JSON.stringify({ query }),
+  }),
+);
+
+export const useAddFriend = () => useFriendsMutation(postFriend);
 
 export const useAcceptFriend = () =>
   useFriendsMutation((id: string) =>
@@ -412,9 +413,6 @@ export function useMarkNotificationsRead() {
     onSuccess: () => client.invalidateQueries({ queryKey: ["notifications"] }),
   });
 }
-
-/** Every bill you added, fresh from the server: did a save that got no reply go through? */
-export const fetchOwnBills = async () => (await requestJson<{ bills: Bill[] }>("/api/bills")).bills;
 
 /** What adding an @handle or email would do; each lookup spends one of the hourly friend lookups. */
 export function friendLookupQueryOptions(query: string) {

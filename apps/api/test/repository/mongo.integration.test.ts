@@ -35,6 +35,20 @@ describe.skipIf(!uri)("MongooseBillRepository against a real MongoDB", () => {
     await mongoose.disconnect();
   });
 
+  it("adds one bill when the same request arrives twice, at once or later", async () => {
+    const sent = { ...dinner, requestId: "request-1" };
+    const [one, two] = await Promise.all([repo.create("twice", sent), repo.create("twice", sent)]);
+    expect(two.id).toBe(one.id);
+    expect(await repo.countBills("twice")).toBe(1);
+    expect(await repo.findIdByRequest("twice", "request-1")).toBe(one.id);
+    // Another user's equal id, and bills without one, are separate.
+    expect(await repo.findIdByRequest("other", "request-1")).toBeNull();
+    await repo.create("other", sent);
+    await repo.create("twice", dinner);
+    await repo.create("twice", dinner);
+    expect(await repo.countBills("twice")).toBe(3);
+  });
+
   it("settles two people at once without losing either change", async () => {
     const bill = await repo.create("u1", dinner);
 

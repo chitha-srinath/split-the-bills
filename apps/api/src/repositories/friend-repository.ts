@@ -44,9 +44,39 @@ schema.index(
   { inviteTokenHash: 1 },
   { unique: true, partialFilterExpression: { inviteTokenHash: { $type: "string" } } },
 );
+// One open invite per email. $type "null" is an unclaimed invite; a claimed one may be sent again.
+schema.index(
+  { requesterId: 1, inviteEmail: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { addresseeId: { $type: "null" }, inviteEmail: { $type: "string" } },
+  },
+);
 export const FriendshipModel =
   (mongoose.models.Friendship as Model<FriendshipDocument> | undefined) ??
   mongoose.model<FriendshipDocument>("Friendship", schema);
+
+/**
+ * Keeps only the newest of the open invites one person sent to one email, then builds the unique
+ * index that stops new duplicates (it can't be built while there are any). Safe to repeat.
+ */
+export async function removeDuplicateInvites() {
+  const repeated = await FriendshipModel.aggregate<{ ids: mongoose.Types.ObjectId[] }>([
+    { $match: { addresseeId: { $type: "null" }, inviteEmail: { $type: "string" } } },
+    { $sort: { updatedAt: -1 } },
+    {
+      $group: {
+        _id: { from: "$requesterId", email: "$inviteEmail" },
+        ids: { $push: "$_id" },
+      },
+    },
+    { $match: { "ids.1": { $exists: true } } },
+  ]);
+  const extra = repeated.flatMap(({ ids }) => ids.slice(1));
+  // Still unclaimed: someone may have just accepted one.
+  if (extra.length) await FriendshipModel.deleteMany({ _id: { $in: extra }, addresseeId: null });
+  await FriendshipModel.createIndexes();
+}
 
 export const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
 export const pairKey = (a: string, b: string) => [a, b].sort().join(":");
@@ -156,11 +186,17 @@ export class MongooseFriendRepository implements FriendRepository {
   }
   async invite(from: string, email: string) {
     const token = randomBytes(24).toString("base64url");
-    await FriendshipModel.updateOne(
-      { requesterId: from, addresseeId: null, inviteEmail: email.toLowerCase() },
-      { $set: { inviteTokenHash: hashToken(token), status: "pending" } },
-      { upsert: true },
-    ).exec();
+    const save = () =>
+      FriendshipModel.updateOne(
+        { requesterId: from, addresseeId: null, inviteEmail: email.toLowerCase() },
+        { $set: { inviteTokenHash: hashToken(token), status: "pending" } },
+        { upsert: true },
+      ).exec();
+    // Two at once can both try to insert; the one refused then finds the other's row.
+    await save().catch((error: unknown) => {
+      if (isDuplicateKey(error)) return save();
+      throw error;
+    });
     return token;
   }
   async dropInvite(from: string, email: string) {

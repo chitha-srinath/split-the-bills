@@ -124,6 +124,39 @@ describe("Loading, empty and error states", () => {
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
+  it("a failed refresh keeps the group's bills on screen", async () => {
+    const group = {
+      id: "trip",
+      name: "Trip",
+      role: "owner",
+      members: ["Maya", "Ravi"],
+      billCount: 1,
+      currencies: ["USD"],
+      totalSpendDisplay: 40,
+      netBalanceDisplay: 20,
+      displayCurrency: "USD",
+      transfers: [],
+    };
+    let fail = false;
+    mockApi((url) => {
+      if (url === "/api/groups/trip")
+        return fail ? json({ error: "down" }, 500) : json({ group, bills: [BILL] });
+      return url === "/api/friends" ? json({ friends: [] }) : json(profile);
+    });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    renderRoute(GroupRoute, client);
+    expect(await screen.findByText("Ichiran dinner")).toBeInTheDocument();
+    fail = true;
+    await act(() => client.refetchQueries());
+    expect(
+      client
+        .getQueryCache()
+        .getAll()
+        .some((query) => query.state.status === "error"),
+    ).toBe(true);
+    expect(screen.getByText("Ichiran dinner")).toBeInTheDocument();
+  });
+
   it.each([
     ["a lost group", GroupRoute, {}, "Can't open this group"],
     ["a bill you can't edit", SplitRoute, { billId: "b1" }, "Can't open this bill"],

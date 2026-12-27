@@ -52,7 +52,8 @@ function GroupLedgerPage() {
       </LoadingState>
     );
   if (query.error instanceof ApiError && query.error.status === 404) return <GroupNoAccess />;
-  if (query.isError)
+  // A failed refresh keeps the bills already on screen.
+  if (!query.data)
     return (
       <ErrorState
         title="Could not load this group"
@@ -61,7 +62,7 @@ function GroupLedgerPage() {
       />
     );
   const detail = query.data;
-  if (!detail?.group) return <p role="alert">Group not found.</p>;
+  if (!detail.group) return <p role="alert">Group not found.</p>;
   // In a group shared with you, "you" is the member name the owner linked you to.
   const selfName = detail.group.role === "member" ? detail.group.selfName : undefined;
   const readOnly = selfName !== undefined;

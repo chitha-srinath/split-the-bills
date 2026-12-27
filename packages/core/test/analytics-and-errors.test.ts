@@ -513,14 +513,16 @@ describe("ST-004 computeSpendAnalytics", () => {
     expect(yearStats.totalSplit).toBe(300);
   });
 
-  it("counts distinct groups, ignoring case and ungrouped bills", () => {
+  it("counts groups like the group list does: by owner and exact name", () => {
     const bills = [
-      makeBill({ id: "a", group: "Goa Trip" }),
-      makeBill({ id: "b", group: "goa trip" }),
-      makeBill({ id: "c", group: "Flat 4B" }),
-      makeBill({ id: "d", group: null }),
+      makeBill({ id: "a", group: "Home", createdBy: "me" }),
+      // A friend's bill in your group stores you as the group's owner.
+      makeBill({ id: "b", group: "Home", createdBy: "friend", groupOwnerId: "me" }),
+      makeBill({ id: "c", group: "Home", createdBy: "me", groupOwnerId: "friend" }),
+      makeBill({ id: "d", group: "home", createdBy: "me" }),
+      makeBill({ id: "e", group: null, createdBy: "me" }),
     ];
-    expect(computeSpendAnalytics(bills, "all", selfAliases, "USD", now).groupCount).toBe(2);
+    expect(computeSpendAnalytics(bills, "all", selfAliases, "USD", now).groupCount).toBe(3);
   });
 
   it("reports how much of what the top partner owed you they settled", () => {

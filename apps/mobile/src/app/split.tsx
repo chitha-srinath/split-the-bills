@@ -4,6 +4,7 @@ import {
   convertShares,
   createBillSchema,
   groupValue,
+  newRequestId,
   isBillsSharedGroup,
   MAX_BILL_PHOTOS,
   remainingText,
@@ -54,7 +55,6 @@ import { useSelfAliases } from "../hooks/use-self-aliases";
 import { useSettle } from "../hooks/use-settle";
 import {
   billQueryOptions,
-  fetchOwnBills,
   groupsQueryOptions,
   useAddBillPhoto,
   useCreateBill,
@@ -63,7 +63,7 @@ import {
   useUpdateBill,
 } from "../lib/api";
 import { useUser } from "../lib/auth-client";
-import { draftKey, findUnconfirmed, hasContent, type BillDraft } from "../lib/draft";
+import { draftKey, hasContent, type BillDraft } from "../lib/draft";
 import { ApiError } from "../lib/http";
 import { photoExists, recoverPhotos } from "../lib/image";
 import { readStored, removeStored, writeStored } from "../lib/storage";
@@ -208,7 +208,9 @@ function SplitPage({
   // A new bill saved without all its photos: saving again must update it, not add it twice.
   const [unfinishedId, setUnfinishedId] = useState(restored?.unfinishedId ?? null);
   // A save that got no reply: the server may have the bill already.
-  const [unconfirmed, setUnconfirmed] = useState(restored?.unconfirmed ?? null);
+  const [unconfirmed, setUnconfirmed] = useState(Boolean(restored?.unconfirmed));
+  // Kept until the bill is saved, so sending it again changes that bill instead of adding another.
+  const [requestId, setRequestId] = useState(() => restored?.requestId ?? newRequestId());
 
   const [memberDraft, setMemberDraft] = useState("");
   const [error, setError] = useState("");
@@ -240,6 +242,7 @@ function SplitPage({
     photos: newPhotos,
     unfinishedId,
     unconfirmed,
+    requestId,
   };
   const snapshot = JSON.stringify(typed);
   const worthKeeping = !editing && hasContent(typed);
@@ -363,21 +366,16 @@ function SplitPage({
     }
   };
 
-  /** Creates the bill, unless an earlier try that got no reply already did: then updates that one. */
   async function saveBill(input: CreateBillInput): Promise<Bill> {
-    let existingId = editing?.id ?? unfinishedId;
-    if (!existingId && unconfirmed) {
-      existingId = findUnconfirmed(await fetchOwnBills(), unconfirmed, userId)?.id ?? null;
-      if (existingId) setUnfinishedId(existingId);
-    }
+    const existingId = editing?.id ?? unfinishedId;
     if (existingId) return updateBill.mutateAsync({ billId: existingId, input });
     // Noted before sending, in case the app is closed while it waits for the reply.
-    setUnconfirmed({ input, at: Date.now() });
+    setUnconfirmed(true);
     try {
       return await createBill.mutateAsync(input);
     } catch (cause) {
       // A plain refusal means nothing was saved. No reply, or a server error, leaves it open.
-      if (cause instanceof ApiError && cause.status < 500) setUnconfirmed(null);
+      if (cause instanceof ApiError && cause.status < 500) setUnconfirmed(false);
       throw cause;
     }
   }
@@ -399,6 +397,7 @@ function SplitPage({
       group: sharedGroup?.name ?? (group.trim() || null),
       sharedGroupId: sharedGroup?.id,
       category,
+      requestId,
     });
     if (!parsed.success)
       return setError(parsed.error.issues[0]?.message || "Check the split details.");
@@ -427,7 +426,7 @@ function SplitPage({
           dropSent(newPhotos.slice(0, index));
           setStoredPhotos(bill.photos ?? []);
           setUnfinishedId(bill.id);
-          setUnconfirmed(null);
+          setUnconfirmed(false);
           setSavedBill(bill);
           setError(
             `Bill saved, but a photo didn't upload: ${cause instanceof Error ? cause.message : "try again"}`,
@@ -436,7 +435,7 @@ function SplitPage({
         }
       }
       setUnfinishedId(null);
-      setUnconfirmed(null);
+      setUnconfirmed(false);
       dropSent(newPhotos);
       if (editing) {
         setStoredPhotos(bill.photos ?? []);
@@ -445,11 +444,12 @@ function SplitPage({
             ...typed,
             photos: [],
             unfinishedId: null,
-            unconfirmed: null,
+            unconfirmed: false,
           } satisfies BillDraft),
         );
       } else {
         // Ready for the next bill; left filled in, a second press would add this one again.
+        setRequestId(newRequestId());
         setTitle("");
         setAmount("");
         setExact({});

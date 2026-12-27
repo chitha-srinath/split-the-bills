@@ -490,6 +490,29 @@ describe("ST-011 SplitPage RTL suite", () => {
     expect(mockMutateAsync).toHaveBeenCalledTimes(1);
   });
 
+  it("4c. saving again after a lost reply repeats the request id; the next bill gets a new one", async () => {
+    const user = userEvent.setup();
+    renderWithQuery(<SplitPage />);
+    const saveDinner = async () => {
+      await user.click(screen.getByRole("button", { name: /save bill/i }));
+    };
+    await user.type(screen.getByLabelText(/description/i), "Dinner");
+    await user.type(screen.getByLabelText(/^amount$/i), "40");
+    mockMutateAsync.mockRejectedValueOnce(new Error("Could not reach Splinzu"));
+    await saveDinner();
+    expect(await screen.findByRole("alert")).toHaveTextContent("Could not reach");
+    await saveDinner();
+    await screen.findByRole("button", { name: "Share bill" });
+    await user.type(screen.getByLabelText(/description/i), "Taxi");
+    await user.type(screen.getByLabelText(/^amount$/i), "10");
+    await saveDinner();
+    await waitFor(() => expect(mockMutateAsync).toHaveBeenCalledTimes(3));
+    const [lost, again, next] = mockMutateAsync.mock.calls.map(([input]) => input.requestId);
+    expect(lost).toMatch(/^[\w-]{8,64}$/);
+    expect(again).toBe(lost);
+    expect(next).not.toBe(lost);
+  });
+
   it("4b. saving again after a photo failed updates the bill instead of adding it twice", async () => {
     const user = userEvent.setup();
     const calls: string[] = [];

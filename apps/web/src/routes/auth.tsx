@@ -3,7 +3,7 @@ import { type FormEvent, useEffect, useState } from "react";
 import { useUpdateProfile } from "../lib/api-client";
 import { authClient, beginAuthSetup, endAuthSetup } from "../lib/auth-client";
 import { isSupportedCurrency, useCurrency } from "../hooks/use-currency";
-import authHero from "../assets/auth-stickers.jpg";
+import authHero from "../assets/auth-stickers.webp";
 import { ArrowRight, CircleUserRound, Eye, EyeOff, MailDot } from "lucide-react";
 import { ModeToggle } from "../components/mode-toggle";
 

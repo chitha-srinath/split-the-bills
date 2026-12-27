@@ -4,7 +4,10 @@ import { buildApp } from "./app.js";
 import { MongooseBillRepository } from "./repositories/bill-repository.js";
 import { MongooseProfileRepository } from "./repositories/profile-repository.js";
 import { MongooseGroupRepository } from "./repositories/group-repository.js";
-import { MongooseFriendRepository } from "./repositories/friend-repository.js";
+import {
+  MongooseFriendRepository,
+  removeDuplicateInvites,
+} from "./repositories/friend-repository.js";
 import { MongooseNotificationRepository } from "./repositories/notification-repository.js";
 import { MongooseEmailQuotaRepository } from "./repositories/email-quota-repository.js";
 import { MongoUserDirectory } from "./repositories/user-directory.js";
@@ -67,6 +70,10 @@ async function runProduction(): Promise<void> {
   });
 
   await database.connectToDatabase();
+  // Not worth staying down for: without it invites still work, they can only repeat.
+  await removeDuplicateInvites().catch((error: unknown) =>
+    log.error(error, "removing duplicate invites failed"),
+  );
   await app.listen({ port: env.PORT, host: env.HOST });
   // Render sends SIGTERM on deploy; close() lets in-flight requests finish and runs onClose.
   for (const signal of ["SIGTERM", "SIGINT"] as const) process.once(signal, () => void app.close());

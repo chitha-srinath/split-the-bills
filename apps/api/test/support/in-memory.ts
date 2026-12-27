@@ -62,6 +62,7 @@ const read = (record: StoredBill) => toBill(record);
 
 export class InMemoryBillRepository implements BillRepository {
   private readonly storage = new Map<string, StoredBill>();
+  private readonly requests = new Map<string, string>();
   private readonly photos = new Map<
     string,
     StoredPhoto & { billId: string; userId: string; handedOver?: boolean }
@@ -132,6 +133,10 @@ export class InMemoryBillRepository implements BillRepository {
     ).length;
   }
 
+  async findIdByRequest(userId: string, requestId: string) {
+    return this.requests.get(`${userId}:${requestId}`) ?? null;
+  }
+
   async create(userId: string, input: CreateBillInput, groupOwnerId?: string): Promise<Bill> {
     const id = randomBytes(12).toString("hex");
     const currency = input.currency ?? DEFAULT_CURRENCY;
@@ -154,6 +159,7 @@ export class InMemoryBillRepository implements BillRepository {
       updatedAt: now,
     };
     this.storage.set(id, record);
+    if (input.requestId) this.requests.set(`${userId}:${input.requestId}`, id);
     return read(record);
   }
 

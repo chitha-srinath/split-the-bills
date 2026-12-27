@@ -1,5 +1,10 @@
 import cors from "@fastify/cors";
-import Fastify, { type FastifyError, type FastifyInstance, type FastifyPluginAsync } from "fastify";
+import Fastify, {
+  type FastifyError,
+  type FastifyInstance,
+  type FastifyPluginAsync,
+  type FastifyRequest,
+} from "fastify";
 import type { BillRepository } from "./repositories/bill-repository.js";
 import { createRequireAuth, type GetSession } from "./plugins/require-auth.js";
 import { billsRoute } from "./routes/bills.js";
@@ -28,11 +33,30 @@ export interface AppDependencies {
   notifier: Notifier;
   getSession: GetSession;
   authPlugin?: FastifyPluginAsync;
-  logger?: boolean;
+  /** Tests pass a stream to read the log. */
+  logger?: boolean | { stream: { write(line: string): void } };
 }
 
 export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> {
-  const app = Fastify({ logger: deps.logger ?? false });
+  const app = Fastify({
+    logger: deps.logger
+      ? {
+          ...(deps.logger === true ? {} : deps.logger),
+          serializers: {
+            // The route pattern, never the address: that can hold share, invite and reset tokens or an email.
+            req: (request: FastifyRequest) => ({
+              method: request.method,
+              route: request.routeOptions?.url,
+              remoteAddress: request.ip,
+            }),
+          },
+        }
+      : false,
+  });
+  // Fastify's default also logs the address.
+  app.setNotFoundHandler((_request, reply) =>
+    reply.status(404).send({ statusCode: 404, error: "Not Found", message: "Not found" }),
+  );
   // Fastify's default reply repeats the error text, which can name the database host.
   app.setErrorHandler<FastifyError>((error, request, reply) => {
     const status = error.statusCode ?? 500;

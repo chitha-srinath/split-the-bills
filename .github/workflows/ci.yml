@@ -87,5 +87,6 @@ jobs:
               -d "{\"commitId\":\"$GITHUB_SHA\"}" \
               "https://api.render.com/v1/services/$service/deploys")
             echo "$service -> HTTP $status $(jq -r '.id // .message' response.json)"
-            [ "$status" = 201 ]
+            # 202: queued behind a deploy that is still running.
+            [ "$status" = 201 ] || [ "$status" = 202 ]
           done

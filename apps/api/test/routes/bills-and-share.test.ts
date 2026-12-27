@@ -1054,3 +1054,52 @@ describe("GET /api/shared/:token (public endpoint)", () => {
     expect(response.headers["cache-control"]).toBe("no-store");
   });
 });
+
+describe("a bill sent again after a lost reply", () => {
+  it("changes the first bill instead of adding a second one", async () => {
+    const app = await buildApp({
+      profileRepository: new InMemoryProfileRepository(),
+      groupRepository: new InMemoryGroupRepository(),
+      ...socialDeps(),
+      billRepository: new InMemoryBillRepository(),
+      getSession: async () => ({ user: { id: "u1" } }),
+    });
+    const send = (payload: object) =>
+      app.inject({
+        method: "POST",
+        url: "/api/bills",
+        payload: { title: "Dinner", participants: ["You", "Bob"], paidBy: "You", ...payload },
+      });
+    const first = await send({ totalAmount: 90, requestId: "request-1" });
+    const again = await send({ totalAmount: 80, requestId: "request-1" });
+    expect([first.statusCode, again.statusCode]).toEqual([201, 200]);
+    expect(again.json()).toMatchObject({ id: first.json().id, totalAmount: 80 });
+    await send({ totalAmount: 90, requestId: "request-2" });
+    const { bills } = (await app.inject("/api/bills")).json();
+    expect(bills).toHaveLength(2);
+  });
+});
+
+describe("the server log", () => {
+  it("never holds the tokens and emails in request addresses", async () => {
+    let log = "";
+    const app = await buildApp({
+      profileRepository: new InMemoryProfileRepository(),
+      groupRepository: new InMemoryGroupRepository(),
+      ...socialDeps(),
+      billRepository: new InMemoryBillRepository(),
+      getSession: async () => null,
+      logger: { stream: { write: (line) => void (log += line) } },
+    });
+    for (const url of [
+      "/api/shared/SECRET-token-0123456789",
+      "/api/friends/invites/SECRET-token-0123456789",
+      "/api/friends/lookup?q=SECRET@example.com",
+      "/api/shared/SECRET-token/extra",
+      "/api/shared/%SECRET",
+    ])
+      await app.inject(url);
+    expect(log).toContain("/api/shared/:token");
+    expect(log).not.toContain("SECRET");
+  });
+});

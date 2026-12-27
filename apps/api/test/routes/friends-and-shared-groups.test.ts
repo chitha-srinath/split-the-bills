@@ -674,7 +674,7 @@ describe("shared groups", () => {
     await befriend("alice", "bob");
     await as("alice").post("/api/groups", trip);
     const { id } = (await as("bob").get("/api/groups")).json<GroupSummary[]>()[0]!;
-    const taxi = { ...dinner, title: "Taxi", sharedGroupId: id };
+    const taxi = { ...dinner, title: "Taxi", sharedGroupId: id, requestId: "request-1" };
     const left = (await as("bob").post("/api/bills", taxi)).json<Bill>();
     await groupRepository.unlinkMember(id.slice(2), "u-bob");
     const url = `/api/bills/${left.id}`;
@@ -687,6 +687,9 @@ describe("shared groups", () => {
       as("bob").delete(url),
     ]);
     expect(afterLeaving.map((r) => r.statusCode)).toEqual([403, 403, 403, 403, 403]);
+    // Nor by sending the new bill again, here to move it out of the group.
+    const resent = { ...taxi, group: null, sharedGroupId: undefined };
+    expect((await as("bob").post("/api/bills", resent)).statusCode).toBe(403);
   });
 
   it("emails settling once a day to the linked member, ignoring the name's case", async () => {

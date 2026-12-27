@@ -19,6 +19,7 @@ import {
   remainingText,
   type FormatAmount,
   groupValue,
+  newRequestId,
   splitFormError,
   sharesReopened,
 } from "@bill-splitter/core";
@@ -160,6 +161,8 @@ export function SplitPage({
   const [savedBill, setSavedBill] = useState<Bill | null>(null);
   // A new bill saved without all its photos: saving again must update it, not add it twice.
   const [unfinishedId, setUnfinishedId] = useState<string | null>(null);
+  // Kept until the bill is saved: after a lost reply, saving again changes that bill, not adds another.
+  const [requestId, setRequestId] = useState(newRequestId);
   const [pending, setPending] = useState(false);
   useEffect(() => {
     if (!editing)
@@ -285,6 +288,7 @@ export function SplitPage({
       group: sharedGroup?.name ?? (group.trim() || null),
       sharedGroupId: sharedGroup?.id,
       category,
+      requestId,
     });
     if (!parsed.success) {
       setError(parsed.error.issues[0]?.message || "Check the split details.");
@@ -328,6 +332,7 @@ export function SplitPage({
       if (editing) setStoredPhotos(bill.photos ?? []);
       else {
         // Ready for the next bill; left filled in, a second press would add this one again.
+        setRequestId(newRequestId());
         setTitle("");
         setAmount("");
         setExact({});

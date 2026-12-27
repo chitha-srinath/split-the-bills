@@ -18,6 +18,10 @@ export function storedShares(bill: Bill | undefined, key: "amount" | "percentage
   );
 }
 
+/** An id for POST /bills. It only has to differ between one user's bills, so it needs no crypto (React Native has none). */
+export const newRequestId = () =>
+  `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12).padEnd(10, "0")}`;
+
 export type FormatAmount = (amount: number) => string;
 
 /** Who has paid their share but would owe again after this edit. */

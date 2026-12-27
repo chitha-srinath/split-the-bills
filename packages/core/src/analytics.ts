@@ -496,7 +496,9 @@ export function computeSpendAnalytics(
     );
     const billCurrency = normalizeCurrencyCode(bill.currency);
     currencies.add(billCurrency);
-    if (bill.group) groups.add(bill.group.trim().toLowerCase());
+    // By owner too: a friend's "Home" is not your own. Without a group owner, whoever added it owns it.
+    if (bill.group)
+      groups.add(JSON.stringify([bill.groupOwnerId ?? bill.createdBy, bill.group.trim()]));
     const youPaid = typeof bill.paidBy === "string" && matchesAliasSet(bill.paidBy, aliasSet);
 
     const convertedTotal =

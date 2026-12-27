@@ -8,7 +8,6 @@ import {
   DrawerClose,
   DrawerContent,
   DrawerDescription,
-  DrawerFooter,
   DrawerHeader,
   DrawerTitle,
   DrawerTrigger,
@@ -18,7 +17,6 @@ import {
   SheetClose,
   SheetContent,
   SheetDescription,
-  SheetFooter,
   SheetHeader,
   SheetTitle,
   SheetTrigger,
@@ -153,14 +151,6 @@ function AdaptiveSheetBody({ className, ...props }: React.ComponentProps<"div">)
   );
 }
 
-function AdaptiveSheetFooter(props: React.ComponentProps<"div">) {
-  const { isMobile } = useAdaptiveSheet();
-  if (isMobile) {
-    return <DrawerFooter {...props} />;
-  }
-  return <SheetFooter {...props} />;
-}
-
 function AdaptiveSheetTitle(props: React.ComponentProps<typeof SheetTitle>) {
   const { isMobile } = useAdaptiveSheet();
   if (isMobile) {
@@ -184,7 +174,6 @@ export {
   AdaptiveSheetContent,
   AdaptiveSheetHeader,
   AdaptiveSheetBody,
-  AdaptiveSheetFooter,
   AdaptiveSheetTitle,
   AdaptiveSheetDescription,
 };

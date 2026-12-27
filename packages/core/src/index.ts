@@ -4,6 +4,7 @@ export * from "./constants.js";
 export * from "./utils.js";
 export * from "./analytics.js";
 export * from "./geo-currency.js";
+export * from "./group-members.js";
 export * from "./initials.js";
 export * from "./notification-text.js";
 export * from "./share-link.js";

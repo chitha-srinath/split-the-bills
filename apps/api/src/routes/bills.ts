@@ -14,7 +14,7 @@ import {
   shareBillSchema,
   toGroupId,
 } from "@bill-splitter/core";
-import type { FastifyInstance, FastifyPluginOptions, FastifyReply } from "fastify";
+import type { FastifyInstance, FastifyPluginOptions, FastifyReply, FastifyRequest } from "fastify";
 import type { RequireAuth } from "../plugins/require-auth.js";
 import type {} from "../types/fastify.js";
 import {
@@ -189,18 +189,60 @@ export async function billsRoute(app: FastifyInstance, options: BillsRouteOption
     }
   }
 
+  async function saveEdit(
+    request: FastifyRequest,
+    reply: FastifyReply,
+    id: string,
+    input: CreateBillInput,
+  ) {
+    const filed = await fileInGroup(request.userId, input);
+    if (!filed) return reply.status(404).send({ error: "Group not found" });
+    const updated = await billRepository.update(
+      id,
+      request.userId,
+      filed.input,
+      filed.groupOwnerId,
+    );
+    if (!updated) return reply.status(404).send({ error: "Bill not found" });
+    const { before, after } = updated;
+    await handOverIfLeft(request.userId, input.sharedGroupId, filed);
+    // A change everyone sees emails everyone; otherwise only the people whose share moved,
+    // so a save that changed nothing emails no one.
+    const changedForAll =
+      before.title !== after.title ||
+      before.totalAmount !== after.totalAmount ||
+      before.currency !== after.currency ||
+      before.paidBy !== after.paidBy ||
+      before.group !== after.group ||
+      before.groupOwnerId !== after.groupOwnerId;
+    await notifySaved(
+      request.userId,
+      request.userName,
+      after,
+      "bill_updated",
+      changedForAll ? undefined : (name) => shareOf(before, name) !== shareOf(after, name),
+      before,
+    );
+    return after;
+  }
+
+  /** Leaving a shared group ends changes to the bills you added there: they count in its balances. */
+  async function leftBillsGroup(userId: string, billId: string) {
+    const found = await billRepository.findWithOwner(billId);
+    // Other people's bills are refused by each route's own ownership check.
+    if (!found?.bill.groupOwnerId || found.ownerId !== userId) return false;
+    const group = await groupRepository.findOwned(found.bill.groupOwnerId, found.bill.group ?? "");
+    return !group?.memberLinks.some((link) => link.userId === userId);
+  }
+  const sendLeftGroup = (reply: FastifyReply) =>
+    reply.status(403).send({ error: "You're no longer in this bill's group." });
+
   app.addHook("preHandler", requireAuth);
 
-  // Leaving a shared group ends changes to the bills you added there: they count in its balances.
   app.addHook<{ Params: { id?: string } }>("preHandler", async (request, reply) => {
     const { id } = request.params;
     if (request.method === "GET" || request.method === "HEAD" || !id) return;
-    const found = await billRepository.findWithOwner(id);
-    // Other people's bills are refused by each route's own ownership check.
-    if (!found?.bill.groupOwnerId || found.ownerId !== request.userId) return;
-    const group = await groupRepository.findOwned(found.bill.groupOwnerId, found.bill.group ?? "");
-    if (!group?.memberLinks.some((link) => link.userId === request.userId))
-      return reply.status(403).send({ error: "You're no longer in this bill's group." });
+    if (await leftBillsGroup(request.userId, id)) return sendLeftGroup(reply);
   });
 
   /** `include=shared` adds the bills others filed in groups shared with the user. */
@@ -233,6 +275,15 @@ export async function billsRoute(app: FastifyInstance, options: BillsRouteOption
     }
 
     try {
+      // Sent again after a lost reply: the first try did add the bill, so this changes that one.
+      const { requestId } = result.data;
+      const earlierId =
+        requestId && (await billRepository.findIdByRequest(request.userId, requestId));
+      if (earlierId) {
+        // The hook above only sees bills named in the address.
+        if (await leftBillsGroup(request.userId, earlierId)) return sendLeftGroup(reply);
+        return await saveEdit(request, reply, earlierId, result.data);
+      }
       // shortcut: count-then-write, so parallel saves can pass the cap by a few; fine for a soft quota.
       if ((await billRepository.countBills(request.userId)) >= MAX_USER_BILLS)
         return reply
@@ -255,35 +306,7 @@ export async function billsRoute(app: FastifyInstance, options: BillsRouteOption
       return sendInvalidBillData(reply, result.error.issues);
     }
     try {
-      const filed = await fileInGroup(request.userId, result.data);
-      if (!filed) return reply.status(404).send({ error: "Group not found" });
-      const updated = await billRepository.update(
-        request.params.id,
-        request.userId,
-        filed.input,
-        filed.groupOwnerId,
-      );
-      if (!updated) return reply.status(404).send({ error: "Bill not found" });
-      const { before, after } = updated;
-      await handOverIfLeft(request.userId, result.data.sharedGroupId, filed);
-      // A change everyone sees emails everyone; otherwise only the people whose share moved,
-      // so a save that changed nothing emails no one.
-      const changedForAll =
-        before.title !== after.title ||
-        before.totalAmount !== after.totalAmount ||
-        before.currency !== after.currency ||
-        before.paidBy !== after.paidBy ||
-        before.group !== after.group ||
-        before.groupOwnerId !== after.groupOwnerId;
-      await notifySaved(
-        request.userId,
-        request.userName,
-        after,
-        "bill_updated",
-        changedForAll ? undefined : (name) => shareOf(before, name) !== shareOf(after, name),
-        before,
-      );
-      return after;
+      return await saveEdit(request, reply, request.params.id, result.data);
     } catch (error) {
       return handleRepositoryError(reply, error);
     }

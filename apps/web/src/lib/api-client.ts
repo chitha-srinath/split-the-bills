@@ -385,13 +385,14 @@ export type AddFriendResult =
   | { status: "requested" | "accepted"; friend: FriendPerson }
   | { status: "invited" };
 
-export const useAddFriend = () =>
-  useFriendsMutation((query: string) =>
-    requestJson<AddFriendResult>("/api/friends", {
-      method: "POST",
-      body: JSON.stringify({ query }),
-    }),
-  );
+const postFriend = singleFlight((query: string) =>
+  requestJson<AddFriendResult>("/api/friends", {
+    method: "POST",
+    body: JSON.stringify({ query }),
+  }),
+);
+
+export const useAddFriend = () => useFriendsMutation(postFriend);
 
 export const useAcceptFriend = () =>
   useFriendsMutation((id: string) =>

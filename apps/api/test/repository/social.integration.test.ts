@@ -8,6 +8,7 @@ import {
   FriendshipModel,
   INVITE_MAX_AGE_MS,
   MongooseFriendRepository,
+  removeDuplicateInvites,
 } from "../../src/repositories/friend-repository.js";
 import {
   EmailDayModel,
@@ -87,6 +88,43 @@ describe.skipIf(!uri)("social repositories against a real MongoDB", () => {
     // A second instance (or a restart) sees the same count.
     expect(await new MongooseEmailQuotaRepository().sentToday("q-ana")).toBe(30);
     expect(await quota.sentToday("q-bo")).toBe(0);
+  });
+
+  it("keeps one invite per email when two are sent at once", async () => {
+    await Promise.all(Array.from({ length: 5 }, () => friends.invite("eager", "pal@example.com")));
+    expect(await FriendshipModel.countDocuments({ requesterId: "eager" })).toBe(1);
+  });
+
+  it("clears duplicates from before the unique index, keeping the newest, then builds it", async () => {
+    const name = "requesterId_1_inviteEmail_1";
+    await FriendshipModel.collection.dropIndex(name);
+    const row = (inviteEmail: string, addresseeId: string | null, day: number) => ({
+      requesterId: "dup",
+      addresseeId,
+      inviteEmail,
+      status: "pending" as const,
+      updatedAt: new Date(Date.UTC(2026, 0, day)),
+    });
+    await FriendshipModel.collection.insertMany([
+      row("a@example.com", null, 1),
+      row("a@example.com", null, 3),
+      row("a@example.com", null, 2),
+      row("a@example.com", "claimed", 1),
+      row("b@example.com", null, 1),
+    ] as never);
+    await removeDuplicateInvites();
+    await removeDuplicateInvites();
+    const left = await FriendshipModel.find({ requesterId: "dup" }).sort({ updatedAt: 1 }).lean();
+    expect(
+      left
+        .map(
+          (r) =>
+            `${r.inviteEmail} ${r.addresseeId} ${(r as never as { updatedAt: Date }).updatedAt.getUTCDate()}`,
+        )
+        .sort(),
+    ).toEqual(["a@example.com claimed 1", "a@example.com null 3", "b@example.com null 1"]);
+    expect(await FriendshipModel.collection.indexExists(name)).toBe(true);
+    await FriendshipModel.deleteMany({ requesterId: "dup" });
   });
 
   it("stores only a token hash and refreshes a repeated invite", async () => {

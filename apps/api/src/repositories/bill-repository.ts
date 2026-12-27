@@ -19,6 +19,7 @@ import {
   type ShareBillInput,
 } from "@bill-splitter/core";
 import { BillModel, type BillDocument } from "../models/bill.js";
+import { isDuplicateKey } from "./mongo-errors.js";
 import { BillPhotoModel, type BillPhotoDocument } from "../models/bill-photo.js";
 import type { PhotoStorage, StoredPhoto } from "../photo-storage.js";
 
@@ -127,6 +128,8 @@ export interface BillRepository {
   findOwnedById(id: string, userId: string): Promise<Bill | null>;
   /** Bills the user added, without those handed over to them. */
   countBills(userId: string): Promise<number>;
+  /** The user's bill an earlier request with this id added, if any. */
+  findIdByRequest(userId: string, requestId: string): Promise<string | null>;
   /** `groupOwnerId`: set when `input.group` belongs to someone else. */
   create(userId: string, input: CreateBillInput, groupOwnerId?: string): Promise<Bill>;
   /** Replaces the bill's details; returns the bill before and after, or null if not the owner's. */
@@ -227,15 +230,34 @@ export class MongooseBillRepository implements BillRepository {
     return this.billModel.countDocuments({ userId, handedOver: { $ne: true } }).exec();
   }
 
-  async create(userId: string, input: CreateBillInput, groupOwnerId?: string): Promise<Bill> {
-    const doc = await this.billModel.create({
+  async findIdByRequest(userId: string, requestId: string): Promise<string | null> {
+    // $type repeats the partial index's filter; without it the planner cannot use the index and scans.
+    const found = await this.billModel.exists({
       userId,
-      ...billFields(input),
-      shareToken: null,
-      ...(groupOwnerId ? { groupOwnerId } : {}),
+      requestId: { $eq: requestId, $type: "string" },
     });
+    return found && String(found._id);
+  }
 
-    return toBill(doc.toObject());
+  async create(userId: string, input: CreateBillInput, groupOwnerId?: string): Promise<Bill> {
+    const { requestId } = input;
+    try {
+      const doc = await this.billModel.create({
+        userId,
+        ...billFields(input),
+        shareToken: null,
+        ...(requestId ? { requestId } : {}),
+        ...(groupOwnerId ? { groupOwnerId } : {}),
+      });
+      return toBill(doc.toObject());
+    } catch (error) {
+      if (!requestId || !isDuplicateKey(error)) throw error;
+      // The same request arrived twice at once and the other one added the bill.
+      const id = await this.findIdByRequest(userId, requestId);
+      const bill = id && (await this.findOwnedById(id, userId));
+      if (!bill) throw error;
+      return bill;
+    }
   }
 
   async update(
