@@ -515,6 +515,8 @@ export class MongooseBillRepository implements BillRepository {
     // The departing member knows the share link, so it stops working with their access.
     await this.billModel.updateMany(left, {
       $set: { userId: ownerId, groupOwnerId: null, shareToken: null, handedOver: true },
+      // Only its sender repeats a request, and one matching another of the owner's would fail this.
+      $unset: { requestId: 1 },
     });
   }
 

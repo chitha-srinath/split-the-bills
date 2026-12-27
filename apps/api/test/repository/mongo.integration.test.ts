@@ -200,6 +200,15 @@ describe.skipIf(!uri)("MongooseBillRepository against a real MongoDB", () => {
     expect((await repo.groupNames("m-bob")).sort()).toEqual(["Solo", "Villa"]);
   });
 
+  it("hands over bills whose request ids repeat, so nobody can block their own removal", async () => {
+    for (const member of ["r-bob", "r-cy"])
+      await repo.create(member, { ...dinner, group: "Villa", requestId: "same" }, "r-alice");
+    await repo.handOver("r-bob", "r-alice", "Villa");
+    await repo.handOver("r-cy", "r-alice", "Villa");
+    expect(await repo.findIdByRequest("r-alice", "same")).toBeNull();
+    expect(await BillModel.countDocuments({ userId: "r-alice", handedOver: true })).toBe(2);
+  });
+
   it("hands a member's bills in one group over to its owner, photos included", async () => {
     const add = (group: string) => repo.create("h-bob", { ...dinner, group }, "h-alice");
     const bill = await add("Villa");
