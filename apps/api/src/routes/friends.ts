@@ -15,6 +15,7 @@ export interface FriendsRouteOptions extends FastifyPluginOptions {
   userDirectory: UserDirectory;
   notifier: Notifier;
   requireAuth: RequireAuth;
+  rateLimit?: boolean;
 }
 
 /** Lookups by email reveal whether an account exists, so each user gets a small hourly budget. */
@@ -38,6 +39,7 @@ export async function friendsRoute(app: FastifyInstance, options: FriendsRouteOp
     userDirectory,
     notifier,
     requireAuth,
+    rateLimit = true,
   } = options;
   app.addHook("preHandler", requireAuth);
   // shortcut: per-process memory, so the budget resets on restart and is per instance; move to Redis when the API runs on several instances.
@@ -100,6 +102,7 @@ export async function friendsRoute(app: FastifyInstance, options: FriendsRouteOp
 
   /** Spends one of the user's hourly lookups; false (and a 429 sent) when none are left. */
   function spendLookup(request: FastifyRequest, reply: FastifyReply) {
+    if (!rateLimit) return true;
     const now = Date.now();
     const recent = (recentAdds.get(request.userId) ?? []).filter((at) => now - at < HOUR);
     if (recent.length >= ADD_FRIEND_LIMIT) {

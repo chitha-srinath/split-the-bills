@@ -33,6 +33,8 @@ export interface AppDependencies {
   notifier: Notifier;
   getSession: GetSession;
   authPlugin?: FastifyPluginAsync;
+  /** Hourly friend lookup limit; on unless false. */
+  rateLimit?: boolean;
   /** Tests pass a stream to read the log. */
   logger?: boolean | { stream: { write(line: string): void } };
 }
@@ -118,6 +120,7 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
   });
   app.register(friendsRoute, {
     prefix: "/api",
+    rateLimit: deps.rateLimit,
     billRepository,
     friendRepository,
     groupRepository,

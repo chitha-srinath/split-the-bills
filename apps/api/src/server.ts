@@ -59,6 +59,7 @@ async function runProduction(): Promise<void> {
           (await userDirectory.findByHandle(handle))?.email ?? null,
       });
     },
+    rateLimit: env.NODE_ENV === "production",
     logger: true,
   });
 

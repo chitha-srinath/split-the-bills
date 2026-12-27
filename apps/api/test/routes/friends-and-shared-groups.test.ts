@@ -26,7 +26,7 @@ const people = {
 const unverified = new Set<Who>(["nova"]);
 type Who = keyof typeof people;
 
-async function setup() {
+async function setup(options: { rateLimit?: boolean } = {}) {
   const profileRepository = new InMemoryProfileRepository();
   const social = socialDeps(profileRepository);
   const groupRepository = new InMemoryGroupRepository();
@@ -38,6 +38,7 @@ async function setup() {
     profileRepository,
     groupRepository,
     ...social,
+    ...options,
     getSession: async (headers) => {
       const who = people[headers["x-user"] as Who];
       const key = headers["x-user"] as Who;
@@ -851,6 +852,12 @@ describe("abuse limits", () => {
     expect((await as("bob").post("/api/friends", { query: "@cy" })).statusCode).toBe(201);
     // The budget is per user.
     expect((await as("cy").post("/api/friends", { query: "@bob" })).statusCode).toBe(201);
+  });
+
+  it("does not cap lookups when rate limits are off, as in local development", async () => {
+    const { as } = await setup({ rateLimit: false });
+    for (let i = 0; i <= ADD_FRIEND_LIMIT; i++)
+      expect((await as("alice").get(`/api/friends/lookup?q=@ghost${i}`)).statusCode).toBe(200);
   });
 
   it("keeps handles unique regardless of case", async () => {
