@@ -1,3 +1,4 @@
+import { profileLink } from "@bill-splitter/core";
 import {
   AdaptiveSheet,
   AdaptiveSheetBody,
@@ -13,11 +14,6 @@ import { QrCodeSvg } from "../lib/qr";
 
 // Same deep rust as the bill share QR: readable by cameras in both themes.
 const QR_COLOR = "oklch(0.5 0.25 281)";
-
-/** Where scanning someone's profile QR lands: their Add friend lookup, prefilled. */
-export function profileLink(handle: string, origin: string) {
-  return `${origin}/friends?add=${encodeURIComponent(handle)}`;
-}
 
 /** Stitch profile "Share": a QR code friends scan to add you by your @handle. */
 export function ProfileShareSheet({ handle }: { handle: string | null }) {

@@ -1,4 +1,5 @@
-import { type AppNotification, formatCurrency, sameName } from "@bill-splitter/core";
+import type { AppNotification } from "./types.js";
+import { formatCurrency, sameName } from "./utils.js";
 
 /** One sentence per notification type. */
 export function notificationText({ type, data }: AppNotification): string {

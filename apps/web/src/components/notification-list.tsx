@@ -1,4 +1,9 @@
-import type { AppNotification, NotificationType } from "@bill-splitter/core";
+import {
+  type AppNotification,
+  type NotificationType,
+  notificationText,
+  timeAgo,
+} from "@bill-splitter/core";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import {
@@ -20,8 +25,6 @@ import {
   useRemoveFriend,
 } from "../lib/api-client";
 import { authClient } from "../lib/auth-client";
-import { notificationText } from "../lib/notification-text";
-import { timeAgo } from "../lib/time";
 
 const ICONS: Record<NotificationType, LucideIcon> = {
   friend_request: UserPlus,

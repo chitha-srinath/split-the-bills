@@ -24,9 +24,9 @@ import {
   type ShareBillInput,
   type SupportedCurrencyCode,
   type UpdateProfileInput,
+  geoCurrency,
 } from "@bill-splitter/core";
 import { getApiBaseUrl } from "./api-base";
-import { geoCurrency } from "./geo-currency";
 import { ApiError, requestJson } from "./http";
 import { showToast } from "./toast";
 

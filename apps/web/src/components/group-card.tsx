@@ -1,7 +1,6 @@
-import { toGroupId, type GroupSummary } from "@bill-splitter/core";
+import { toGroupId, type GroupSummary, shortAge, isSettled } from "@bill-splitter/core";
 import { Link } from "@tanstack/react-router";
 import { House, ShoppingBag, Users, Utensils } from "lucide-react";
-import { shortAge } from "../lib/time";
 import { AmountText, FittedAmount } from "./amount-text";
 import { InitialsAvatar } from "./initials-avatar";
 
@@ -11,10 +10,6 @@ const icons = {
   Groceries: ShoppingBag,
   Friends: Users,
 };
-
-/** Has bills, and you neither owe nor are owed on any of them. */
-export const isSettled = (group: GroupSummary) =>
-  group.billCount > 0 && group.netBalanceDisplay === 0 && !group.hasOpenDebts;
 
 export function GroupCard({
   group,

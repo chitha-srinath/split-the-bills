@@ -4,8 +4,8 @@ import {
   formatCurrency,
   type CurrencyMetadata,
   type SupportedCurrencyCode,
+  geoCurrency,
 } from "@bill-splitter/core";
-import { geoCurrency } from "../lib/geo-currency";
 
 const STORAGE_KEY = "splitly_currency";
 // The profile's default lives in its own key so it never counts as the user's pick: a pick wins,

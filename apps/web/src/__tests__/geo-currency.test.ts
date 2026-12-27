@@ -1,5 +1,5 @@
+import { geoCurrency } from "@bill-splitter/core";
 import { expect, it } from "vitest";
-import { geoCurrency } from "../lib/geo-currency";
 
 it.each([
   ["Asia/Kolkata", "INR"],

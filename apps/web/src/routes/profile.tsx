@@ -7,6 +7,7 @@ import {
   updateProfileSchema,
   type ProfileResponse,
   type SupportedCurrencyCode,
+  profileInitials,
 } from "@bill-splitter/core";
 import { ActiveSessions } from "../components/active-sessions";
 import { offlineAuthError } from "../components/auth-card";
@@ -14,7 +15,6 @@ import { PageBell } from "../components/notification-bell";
 import { ProfileAvatar, ProfilePhotoControls } from "../components/profile-photo";
 import { ProfileShareSheet } from "../components/profile-share-sheet";
 import { ErrorState } from "../components/state-views";
-import { initials } from "../lib/initials";
 import { clearStoredCurrency, isSupportedCurrency, useCurrency } from "../hooks/use-currency";
 import { profileQueryOptions, useUpdateProfile } from "../lib/api-client";
 import { authClient } from "../lib/auth-client";
@@ -26,14 +26,6 @@ export const Route = createFileRoute("/profile")({
     typeof search.error === "string" ? { error: search.error } : {},
   component: ProfilePage,
 });
-
-export function profileInitials(
-  identity: Pick<ProfileResponse, "name" | "email" | "handle">,
-): string {
-  if (identity.name?.trim()) return initials(identity.name);
-  const cleanHandle = identity.handle?.trim().replace(/^@+/, "");
-  return (identity.email?.trim()[0] ?? cleanHandle?.[0] ?? "S").toUpperCase();
-}
 
 export function ProfilePage() {
   const { data: session, isPending: sessionPending } = authClient.useSession();

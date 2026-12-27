@@ -1,4 +1,4 @@
-import type { GroupSummary } from "@bill-splitter/core";
+import { type GroupSummary } from "@bill-splitter/core";
 import { render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";

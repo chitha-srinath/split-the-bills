@@ -1,10 +1,10 @@
+import { shareLinkForToken } from "@bill-splitter/core";
 import { onlineManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ShareBillSheet } from "../components/share-bill-sheet";
-import { shareLinkForToken } from "../lib/share-link";
 import { fetchCalls, toFetchCall } from "./fetch-call";
 
 const BILL = { id: "bill-1", title: "Ichiran dinner", shareToken: null as string | null };

@@ -21,7 +21,8 @@ A monorepo application for splitting bills among friends and groups.
 bill-splitter/
 ├── apps/
 │   ├── web/               # Vite + React + TanStack Router
-│   └── api/               # Fastify API server
+│   ├── api/               # Fastify API server
+│   └── mobile/            # Expo (React Native) app for Android and iOS
 ├── packages/
 │   ├── core/              # Shared types, constants, utilities
 │   └── ui/                # Shared UI component library
@@ -128,6 +129,28 @@ pnpm test:coverage
 pnpm e2e:isolated
 ```
 
+### Android app
+
+The app in `apps/mobile` uses the live website's API; set `EXPO_PUBLIC_WEB_ORIGIN` to use another.
+
+To try it on an iPhone or Android phone against your local API, put `http://<this PC's Wi-Fi address>:3000`
+in `CLIENT_ORIGINS`, run `pnpm dev`, then in `apps/mobile` run
+`EXPO_PUBLIC_WEB_ORIGIN=http://<the same address>:3000 pnpm start --go` and scan the code with Expo Go.
+An iPhone also needs Expo Go and `npx expo login` on the same Expo account. Google sign-in doesn't work in Expo Go.
+Building needs JDK 17 (`JAVA_HOME`), the Android SDK (`ANDROID_HOME`) and a signing key: `release.jks`
+and `signing.properties` (`storePassword`, `keyAlias`) in `~/.splinzu`, or the folder in
+`SPLINZU_KEYS`. Never commit them: only the same key can update an installed app. The key's SHA-1
+must also be registered as an Android OAuth client for Google sign-in. On Windows, build from a
+clone at a short path without spaces, such as `C:\s`, and add `nodeLinker: hoisted` to that clone's
+`pnpm-workspace.yaml` before `pnpm install`: pnpm's usual folders go over Windows' path limit.
+
+```bash
+# Makes apps/mobile/splinzu-<version>.apk
+pnpm --filter @bill-splitter/mobile apk
+```
+
+Before each release, raise `version` and `android.versionCode` in `apps/mobile/app.json`.
+
 ### Typecheck
 
 ```bash
@@ -156,6 +179,10 @@ React SPA powered by Vite and TanStack Router for file-based routing.
 ### `@bill-splitter/api`
 
 Fastify REST API server with TypeScript.
+
+### `@bill-splitter/mobile`
+
+Expo Router app for Android and iOS. Its bill rules come from `core`; its API calls mirror the web app's.
 
 ### `@bill-splitter/core`
 

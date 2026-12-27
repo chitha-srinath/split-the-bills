@@ -14,3 +14,13 @@ playwright-report/
 test-results/
 .aidd/context/
 .playwright-mcp/
+
+# Mobile app: generated native projects, builds and signing keys
+apps/mobile/android/
+apps/mobile/ios/
+.expo/
+expo-env.d.ts
+*.apk
+*.aab
+*.jks
+*.keystore

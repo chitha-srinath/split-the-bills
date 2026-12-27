@@ -1,11 +1,18 @@
-import { canEditBill, sameName, type Bill, type GroupSummary } from "@bill-splitter/core";
+import {
+  canEditBill,
+  sameName,
+  type Bill,
+  type GroupSummary,
+  balanceSentence,
+  billBalance,
+} from "@bill-splitter/core";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowLeft, Plus } from "lucide-react";
 import { useState } from "react";
 import { AmountText } from "../components/amount-text";
 import { ApproxNote } from "../components/approx-note";
-import { BillRow, billBalance } from "../components/bill-row";
+import { BillRow } from "../components/bill-row";
 import { AddMemberSheet, LeaveGroupMenu, SharedGroupBanner } from "../components/group-access";
 import { Bone, ErrorState, GroupNoAccess, LoadingState } from "../components/state-views";
 import { InitialsAvatar } from "../components/initials-avatar";
@@ -19,31 +26,6 @@ export const Route = createFileRoute("/groups/$groupId")({
   component: GroupLedgerPage,
 });
 type Filter = "All" | "Owed to you" | "You owe";
-
-/** "Zoya owes you", "Kenji & Sora owe you", "You owe Rohan" — the Stitch balance sentence. */
-export function balanceSentence(
-  net: number,
-  transfers: readonly { from: string; to: string }[],
-  isSelf: (name: string) => boolean,
-  hasOpenDebts = false,
-): string {
-  const names = (list: string[]) => [...new Set(list)].join(" & ");
-  // A bill paid under one self alias and split under another is not a debt to or from anyone else.
-  const others = transfers.filter((t) => !(isSelf(t.from) && isSelf(t.to)));
-  if (net > 0) {
-    const owers = others.filter((t) => isSelf(t.to)).map((t) => t.from);
-    if (owers.length === 0) return "Friends owe you";
-    return `${names(owers)} ${new Set(owers).size === 1 ? "owes" : "owe"} you`;
-  }
-  if (net < 0) {
-    const owees = others.filter((t) => isSelf(t.from)).map((t) => t.to);
-    return `You owe ${owees.length ? names(owees) : "friends"}`;
-  }
-  // Your debts here cancel out, but nobody has paid them yet. The simplified transfers may skip you.
-  if (hasOpenDebts || others.some((t) => isSelf(t.from) || isSelf(t.to)))
-    return "Your balance is even, but not settled";
-  return others.length === 0 ? "Everyone is settled" : "You're all settled";
-}
 
 function GroupLedgerPage() {
   const { groupId } = Route.useParams();

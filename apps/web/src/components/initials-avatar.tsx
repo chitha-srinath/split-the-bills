@@ -1,5 +1,5 @@
+import { initials } from "@bill-splitter/core";
 import { useState } from "react";
-import { initials } from "../lib/initials";
 
 /** A person's photo, or a tinted initials disc without one (Stitch "surface-variant" avatar). */
 export function InitialsAvatar({

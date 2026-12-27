@@ -3,8 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { Bill } from "@bill-splitter/core";
-import { agoLabel, dayLabel, shortAge } from "../lib/time";
+import { type Bill, agoLabel, shortAge, dayLabel } from "@bill-splitter/core";
 import { ConnectionToasts } from "../components/state-views";
 
 vi.mock("@tanstack/react-router", async (importOriginal) => {

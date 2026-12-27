@@ -1,0 +1,80 @@
+import { View } from "react-native";
+import Svg, { Circle } from "react-native-svg";
+import { useColors } from "../theme";
+import { Amount, Row, T } from "./ui";
+
+const RADIUS = 40;
+const STROKE = 12;
+const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
+
+export function CategoryDonut({
+  dining,
+  transit,
+  staysOther,
+  format,
+}: {
+  dining: number;
+  transit: number;
+  staysOther: number;
+  format: (amount: number) => string;
+}) {
+  const c = useColors();
+  const total = dining + transit + staysOther;
+  if (!(total > 0)) return <T color="mutedForeground">No spending yet</T>;
+  let start = 0;
+  // Rounding the running total, not each share, keeps the shown percentages adding up to 100.
+  const segments = [
+    { label: "Dining & Boba", value: dining, color: c.primary },
+    { label: "Transit & Rail", value: transit, color: c.success },
+    { label: "Stays, bills & other", value: staysOther, color: c.chart3 },
+  ].map((segment) => {
+    const from = start;
+    start += (segment.value / total) * 100;
+    return { ...segment, from, to: start, shown: Math.round(start) - Math.round(from) };
+  });
+  return (
+    <Row gap={20} wrap>
+      <Svg width={128} height={128} viewBox="0 0 100 100" importantForAccessibility="no">
+        <Circle
+          cx={50}
+          cy={50}
+          r={RADIUS}
+          fill="none"
+          stroke={c.containerHigh}
+          strokeWidth={STROKE}
+        />
+        {segments.map(({ label, color, from, to }) => {
+          const length = ((to - from) / 100) * CIRCUMFERENCE;
+          return length > 0 ? (
+            <Circle
+              key={label}
+              cx={50}
+              cy={50}
+              r={RADIUS}
+              fill="none"
+              stroke={color}
+              strokeWidth={STROKE}
+              strokeDasharray={[length, CIRCUMFERENCE - length]}
+              strokeDashoffset={(-from / 100) * CIRCUMFERENCE}
+              transform="rotate(-90 50 50)"
+            />
+          ) : null;
+        })}
+      </Svg>
+      <View style={{ flex: 1, minWidth: 180, gap: 10 }}>
+        {segments.map(({ label, color, value, shown }) => (
+          <View key={label} accessible>
+            <Row>
+              <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: color }} />
+              <T style={{ flex: 1 }}>{label}</T>
+              <T weight="600">{shown}%</T>
+            </Row>
+            <Amount size={12} color="mutedForeground" style={{ marginLeft: 20 }}>
+              {format(value)}
+            </Amount>
+          </View>
+        ))}
+      </View>
+    </Row>
+  );
+}

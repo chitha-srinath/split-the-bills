@@ -1,11 +1,3 @@
-import type { GroupSummary } from "@bill-splitter/core";
-
-/** Currencies still owed in groups with an open balance: settled bills add nothing to a total. */
-export const openCurrencies = (groups: readonly GroupSummary[]) =>
-  groups
-    .filter((group) => group.netBalanceDisplay !== 0)
-    .flatMap((group) => group.transfers.map((transfer) => transfer.currency));
-
 /** Says a total mixes currencies: those are converted at fixed rates (REFERENCE_FX_RATES), not today's. */
 export function ApproxNote({
   currencies,

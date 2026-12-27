@@ -36,7 +36,7 @@ services:
     name: tabby-web
     runtime: static
     # Render's Node runtime provides pnpm from packageManager; `corepack enable` fails there (read-only /usr/bin).
-    buildCommand: pnpm install --frozen-lockfile && pnpm --filter "@bill-splitter/web..." build
+    buildCommand: pnpm install --frozen-lockfile --filter "!@bill-splitter/mobile" && pnpm --filter "@bill-splitter/web..." build
     staticPublishPath: ./apps/web/dist
     routes:
       - type: rewrite

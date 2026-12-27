@@ -7,6 +7,7 @@ import {
   selfOpenShares,
   type Bill,
   type GroupSummary,
+  agoLabel,
 } from "@bill-splitter/core";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
@@ -27,7 +28,6 @@ import {
 import { useCurrency } from "../hooks/use-currency";
 import { useSelfAliases } from "../hooks/use-self-aliases";
 import { useSettle } from "../hooks/use-settle";
-import { agoLabel } from "../lib/time";
 import {
   billsQueryOptions,
   groupsQueryOptions,

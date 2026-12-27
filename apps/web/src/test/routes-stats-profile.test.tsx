@@ -15,6 +15,10 @@ import {
   type ProfileResponse,
   type PublicBillSummary,
   type UpdateProfileInput,
+  buildCategoryTotals,
+  profileInitials,
+  categoryPeriodLabel,
+  analyticsRangeLabel,
 } from "@bill-splitter/core";
 
 const {
@@ -73,14 +77,9 @@ vi.mock("@tanstack/react-router", async (importOriginal) => {
   };
 });
 
-import { ProfilePage, profileInitials } from "../routes/profile";
+import { ProfilePage } from "../routes/profile";
 import { SharedBillPage } from "../routes/shared.$token";
-import {
-  StatsPage,
-  analyticsRangeLabel,
-  buildCategoryTotals,
-  categoryPeriodLabel,
-} from "../routes/stats";
+import { StatsPage } from "../routes/stats";
 import { useThemeStore } from "../stores/theme-store";
 import { toFetchCall } from "./fetch-call";
 

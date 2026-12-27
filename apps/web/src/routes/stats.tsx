@@ -11,6 +11,9 @@ import {
   type AnalyticsRange,
   type Bill,
   type SpendAnalyticsSummary,
+  buildCategoryTotals,
+  categoryPeriodLabel,
+  analyticsRangeLabel,
 } from "@bill-splitter/core";
 import { useState } from "react";
 import { AmountText, FittedAmount } from "../components/amount-text";
@@ -25,50 +28,6 @@ import { billsQueryOptions, groupsQueryOptions } from "../lib/api-client";
 import { authClient } from "../lib/auth-client";
 
 export const Route = createFileRoute("/stats")({ component: StatsPage });
-
-const RANGE_LABELS = {
-  month: "This month",
-  quarter: "3 months",
-  year: "", // the current year, e.g. "2026"
-  all: "All time",
-} as const satisfies Record<AnalyticsRange, string>;
-
-export function analyticsRangeLabel(range: AnalyticsRange, now = new Date()): string {
-  return range === "year" ? String(now.getFullYear()) : RANGE_LABELS[range];
-}
-
-/** The category card's period tag: the month itself ("Dec 2026") rather than "This month". */
-export function categoryPeriodLabel(range: AnalyticsRange, now = new Date()): string {
-  return range === "month"
-    ? now.toLocaleDateString("en-US", { month: "short", year: "numeric" })
-    : analyticsRangeLabel(range, now);
-}
-
-export function buildCategoryTotals(categories: SpendAnalyticsSummary["categories"]): {
-  dining: number;
-  transit: number;
-  staysOther: number;
-} {
-  const totals = categories.reduce(
-    (acc, entry) => {
-      if (["dining", "meal", "groceries"].includes(entry.category)) {
-        acc.dining += entry.amount;
-      } else if (entry.category === "transit") {
-        acc.transit += entry.amount;
-      } else {
-        acc.staysOther += entry.amount;
-      }
-      return acc;
-    },
-    { dining: 0, transit: 0, staysOther: 0 },
-  );
-
-  return {
-    dining: Number(totals.dining.toFixed(6)),
-    transit: Number(totals.transit.toFixed(6)),
-    staysOther: Number(totals.staysOther.toFixed(6)),
-  };
-}
 
 export function StatsPage() {
   const { data: session, isPending: sessionPending } = authClient.useSession();

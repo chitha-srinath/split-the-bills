@@ -1,12 +1,10 @@
+import { balanceSentence, initials, splitLabel } from "@bill-splitter/core";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, renderHook, screen, waitFor, within } from "@testing-library/react";
 import jsQR from "jsqr";
 import { describe, expect, it, vi } from "vitest";
 import { AmountText } from "../components/amount-text";
 import { CategoryDonut } from "../components/category-donut";
-import { initials } from "../lib/initials";
-import { splitLabel } from "../components/bill-row";
-import { balanceSentence } from "../routes/groups.$groupId";
 import { useSelfAliases } from "../hooks/use-self-aliases";
 import { QrCodeSvg } from "../lib/qr";
 import { generateQrMatrix } from "../lib/qr-matrix";

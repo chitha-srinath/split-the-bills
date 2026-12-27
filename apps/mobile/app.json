@@ -1,0 +1,44 @@
+{
+  "expo": {
+    "name": "Splinzu",
+    "slug": "splinzu",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "scheme": "splinzu",
+    "userInterfaceStyle": "automatic",
+    "ios": { "bundleIdentifier": "com.splinzu.app", "supportsTablet": false },
+    "android": {
+      "package": "com.splinzu.app",
+      "versionCode": 1,
+      "allowBackup": false,
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/icon-foreground.png",
+        "backgroundColor": "#FFFFFF"
+      },
+      "blockedPermissions": ["android.permission.RECORD_AUDIO"]
+    },
+    "plugins": [
+      "expo-router",
+      "expo-font",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/logo.png",
+          "imageWidth": 120,
+          "backgroundColor": "#FBF9FF",
+          "dark": { "backgroundColor": "#14101F" }
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "Splinzu uses the camera for receipt and profile photos.",
+          "photosPermission": "Splinzu uses your photos for receipts and your profile picture.",
+          "microphonePermission": false
+        }
+      ]
+    ],
+    "experiments": { "typedRoutes": true }
+  }
+}

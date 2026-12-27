@@ -1,4 +1,4 @@
-import { selfOpenShares, type Bill } from "@bill-splitter/core";
+import { type Bill, agoLabel, dayLabel, splitLabel, billBalance } from "@bill-splitter/core";
 import { Link } from "@tanstack/react-router";
 import {
   BedDouble,
@@ -10,7 +10,6 @@ import {
   Zap,
   type LucideIcon,
 } from "lucide-react";
-import { agoLabel, dayLabel } from "../lib/time";
 import { AmountText } from "./amount-text";
 import { BillPhotoStrip } from "./bill-photos";
 import { ShareBillSheet } from "./share-bill-sheet";
@@ -23,21 +22,6 @@ const categoryIcons: Record<string, LucideIcon> = {
   utilities: Zap,
   groceries: ShoppingBag,
 };
-
-/** What a bill still owes you (positive) or you still owe on it (negative). */
-export function billBalance(bill: Bill, aliases: readonly string[]) {
-  return selfOpenShares(bill, aliases).reduce(
-    (balance, { split, owedToYou }) => balance + (owedToYou ? split.amount : -split.amount),
-    0,
-  );
-}
-
-/** "Split 4 ways", "By percent", "Exact amounts" — how the bill was divided. */
-export function splitLabel(bill: Pick<Bill, "splitMode" | "participants">): string {
-  if (bill.splitMode === "percentage") return "By percent";
-  if (bill.splitMode === "exact") return "Exact amounts";
-  return `Split ${bill.participants.length} ways`;
-}
 
 /** A bill in a list, with edit and share for whoever added it. */
 export function BillRow({

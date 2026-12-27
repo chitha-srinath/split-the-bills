@@ -3,7 +3,7 @@ FROM node:24-slim AS build
 RUN corepack enable
 WORKDIR /app
 COPY . .
-RUN pnpm install --frozen-lockfile && pnpm --filter "@bill-splitter/api..." build
+RUN pnpm install --frozen-lockfile --filter "!@bill-splitter/mobile" && pnpm --filter "@bill-splitter/api..." build
 
 FROM node:24-slim
 ENV NODE_ENV=production

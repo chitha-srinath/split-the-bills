@@ -1,4 +1,5 @@
-import { DEFAULT_PROFILE_CURRENCY, type SupportedCurrencyCode } from "@bill-splitter/core";
+import { DEFAULT_PROFILE_CURRENCY } from "./constants.js";
+import type { SupportedCurrencyCode } from "./types.js";
 
 // Canada and the US share the "America/" prefix, so both need listing city by city.
 const ZONES: Partial<Record<SupportedCurrencyCode, RegExp>> = {
