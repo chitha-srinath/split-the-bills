@@ -133,9 +133,12 @@ pnpm e2e:isolated
 
 The app in `apps/mobile` uses the live website's API; set `EXPO_PUBLIC_WEB_ORIGIN` to use another.
 
+From the repo root, `pnpm mobile:android` opens it in a running Android emulator, and `pnpm mobile:ios`
+shows a code to scan with a phone that has Expo Go.
+
 To try it on an iPhone or Android phone against your local API, put `http://<this PC's Wi-Fi address>:3000`
 in `CLIENT_ORIGINS`, run `pnpm dev`, then in `apps/mobile` run
-`EXPO_PUBLIC_WEB_ORIGIN=http://<the same address>:3000 pnpm start --go` and scan the code with Expo Go.
+`EXPO_PUBLIC_WEB_ORIGIN=http://<the same address>:3000 pnpm ios` and scan the code with Expo Go.
 An iPhone also needs Expo Go and `npx expo login` on the same Expo account. Google sign-in doesn't work in Expo Go.
 Building needs JDK 17 (`JAVA_HOME`), the Android SDK (`ANDROID_HOME`) and a signing key: `release.jks`
 and `signing.properties` (`storePassword`, `keyAlias`) in `~/.splinzu`, or the folder in
@@ -146,7 +149,7 @@ clone at a short path without spaces, such as `C:\s`, and add `nodeLinker: hoist
 
 ```bash
 # Makes apps/mobile/splinzu-<version>.apk
-pnpm --filter @bill-splitter/mobile apk
+pnpm mobile:apk
 ```
 
 Before each release, raise `version` and `android.versionCode` in `apps/mobile/app.json`.
