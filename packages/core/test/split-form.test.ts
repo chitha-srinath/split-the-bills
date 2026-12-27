@@ -1,0 +1,48 @@
+import { describe, expect, it } from "vitest";
+import {
+  groupParticipants,
+  nameSwap,
+  splitPreview,
+  type GroupSummary,
+  type SplitMode,
+} from "../src/index.js";
+
+describe("the bill form both apps share", () => {
+  const me = { isSelf: (name: string) => ["Maya", "@maya"].includes(name), creatorName: "Maya" };
+  const group = (members: string[], selfName?: string) => ({ members, selfName }) as GroupSummary;
+
+  it("lists you once and first, under the name the group knows you by", () => {
+    expect(groupParticipants(group(["Rohan", "@maya", "Maya"]), me)).toEqual(["@maya", "Rohan"]);
+    expect(groupParticipants(group(["Rohan"]), me)).toEqual(["Maya", "Rohan"]);
+    // In someone else's group, a "Maya" there is another person.
+    expect(groupParticipants(group(["Maya", "Mayu"], "Mayu"), me)).toEqual(["Mayu", "Maya"]);
+  });
+
+  const preview = (mode: SplitMode, typed: Record<string, string>, amount = "200") =>
+    splitPreview({
+      amount,
+      currency: "USD",
+      participants: ["Maya", "Rohan"],
+      paidBy: "Maya",
+      mode,
+      exact: mode === "exact" ? typed : {},
+      percent: mode === "percentage" ? typed : {},
+      formatAmount: String,
+    });
+
+  it("shows typed shares as typed until they add up, then as split", () => {
+    const open = preview("percentage", { Rohan: "40" });
+    expect(open.formError).toContain("currently 40%");
+    expect([open.shareOf("Maya"), open.shareOf("Rohan")]).toEqual([0, 80]);
+    const done = preview("exact", { Maya: "10,25", Rohan: "2,25" }, "12,50");
+    expect(done.formError).toBe("");
+    expect(done.splits.map((s) => s.amount)).toEqual([10.25, 2.25]);
+    expect(preview("exact", { Maya: "1,234" }).formError).toContain("Maya's share");
+  });
+
+  it("swaps your name in the people and their shares", () => {
+    const swap = nameSwap("Mayu", "Maya");
+    expect(["mayu", "Rohan"].map(swap.name)).toEqual(["Maya", "Rohan"]);
+    expect(swap.shares({ Mayu: "5", Rohan: "7" })).toEqual({ Maya: "5", Rohan: "7" });
+  });
+});

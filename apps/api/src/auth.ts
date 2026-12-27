@@ -10,6 +10,7 @@ import {
 } from "./auth-emails.js";
 import { clientOrigins, env } from "./config.js";
 import { createBrevoMailer, createVerificationSender } from "./notifier.js";
+import { createRateLimitStore, type RateLimitRow } from "./rate-limit-store.js";
 import { TRUSTED_PROXIES } from "./trusted-proxies.js";
 
 // Runs before Fastify's logger exists, so it logs to the console.
@@ -23,9 +24,10 @@ const log = {
 const MAX_NAME_LENGTH = 100;
 const capName = async (user: { name?: string | null }) =>
   user.name ? { data: { name: user.name.trim().slice(0, MAX_NAME_LENGTH) } } : undefined;
-const HOUR_SECONDS = 60 * 60;
+const DAY_SECONDS = 24 * 60 * 60;
 
 export const authClient = new MongoClient(env.MONGODB_URI);
+export const rateLimitRows = authClient.db().collection<RateLimitRow>("loginRateLimit");
 const sendEmail = createBrevoMailer(env.BREVO_API_KEY, env.EMAIL_FROM, log);
 const webOrigin = clientOrigins[0] ?? env.CLIENT_ORIGIN;
 const emails = createAuthEmails(sendEmail, log, webOrigin);
@@ -38,14 +40,17 @@ export const auth = betterAuth({
   // For a Google sign-in we can't match to its start (reused or expired), so its own error address is unknown.
   onAPIError: { errorURL: `${webOrigin}/auth` },
   advanced: { ipAddress: { trustedProxies: TRUSTED_PROXIES } },
-  // Per visitor address. These all send email from the one quota sign-in codes and resets need.
+  // Per visitor address and day. These all send email from the one daily quota, so together they
+  // must stay well below it: one visitor must not use up everyone's sign-in codes and resets.
   rateLimit: {
+    enabled: env.NODE_ENV === "production",
+    customStorage: createRateLimitStore(rateLimitRows),
     customRules: {
-      "/sign-up/email": { window: HOUR_SECONDS, max: 10 },
-      "/request-password-reset": { window: HOUR_SECONDS, max: 10 },
-      "/send-verification-email": { window: HOUR_SECONDS, max: 10 },
+      "/sign-up/email": { window: DAY_SECONDS, max: 20 },
+      "/request-password-reset": { window: DAY_SECONDS, max: 10 },
+      "/send-verification-email": { window: DAY_SECONDS, max: 10 },
       // More room: people behind one shared address sign in with these every day.
-      "/email-otp/send-verification-otp": { window: HOUR_SECONDS, max: 20 },
+      "/email-otp/send-verification-otp": { window: DAY_SECONDS, max: 50 },
     },
   },
   emailAndPassword: {

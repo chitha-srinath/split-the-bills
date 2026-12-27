@@ -1,5 +1,12 @@
 import type { Bill, GroupSummary, SplitMode, SupportedCurrencyCode } from "./types.js";
-import { carrySettled, computeBillSplits, isFullPercentage, roundToCurrency } from "./utils.js";
+import {
+  carrySettled,
+  computeBillSplits,
+  isFullPercentage,
+  roundToCurrency,
+  sameName,
+  uniqueNames,
+} from "./utils.js";
 
 /** Your own groups are filed by name; a shared one by id, as its name may match one of yours. */
 export const groupValue = (group: GroupSummary) =>
@@ -109,4 +116,79 @@ export function remainingText(
   if (mode === "equal") return "Auto-calculated equally";
   if (mode === "exact") return `${formatAmount(total - exactSum)} left`;
   return `${Math.round((100 - percentSum) * 100) / 100}% left`;
+}
+
+/** Who splits a new bill in this group, you first. */
+export function groupParticipants(
+  { members, selfName }: GroupSummary,
+  { isSelf, creatorName }: { isSelf: (name: string) => boolean; creatorName: string },
+): string[] {
+  // In a group shared with you, "you" is the member name its owner linked you to. Your own group may
+  // list you under another alias (e.g. your handle); keep its name, don't add yourself twice.
+  const isMe = selfName === undefined ? isSelf : (m: string) => sameName(m, selfName);
+  return [
+    selfName ?? members.find(isSelf) ?? creatorName,
+    ...uniqueNames(members.filter((m) => !isMe(m))),
+  ];
+}
+
+/** Everything the bill form shows and sends, worked out from what was typed. */
+export function splitPreview(input: {
+  amount: string;
+  currency: SupportedCurrencyCode;
+  participants: string[];
+  paidBy: string;
+  mode: SplitMode;
+  exact: Record<string, string>;
+  percent: Record<string, string>;
+  formatAmount: FormatAmount;
+}) {
+  const { currency, participants, paidBy, mode, exact, percent } = input;
+  const total = roundToCurrency(typedNumber(input.amount) || 0, currency);
+  const values = mode === "exact" ? exact : percent;
+  const sum = (shares: Record<string, string>) =>
+    participants.reduce((s, p) => s + (typedNumber(shares[p] ?? "") || 0), 0);
+  const exactSum = sum(exact);
+  const percentSum = sum(percent);
+  const formError = splitFormError({
+    participants,
+    paidBy,
+    amountUnreadable: !Number.isFinite(typedNumber(input.amount)),
+    total,
+    mode,
+    exactSum,
+    percentSum,
+    unreadable: participants.find(
+      (p) => mode !== "equal" && values[p]?.trim() && !Number.isFinite(typedNumber(values[p])),
+    ),
+    formatAmount: input.formatAmount,
+  });
+  const numbers = (shares: Record<string, string>) =>
+    Object.fromEntries(Object.entries(shares).map(([k, v]) => [k, typedNumber(v)]));
+  const splits = computeBillSplits({
+    totalAmount: total,
+    currency,
+    participants,
+    paidBy,
+    splitMode: mode,
+    customAmounts: mode === "exact" ? numbers(exact) : undefined,
+    customPercentages: mode === "percentage" ? numbers(percent) : undefined,
+  });
+  // While unequal shares don't add up, the engine smears the gap across people; preview what was typed.
+  const shareOf = (p: string) => {
+    if (mode === "equal" || !formError) return splits.find((s) => s.participant === p)?.amount ?? 0;
+    const typed = typedNumber(values[p] ?? "") || 0;
+    return mode === "exact" ? typed : roundToCurrency((total * typed) / 100, currency);
+  };
+  return { total, exactSum, percentSum, formError, splits, shareOf };
+}
+
+/** Swaps your name in a bill's people and typed shares, for when it leaves a group that knows you by another. */
+export function nameSwap(from: string, to: string) {
+  const name = (n: string) => (sameName(n, from) ? to : n);
+  return {
+    name,
+    shares: (shares: Record<string, string>) =>
+      Object.fromEntries(Object.entries(shares).map(([n, share]) => [name(n), share])),
+  };
 }

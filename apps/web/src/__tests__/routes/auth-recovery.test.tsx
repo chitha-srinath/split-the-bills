@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   navigate: vi.fn(),
   resetPassword: vi.fn(),
+  requestReset: vi.fn(),
   sendOtp: vi.fn(),
   signInOtp: vi.fn(),
   search: {} as Record<string, unknown>,
@@ -14,6 +15,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock("../../lib/auth-client", () => ({
   authClient: {
     resetPassword: mocks.resetPassword,
+    requestPasswordReset: mocks.requestReset,
     emailOtp: { sendVerificationOtp: mocks.sendOtp },
     signIn: { emailOtp: mocks.signInOtp },
   },
@@ -33,6 +35,17 @@ const page = async (path: string) =>
 beforeEach(() => {
   vi.clearAllMocks();
   sessionStorage.clear();
+});
+
+it("asks for a reset link without revealing whether the account exists", async () => {
+  mocks.requestReset.mockResolvedValue({ error: null });
+  const ForgotPassword = await page("../../routes/forgot-password");
+  render(<ForgotPassword />);
+  await userEvent.type(screen.getByLabelText("Email address"), "maya@example.com{Enter}");
+  expect(await screen.findByText(/If maya@example.com has an account/)).toBeInTheDocument();
+  expect(mocks.requestReset).toHaveBeenCalledWith(
+    expect.objectContaining({ email: "maya@example.com" }),
+  );
 });
 
 describe("reset password", () => {

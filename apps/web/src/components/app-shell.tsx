@@ -9,6 +9,7 @@ import { authClient, useAuthSetupPending } from "../lib/auth-client";
 import { profileQueryOptions } from "../lib/api-client";
 import { useQuery } from "@tanstack/react-query";
 import { PENDING_INVITE_KEY } from "../lib/pending-invite";
+import { safeLocal } from "../lib/safe-storage";
 import { ConnectionToasts, Toasts } from "./state-views";
 
 const destinations = [
@@ -109,8 +110,7 @@ export function AppShell() {
   const fullScreen = useLocation().pathname === "/notifications";
   useEffect(() => {
     // Friends asks before claiming, so opening a link alone never connects anyone.
-    if (session?.user?.id && localStorage.getItem(PENDING_INVITE_KEY))
-      void navigate({ to: "/friends" });
+    if (session?.user?.id && safeLocal.get(PENDING_INVITE_KEY)) void navigate({ to: "/friends" });
   }, [session?.user?.id, navigate]);
   useEffect(() => {
     if (!authSetupPending && profile.data?.defaultCurrency)

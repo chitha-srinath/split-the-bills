@@ -9,6 +9,7 @@ import { queryClient } from "../lib/api-client";
 import { authClient, useAuthSetupPending } from "../lib/auth-client";
 import { SIGNED_OUT_EVENT } from "../lib/http";
 import { PENDING_INVITE_KEY } from "../lib/pending-invite";
+import { safeLocal, safeSession } from "../lib/safe-storage";
 
 /** The private page a signed-out visitor asked for, opened once they sign in in this tab. */
 const RETURN_TO_KEY = "splinzu.returnTo";
@@ -43,7 +44,7 @@ function RootLayout() {
       // Not after signing out: the next person here must not land on this one's page.
       // "//host" would leave the app, so only plain paths are kept.
       if (!wasSignedIn.current && pathname !== "/" && /^\/(?![/\\])/.test(href))
-        sessionStorage.setItem(RETURN_TO_KEY, href);
+        safeSession.set(RETURN_TO_KEY, href);
       void navigate({ to: "/auth", replace: true });
     } else if (
       session &&
@@ -53,10 +54,10 @@ function RootLayout() {
       void navigate({ to: "/", replace: true });
     else if (session && pathname === "/") {
       // Every way of signing in ends here, the Google redirect included.
-      const returnTo = sessionStorage.getItem(RETURN_TO_KEY);
-      sessionStorage.removeItem(RETURN_TO_KEY);
+      const returnTo = safeSession.get(RETURN_TO_KEY);
+      safeSession.remove(RETURN_TO_KEY);
       // An opened friend invite goes first; AppShell takes the user to it.
-      if (returnTo && !localStorage.getItem(PENDING_INVITE_KEY))
+      if (returnTo && !safeLocal.get(PENDING_INVITE_KEY))
         void navigate({ href: returnTo, replace: true });
     }
   }, [authSetupPending, checkFailed, href, isPublic, navigate, pathname, session, sessionPending]);

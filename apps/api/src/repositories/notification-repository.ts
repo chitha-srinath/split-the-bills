@@ -33,6 +33,8 @@ export const NotificationModel =
   mongoose.model<NotificationDocument>("Notification", schema);
 
 export const NOTIFICATION_PAGE = 50;
+/** Kept per person, so nobody can fill the shared database by causing notifications. */
+export const MAX_NOTIFICATIONS = 100;
 
 export interface NotificationRepository {
   /**
@@ -60,6 +62,20 @@ export class MongooseNotificationRepository implements NotificationRepository {
     // Add, then remove only older ones: a failure or two changes at once never leave the person with none.
     if (replaced.length > 0)
       await NotificationModel.deleteMany({ $or: replaced, _id: { $lt: first!._id } }).exec();
+    const extra = await NotificationModel.aggregate<{ _id: mongoose.Types.ObjectId }>([
+      { $match: { userId: { $in: items.map(({ userId }) => userId) } } },
+      {
+        $setWindowFields: {
+          partitionBy: "$userId",
+          sortBy: { createdAt: -1 },
+          output: { rank: { $documentNumber: {} } },
+        },
+      },
+      { $match: { rank: { $gt: MAX_NOTIFICATIONS } } },
+      { $project: { _id: 1 } },
+    ]).exec();
+    if (extra.length > 0)
+      await NotificationModel.deleteMany({ _id: { $in: extra.map(({ _id }) => _id) } }).exec();
   }
   async list(userId: string) {
     const [docs, unreadCount] = await Promise.all([

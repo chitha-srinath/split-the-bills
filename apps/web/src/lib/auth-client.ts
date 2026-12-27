@@ -1,6 +1,6 @@
 import { emailOTPClient } from "better-auth/client/plugins";
 import { createAuthClient } from "better-auth/react";
-import { useSyncExternalStore } from "react";
+import { create } from "zustand";
 import { getApiBaseUrl } from "./api-base";
 
 export const authClient = createAuthClient({
@@ -8,42 +8,7 @@ export const authClient = createAuthClient({
   plugins: [emailOTPClient()],
 });
 
-let authSetupPending = false;
-const authSetupListeners = new Set<() => void>();
-
-export function subscribeAuthSetup(listener: () => void): () => void {
-  authSetupListeners.add(listener);
-  return () => {
-    authSetupListeners.delete(listener);
-  };
-}
-
-export function isAuthSetupPending(): boolean {
-  return authSetupPending;
-}
-
-function notifyAuthSetupListeners(): void {
-  for (const listener of Array.from(authSetupListeners)) {
-    listener();
-  }
-}
-
-export function beginAuthSetup(): void {
-  if (authSetupPending) {
-    return;
-  }
-  authSetupPending = true;
-  notifyAuthSetupListeners();
-}
-
-export function endAuthSetup(): void {
-  if (!authSetupPending) {
-    return;
-  }
-  authSetupPending = false;
-  notifyAuthSetupListeners();
-}
-
-export function useAuthSetupPending(): boolean {
-  return useSyncExternalStore(subscribeAuthSetup, isAuthSetupPending, () => false);
-}
+/** True between creating an account and saving its handle, so the sign-up form stays open. */
+export const useAuthSetupPending = create(() => false);
+export const beginAuthSetup = () => useAuthSetupPending.setState(true, true);
+export const endAuthSetup = () => useAuthSetupPending.setState(false, true);

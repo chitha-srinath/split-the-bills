@@ -761,6 +761,10 @@ describe("shared groups", () => {
       type: "removed_from_group",
       data: { fromName: "Alice", groupName: "Goa Trip" },
     });
+    // It took the place of "added you", so doing both over and over can't fill Cy's list.
+    expect((await notificationsOf(as("cy"))).notifications.map((n) => n.type)).not.toContain(
+      "added_to_group",
+    );
     expect(social.emails.at(-1)).toMatchObject({
       to: "cy@example.com",
       subject: "Alice removed you from Goa Trip",

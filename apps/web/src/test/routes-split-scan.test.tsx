@@ -104,6 +104,12 @@ function createDeferred<T>() {
   return { promise, resolve, reject };
 }
 
+const payerGroup = () => screen.getByRole("group", { name: "Paid by" });
+const payer = () => within(payerGroup()).getByRole("button", { pressed: true });
+/** The Members card: each person with their share. */
+const membersCard = () =>
+  screen.getByRole("heading", { name: /^Members/ }).closest<HTMLElement>("section")!;
+
 describe("ST-011 SplitPage RTL suite", () => {
   beforeEach(() => {
     localStorage.clear();
@@ -130,14 +136,13 @@ describe("ST-011 SplitPage RTL suite", () => {
     const titleInput = screen.getByLabelText(/description/i);
     const amountInput = screen.getByLabelText(/^amount$/i);
     const currencySelect = screen.getByLabelText(/currency/i);
-    const paidBySelect = screen.getByLabelText(/paid by/i);
     const groupInput = screen.getByLabelText(/group/i);
     const categorySelect = screen.getByLabelText(/category/i);
     const addParticipantInput = screen.getByLabelText(/add participant/i);
 
     expect(titleInput).toBeInTheDocument();
     expect(amountInput).toBeInTheDocument();
-    expect(paidBySelect).toBeInTheDocument();
+    expect(payerGroup()).toBeInTheDocument();
     expect(groupInput).toBeInTheDocument();
     expect(categorySelect).toBeInTheDocument();
     expect(addParticipantInput).toBeInTheDocument();
@@ -161,8 +166,8 @@ describe("ST-011 SplitPage RTL suite", () => {
     await user.selectOptions(currencySelect, "JPY");
     await user.type(amountInput, "7200.49");
 
-    const liveSummary = screen.getByLabelText(/live split/i);
-    expect(within(liveSummary).getByText(formatCurrency(7200, "JPY"))).toBeInTheDocument();
+    const liveSummary = membersCard();
+    expect(screen.getByText(`Matches ${formatCurrency(7200, "JPY")} · 100%`)).toBeInTheDocument();
     expect(within(liveSummary).getAllByText(formatCurrency(3600, "JPY"))).toHaveLength(2);
 
     await user.click(screen.getByRole("button", { name: /save bill/i }));
@@ -182,7 +187,7 @@ describe("ST-011 SplitPage RTL suite", () => {
     await user.selectOptions(currencySelect, "KRW");
     await user.clear(amountInput);
     await user.type(amountInput, "10000.49");
-    expect(within(liveSummary).getByText(formatCurrency(10000, "KRW"))).toBeInTheDocument();
+    expect(screen.getByText(`Matches ${formatCurrency(10000, "KRW")} · 100%`)).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: /save bill/i }));
     await waitFor(() => {
@@ -199,7 +204,7 @@ describe("ST-011 SplitPage RTL suite", () => {
     await user.selectOptions(currencySelect, "USD");
     await user.clear(amountInput);
     await user.type(amountInput, "12.345");
-    expect(within(liveSummary).getByText(formatCurrency(12.35, "USD"))).toBeInTheDocument();
+    expect(screen.getByText(`Matches ${formatCurrency(12.35, "USD")} · 100%`)).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: /save bill/i }));
     await waitFor(() => {
@@ -220,7 +225,7 @@ describe("ST-011 SplitPage RTL suite", () => {
     const { rerender } = renderWithQuery(<SplitPage />, client);
 
     // Initially seeded as "You", "Friend"
-    expect(screen.getByRole("combobox", { name: /paid by/i })).toHaveValue("You");
+    expect(payer()).toHaveTextContent("You");
 
     // Simulate asynchronous session hydration resolving creatorName -> "Maya Chen"
     mockCreatorState.userName = "Maya Chen";
@@ -232,7 +237,7 @@ describe("ST-011 SplitPage RTL suite", () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByRole("combobox", { name: /paid by/i })).toHaveValue("Maya Chen");
+      expect(payer()).toHaveTextContent("Maya Chen");
     });
 
     const addInput = screen.getByLabelText(/add participant/i);
@@ -244,9 +249,8 @@ describe("ST-011 SplitPage RTL suite", () => {
     await user.click(screen.getByRole("button", { name: /^add$/i }));
     expect(screen.getByRole("alert")).toHaveTextContent(/already/i);
 
-    const paidBySelect = screen.getByRole("combobox", { name: /paid by/i });
-    await user.selectOptions(paidBySelect, "Alex");
-    expect(paidBySelect).toHaveValue("Alex");
+    await user.click(within(payerGroup()).getByRole("button", { name: "Alex" }));
+    expect(payer()).toHaveTextContent("Alex");
 
     const amountInput = screen.getByLabelText(/^amount$/i);
     await user.type(amountInput, "100");
@@ -259,7 +263,7 @@ describe("ST-011 SplitPage RTL suite", () => {
       splitMode: "equal",
     });
 
-    const liveSummary = screen.getByLabelText(/live split/i);
+    const liveSummary = membersCard();
     for (const split of expectedSplits) {
       expect(within(liveSummary).getByText(split.participant)).toBeInTheDocument();
     }
@@ -321,7 +325,7 @@ describe("ST-011 SplitPage RTL suite", () => {
     expect(screen.getByText("$0.02 left")).toBeInTheDocument();
     expect(saveBtn).toBeDisabled();
 
-    const liveSummary = screen.getByLabelText(/live split/i);
+    const liveSummary = membersCard();
     expect(within(liveSummary).getAllByText("$14.99")).toHaveLength(2);
     expect(within(liveSummary).queryByText("$15.00")).not.toBeInTheDocument();
 
@@ -430,7 +434,7 @@ describe("ST-011 SplitPage RTL suite", () => {
     await user.selectOptions(screen.getByLabelText(/squad selector/i), "Seoul & Tokyo '26");
     await user.selectOptions(screen.getByLabelText(/category/i), "stays");
     await user.type(screen.getByLabelText(/add participant/i), "Alex{enter}");
-    await user.selectOptions(screen.getByLabelText(/paid by/i), "Alex");
+    await user.click(within(payerGroup()).getByRole("button", { name: "Alex" }));
 
     const saveBtn = screen.getByRole("button", { name: /save bill/i });
     await user.click(saveBtn);
@@ -617,9 +621,9 @@ describe("ST-011 SplitPage RTL suite", () => {
     };
     renderWithQuery(<SplitPage groups={[flat]} />);
     await user.selectOptions(screen.getByLabelText(/squad selector/i), "Flat 4B");
-    const payer = screen.getByLabelText("Paid by") as HTMLSelectElement;
-    expect([...payer.options].map((option) => option.value)).toEqual(["@maya", "Rohan"]);
-    expect(payer.value).toBe("@maya");
+    const payers = within(payerGroup()).getAllByRole("button");
+    expect(payers.map((payer) => payer.textContent)).toEqual(["@maya", "Rohan"]);
+    expect(payers[0]).toHaveAttribute("aria-pressed", "true");
   });
 
   it("6g. /split reads a decimal comma in the amount and shares, but never guesses at 1,234", async () => {
@@ -665,8 +669,7 @@ describe("ST-011 SplitPage RTL suite", () => {
     await user.click(screen.getByRole("button", { name: "Unequal" }));
     await user.click(screen.getByRole("button", { name: /Percentage/ }));
     await user.type(screen.getByLabelText("Friend percentage"), "40");
-    const live = screen.getByRole("region", { name: "Live split" });
-    expect(within(live).getByText(formatCurrency(80, "USD"))).toBeInTheDocument();
-    expect(within(live).getByText(formatCurrency(0, "USD"))).toBeInTheDocument();
+    expect(screen.getByText(formatCurrency(80, "USD"))).toBeInTheDocument();
+    expect(screen.getByText(formatCurrency(0, "USD"))).toBeInTheDocument();
   });
 });

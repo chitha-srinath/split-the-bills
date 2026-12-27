@@ -35,14 +35,7 @@ import {
   useShareBill,
   useUpdateProfile,
 } from "../lib/api-client";
-import {
-  authClient,
-  beginAuthSetup,
-  endAuthSetup,
-  isAuthSetupPending,
-  subscribeAuthSetup,
-  useAuthSetupPending,
-} from "../lib/auth-client";
+import { authClient, beginAuthSetup, endAuthSetup, useAuthSetupPending } from "../lib/auth-client";
 
 const STORAGE_KEY = "splitly_currency";
 const WEB_SRC_DIR = path.resolve(import.meta.dirname, "..");
@@ -653,56 +646,12 @@ describe("ST-006: Web API Client, Currency Precedence & Intl Formatters", () => 
     expect(updatedGroup.queryKey).toContain("KRW");
   });
 
-  it("12. coordinates auth setup state idempotently across subscribers and useAuthSetupPending", () => {
-    const listener = vi.fn();
-    const unsubscribe = subscribeAuthSetup(listener);
+  it("12. shares the pending sign-up with every screen that follows it", () => {
     const { result } = renderHook(() => useAuthSetupPending());
-
-    expect(isAuthSetupPending()).toBe(false);
     expect(result.current).toBe(false);
-
-    act(() => {
-      beginAuthSetup();
-    });
-    expect(isAuthSetupPending()).toBe(true);
+    act(beginAuthSetup);
     expect(result.current).toBe(true);
-    expect(listener).toHaveBeenCalledTimes(1);
-
-    act(() => {
-      beginAuthSetup();
-    });
-    expect(isAuthSetupPending()).toBe(true);
-    expect(result.current).toBe(true);
-    expect(listener).toHaveBeenCalledTimes(1);
-
-    act(() => {
-      endAuthSetup();
-    });
-    expect(isAuthSetupPending()).toBe(false);
+    act(endAuthSetup);
     expect(result.current).toBe(false);
-    expect(listener).toHaveBeenCalledTimes(2);
-
-    act(() => {
-      endAuthSetup();
-      endAuthSetup();
-    });
-    expect(isAuthSetupPending()).toBe(false);
-    expect(result.current).toBe(false);
-    expect(listener).toHaveBeenCalledTimes(2);
-
-    act(() => {
-      beginAuthSetup();
-    });
-    expect(isAuthSetupPending()).toBe(true);
-    expect(result.current).toBe(true);
-    expect(listener).toHaveBeenCalledTimes(3);
-
-    unsubscribe();
-    act(() => {
-      endAuthSetup();
-    });
-    expect(isAuthSetupPending()).toBe(false);
-    expect(result.current).toBe(false);
-    expect(listener).toHaveBeenCalledTimes(3);
   });
 });

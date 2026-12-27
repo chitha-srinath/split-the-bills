@@ -9,6 +9,7 @@ import {
   offlineAuthError,
 } from "../components/auth-card";
 import { authClient } from "../lib/auth-client";
+import { safeSession } from "../lib/safe-storage";
 
 export const Route = createFileRoute("/sign-in-code")({ component: SignInCodePage });
 
@@ -24,7 +25,7 @@ const CODE_ERRORS: Record<string, string> = {
 };
 
 function readSentCode(): { email: string; sentAt: number } {
-  return JSON.parse(sessionStorage.getItem(SENT_CODE_KEY) ?? '{"email":"","sentAt":0}');
+  return JSON.parse(safeSession.get(SENT_CODE_KEY) ?? '{"email":"","sentAt":0}');
 }
 
 function SignInCodePage() {
@@ -57,7 +58,7 @@ function SignInCodePage() {
     if (result.error) return setError(result.error.message ?? "Couldn't send the code.");
     setSentTo(address);
     setWait(RESEND_SECONDS);
-    sessionStorage.setItem(SENT_CODE_KEY, JSON.stringify({ email: address, sentAt: Date.now() }));
+    safeSession.set(SENT_CODE_KEY, JSON.stringify({ email: address, sentAt: Date.now() }));
   }
 
   async function verify(event: FormEvent<HTMLFormElement>) {
@@ -74,7 +75,7 @@ function SignInCodePage() {
       return setError(
         CODE_ERRORS[result.error.code ?? ""] ?? result.error.message ?? "That code didn't work.",
       );
-    sessionStorage.removeItem(SENT_CODE_KEY);
+    safeSession.remove(SENT_CODE_KEY);
     await navigate({ to: "/" });
   }
 

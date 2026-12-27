@@ -1,8 +1,8 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { CircleAlert, CircleCheck, CloudOff, Lock, RefreshCw, WifiOff, X } from "lucide-react";
-import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
-import { dismissToast, toastStore } from "../lib/toast";
+import { useEffect, useState, type ReactNode } from "react";
+import { dismissToast, useToastStore } from "../lib/toast";
 
 /** One shimmering placeholder block. */
 export function Bone({ className = "" }: { className?: string }) {
@@ -259,7 +259,7 @@ export function ConnectionToasts() {
 
 /** Success toast for completed actions (group created, bill saved…); hides itself after 3s, or 8s with an action to press. */
 export function Toasts() {
-  const toast = useSyncExternalStore(toastStore.subscribe, toastStore.get);
+  const toast = useToastStore((state) => state.toast);
   useEffect(() => {
     if (!toast) return;
     const timer = setTimeout(dismissToast, toast.action ? 8000 : 3000);

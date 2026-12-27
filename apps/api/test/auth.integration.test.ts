@@ -144,7 +144,10 @@ describe.skipIf(!uri)("sign-in rules", () => {
         { name: "Bot", email: `bot${n}@example.com`, password },
         "203.0.113.3",
       );
-    for (let n = 0; n < 10; n++) expect((await signUp(n)).status).toBe(200);
-    expect((await signUp(10)).status).toBe(429);
+    for (let n = 0; n < 20; n++) expect((await signUp(n)).status).toBe(200);
+    expect((await signUp(20)).status).toBe(429);
+    // Counted in the database until the day ends, so a restart changes nothing.
+    const row = await server.rateLimitRows.findOne({ count: 21 });
+    expect(row!.expiresAt.getTime() % (24 * 60 * 60 * 1000)).toBe(0);
   });
 });

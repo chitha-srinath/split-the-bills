@@ -145,7 +145,8 @@ export async function billsRoute(app: FastifyInstance, options: BillsRouteOption
             participant: shareName,
             previousPhotoCount: before?.photos?.length ?? 0,
             inAppOnly: settle?.inAppOnly,
-            key: settle?.key,
+            // Repeated edits replace the earlier notice, so they can't fill anyone's list.
+            key: settle?.key ?? (before && `updated:${bill.id}`),
           },
         };
       }),

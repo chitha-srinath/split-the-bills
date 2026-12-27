@@ -156,6 +156,9 @@ describe("PUT /bills/:id", () => {
       }),
     );
     expect(updates().map((n) => n.userId)).toEqual([people.bob.userId]);
+    // Another edit replaces that notice: editing over and over can't fill Bob's list.
+    await as("alice").put(`/api/bills/${bill.id}`, edit({ title: "Renamed", totalAmount: 100 }));
+    expect(updates().map((n) => n.data.billTitle)).toEqual(["Renamed"]);
   });
 
   it("keeps one notification per share, unread and with the latest state", async () => {
@@ -243,9 +246,12 @@ describe("PUT /bills/:id", () => {
       await as("alice").put(`/api/bills/${bill.id}`, edit({ title: `Dinner ${i}` }));
     // Everything Bob was emailed, setup()'s friend request, group and bill included, came from Alice.
     expect(social.emails.filter((e) => e.to === people.bob.email)).toHaveLength(EMAIL_DAILY_LIMIT);
+    // One notice for the bill, and it tells of the last edit.
     expect(
-      social.notificationRepository.items.filter((n) => n.type === "bill_updated"),
-    ).toHaveLength(EMAIL_DAILY_LIMIT + 2);
+      social.notificationRepository.items
+        .filter((n) => n.type === "bill_updated")
+        .map((n) => n.data.billTitle),
+    ).toEqual([`Dinner ${EMAIL_DAILY_LIMIT + 1}`]);
   });
 
   it("rejects invalid data and other users' bills", async () => {

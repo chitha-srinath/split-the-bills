@@ -1,20 +1,19 @@
 import {
   BILL_CATEGORIES,
-  computeBillSplits,
   convertShares,
   createBillSchema,
+  groupParticipants,
   groupValue,
+  nameSwap,
   newRequestId,
   isBillsSharedGroup,
   MAX_BILL_PHOTOS,
   remainingText,
-  roundToCurrency,
   sameName,
   sharesReopened,
-  splitFormError,
+  splitPreview,
   storedShares,
   SUPPORTED_CURRENCIES,
-  typedNumber,
   uniqueNames,
   type Bill,
   type BillCategory,
@@ -147,15 +146,6 @@ function SplitPage({
   const router = useRouter();
   const { creatorName, isSelf } = useSelfAliases();
   const { currency: preferredCurrency, format } = useCurrency();
-  // A group may already list you under another alias (e.g. your handle); keep its name, don't add yourself twice.
-  const groupParticipants = ({ members, selfName }: GroupSummary) => {
-    // In a group shared with you, "you" is the member name its owner linked you to.
-    const isMe = selfName === undefined ? isSelf : (m: string) => sameName(m, selfName);
-    return [
-      selfName ?? members.find(isSelf) ?? creatorName,
-      ...uniqueNames(members.filter((m) => !isMe(m))),
-    ];
-  };
   const createBill = useCreateBill();
   const updateBill = useUpdateBill();
   const addPhoto = useAddBillPhoto();
@@ -188,7 +178,7 @@ function SplitPage({
       (editing
         ? [...editing.participants]
         : initialGroup
-          ? groupParticipants(initialGroup)
+          ? groupParticipants(initialGroup, { isSelf, creatorName })
           : [creatorName || "You", "Friend"]),
   );
   const [pickedPayer, setPickedPayer] = useState(
@@ -275,43 +265,18 @@ function SplitPage({
   const paidBy = participants.includes(pickedPayer)
     ? pickedPayer
     : (sharedGroup?.selfName ?? participants.find(isSelf) ?? creatorName);
-  const total = roundToCurrency(typedNumber(amount) || 0, currency);
   const money = (n: number) => format(n, currency);
   const values = mode === "exact" ? exact : percent;
-  const sum = (shares: Record<string, string>) =>
-    participants.reduce((s, p) => s + (typedNumber(shares[p] ?? "") || 0), 0);
-  const exactSum = sum(exact);
-  const percentSum = sum(percent);
-  const formError = splitFormError({
-    participants,
-    paidBy,
-    amountUnreadable: !Number.isFinite(typedNumber(amount)),
-    total,
-    mode,
-    exactSum,
-    percentSum,
-    unreadable: participants.find(
-      (p) => mode !== "equal" && values[p]?.trim() && !Number.isFinite(typedNumber(values[p])),
-    ),
-    formatAmount: money,
-  });
-  const numbers = (shares: Record<string, string>) =>
-    Object.fromEntries(Object.entries(shares).map(([k, v]) => [k, typedNumber(v)]));
-  const splits = computeBillSplits({
-    totalAmount: total,
+  const { total, exactSum, percentSum, formError, splits, shareOf } = splitPreview({
+    amount,
     currency,
     participants,
     paidBy,
-    splitMode: mode,
-    customAmounts: mode === "exact" ? numbers(exact) : undefined,
-    customPercentages: mode === "percentage" ? numbers(percent) : undefined,
+    mode,
+    exact,
+    percent,
+    formatAmount: money,
   });
-  // While unequal shares don't add up, the engine smears the gap across people; preview what was typed.
-  const shareOf = (p: string) => {
-    if (mode === "equal" || !formError) return splits.find((s) => s.participant === p)?.amount ?? 0;
-    const share = typedNumber(values[p] ?? "") || 0;
-    return mode === "exact" ? share : roundToCurrency((total * share) / 100, currency);
-  };
 
   const switchTo = (next: "exact" | "percentage") => {
     if (next === mode) return;
@@ -348,21 +313,18 @@ function SplitPage({
     setGroup(value);
     const selected = groups.find((item) => groupValue(item) === value);
     if (selected) {
-      const next = groupParticipants(selected);
+      const next = groupParticipants(selected, { isSelf, creatorName });
       setParticipants(next);
       setPickedPayer(next[0]!);
       setExact({});
       setPercent({});
     } else if (sharedGroup?.selfName) {
       // Your name in their group means nothing outside it; back to your own.
-      const { selfName } = sharedGroup;
-      const rename = (name: string) => (sameName(name, selfName) ? creatorName : name);
-      const renameKeys = (shares: Record<string, string>) =>
-        Object.fromEntries(Object.entries(shares).map(([name, share]) => [rename(name), share]));
-      setParticipants((names) => uniqueNames(names.map(rename)));
-      setPickedPayer(rename(paidBy));
-      setExact(renameKeys);
-      setPercent(renameKeys);
+      const swap = nameSwap(sharedGroup.selfName, creatorName);
+      setParticipants((names) => uniqueNames(names.map(swap.name)));
+      setPickedPayer(swap.name(paidBy));
+      setExact(swap.shares);
+      setPercent(swap.shares);
     }
   };
 

@@ -139,13 +139,16 @@ export async function groupsRoute(app: FastifyInstance, options: GroupsRouteOpti
 
   app.addHook("preHandler", requireAuth);
 
+  /** Adding and removing someone over and over leaves them one notice per group: the latest. */
+  const accessKey = (groupId: string) => `access:${groupId}`;
+
   async function announce(group: SavedGroup, links: MemberLink[], fromName: string | null) {
     await notifier.notify(
       group.ownerId,
       links.map((link) => link.userId),
       "added_to_group",
       { fromName: fromName ?? "A friend", groupName: group.name, groupId: sharedGroupId(group.id) },
-      { members: group.members },
+      { members: group.members, key: accessKey(group.id) },
     );
   }
 
@@ -385,10 +388,13 @@ export async function groupsRoute(app: FastifyInstance, options: GroupsRouteOpti
       await billRepository.handOver(target, group.ownerId, group.name);
       // No groupId: the link would only lead to "Group not found".
       if (target !== request.userId)
-        await notifier.notify(request.userId, [target], "removed_from_group", {
-          fromName: request.userName ?? "A friend",
-          groupName: group.name,
-        });
+        await notifier.notify(
+          request.userId,
+          [target],
+          "removed_from_group",
+          { fromName: request.userName ?? "A friend", groupName: group.name },
+          { key: accessKey(group.id) },
+        );
       return reply.status(204).send();
     },
   );

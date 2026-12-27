@@ -2,10 +2,8 @@ import {
   BILL_CATEGORIES,
   SUPPORTED_CURRENCIES,
   billCategorySchema,
-  computeBillSplits,
   createBillSchema,
   isBillsSharedGroup,
-  roundToCurrency,
   sameName,
   uniqueNames,
   type Bill,
@@ -14,21 +12,23 @@ import {
   type SplitMode,
   type SupportedCurrencyCode,
   storedShares,
-  typedNumber,
   convertShares,
   remainingText,
   type FormatAmount,
   groupValue,
   newRequestId,
-  splitFormError,
+  groupParticipants,
+  nameSwap,
+  splitPreview,
   sharesReopened,
 } from "@bill-splitter/core";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { ArrowLeft, ChevronDown, LocateFixed, UserRoundPlus, X } from "lucide-react";
-import { type FormEvent, useEffect, useMemo, useState } from "react";
+import { type FormEvent, useEffect, useState } from "react";
 import { useSelfAliases } from "../hooks/use-self-aliases";
 import { useCurrency } from "../hooks/use-currency";
+import { useGoBack } from "../hooks/use-go-back";
 import { useSettle } from "../hooks/use-settle";
 import { authClient } from "../lib/auth-client";
 import {
@@ -111,17 +111,9 @@ export function SplitPage({
   editing?: Bill;
 }) {
   const navigate = useNavigate();
+  const goBack = useGoBack();
   const { creatorName, isSelf } = useSelfAliases();
   const { currency: preferredCurrency, format } = useCurrency();
-  // A group may already list you under another alias (e.g. your handle); keep its name, don't add yourself twice.
-  const groupParticipants = ({ members, selfName }: GroupSummary) => {
-    // In a group shared with you, "you" is the member name its owner linked you to.
-    const isMe = selfName === undefined ? isSelf : (m: string) => sameName(m, selfName);
-    return [
-      selfName ?? members.find(isSelf) ?? creatorName,
-      ...uniqueNames(members.filter((m) => !isMe(m))),
-    ];
-  };
   const createBill = useCreateBill();
   const updateBill = useUpdateBill();
   const addPhoto = useAddBillPhoto();
@@ -146,7 +138,7 @@ export function SplitPage({
     editing
       ? [...editing.participants]
       : initialGroup
-        ? groupParticipants(initialGroup)
+        ? groupParticipants(initialGroup, { isSelf, creatorName })
         : [creatorName || "You", "Friend"],
   );
   const [pickedPayer, setPaidBy] = useState(editing?.paidBy ?? (creatorName || "You"));
@@ -172,48 +164,16 @@ export function SplitPage({
   const paidBy = participants.includes(pickedPayer)
     ? pickedPayer
     : (sharedGroup?.selfName ?? participants.find(isSelf) ?? creatorName);
-  const total = roundToCurrency(typedNumber(amount) || 0, currency);
-  const exactSum = participants.reduce((s, p) => s + (typedNumber(exact[p]) || 0), 0);
-  const percentSum = participants.reduce((s, p) => s + (typedNumber(percent[p]) || 0), 0);
-  const formError = splitFormError({
+  const { total, exactSum, percentSum, formError, splits, shareOf } = splitPreview({
+    amount,
+    currency,
     participants,
     paidBy,
-    amountUnreadable: !Number.isFinite(typedNumber(amount)),
-    total,
     mode,
-    exactSum,
-    percentSum,
-    unreadable: participants.find((p) => {
-      const typed = (mode === "exact" ? exact : percent)[p];
-      return mode !== "equal" && typed?.trim() && !Number.isFinite(typedNumber(typed));
-    }),
+    exact,
+    percent,
     formatAmount: (n) => format(n, currency),
   });
-  const splits = useMemo(
-    () =>
-      computeBillSplits({
-        totalAmount: total,
-        currency,
-        participants,
-        paidBy,
-        splitMode: mode,
-        customAmounts:
-          mode === "exact"
-            ? Object.fromEntries(Object.entries(exact).map(([k, v]) => [k, typedNumber(v)]))
-            : undefined,
-        customPercentages:
-          mode === "percentage"
-            ? Object.fromEntries(Object.entries(percent).map(([k, v]) => [k, typedNumber(v)]))
-            : undefined,
-      }),
-    [total, currency, participants, paidBy, mode, exact, percent],
-  );
-  // While unequal shares don't add up, the engine smears the gap across people; preview what was typed.
-  const shareOf = (p: string) => {
-    if (mode === "equal" || !formError) return splits.find((s) => s.participant === p)?.amount ?? 0;
-    const typed = typedNumber((mode === "exact" ? exact : percent)[p]) || 0;
-    return mode === "exact" ? typed : roundToCurrency((total * typed) / 100, currency);
-  };
   const switchTo = (next: "exact" | "percentage") => {
     if (next === mode) return;
     setError("");
@@ -249,21 +209,18 @@ export function SplitPage({
     setGroup(value);
     const selected = groups.find((item) => groupValue(item) === value);
     if (selected) {
-      const next = groupParticipants(selected);
+      const next = groupParticipants(selected, { isSelf, creatorName });
       setParticipants(next);
       setPaidBy(next[0]);
       setExact({});
       setPercent({});
     } else if (sharedGroup?.selfName) {
       // Your name in their group means nothing outside it; back to your own.
-      const { selfName } = sharedGroup;
-      const rename = (name: string) => (sameName(name, selfName) ? creatorName : name);
-      const renameKeys = (shares: Record<string, string>) =>
-        Object.fromEntries(Object.entries(shares).map(([name, share]) => [rename(name), share]));
-      setParticipants((names) => uniqueNames(names.map(rename)));
-      setPaidBy(rename(paidBy));
-      setExact(renameKeys);
-      setPercent(renameKeys);
+      const swap = nameSwap(sharedGroup.selfName, creatorName);
+      setParticipants((names) => uniqueNames(names.map(swap.name)));
+      setPaidBy(swap.name(paidBy));
+      setExact(swap.shares);
+      setPercent(swap.shares);
     }
   };
   const setShare = (name: string, value: string) => {
@@ -352,7 +309,7 @@ export function SplitPage({
     if (!editing || !window.confirm(`Delete "${editing.title}"? This can't be undone.`)) return;
     setError("");
     deleteBill.mutate(editing.id, {
-      onSuccess: () => window.history.back(),
+      onSuccess: goBack,
       onError: (c) => setError(c.message),
     });
   };
@@ -364,7 +321,7 @@ export function SplitPage({
         <SplitHeader
           symbol={symbol}
           editing={Boolean(editing)}
-          onBack={() => void (editing ? window.history.back() : navigate({ to: "/" }))}
+          onBack={() => (editing ? goBack() : void navigate({ to: "/" }))}
         />
         <BillDetailsCard
           currency={currency}
@@ -427,24 +384,6 @@ export function SplitPage({
           onRemove={remove}
         />
         {editing && <PaidBackSection bill={editing} format={format} />}
-        <div className="sr-only">
-          <label>
-            Paid by
-            <select aria-label="Paid by" value={paidBy} onChange={(e) => setPaidBy(e.target.value)}>
-              {participants.map((p) => (
-                <option key={p}>{p}</option>
-              ))}
-            </select>
-          </label>
-          <section aria-label="Live split">
-            <span>{format(total, currency)}</span>
-            {splits.map((s) => (
-              <div key={s.participant}>
-                <span>{s.participant}</span> <span>{format(shareOf(s.participant), currency)}</span>
-              </div>
-            ))}
-          </section>
-        </div>
         {savedBill && (
           // The "Bill added/updated" toast announces success; only the share action stays inline.
           <div className="flex flex-wrap items-center gap-3">
@@ -656,7 +595,7 @@ function PayerModeCard({
           <span className="payer-pill">Paid by {paidBy}</span>
         </span>
       </div>
-      <div className="payer-chips">
+      <div className="payer-chips" role="group" aria-label="Paid by">
         {participants.map((name) => (
           <button
             type="button"

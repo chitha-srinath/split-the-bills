@@ -1,9 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
-import { createFileRoute, useRouter } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { ArrowLeft } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { NotificationList } from "../components/notification-list";
 import { ErrorState } from "../components/state-views";
+import { useGoBack } from "../hooks/use-go-back";
 import { notificationsQueryOptions, useMarkNotificationsRead } from "../lib/api-client";
 import { authClient } from "../lib/auth-client";
 
@@ -11,7 +12,7 @@ export const Route = createFileRoute("/notifications")({ component: Notification
 
 /** Stitch "Notifications (Mobile/Tablet)": the full-page list the bell opens on smaller screens. */
 function NotificationsPage() {
-  const router = useRouter();
+  const goBack = useGoBack();
   const { data: session } = authClient.useSession();
   const query = useQuery(notificationsQueryOptions(session?.user?.id));
   const markRead = useMarkNotificationsRead();
@@ -39,7 +40,7 @@ function NotificationsPage() {
         <button
           type="button"
           aria-label="Back"
-          onClick={() => router.history.back()}
+          onClick={goBack}
           className="grid size-11 shrink-0 place-items-center rounded-full bg-surface-container md:border md:border-border/40 md:shadow-card-rest"
         >
           <ArrowLeft aria-hidden="true" size={18} />

@@ -15,7 +15,11 @@ import {
   MongooseEmailQuotaRepository,
 } from "../../src/repositories/email-quota-repository.js";
 import { GroupModel, MongooseGroupRepository } from "../../src/repositories/group-repository.js";
-import { MongooseNotificationRepository } from "../../src/repositories/notification-repository.js";
+import {
+  MAX_NOTIFICATIONS,
+  MongooseNotificationRepository,
+  NotificationModel,
+} from "../../src/repositories/notification-repository.js";
 import { MongoUserDirectory } from "../../src/repositories/user-directory.js";
 import { ProfileModel } from "../../src/models/profile.js";
 import {
@@ -55,6 +59,26 @@ describe.skipIf(!uri)("social repositories against a real MongoDB", () => {
     expect(await friends.accept("not-an-id", "b")).toBeNull();
     expect(await friends.remove(row.id, "z")).toBeNull();
     expect(await friends.remove(row.id, "b")).toMatchObject({ requesterId: "a", addresseeId: "b" });
+  });
+
+  it("keeps only each person's newest notifications", async () => {
+    const old = (userId: string, i: number) => ({
+      userId,
+      type: "bill_added",
+      data: { fromName: "A", billTitle: `old ${i}` },
+      createdAt: new Date(Date.now() - (i + 1) * 1000),
+    });
+    await NotificationModel.insertMany([
+      ...Array.from({ length: MAX_NOTIFICATIONS + 5 }, (_, i) => old("full", i)),
+      ...Array.from({ length: 3 }, (_, i) => old("few", i)),
+    ]);
+    await notifications.create(
+      ["full", "few"].map((userId) => ({ userId, data: { fromName: "A", billTitle: "new" } })),
+      "bill_added",
+    );
+    expect(await NotificationModel.countDocuments({ userId: "full" })).toBe(MAX_NOTIFICATIONS);
+    expect(await NotificationModel.countDocuments({ userId: "few" })).toBe(4);
+    expect((await notifications.list("full")).notifications[0]!.data.billTitle).toBe("new");
   });
 
   it("replaces a recipient's earlier notification with the same key, and no other", async () => {

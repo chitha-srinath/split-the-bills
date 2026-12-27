@@ -15,14 +15,13 @@ import { createPhotoStorage } from "./create-photo-storage.js";
 import { createNotifier, createBrevoMailer } from "./notifier.js";
 
 async function runProduction(): Promise<void> {
-  const [{ clientOrigins, env }, { auth, authClient }, database, { authRoute }] = await Promise.all(
-    [
+  const [{ clientOrigins, env }, { auth, authClient, rateLimitRows }, database, { authRoute }] =
+    await Promise.all([
       import("./config.js"),
       import("./auth.js"),
       import("./database.js"),
       import("./routes/auth.js"),
-    ],
-  );
+    ]);
 
   const photoStorage = await createPhotoStorage(env, clientOrigins);
   const profileRepository = new MongooseProfileRepository(undefined, photoStorage);
@@ -74,6 +73,10 @@ async function runProduction(): Promise<void> {
   await removeDuplicateInvites().catch((error: unknown) =>
     log.error(error, "removing duplicate invites failed"),
   );
+  // Without it old counts only pile up; the limits still work.
+  await rateLimitRows
+    .createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 })
+    .catch((error: unknown) => log.error(error, "login limit clean-up index failed"));
   await app.listen({ port: env.PORT, host: env.HOST });
   // Render sends SIGTERM on deploy; close() lets in-flight requests finish and runs onClose.
   for (const signal of ["SIGTERM", "SIGINT"] as const) process.once(signal, () => void app.close());

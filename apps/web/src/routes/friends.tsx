@@ -10,6 +10,7 @@ import {
 import { Mail, MoreHorizontal, UserMinus, Users, X } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { PENDING_INVITE_KEY } from "../lib/pending-invite";
+import { safeLocal } from "../lib/safe-storage";
 import { AddFriendSheet } from "../components/add-friend-sheet";
 import { PageBell } from "../components/notification-bell";
 import { InitialsAvatar } from "../components/initials-avatar";
@@ -265,12 +266,12 @@ function FriendsPage() {
 
 /** An invite link the user opened: claimed only if they accept it here. */
 function PendingInvite() {
-  const [token, setToken] = useState(() => localStorage.getItem(PENDING_INVITE_KEY));
+  const [token, setToken] = useState(() => safeLocal.get(PENDING_INVITE_KEY));
   const invite = useQuery(inviteQueryOptions(token));
   const claim = useClaimInvite();
   if (!token || invite.isPending) return null;
   const forget = () => {
-    localStorage.removeItem(PENDING_INVITE_KEY);
+    safeLocal.remove(PENDING_INVITE_KEY);
     setToken(null);
   };
   const dismiss = (
