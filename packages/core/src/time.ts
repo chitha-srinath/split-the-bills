@@ -9,12 +9,13 @@ const monthDay = (date: Date) =>
 
 /** Notifications: "now", "5m", "3h", "yesterday", then the date. */
 export function timeAgo(iso: string, now = new Date()): string {
-  const minutes = Math.round((now.getTime() - new Date(iso).getTime()) / MINUTE);
+  const date = new Date(iso);
+  const minutes = Math.round((now.getTime() - date.getTime()) / MINUTE);
   if (minutes < 1) return "now";
   if (minutes < 60) return `${minutes}m`;
   if (minutes < 60 * 24) return `${Math.round(minutes / 60)}h`;
-  if (minutes < 60 * 48) return "yesterday";
-  return new Date(iso).toLocaleDateString();
+  if (sameDay(date, yesterdayOf(now))) return "yesterday";
+  return date.toLocaleDateString();
 }
 
 /** Group cards: "now", "5m", "2h", "3d", "2w", then months. */
