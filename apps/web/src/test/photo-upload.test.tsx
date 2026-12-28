@@ -25,7 +25,7 @@ it("sends a receipt photo straight to photo storage, then confirms it with the A
   );
   const { result } = renderHook(() => useAddBillPhoto(), { wrapper });
   await act(() =>
-    result.current.mutateAsync({ billId: "b1", dataUrl: "data:image/png;base64,AAAA" }),
+    result.current.mutateAsync({ billId: "b1", photo: "data:image/png;base64,AAAA" }),
   );
 
   const origin = window.location.origin;

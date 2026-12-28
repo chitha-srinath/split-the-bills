@@ -606,6 +606,43 @@ describe("ST-011 SplitPage RTL suite", () => {
     });
   });
 
+  it("6d2. /split won't save into a shared group you lost while the form was open", async () => {
+    const user = userEvent.setup();
+    const shared = {
+      id: "s-0123456789abcdef01234567",
+      name: "Goa Trip",
+      members: ["Friend", "Mayu"],
+      ownerName: "Ravi",
+      selfName: "Mayu",
+      currencies: [],
+      billCount: 0,
+      netBalanceDisplay: 0,
+      totalSpendDisplay: 0,
+      transfers: [],
+      role: "member" as const,
+    };
+    const page = (groups: (typeof shared)[]) => (
+      <QueryClientProvider client={client}>
+        <SplitPage groups={groups} />
+      </QueryClientProvider>
+    );
+    const client = new QueryClient();
+    const { rerender } = render(page([shared]));
+    const picker = screen.getByLabelText(/squad selector/i);
+    await user.selectOptions(picker, "Goa Trip (Ravi)");
+    await user.type(screen.getByLabelText("Amount"), "30");
+    await user.type(screen.getByLabelText("Description"), "Taxi");
+    rerender(page([]));
+    expect(picker).toHaveDisplayValue("Unavailable group");
+    await user.click(screen.getByRole("button", { name: /save bill/i }));
+    expect(screen.getByText(/That group isn't available/)).toBeInTheDocument();
+    expect(mockMutateAsync).not.toHaveBeenCalled();
+    await user.selectOptions(picker, "No group");
+    await user.click(screen.getByRole("button", { name: /save bill/i }));
+    await waitFor(() => expect(mockMutateAsync).toHaveBeenCalledOnce());
+    expect(mockMutateAsync.mock.calls[0]![0]).toMatchObject({ group: null });
+  });
+
   it("6e. /split keeps one self entry when a group lists you under other aliases", async () => {
     const user = userEvent.setup();
     const flat = {

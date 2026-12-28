@@ -12,6 +12,21 @@ import {
 export const groupValue = (group: GroupSummary) =>
   group.role === "member" ? group.id : group.name;
 
+/**
+ * Why a bill can't be saved in the picked group: it is no longer in the user's list. Saved anyway,
+ * a lost shared group's id would become the name of a new group of their own.
+ */
+export function missingGroupError(
+  group: string,
+  groups: readonly GroupSummary[],
+  editing: boolean,
+): string {
+  if (!group || groups.some((item) => groupValue(item) === group)) return "";
+  // An edited bill keeps its own group's name even while the list isn't loaded.
+  if (editing && !/^s-[0-9a-f]{24}$/.test(group)) return "";
+  return "That group isn't available right now. Pick another one, or No group.";
+}
+
 /** A typed amount. "12,50" is 12.5: many phone keypads have no dot. "1,234" is refused (NaN), not guessed at. */
 export const typedNumber = (text: string) =>
   Number(/^\s*\d*,\d{0,2}\s*$/.test(text) ? text.replace(",", ".") : text);

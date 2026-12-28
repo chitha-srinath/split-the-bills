@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   groupParticipants,
+  missingGroupError,
   nameSwap,
   splitPreview,
   type GroupSummary,
@@ -44,6 +45,17 @@ describe("the bill form both apps share", () => {
     expect(preview("equal", {}, "").percentShareOf("Rohan")).toBe(50);
     expect(preview("equal", {}).percentShareOf("Rohan")).toBe(50);
     expect(preview("exact", {}, "").percentShareOf("Rohan")).toBe(0);
+  });
+
+  it("refuses a group that is gone, but lets an edit keep its own group", () => {
+    const id = "s-0123456789abcdef01234567";
+    const shared = { id, name: "Goa", role: "member" } as GroupSummary;
+    expect(missingGroupError("", [], false)).toBe("");
+    expect(missingGroupError(id, [shared], false)).toBe("");
+    for (const editing of [false, true])
+      expect(missingGroupError(id, [], editing)).toContain("isn't available");
+    expect(missingGroupError("Flat", [], false)).toContain("isn't available");
+    expect(missingGroupError("Flat", [], true)).toBe("");
   });
 
   it("swaps your name in the people and their shares", () => {

@@ -203,7 +203,7 @@ describe("creating a group", () => {
   });
 
   it("sends one request when create is clicked twice before it returns", async () => {
-    const { singleFlight } = await import("../lib/api-client");
+    const { singleFlight } = await import("@bill-splitter/core/api-client");
     let calls = 0;
     let finish!: (value: string) => void;
     const post = singleFlight(() => {

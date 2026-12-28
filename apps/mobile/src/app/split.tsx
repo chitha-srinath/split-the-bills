@@ -4,6 +4,7 @@ import {
   createBillSchema,
   groupParticipants,
   groupValue,
+  missingGroupError,
   nameSwap,
   newRequestId,
   isBillsSharedGroup,
@@ -350,8 +351,8 @@ function SplitPage({
     if (saving) return;
     setSavedBill(null);
     if (formError) return setError(formError);
-    if (!editing && group && !groups.some((item) => groupValue(item) === group))
-      return setError("That group isn't available right now. Pick another one, or No group.");
+    const groupError = missingGroupError(group, groups, Boolean(editing));
+    if (groupError) return setError(groupError);
     const parsed = createBillSchema.safeParse({
       title,
       totalAmount: total,
@@ -387,7 +388,7 @@ function SplitPage({
         setNewPhotos((photos) => photos.filter((photo) => !sent.includes(photo)));
       for (const [index, uri] of newPhotos.entries()) {
         try {
-          bill = await addPhoto.mutateAsync({ billId: bill.id, uri });
+          bill = await addPhoto.mutateAsync({ billId: bill.id, photo: uri });
         } catch (cause) {
           dropSent(newPhotos.slice(0, index));
           setStoredPhotos(bill.photos ?? []);

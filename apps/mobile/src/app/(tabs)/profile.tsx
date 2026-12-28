@@ -98,8 +98,8 @@ function IdentityCard({
     setPickError("");
     update.reset();
     try {
-      const photoUri = await pickAvatar();
-      if (photoUri) update.mutate({ photoUri });
+      const avatar = await pickAvatar();
+      if (avatar) update.mutate({ avatar });
     } catch (cause) {
       setPickError(cause instanceof Error ? cause.message : "That image couldn't be used.");
     }

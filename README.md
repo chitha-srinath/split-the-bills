@@ -121,6 +121,10 @@ pnpm build
 # Parallel workspace tests orchestrated by Turborepo
 pnpm test
 
+# The tests that need a real database or photo server are skipped, without failing, unless these are
+# set (values for docker-compose.local.yml). CI always runs them.
+MONGODB_URI_TEST=mongodb://127.0.0.1:27018 S3_ENDPOINT_TEST=http://localhost:9000 pnpm test
+
 # Test coverage across monorepo packages
 pnpm test:coverage
 
@@ -185,8 +189,8 @@ Fastify REST API server with TypeScript.
 
 ### `@bill-splitter/mobile`
 
-Expo Router app for Android and iOS. Its bill rules come from `core`; its API calls mirror the web app's.
+Expo Router app for Android and iOS. Its bill rules come from `core`; its API calls too (`core/api-client`), shared with the web app.
 
 ### `@bill-splitter/core`
 
-Shared TypeScript types, constants, and utility functions used by both apps.
+Shared TypeScript types, constants, and utility functions used by both apps, and the API calls the web and phone apps share.

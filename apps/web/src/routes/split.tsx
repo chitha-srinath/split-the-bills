@@ -16,6 +16,7 @@ import {
   remainingText,
   type FormatAmount,
   groupValue,
+  missingGroupError,
   newRequestId,
   groupParticipants,
   nameSwap,
@@ -230,8 +231,9 @@ export function SplitPage({
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setSavedBill(null);
-    if (formError) {
-      setError(formError);
+    const problem = formError || missingGroupError(group, groups, Boolean(editing));
+    if (problem) {
+      setError(problem);
       return;
     }
     const parsed = createBillSchema.safeParse({
@@ -272,7 +274,7 @@ export function SplitPage({
         setNewPhotos((photos) => photos.filter((photo) => !sent.includes(photo)));
       for (const [index, dataUrl] of newPhotos.entries()) {
         try {
-          bill = await addPhoto.mutateAsync({ billId: bill.id, dataUrl });
+          bill = await addPhoto.mutateAsync({ billId: bill.id, photo: dataUrl });
         } catch (c) {
           dropSent(newPhotos.slice(0, index));
           setStoredPhotos(bill.photos ?? []);
@@ -528,6 +530,10 @@ function BillDetailsCard({
               onChange={(e) => onGroup(e.target.value)}
             >
               <option value="">No group</option>
+              {/* Without its own option the box would read "No group" while the lost one is still picked. */}
+              {missingGroupError(group, groups, true) && (
+                <option value={group}>Unavailable group</option>
+              )}
               {groups.map((item) => (
                 <option key={item.id} value={groupValue(item)}>
                   {item.role === "member"
