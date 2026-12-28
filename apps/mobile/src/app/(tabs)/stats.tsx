@@ -176,7 +176,7 @@ export default function StatsPage() {
               </T>
             </View>
             {partner.settledPercentage !== null && (
-              <Pill label={`${partner.settledPercentage}% settled`} />
+              <Pill wide label={`${partner.settledPercentage}% settled`} />
             )}
           </Row>
         ) : (

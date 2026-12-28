@@ -255,9 +255,12 @@ export function Button({
     primary: [c.primary, c.primaryForeground],
     tonal: [c.container, c.foreground],
     card: [c.card, c.foreground],
-    danger: tiny
-      ? [tint(c.destructiveContainer, 0.5), c.destructive]
-      : [c.destructiveContainer, c.onDestructiveContainer],
+    // Stitch: the text-only pills are palest, with a brighter red.
+    danger: !tiny
+      ? [c.destructiveContainer, c.onDestructiveContainer]
+      : Icon
+        ? [tint(c.destructiveContainer, 0.7), c.onDestructiveContainer]
+        : [tint(c.destructiveContainer, 0.5), c.destructive],
     dangerOutline: ["transparent", c.destructive],
     onPrimary: ["#00000033", c.primaryForeground],
     text: ["transparent", c.primary],

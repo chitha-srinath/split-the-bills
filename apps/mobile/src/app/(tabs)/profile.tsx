@@ -278,6 +278,7 @@ function ActiveSessions({ currentToken }: { currentToken: string }) {
                   kind="danger"
                   label="Sign out"
                   accessibilityLabel={`Sign out ${device}`}
+                  style={{ paddingHorizontal: 8 }}
                   disabled={revoke.isPending}
                   onPress={() => revoke.mutate(item.token)}
                 />
