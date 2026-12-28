@@ -198,9 +198,10 @@ export function TextLink({
       disabled={disabled}
       onPress={onPress}
       hitSlop={14}
-      style={{ justifyContent: "center", opacity: disabled ? 0.6 : 1 }}
+      style={{ justifyContent: "center" }}
     >
-      <T size={12} weight="500" color={color}>
+      {/* Solid grey, not faded, so a countdown in the label stays readable. */}
+      <T size={12} weight="500" color={disabled ? "mutedForeground" : color}>
         {label}
       </T>
     </Pressable>

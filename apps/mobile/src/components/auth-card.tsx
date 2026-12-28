@@ -16,7 +16,7 @@ export function AuthCard({
 }: {
   icon: LucideIcon;
   title: string;
-  description: string;
+  description: ReactNode;
   /** Two links under the form. */
   footer: ReactNode;
   children: ReactNode;

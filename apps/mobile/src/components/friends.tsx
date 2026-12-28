@@ -96,7 +96,7 @@ export function AddFriendButton({
           <Input
             accessibilityLabel="Friend's @handle or email"
             placeholder="@handle or email"
-            style={{ paddingLeft: 40 }}
+            style={{ paddingLeft: 40, paddingRight: 96 }}
             value={draft}
             onChangeText={setDraft}
             onSubmitEditing={search}
@@ -110,8 +110,16 @@ export function AddFriendButton({
           <View pointerEvents="none" style={{ position: "absolute", left: 12, top: 14 }}>
             <Search size={18} color={c.mutedForeground} />
           </View>
+          {/* Stitch shows no button; a small one inside the box helps people who miss the search key. */}
+          <Button
+            small
+            kind="text"
+            label="Look up"
+            busy={lookup.isFetching}
+            style={{ position: "absolute", right: 4, top: 7, paddingHorizontal: 12 }}
+            onPress={search}
+          />
         </View>
-        <Button kind="primary" label="Look up" busy={lookup.isFetching} onPress={search} />
         <ErrorText>{problem || (lookup.isError && lookup.error.message)}</ErrorText>
         {lookup.data && !lookup.isFetching && (
           <LookupResult
@@ -149,7 +157,7 @@ function LookupResult({
   // Never says whether this email has an account; the sender learns it only once they accept.
   if (!("person" in lookup))
     return (
-      <Card style={{ padding: 12 }}>
+      <Card style={{ padding: 12, boxShadow: undefined }}>
         <Row>
           <View style={{ flex: 1 }}>
             <T weight="600">{query}</T>
@@ -164,7 +172,7 @@ function LookupResult({
   const { person, status } = lookup;
   if (status === "friends")
     return (
-      <Card style={{ padding: 12 }}>
+      <Card style={{ padding: 12, boxShadow: undefined }}>
         <Row between>
           <T color="mutedForeground" style={{ flexShrink: 1 }}>
             You&apos;re already friends with {person.name.split(" ")[0]}
@@ -174,7 +182,7 @@ function LookupResult({
       </Card>
     );
   return (
-    <Card style={{ padding: 12 }}>
+    <Card style={{ padding: 12, boxShadow: undefined }}>
       <Row gap={8}>
         <Avatar name={person.name} photo={person.avatar} />
         <View style={{ flex: 1 }}>

@@ -167,24 +167,26 @@ export default function HomePage() {
             currency={currency}
           />
         </View>
-        <Button
-          kind="card"
-          icon={Plus}
-          label="Add bill"
-          style={{ borderRadius: 16 }}
-          onPress={() => router.push("/split")}
-        />
-        <Row>
+        <View style={{ gap: 8 }}>
           <Button
-            grow
-            kind="onPrimary"
-            icon={Users}
-            label="Add group"
+            kind="card"
+            icon={Plus}
+            label="Add bill"
             style={{ borderRadius: 16 }}
-            onPress={() => router.push("/groups/new")}
+            onPress={() => router.push("/split")}
           />
-          <AddFriendButton grow kind="onPrimary" style={{ borderRadius: 16 }} />
-        </Row>
+          <Row>
+            <Button
+              grow
+              kind="onPrimary"
+              icon={UserPlus}
+              label="Add group"
+              style={{ borderRadius: 16 }}
+              onPress={() => router.push("/groups/new")}
+            />
+            <AddFriendButton grow kind="onPrimary" style={{ borderRadius: 16 }} />
+          </Row>
+        </View>
       </Card>
 
       <View style={{ gap: 12 }}>

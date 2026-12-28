@@ -144,9 +144,13 @@ export default function SignInCodePage() {
       title="Sign in with Email OTP"
       description={
         // Unconfirmed and unknown emails get no code, and the page can't say which it was.
-        sent
-          ? `If ${sent.email} has a confirmed account, we sent it a 6-digit code.`
-          : "We'll email you a 6-digit code. No password needed."
+        sent ? (
+          <>
+            If <T weight="500">{sent.email}</T> has a confirmed account, we sent it a 6-digit code.
+          </>
+        ) : (
+          "We'll email you a 6-digit code. No password needed."
+        )
       }
       footer={
         <>

@@ -127,8 +127,8 @@ function List({ items }: { items: AppNotification[] }) {
       <Card
         key={item.id}
         style={[
-          { padding: 12 },
-          !item.read && { backgroundColor: tint(c.surfaceVariant, 0.35), boxShadow: undefined },
+          { padding: 12, boxShadow: undefined },
+          !item.read && { backgroundColor: tint(c.surfaceVariant, 0.35) },
         ]}
       >
         <Row gap={12} style={{ alignItems: "flex-start" }}>
