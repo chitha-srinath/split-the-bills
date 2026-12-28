@@ -152,8 +152,12 @@ clone at a short path without spaces, such as `C:\s`, and add `nodeLinker: hoist
 `pnpm-workspace.yaml` before `pnpm install`: pnpm's usual folders go over Windows' path limit.
 
 ```bash
-# Makes apps/mobile/splinzu-<version>.apk
+# Makes apps/mobile/splinzu-<version>.apk, which runs on 64-bit and 32-bit phones
 pnpm mobile:apk
+
+# Smaller files for one phone type: splinzu-<version>-<type>.apk (Git Bash)
+ABIS=arm64-v8a pnpm mobile:apk   # 64-bit phones
+ABIS=armeabi-v7a pnpm mobile:apk # older 32-bit phones
 ```
 
 Before each release, raise `version` and `android.versionCode` in `apps/mobile/app.json`.

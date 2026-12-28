@@ -2,7 +2,7 @@
   "expo": {
     "name": "Splinzu",
     "slug": "splinzu",
-    "version": "1.0.1",
+    "version": "1.0.2",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "scheme": "splinzu",
@@ -10,7 +10,7 @@
     "ios": { "bundleIdentifier": "com.splinzu.app", "supportsTablet": false },
     "android": {
       "package": "com.splinzu.app",
-      "versionCode": 2,
+      "versionCode": 3,
       "allowBackup": false,
       "adaptiveIcon": {
         "foregroundImage": "./assets/icon-foreground.png",
