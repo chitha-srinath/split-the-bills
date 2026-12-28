@@ -97,6 +97,8 @@ export function toPublicBillSummary(bill: Bill): PublicBillSummary {
 export const UPLOAD_WINDOW_MS = 60 * 60 * 1000;
 /** How often an edit starts over because the bill changed while it was being worked out. */
 const UPDATE_ATTEMPTS = 5;
+/** $type repeats the partial index's filter; without it the planner cannot use the index and scans every bill. */
+const inGroupsOf = (ownerId: string) => ({ $eq: ownerId, $type: "string" as const });
 export const receiptKey = (photoId: string) => `splinzu/receipts/${photoId}`;
 
 /** The stored fields that come straight from what the user typed, for a new bill and an edit alike. */
@@ -176,7 +178,7 @@ export class MongooseBillRepository implements BillRepository {
 
   async listByUser(userId: string): Promise<Bill[]> {
     const documents = await this.billModel
-      .find({ $or: [{ userId }, { groupOwnerId: userId }] })
+      .find({ $or: [{ userId }, { groupOwnerId: inGroupsOf(userId) }] })
       .sort({ createdAt: -1 })
       .lean();
     return documents.map(toBill);
@@ -192,7 +194,7 @@ export class MongooseBillRepository implements BillRepository {
       .find({
         $or: pairs.flatMap(({ userId, group }) => [
           { userId, group, groupOwnerId: null },
-          { groupOwnerId: userId, group },
+          { groupOwnerId: inGroupsOf(userId), group },
         ]),
       })
       .sort({ createdAt: -1 })

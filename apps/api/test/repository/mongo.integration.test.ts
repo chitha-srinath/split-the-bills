@@ -49,6 +49,22 @@ describe.skipIf(!uri)("MongooseBillRepository against a real MongoDB", () => {
     expect(await repo.countBills("twice")).toBe(3);
   });
 
+  it("reads bill lists through indexes, never every bill in the database", async () => {
+    const find = vi.spyOn(BillModel, "find");
+    await repo.listByUser("u1");
+    await repo.listGroups([{ ownerId: "u1", name: "Goa" }]);
+    const filters = find.mock.calls.map(([filter]) => filter!);
+    find.mockRestore();
+    expect(filters).toHaveLength(2);
+    for (const filter of filters) {
+      const plan = JSON.stringify(
+        await BillModel.find(filter).sort({ createdAt: -1 }).explain("queryPlanner"),
+      );
+      expect(plan).toContain("IXSCAN");
+      expect(plan).not.toContain('"COLLSCAN"');
+    }
+  });
+
   it("settles two people at once without losing either change", async () => {
     const bill = await repo.create("u1", dinner);
 
