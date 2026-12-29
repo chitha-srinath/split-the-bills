@@ -7,6 +7,7 @@ import {
   Image,
   KeyboardAvoidingView,
   Modal,
+  Platform,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -121,6 +122,9 @@ export const Row = ({
   </View>
 );
 
+/** The faint shadow under plain cards and small white buttons. */
+export const REST_SHADOW = "0 1px 2px rgba(28,28,24,0.04), 0 4px 12px rgba(28,28,24,0.04)";
+
 export function Card({
   tone = "containerLow",
   style,
@@ -144,7 +148,7 @@ export function Card({
           boxShadow:
             tone === "card"
               ? "0 2px 6px rgba(28,28,24,0.05), 0 10px 24px -4px rgba(28,28,24,0.08)"
-              : "0 1px 2px rgba(28,28,24,0.04), 0 4px 12px rgba(28,28,24,0.04)",
+              : REST_SHADOW,
         },
         style,
       ]}
@@ -447,6 +451,7 @@ export function Chips<V extends string>({
               borderWidth: plain ? 0 : 1,
               borderColor: on ? c.primary : tint(c.border, 0.5),
               backgroundColor: on ? c.primary : even ? "transparent" : flat ? c.container : c.card,
+              boxShadow: on || plain || tiny ? undefined : REST_SHADOW,
             }}
           >
             {Icon && <Icon size={16} color={on ? c.primaryForeground : c.foreground} />}
@@ -460,12 +465,19 @@ export function Chips<V extends string>({
   );
 }
 
+/** A purple text cursor; Android and iOS name it differently. */
+export const cursorColors = (c: Colors) =>
+  Platform.OS === "ios"
+    ? { selectionColor: c.primary }
+    : { cursorColor: c.primary, selectionHandleColor: c.primary };
+
 export function Input({ style, ...props }: TextInputProps & { ref?: Ref<TextInputInstance> }) {
   const c = useColors();
   const [focused, setFocused] = useState(false);
   return (
     <TextInput
       placeholderTextColor={c.mutedForeground}
+      {...cursorColors(c)}
       {...props}
       onFocus={(event) => {
         setFocused(true);

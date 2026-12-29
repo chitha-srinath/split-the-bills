@@ -39,6 +39,7 @@ import {
   Card,
   Chips,
   confirm,
+  cursorColors,
   ErrorText,
   Field,
   IconButton,
@@ -709,6 +710,7 @@ function SplitPage({
                     accessibilityLabel={`${name} ${kind === "exact" ? "amount" : "percentage"}`}
                     placeholder={kind === "exact" ? "0.00" : "0"}
                     placeholderTextColor={c.mutedForeground}
+                    {...cursorColors(c)}
                     keyboardType="decimal-pad"
                     value={values[name] ?? ""}
                     onChangeText={(value) => {

@@ -8,7 +8,7 @@ import { encode } from "uqr";
 import { useShareBill } from "../lib/api";
 import { WEB_ORIGIN } from "../lib/config";
 import { QR_COLOR, useColors } from "../theme";
-import { Button, ErrorText, Row, Sheet, StatusText, T } from "./ui";
+import { Button, ErrorText, REST_SHADOW, Row, Sheet, StatusText, T } from "./ui";
 
 /** Always dark on white, whatever the theme: cameras need the contrast. */
 function QrCodeView({ value }: { value: string }) {
@@ -142,7 +142,14 @@ export function ShareProfileButton({ handle }: { handle: string }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button small kind="card" icon={QrCode} label="Share" onPress={() => setOpen(true)} />
+      <Button
+        small
+        kind="card"
+        icon={QrCode}
+        label="Share"
+        style={{ boxShadow: REST_SHADOW }}
+        onPress={() => setOpen(true)}
+      />
       <Sheet
         open={open}
         onClose={() => setOpen(false)}

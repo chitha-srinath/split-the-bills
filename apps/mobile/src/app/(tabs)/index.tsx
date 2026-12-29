@@ -22,6 +22,7 @@ import {
   Card,
   confirm,
   Pill,
+  REST_SHADOW,
   Row,
   Screen,
   Select,
@@ -198,6 +199,7 @@ export default function HomePage() {
             iconAfter
             icon={ArrowRight}
             label="Show all groups"
+            style={{ boxShadow: REST_SHADOW }}
             onPress={() => router.push("/groups")}
           />
         </Row>
