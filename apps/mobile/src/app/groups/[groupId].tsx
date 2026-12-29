@@ -134,7 +134,6 @@ export default function GroupPage() {
                   photos={group.memberPhotos}
                   max={4}
                   shown={3}
-                  size={32}
                   ring="card"
                 />
               </Row>
