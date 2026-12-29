@@ -100,6 +100,9 @@ export async function friendsRoute(app: FastifyInstance, options: FriendsRouteOp
     return result;
   });
 
+  /** Asking, cancelling and asking again leaves one notice per sender: the latest. */
+  const requestKey = (senderId: string) => `friend_request:${senderId}`;
+
   /** Spends one of the user's hourly lookups; false (and a 429 sent) when none are left. */
   function spendLookup(request: FastifyRequest, reply: FastifyReply) {
     if (!rateLimit) return true;
@@ -176,10 +179,13 @@ export async function friendsRoute(app: FastifyInstance, options: FriendsRouteOp
         // Null means a request between the two appeared meanwhile; the reply stays the same.
         const row = existing ?? (await friendRepository.request(me, target.userId, email));
         if (row)
-          await notifier.notify(request.userId, [target.userId], "friend_request", {
-            fromName: await myName(request),
-            friendshipId: row.id,
-          });
+          await notifier.notify(
+            request.userId,
+            [target.userId],
+            "friend_request",
+            { fromName: await myName(request), friendshipId: row.id },
+            { key: requestKey(me) },
+          );
       } else {
         await notifier.invite(me, email, await myName(request), token);
       }
@@ -212,10 +218,13 @@ export async function friendsRoute(app: FastifyInstance, options: FriendsRouteOp
       return reply
         .status(409)
         .send({ error: `You and ${target.name} already have a request. Refresh to see it.` });
-    await notifier.notify(request.userId, [target.userId], "friend_request", {
-      fromName: await myName(request),
-      friendshipId: row.id,
-    });
+    await notifier.notify(
+      request.userId,
+      [target.userId],
+      "friend_request",
+      { fromName: await myName(request), friendshipId: row.id },
+      { key: requestKey(me) },
+    );
     return reply.status(201).send({ status: "requested", friend: person });
   });
 

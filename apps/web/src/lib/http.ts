@@ -1,54 +1,24 @@
 import { getApiBaseUrl } from "./api-base";
 
-export interface ApiValidationIssue {
-  path: string;
-  message: string;
-}
-
 export class ApiError extends Error {
   readonly status: number;
-  readonly issues?: ApiValidationIssue[];
 
-  constructor(message: string, status: number, issues?: ApiValidationIssue[]) {
+  constructor(message: string, status: number) {
     super(message);
     this.name = "ApiError";
     this.status = status;
-    this.issues = issues;
   }
 }
 
-function isValidationIssue(value: unknown): value is ApiValidationIssue {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    "path" in value &&
-    "message" in value &&
-    typeof value.path === "string" &&
-    typeof value.message === "string"
-  );
-}
-
-function extractErrorDetails(data: unknown): {
-  message?: string;
-  issues?: ApiValidationIssue[];
-} {
-  if (typeof data !== "object" || data === null) {
-    return {};
-  }
+function errorMessage(data: unknown): string | undefined {
+  if (typeof data !== "object" || data === null) return undefined;
   const errorValue = "error" in data ? data.error : undefined;
   const messageValue = "message" in data ? data.message : undefined;
-  const message =
-    typeof errorValue === "string" && errorValue.trim().length > 0
-      ? errorValue
-      : typeof messageValue === "string" && messageValue.trim().length > 0
-        ? messageValue
-        : undefined;
-  const issuesValue = "issues" in data ? data.issues : undefined;
-  const issues = Array.isArray(issuesValue) ? issuesValue.filter(isValidationIssue) : undefined;
-  return {
-    message,
-    issues: issues && issues.length > 0 ? issues : undefined,
-  };
+  return typeof errorValue === "string" && errorValue.trim().length > 0
+    ? errorValue
+    : typeof messageValue === "string" && messageValue.trim().length > 0
+      ? messageValue
+      : undefined;
 }
 
 export const SIGNED_OUT_EVENT = "splinzu:signed-out";
@@ -89,9 +59,8 @@ export async function requestJson<T>(
   if (response.ok) return data as T;
   const { status, statusText } = response;
   reportUnauthorized(status);
-  const { message, issues } = extractErrorDetails(data);
   const fallback = statusText
     ? `Request failed (${status} ${statusText})`
     : `Request failed with status ${status}`;
-  throw new ApiError(message ?? fallback, status, issues);
+  throw new ApiError(errorMessage(data) ?? fallback, status);
 }

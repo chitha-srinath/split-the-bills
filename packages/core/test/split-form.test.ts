@@ -35,6 +35,8 @@ describe("the bill form both apps share", () => {
     const open = preview("percentage", { Rohan: "40" });
     expect(open.formError).toContain("currently 40%");
     expect([open.shareOf("Maya"), open.shareOf("Rohan")]).toEqual([0, 80]);
+    const messy = preview("percentage", { Maya: "0.1", Rohan: "0.2" });
+    expect(messy.formError).toContain("currently 0.3%");
     const done = preview("exact", { Maya: "10,25", Rohan: "2,25" }, "12,50");
     expect(done.formError).toBe("");
     expect(done.splits.map((s) => s.amount)).toEqual([10.25, 2.25]);

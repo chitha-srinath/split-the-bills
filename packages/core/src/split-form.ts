@@ -83,7 +83,7 @@ export function splitFormError(input: {
   if (mode === "exact" && Math.round(exactSum * 100) !== Math.round(total * 100))
     return `Exact amounts must total ${input.formatAmount(total)}.`;
   if (mode === "percentage" && !isFullPercentage(percentSum))
-    return `Percentages must total 100% (currently ${percentSum || 0}%).`;
+    return `Percentages must total 100% (currently ${Math.round(percentSum * 100) / 100 || 0}%).`;
   return "";
 }
 

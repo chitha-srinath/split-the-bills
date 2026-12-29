@@ -168,13 +168,10 @@ export interface NetBalanceSummary {
   netAmount: number;
   owedToYou: number;
   youOwe: number;
-  openBillCount: number;
-  currencyCount: number;
 }
 
 export interface SpendAnalyticsSummary {
   billCount: number;
-  currencyCount: number;
   totalSplit: number;
   yourShare: number;
   sharePercentage: number;

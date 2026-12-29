@@ -244,8 +244,6 @@ describe("ST-004 computeNetBalanceSummary", () => {
       owedToYou: expectedOwed,
       youOwe: expectedOwe,
       netAmount: expectedNet,
-      openBillCount: 3,
-      currencyCount: 3,
     });
   });
 
@@ -275,8 +273,6 @@ describe("ST-004 computeNetBalanceSummary", () => {
       netAmount: 0,
       owedToYou: 0,
       youOwe: 0,
-      openBillCount: 0,
-      currencyCount: 1,
     });
   });
 
@@ -286,8 +282,6 @@ describe("ST-004 computeNetBalanceSummary", () => {
       netAmount: 0,
       owedToYou: 0,
       youOwe: 0,
-      openBillCount: 0,
-      currencyCount: 0,
     });
     expect(Object.is(empty.netAmount, -0)).toBe(false);
     expect(Object.is(empty.owedToYou, -0)).toBe(false);
@@ -320,7 +314,6 @@ describe("ST-004 computeNetBalanceSummary", () => {
     expect(summary.owedToYou).toBe(0);
     expect(summary.youOwe).toBe(60);
     expect(summary.netAmount).toBe(-60);
-    expect(summary.currencyCount).toBe(1);
   });
 });
 
@@ -629,7 +622,6 @@ describe("ST-004 computeSpendAnalytics", () => {
     const expectedYourShare = roundToCurrency(jpyShareUsd + 50 + 50, "USD");
 
     expect(summary.billCount).toBe(3);
-    expect(summary.currencyCount).toBe(2);
     expect(summary.totalSplit).toBe(expectedTotalSplit);
     expect(summary.yourShare).toBe(expectedYourShare);
     expect(summary.sharePercentage).toBe(
@@ -643,7 +635,6 @@ describe("ST-004 computeSpendAnalytics", () => {
 
     const empty = computeSpendAnalytics([], "all", selfAliases, "USD", now);
     expect(empty.billCount).toBe(0);
-    expect(empty.currencyCount).toBe(0);
     expect(empty.totalSplit).toBe(0);
     expect(empty.yourShare).toBe(0);
     expect(empty.sharePercentage).toBe(0);

@@ -11,7 +11,7 @@ import { getApiBaseUrl } from "./api-base";
 import { requestJson } from "./http";
 import { showToast } from "./toast";
 
-export { ApiError, type ApiValidationIssue } from "./http";
+export { ApiError } from "./http";
 export type { SettleBillVariables } from "@bill-splitter/core/api-client";
 
 /** Sole production QueryClient singleton consumed by the app root provider and cache mutations. */

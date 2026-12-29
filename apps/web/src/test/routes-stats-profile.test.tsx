@@ -969,8 +969,14 @@ describe("ST-012 Stitch analytics, profile, and public-share routes", () => {
     expect(mockNavigate).not.toHaveBeenCalled();
     notFoundRender.unmount();
 
-    fetchSpy.mockResolvedValueOnce(createJsonResponse(MOCK_PUBLIC_BILL));
+    // A server that is down says nothing about the link: keep it alive and offer a retry.
+    fetchSpy.mockResolvedValueOnce(createJsonResponse({ error: "Bad gateway" }, 502));
     renderWithQueryClient(<SharedBillPage />);
+    const retry = await screen.findByRole("button", { name: "Try again" });
+    expect(screen.getByRole("alert")).not.toHaveTextContent(/not found|no longer/i);
+
+    fetchSpy.mockResolvedValueOnce(createJsonResponse(MOCK_PUBLIC_BILL));
+    fireEvent.click(retry);
     await waitFor(() => {
       expect(screen.getByRole("heading", { name: "Kyoto Ryokan" })).toBeInTheDocument();
     });

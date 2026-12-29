@@ -9,6 +9,11 @@ on:
 permissions:
   contents: read
 
+# A newer push stops the older run, so an old version never deploys over a new one.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   lint:
     name: Lint
@@ -75,7 +80,6 @@ jobs:
     needs: lint
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    concurrency: render-deploy
     steps:
       - name: Trigger Splinzu API and web deploys
         env:

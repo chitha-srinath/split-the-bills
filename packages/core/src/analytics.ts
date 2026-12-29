@@ -338,17 +338,13 @@ export function computeNetBalanceSummary(
   displayCurrency: string = DEFAULT_CURRENCY,
 ): NetBalanceSummary {
   const targetCurrency = normalizeCurrencyCode(displayCurrency);
-  const currencies = new Set<string>();
 
   let owedToYouRaw = 0;
   let youOweRaw = 0;
-  let openBillCount = 0;
 
   for (const bill of bills) {
     const billCurrency = normalizeCurrencyCode(bill.currency);
-    currencies.add(billCurrency);
     const aliases = typeof selfAliases === "function" ? selfAliases(bill) : selfAliases;
-    const aliasSet = buildAliasSet(aliases);
 
     for (const { split, owedToYou } of selfOpenShares(bill, aliases)) {
       const converted = convertCurrencyExact(split.amount, billCurrency, targetCurrency);
@@ -357,20 +353,6 @@ export function computeNetBalanceSummary(
       } else {
         youOweRaw += converted;
       }
-    }
-
-    // A bill counts as open while anyone still owes the payer, even if the user is not involved,
-    // except the user's own share on a bill they paid.
-    const paidBy = resolvePayerName(bill);
-    const paidByKey = paidBy.trim().toLowerCase();
-    const payerIsSelf = matchesAliasSet(paidBy, aliasSet);
-    const hasOpenDebt = (bill.splits ?? []).some(
-      (split) =>
-        isOpenDebt(split, paidByKey) &&
-        !(payerIsSelf && matchesAliasSet(split.participant, aliasSet)),
-    );
-    if (hasOpenDebt) {
-      openBillCount += 1;
     }
   }
 
@@ -382,8 +364,6 @@ export function computeNetBalanceSummary(
     netAmount,
     owedToYou,
     youOwe,
-    openBillCount,
-    currencyCount: currencies.size,
   };
 }
 
@@ -477,7 +457,6 @@ export function computeSpendAnalytics(
   const targetCurrency = normalizeCurrencyCode(displayCurrency);
   const filteredBills = bills.filter((bill) => matchesAnalyticsRange(bill.createdAt, range, now));
 
-  const currencies = new Set<string>();
   const categoryTotals = new Map<BillCategory, number>(
     BILL_CATEGORIES.map((category) => [category, 0]),
   );
@@ -495,7 +474,6 @@ export function computeSpendAnalytics(
       typeof selfAliases === "function" ? selfAliases(bill) : selfAliases,
     );
     const billCurrency = normalizeCurrencyCode(bill.currency);
-    currencies.add(billCurrency);
     // By owner too: a friend's "Home" is not your own. Without a group owner, whoever added it owns it.
     if (bill.group)
       groups.add(JSON.stringify([bill.groupOwnerId ?? bill.createdBy, bill.group.trim()]));
@@ -559,7 +537,6 @@ export function computeSpendAnalytics(
   const top = sortedPartners[0];
   return {
     billCount: filteredBills.length,
-    currencyCount: currencies.size,
     groupCount: groups.size,
     totalSplit,
     yourShare,

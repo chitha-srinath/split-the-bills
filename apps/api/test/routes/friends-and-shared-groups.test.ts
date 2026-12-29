@@ -297,6 +297,19 @@ describe("friends", () => {
     expect((await as("bob").get("/api/friends")).json<FriendsResponse>().incoming).toHaveLength(1);
   });
 
+  it("keeps one notification per sender when a request is cancelled and sent again", async () => {
+    const { as, social } = await setup();
+    for (const query of ["@bob", "@bob", "bob@example.com", "bob@example.com"]) {
+      expect((await as("alice").post("/api/friends", { query })).statusCode).toBe(201);
+      for (const { id } of [...social.friendRepository.rows])
+        await as("alice").delete(`/api/friends/${id}`);
+      expect(social.friendRepository.rows).toEqual([]);
+    }
+    await as("cy").post("/api/friends", { query: "@bob" });
+    const { notifications } = await notificationsOf(as("bob"));
+    expect(notifications.map((n) => n.data.fromName)).toEqual(["Cy", "Alice"]);
+  });
+
   it("either side can remove a friendship", async () => {
     const { as, befriend } = await setup();
     await befriend("alice", "bob");

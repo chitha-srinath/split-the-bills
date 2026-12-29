@@ -3,7 +3,8 @@ import { useQuery } from "@tanstack/react-query";
 import { CheckCircle2, Circle, ReceiptText } from "lucide-react";
 import { formatCurrency, type PublicBillSummary } from "@bill-splitter/core";
 import { AmountText } from "../components/amount-text";
-import { sharedBillQueryOptions } from "../lib/api-client";
+import { ErrorState } from "../components/state-views";
+import { ApiError, sharedBillQueryOptions } from "../lib/api-client";
 
 export const Route = createFileRoute("/shared/$token")({ component: SharedBillPage });
 
@@ -27,8 +28,21 @@ export function SharedBillPage() {
     );
   }
 
-  if (query.isError || !query.data) {
+  if (query.error instanceof ApiError && query.error.status === 404) {
     return <ShareError message="This shared bill was not found or is no longer available." />;
+  }
+
+  // Offline or a waking server: the link may be fine, so offer a retry.
+  if (!query.data) {
+    return (
+      <main className="p-4 py-10">
+        <ErrorState
+          title="Could not load this shared bill"
+          retrying={query.isFetching}
+          onRetry={() => void query.refetch()}
+        />
+      </main>
+    );
   }
 
   return <SharedBillView bill={query.data} />;

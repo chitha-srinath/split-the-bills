@@ -31,13 +31,11 @@ it("sends the session and a JSON body, and reads JSON or an empty reply", async 
 });
 
 it("turns every error reply into an ApiError, and never takes a page for data", async () => {
-  const issues = [{ path: "title", message: "Required" }];
-  reply(JSON.stringify({ error: "Bad bill", issues }), { status: 400 });
+  reply(JSON.stringify({ error: "Bad bill" }), { status: 400 });
   await expect(requestJson("/api/bills")).rejects.toMatchObject({
     name: "ApiError",
     message: "Bad bill",
     status: 400,
-    issues,
   });
   reply("<html>Bad gateway</html>", { status: 502, statusText: "Bad Gateway" });
   await expect(requestJson("/api/bills")).rejects.toMatchObject({
