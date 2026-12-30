@@ -25,9 +25,12 @@ const MAX_NAME_LENGTH = 100;
 const capName = async (user: { name?: string | null }) =>
   user.name ? { data: { name: user.name.trim().slice(0, MAX_NAME_LENGTH) } } : undefined;
 const DAY_SECONDS = 24 * 60 * 60;
+/** "New sign-in" emails per person and day: the browser name that triggers them is the visitor's to change. */
+const MAX_SIGN_IN_ALERTS = 5;
 
 export const authClient = new MongoClient(env.MONGODB_URI);
 export const rateLimitRows = authClient.db().collection<RateLimitRow>("loginRateLimit");
+const rateLimitStore = createRateLimitStore(rateLimitRows);
 const sendEmail = createBrevoMailer(env.BREVO_API_KEY, env.EMAIL_FROM, log);
 const webOrigin = clientOrigins[0] ?? env.CLIENT_ORIGIN;
 const emails = createAuthEmails(sendEmail, log, webOrigin);
@@ -44,7 +47,7 @@ export const auth = betterAuth({
   // must stay well below it: one visitor must not use up everyone's sign-in codes and resets.
   rateLimit: {
     enabled: env.NODE_ENV === "production",
-    customStorage: createRateLimitStore(rateLimitRows),
+    customStorage: rateLimitStore,
     customRules: {
       "/sign-up/email": { window: DAY_SECONDS, max: 20 },
       "/request-password-reset": { window: DAY_SECONDS, max: 10 },
@@ -103,7 +106,13 @@ export const auth = betterAuth({
               adapter.listSessions(session.userId),
             ]);
             // Unconfirmed, the address may be a stranger's: anyone can sign up with it.
-            if (user?.emailVerified && isNewDevice(session, sessions, new Date(user.createdAt)))
+            if (!user?.emailVerified || !isNewDevice(session, sessions, new Date(user.createdAt)))
+              return;
+            const { allowed } = await rateLimitStore.consume(`new-sign-in:${user.id}`, {
+              window: DAY_SECONDS,
+              max: MAX_SIGN_IN_ALERTS,
+            });
+            if (allowed)
               void emails.newSignIn(user, session.userAgent, new Date(session.createdAt));
           } catch (error) {
             log.error(error, "new sign-in check failed");

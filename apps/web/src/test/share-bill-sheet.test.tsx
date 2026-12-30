@@ -1,5 +1,5 @@
 import { shareLinkForToken } from "@bill-splitter/core";
-import { onlineManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
@@ -30,7 +30,6 @@ async function shareCalls(fetchSpy: { mock: { calls: Parameters<typeof fetch>[] 
 }
 
 afterEach(() => {
-  onlineManager.setOnline(true);
   vi.restoreAllMocks();
 });
 
@@ -111,65 +110,28 @@ describe("ShareBillSheet", () => {
     expect(within(sheet).queryByRole("alert")).not.toBeInTheDocument();
   });
 
-  it("says sharing stops on reconnect when the user is offline", async () => {
+  it("keeps a running stop request when the sheet is closed and reopened", async () => {
     const user = userEvent.setup();
-    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(jsonResponse(BILL));
+    let reply!: (response: Response) => void;
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockReturnValueOnce(new Promise((resolve) => (reply = resolve)))
+      .mockResolvedValue(jsonResponse(BILL));
     renderSheet(<ShareBillSheet bill={{ ...BILL, shareToken: TOKEN }} />);
 
     await user.click(screen.getByRole("button", { name: "Share bill" }));
-    const sheet = await screen.findByRole("dialog");
-    onlineManager.setOnline(false);
-    await user.click(within(sheet).getByRole("button", { name: "Stop sharing" }));
-    expect(await within(sheet).findByRole("status")).toHaveTextContent(
-      "You're offline. Sharing will stop when you reconnect, so keep the app open.",
-    );
-    expect(fetchSpy).not.toHaveBeenCalled();
-
-    onlineManager.setOnline(true);
-    expect(await within(sheet).findByText("Sharing stopped.")).toBeInTheDocument();
-    expect(await shareCalls(fetchSpy)).toEqual([{ enabled: false }]);
-  });
-
-  it("keeps a waiting stop request when the sheet is closed and reopened", async () => {
-    const user = userEvent.setup();
-    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(jsonResponse(BILL));
-    renderSheet(<ShareBillSheet bill={{ ...BILL, shareToken: TOKEN }} />);
-
-    await user.click(screen.getByRole("button", { name: "Share bill" }));
-    onlineManager.setOnline(false);
     await user.click(await screen.findByRole("button", { name: "Stop sharing" }));
     await user.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
 
     await user.click(screen.getByRole("button", { name: "Share bill" }));
     const sheet = await screen.findByRole("dialog");
-    expect(within(sheet).getByRole("status")).toHaveTextContent("You're offline.");
     expect(within(sheet).getByRole("button", { name: "Stop sharing" })).toBeDisabled();
 
-    onlineManager.setOnline(true);
+    reply(jsonResponse(BILL));
     expect(await within(sheet).findByText("Sharing stopped.")).toBeInTheDocument();
     expect(within(sheet).queryByText(LINK)).not.toBeInTheDocument();
     expect(await shareCalls(fetchSpy)).toEqual([{ enabled: false }]);
-  });
-
-  it("says the link is created on reconnect when the user is offline", async () => {
-    const user = userEvent.setup();
-    const fetchSpy = vi
-      .spyOn(globalThis, "fetch")
-      .mockResolvedValue(jsonResponse({ ...BILL, shareToken: TOKEN }));
-    renderSheet(<ShareBillSheet bill={BILL} />);
-
-    onlineManager.setOnline(false);
-    await user.click(screen.getByRole("button", { name: "Share bill" }));
-    const sheet = await screen.findByRole("dialog");
-    await user.click(within(sheet).getByRole("button", { name: "Create link" }));
-    expect(
-      await within(sheet).findByText("You're offline. Your link will appear when you reconnect."),
-    ).toBeInTheDocument();
-    expect(fetchSpy).not.toHaveBeenCalled();
-
-    onlineManager.setOnline(true);
-    expect(await within(sheet).findByText(LINK)).toBeInTheDocument();
   });
 
   it("explains a failed link and lets the user try again", async () => {

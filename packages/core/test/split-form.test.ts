@@ -3,6 +3,8 @@ import {
   groupParticipants,
   missingGroupError,
   nameSwap,
+  peopleForGroup,
+  selfIdentity,
   splitPreview,
   type GroupSummary,
   type SplitMode,
@@ -58,6 +60,37 @@ describe("the bill form both apps share", () => {
       expect(missingGroupError(id, [], editing)).toContain("isn't available");
     expect(missingGroupError("Flat", [], false)).toContain("isn't available");
     expect(missingGroupError("Flat", [], true)).toBe("");
+  });
+
+  it("fills in a picked group's people, and gives you your own name back outside it", () => {
+    const typed = {
+      participants: ["Mayu", "Rohan"],
+      paidBy: "Mayu",
+      exact: { Mayu: "5", Rohan: "7" },
+      percent: {},
+    };
+    const shared = group(["Mayu", "Rohan"], "Mayu");
+    expect(peopleForGroup(group(["Zoya"]), shared, typed, me)).toEqual({
+      participants: ["Maya", "Zoya"],
+      paidBy: "Maya",
+      exact: {},
+      percent: {},
+    });
+    expect(peopleForGroup(undefined, shared, typed, me)).toEqual({
+      participants: ["Maya", "Rohan"],
+      paidBy: "Maya",
+      exact: { Maya: "5", Rohan: "7" },
+      percent: {},
+    });
+    expect(peopleForGroup(undefined, undefined, typed, me)).toBeNull();
+  });
+
+  it("knows you by name, @handle and You, but not by a bare handle", () => {
+    const { isSelf, creatorName } = selfIdentity(" Maya ", "@mc");
+    expect(["maya", "@MC", "you", "mc"].map(isSelf)).toEqual([true, true, true, false]);
+    expect(creatorName).toBe("Maya");
+    expect(selfIdentity(null, "@mc").creatorName).toBe("@mc");
+    expect(selfIdentity(undefined, null).creatorName).toBe("You");
   });
 
   it("swaps your name in the people and their shares", () => {

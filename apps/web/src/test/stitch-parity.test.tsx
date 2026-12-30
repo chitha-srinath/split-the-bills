@@ -66,7 +66,7 @@ describe("connection toasts", () => {
     const client = renderWithQuery(<ConnectionToasts />);
     client.setQueryData(["groups", "list", "u1", null], [{ id: "a" }, { id: "b" }]);
     act(() => void window.dispatchEvent(new Event("offline")));
-    expect(screen.getByRole("status")).toHaveTextContent("Offline mode");
+    expect(screen.getByRole("status")).toHaveTextContent("nothing can be saved");
     act(() => void window.dispatchEvent(new Event("online")));
     expect(await screen.findByText("Balances synced across 2 groups")).toBeInTheDocument();
   });

@@ -5,7 +5,6 @@ import {
   createBillSchema,
   isBillsSharedGroup,
   sameName,
-  uniqueNames,
   type Bill,
   type BillCategory,
   type GroupSummary,
@@ -19,7 +18,8 @@ import {
   missingGroupError,
   newRequestId,
   groupParticipants,
-  nameSwap,
+  peopleForGroup,
+  withoutShare,
   splitPreview,
   sharesReopened,
 } from "@bill-splitter/core";
@@ -201,28 +201,22 @@ export function SplitPage({
   const remove = (name: string) => {
     setError("");
     setParticipants((p) => p.filter((x) => x !== name));
-    const drop = (x: Record<string, string>) =>
-      Object.fromEntries(Object.entries(x).filter(([key]) => key !== name));
-    setExact(drop);
-    setPercent(drop);
+    setExact((shares) => withoutShare(shares, name));
+    setPercent((shares) => withoutShare(shares, name));
   };
   const pickGroup = (value: string) => {
     setGroup(value);
-    const selected = groups.find((item) => groupValue(item) === value);
-    if (selected) {
-      const next = groupParticipants(selected, { isSelf, creatorName });
-      setParticipants(next);
-      setPaidBy(next[0]);
-      setExact({});
-      setPercent({});
-    } else if (sharedGroup?.selfName) {
-      // Your name in their group means nothing outside it; back to your own.
-      const swap = nameSwap(sharedGroup.selfName, creatorName);
-      setParticipants((names) => uniqueNames(names.map(swap.name)));
-      setPaidBy(swap.name(paidBy));
-      setExact(swap.shares);
-      setPercent(swap.shares);
-    }
+    const next = peopleForGroup(
+      groups.find((item) => groupValue(item) === value),
+      sharedGroup,
+      { participants, paidBy, exact, percent },
+      { isSelf, creatorName },
+    );
+    if (!next) return;
+    setParticipants(next.participants);
+    setPaidBy(next.paidBy);
+    setExact(next.exact);
+    setPercent(next.percent);
   };
   const setShare = (name: string, value: string) => {
     setError("");

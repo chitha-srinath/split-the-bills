@@ -98,6 +98,37 @@ describe("notify many recipients", () => {
     expect(sent.sort()).toEqual(["new@example.com", "ok@example.com"]);
   });
 
+  it("keeps a link typed as a name out of every email, but leaves initials alone", async () => {
+    const userDirectory = new InMemoryUserDirectory();
+    userDirectory.add({
+      userId: "ok",
+      name: "ok",
+      handle: null,
+      email: "ok@example.com",
+      emailVerified: true,
+    });
+    const sent: EmailMessage[] = [];
+    const notifier = createNotifier({
+      notificationRepository: new InMemoryNotificationRepository(),
+      profileRepository: new InMemoryProfileRepository(),
+      userDirectory,
+      emailQuota: new InMemoryEmailQuotaRepository(),
+      sendEmail: async (message) => void sent.push(message),
+      appUrl: "http://app.test",
+      log: { info: () => {}, error: () => {} },
+    });
+    for (const fromName of ["Refund at evil.com", "https://1", "J.R. Smith"]) {
+      await notifier.invite("ana", "new@example.com", fromName, "token");
+      await notifier.notify("ana", ["ok"], "friend_request", { fromName });
+    }
+    await notifier.flush();
+    const text = sent.map(({ subject, html }) => subject + html);
+    expect(text).toHaveLength(6);
+    expect(text.filter((t) => /evil\.com|https:\/\/1/.test(t))).toEqual([]);
+    expect(text.filter((t) => t.includes("A friend"))).toHaveLength(4);
+    expect(text.filter((t) => t.includes("J.R. Smith"))).toHaveLength(2);
+  });
+
   it("caps the emails each sender causes in a day, of every kind, but not the in-app ones", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     try {

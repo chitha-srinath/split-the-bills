@@ -224,7 +224,9 @@ export function ConnectionToasts() {
     return (
       <div role="status" className={`${TOAST} border-warning`}>
         <WifiOff size={20} aria-hidden="true" className="shrink-0 text-warning" />
-        <p className="flex-1 text-sm">Offline mode · changes will sync when you reconnect</p>
+        <p className="flex-1 text-sm">
+          Offline mode · nothing can be saved until you&apos;re back online
+        </p>
         <button
           type="button"
           onClick={() => setOffline(false)}

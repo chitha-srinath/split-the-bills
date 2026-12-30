@@ -38,7 +38,7 @@ export function ShareBillSheet({ bill }: ShareBillSheetProps) {
   function handleOpenChange(open: boolean) {
     if (!open) return;
     setCopied(false);
-    // A request still running or waiting for a connection must keep reporting here; reset() would drop it.
+    // A request still running must keep reporting here; reset() would drop it.
     if (shareBill.isPending) return;
     setStopped(false);
     shareBill.reset();
@@ -115,11 +115,6 @@ export function ShareBillSheet({ bill }: ShareBillSheetProps) {
               >
                 Stop sharing
               </button>
-              {shareBill.isPaused && (
-                <p role="status" className="text-center text-muted-foreground">
-                  You're offline. Sharing will stop when you reconnect, so keep the app open.
-                </p>
-              )}
               {shareBill.isError && (
                 <p role="alert" className="text-center text-destructive">
                   Couldn't stop sharing. The link may still work, so please try again.
@@ -145,9 +140,7 @@ export function ShareBillSheet({ bill }: ShareBillSheetProps) {
             </div>
           ) : shareBill.isPending ? (
             <p role="status" className="text-center text-muted-foreground">
-              {shareBill.isPaused
-                ? "You're offline. Your link will appear when you reconnect."
-                : "Creating link…"}
+              Creating link…
             </p>
           ) : (
             <button

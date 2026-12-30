@@ -1,10 +1,11 @@
-import { QueryClient, QueryObserver } from "@tanstack/react-query";
+import { MutationObserver, onlineManager, QueryClient, QueryObserver } from "@tanstack/react-query";
 import { afterEach, expect, it, vi } from "vitest";
-import { billQueryOptions } from "../lib/api-client";
+import { billQueryOptions, queryClient } from "../lib/api-client";
 import { requestJson, SIGNED_OUT_EVENT } from "../lib/http";
 import { fetchCalls } from "./fetch-call";
 
 afterEach(() => {
+  onlineManager.setOnline(true);
   vi.restoreAllMocks();
 });
 
@@ -16,6 +17,29 @@ it("says in plain words when the server can't be reached", async () => {
   await expect(requestJson("/api/bills")).rejects.toThrow(
     "Could not reach Splinzu. Check your connection and try again",
   );
+});
+
+it("fails an offline save at once instead of holding it in the tab", async () => {
+  vi.spyOn(globalThis, "fetch").mockRejectedValue(new TypeError("Failed to fetch"));
+  onlineManager.setOnline(false);
+  const save = new MutationObserver(queryClient, {
+    mutationFn: () => requestJson("/api/bills", { method: "POST", body: "{}" }),
+  });
+  await expect(save.mutate()).rejects.toThrow("Could not reach Splinzu");
+});
+
+it("gives up on a server that never answers", async () => {
+  const limit = new AbortController();
+  vi.spyOn(AbortSignal, "timeout").mockReturnValue(limit.signal);
+  vi.spyOn(globalThis, "fetch").mockImplementation(
+    (_url, init) =>
+      new Promise((_resolve, reject) =>
+        init!.signal!.addEventListener("abort", () => reject(new Error("aborted"))),
+      ),
+  );
+  const pending = requestJson("/api/bills");
+  limit.abort();
+  await expect(pending).rejects.toThrow("Could not reach Splinzu");
 });
 
 it("sends the session and a JSON body, and reads JSON or an empty reply", async () => {

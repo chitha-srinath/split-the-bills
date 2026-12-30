@@ -258,8 +258,8 @@ importers:
         specifier: ^7.9.1
         version: 7.9.1
       mongoose:
-        specifier: ^9.13.1
-        version: 9.13.1
+        specifier: ^9.13.6
+        version: 9.13.6
       react:
         specifier: ^19.3.1
         version: 19.3.1
@@ -4678,8 +4678,8 @@ packages:
       socks:
         optional: true
 
-  mongoose@9.13.1:
-    resolution: {integrity: sha512-P2rNBaSgGIYDrAQtN/4xmsSMFy00UKhWED5pTuhpSzknopozrtdgRu9KFrZZmxpFX7Z4f2Jl5nFoo8iHVBzE/A==}
+  mongoose@9.13.6:
+    resolution: {integrity: sha512-rvMnIP0Vrt17B+9HebV2SBI0KefT/3jlQpwIe5MDSWdVkpyKvS6eMWt+YA4bGdiYJYGVCR6ja/vDd9Udj0wE9w==}
     engines: {node: '>=20.19.0'}
 
   mpath@0.9.0:
@@ -9957,7 +9957,7 @@ snapshots:
       bson: 7.3.4
       mongodb-connection-string-url: 7.0.3
 
-  mongoose@9.13.1:
+  mongoose@9.13.6:
     dependencies:
       '@standard-schema/spec': 1.1.0
       kareem: 3.4.1

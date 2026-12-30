@@ -94,6 +94,25 @@ describe.skipIf(!uri)("sign-in rules", () => {
     ]);
   });
 
+  it("stops sign-in alerts after a few a day, however often the browser name changes", async () => {
+    const email = "many@example.com";
+    await post("/sign-up/email", { name: "Many", email, password }, "203.0.113.5");
+    await users().updateOne({ email }, { $set: { emailVerified: true } });
+    for (let n = 0; n < 8; n++) {
+      const reply = await post(
+        "/sign-in/email",
+        { email, password },
+        `198.51.100.${n}`,
+        `Agent-${n}`,
+      );
+      expect(reply.status).toBe(200);
+    }
+    const alerts = () => subjects(email).filter((subject) => subject.startsWith("New sign-in"));
+    await vi.waitFor(() => expect(alerts()).toHaveLength(5), 5000);
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(alerts()).toHaveLength(5);
+  });
+
   it("sends an unknown Google sign-in back to the sign-in page", async () => {
     const reply = await server.auth.handler(
       new Request(`${ORIGIN}/api/auth/callback/google?code=x&state=unknown`),

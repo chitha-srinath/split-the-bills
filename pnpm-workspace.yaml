@@ -3,6 +3,7 @@ packages:
   - packages/*
 allowBuilds:
   esbuild: true
-minimumReleaseAge: 0
+# Minutes: a hacked package version is usually found and removed within a day.
+minimumReleaseAge: 1440
 onlyBuiltDependencies:
   - esbuild

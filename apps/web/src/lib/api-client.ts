@@ -17,10 +17,9 @@ export type { SettleBillVariables } from "@bill-splitter/core/api-client";
 /** Sole production QueryClient singleton consumed by the app root provider and cache mutations. */
 export const queryClient = new QueryClient({
   defaultOptions: {
-    queries: {
-      staleTime: 30_000,
-      retry: false,
-    },
+    // "always": offline, a request fails at once and says so. Queued, it would be lost with the tab.
+    queries: { staleTime: 30_000, retry: false, networkMode: "always" },
+    mutations: { networkMode: "always" },
   },
 });
 

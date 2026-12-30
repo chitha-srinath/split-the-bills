@@ -85,6 +85,8 @@ export interface EmailDetails {
 const emailPhoto = (account: DirectoryUser | undefined) =>
   account?.avatar?.startsWith("https://") ? account.avatar : undefined;
 
+/** Anyone can pick any name, and mail apps turn "evil.com" in it into a link in an email from us. */
+const emailName = (name: string) => (/:\/\/|[\p{L}\d]\.\p{L}{2,}/u.test(name) ? "A friend" : name);
 const firstName = (name: string) => name.trim().split(/\s+/)[0] ?? name;
 const splitLabels: Record<SplitMode, string> = {
   equal: "Split equally",
@@ -360,7 +362,8 @@ export function createNotifier(deps: {
           messages.slice(0, left).map(async ({ userId, to, name, data, details }) => {
             // Each send fails alone, so one bad address never blocks the others.
             try {
-              const email = emailFor(type, data, appUrl, details);
+              const safeData = { ...data, fromName: emailName(data.fromName) };
+              const email = emailFor(type, safeData, appUrl, details);
               const html = await renderEmail({
                 ...email,
                 actorPhoto,
@@ -396,7 +399,8 @@ export function createNotifier(deps: {
         log.error(error, "invite email failed");
         return;
       }
-      const subject = `${firstName(fromName)} invited you to ${APP_NAME}`;
+      const actor = emailName(fromName);
+      const subject = `${firstName(actor)} invited you to ${APP_NAME}`;
       inBackground(async () => {
         try {
           // The photo is optional: failing to load it must not lose the invite.
@@ -406,7 +410,7 @@ export function createNotifier(deps: {
             subject,
             html: await renderEmail({
               preview: subject,
-              actor: fromName,
+              actor,
               actorPhoto: emailPhoto(sender?.get(senderId)),
               message: `invited you to join ${APP_NAME} to split bills together.`,
               action: "Join and connect",

@@ -21,6 +21,9 @@ function errorMessage(data: unknown): string | undefined {
       : undefined;
 }
 
+// The free server sleeps when idle and can take most of a minute to wake up.
+const TIMEOUT_MS = 90_000;
+
 export const SIGNED_OUT_EVENT = "splinzu:signed-out";
 
 /** A 401 means this device's session ended elsewhere: the app root re-checks it and opens the login page. */
@@ -40,6 +43,7 @@ export async function requestJson<T>(
       method,
       body,
       credentials: "include",
+      signal: AbortSignal.timeout(TIMEOUT_MS),
       headers: {
         Accept: "application/json",
         ...(body === undefined ? {} : { "Content-Type": "application/json" }),

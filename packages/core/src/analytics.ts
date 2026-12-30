@@ -241,6 +241,19 @@ export function isSelfParticipant(
   return matchesAliasSet(participantName, aliasSet);
 }
 
+/** Which names on a bill are the signed-in user, and the name their new bills use. */
+export function selfIdentity(
+  userName: string | null | undefined,
+  handle: string | null | undefined,
+) {
+  const selfAliases = resolveSelfAliases({ userName, handle });
+  return {
+    selfAliases,
+    isSelf: (participant: string) => isSelfParticipant(participant, selfAliases),
+    creatorName: userName?.trim() || handle?.trim() || "You",
+  };
+}
+
 /** Only the person who added a bill can change it. */
 export const canEditBill = (bill: Bill, userId: string | undefined): boolean =>
   (bill.createdBy ?? userId) === userId;

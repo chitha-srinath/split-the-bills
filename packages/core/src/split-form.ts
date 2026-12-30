@@ -203,6 +203,40 @@ export function splitPreview(input: {
   return { total, exactSum, percentSum, formError, splits, shareOf, percentShareOf };
 }
 
+type SplitPeople = {
+  participants: string[];
+  paidBy: string;
+  exact: Record<string, string>;
+  percent: Record<string, string>;
+};
+
+/** The bill's people after picking another group, or null when they stay as they are. */
+export function peopleForGroup(
+  selected: GroupSummary | undefined,
+  /** The shared group picked until now, if it was one. */
+  previousShared: GroupSummary | undefined,
+  people: SplitPeople,
+  me: Parameters<typeof groupParticipants>[1],
+): SplitPeople | null {
+  if (selected) {
+    const participants = groupParticipants(selected, me);
+    return { participants, paidBy: participants[0]!, exact: {}, percent: {} };
+  }
+  if (!previousShared?.selfName) return null;
+  // Your name in their group means nothing outside it; back to your own.
+  const swap = nameSwap(previousShared.selfName, me.creatorName);
+  return {
+    participants: uniqueNames(people.participants.map(swap.name)),
+    paidBy: swap.name(people.paidBy),
+    exact: swap.shares(people.exact),
+    percent: swap.shares(people.percent),
+  };
+}
+
+/** Typed shares without a removed person's. */
+export const withoutShare = (shares: Record<string, string>, name: string) =>
+  Object.fromEntries(Object.entries(shares).filter(([person]) => person !== name));
+
 /** Swaps your name in a bill's people and typed shares, for when it leaves a group that knows you by another. */
 export function nameSwap(from: string, to: string) {
   const name = (n: string) => (sameName(n, from) ? to : n);
