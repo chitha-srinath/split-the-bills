@@ -654,7 +654,7 @@ export function Select<V extends string>({
         {options.map((option) => (
           <Pressable
             key={option.value}
-            accessibilityRole="menuitemradio"
+            accessibilityRole="radio"
             accessibilityState={{ checked: option.value === value }}
             onPress={() => {
               setOpen(false);
