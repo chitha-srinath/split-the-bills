@@ -74,6 +74,8 @@ export interface EmailDetails {
   previousPhotoCount?: number;
   /** Store the notification without emailing it. */
   inAppOnly?: boolean;
+  /** Already counted with `spendEmail`, so sending it doesn't count again. */
+  emailPaid?: boolean;
   /** Takes the place of the recipient's earlier in-app notification with the same key. */
   key?: string;
 }
@@ -307,6 +309,8 @@ export interface Notifier {
   ): Promise<void>;
   /** False once the day's emails are spent, the sender's own or everyone's. */
   canEmail(senderId: string): Promise<boolean>;
+  /** Counts one email now, whether or not it is sent later; false past today's limit. */
+  spendEmail(senderId: string): Promise<boolean>;
   /**
    * Counts one more invite from the sender to this email or user id; false past today's limit.
    * Counted apart from the invite itself, so cancelling and inviting again doesn't reset it.
@@ -384,7 +388,9 @@ export function createNotifier(deps: {
       });
       if (messages.length === 0) return;
       const actorPhoto = emailPhoto(accounts.get(senderId));
-      const left = await spend(senderId, messages.length);
+      const left = messages.every(({ details }) => details?.emailPaid)
+        ? messages.length
+        : await spend(senderId, messages.length);
       inBackground(async () => {
         await Promise.all(
           messages.slice(0, left).map(async ({ userId, to, name, data, details }) => {
@@ -419,6 +425,7 @@ export function createNotifier(deps: {
       ]);
       return own < EMAIL_DAILY_LIMIT && total < EMAIL_TOTAL_LIMIT;
     },
+    spendEmail: async (senderId) => (await spend(senderId, 1)) === 1,
     mayInvite: async (senderId, to) =>
       (await emailQuota.add(`${senderId}>${to}`, 1)) <= INVITES_PER_PERSON,
     notifyEach,

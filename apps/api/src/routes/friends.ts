@@ -188,16 +188,20 @@ export async function friendsRoute(app: FastifyInstance, options: FriendsRouteOp
           .send({ error: "You've invited this person a few times today. Try again tomorrow." });
       const token = await friendRepository.invite(me, email);
       if (target) {
+        // Always counted, like an invite: an email held back must not show in the sender's limit.
+        const emailPaid = await notifier.spendEmail(me);
         // Null means a request between the two appeared meanwhile; the reply stays the same.
         const row = existing ?? (await friendRepository.request(me, target.userId, email));
-        if (row)
+        if (row) {
+          const details = await requestDetails(me, target.userId);
           await notifier.notify(
             request.userId,
             [target.userId],
             "friend_request",
             { fromName: await myName(request), friendshipId: row.id },
-            await requestDetails(me, target.userId),
+            { ...details, emailPaid, inAppOnly: details.inAppOnly || !emailPaid },
           );
+        }
       } else {
         await notifier.invite(me, email, await myName(request), token);
       }

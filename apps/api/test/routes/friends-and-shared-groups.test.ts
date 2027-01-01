@@ -76,7 +76,7 @@ async function setup(options: { rateLimit?: boolean } = {}) {
     const request = incoming.find((entry) => entry.userId === people[a].userId)!;
     expect((await as(b).post(`/api/friends/${request.id}/accept`)).statusCode).toBe(200);
   }
-  return { app, social, groupRepository, billRepository, as, befriend };
+  return { app, social, profileRepository, groupRepository, billRepository, as, befriend };
 }
 
 const notificationsOf = async (client: {
@@ -306,6 +306,28 @@ describe("friends", () => {
     expect((await as("alice").post("/api/friends", { query: "@bob" })).statusCode).toBe(201);
     expect(social.emails).toHaveLength(6);
     expect((await as("bob").get("/api/friends")).json<FriendsResponse>().incoming).toHaveLength(1);
+  });
+
+  it("counts an email invite the same for the sender, whoever has the address", async () => {
+    const { as, social, profileRepository } = await setup();
+    // Bob already had today's emails by @handle, Cy turned emails off, the stranger has no account.
+    for (let i = 0; i < 3; i++) await social.notifier.mayInvite("u-alice", "u-bob");
+    profileRepository.emailOptOuts = async () => new Set(["u-cy"]);
+    for (const [i, query] of [
+      "bob@example.com",
+      "cy@example.com",
+      "stranger@example.com",
+    ].entries()) {
+      expect((await as("alice").post("/api/friends", { query })).statusCode).toBe(201);
+      for (const key of ["u-alice", "everyone"])
+        expect(await social.emailQuota.sentToday(key)).toBe(i + 1);
+    }
+    expect(social.emails.map(({ to }) => to)).toEqual(["stranger@example.com"]);
+    // One that is sent counts once.
+    profileRepository.emailOptOuts = async () => new Set();
+    await as("cy").post("/api/friends", { query: "alice@example.com" });
+    expect(social.emails.at(-1)?.to).toBe("alice@example.com");
+    expect(await social.emailQuota.sentToday("u-cy")).toBe(1);
   });
 
   it("doesn't say accepted when the request was cancelled at the same moment", async () => {

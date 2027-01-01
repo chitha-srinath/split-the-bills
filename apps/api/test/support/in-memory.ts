@@ -624,11 +624,12 @@ export function socialDeps(profileRepository: ProfileRepository = new InMemoryPr
   const userDirectory = new InMemoryUserDirectory();
   const notificationRepository = new InMemoryNotificationRepository();
   const emails: EmailMessage[] = [];
+  const emailQuota = new InMemoryEmailQuotaRepository();
   const background = createNotifier({
     notificationRepository,
     profileRepository,
     userDirectory,
-    emailQuota: new InMemoryEmailQuotaRepository(),
+    emailQuota,
     sendEmail: async (message) => void emails.push(message),
     appUrl: "http://app.test",
     log: { info: () => {}, error: () => {} },
@@ -646,5 +647,6 @@ export function socialDeps(profileRepository: ProfileRepository = new InMemoryPr
     userDirectory,
     notifier,
     emails,
+    emailQuota,
   };
 }
