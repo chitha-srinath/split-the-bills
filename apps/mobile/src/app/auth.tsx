@@ -1,4 +1,3 @@
-import type { SupportedCurrencyCode } from "@bill-splitter/core";
 import { useRouter } from "expo-router";
 import { ArrowRight, CircleUserRound, Eye, EyeOff, MailOpen } from "lucide-react-native";
 import { useState } from "react";
@@ -17,7 +16,7 @@ import {
   T,
   Title,
 } from "../components/ui";
-import { currencyOptions, setCurrency, useCurrency } from "../hooks/use-currency";
+import { useCurrency } from "../hooks/use-currency";
 import { useUpdateProfile } from "../lib/api";
 import { authClient, authSetup, isEmail, offlineAuthError } from "../lib/auth-client";
 import { WEB_ORIGIN } from "../lib/config";
@@ -39,13 +38,12 @@ export default function AuthPage() {
   const [accountMade, setAccountMade] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [confirm, setConfirm] = useState("");
   const [name, setName] = useState("");
   const [handle, setHandle] = useState("");
-  const [picked, setPicked] = useState<SupportedCurrencyCode | null>(null);
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const signingUp = mode === "sign-up";
-  const homeCurrency = picked ?? currency;
 
   function findProblem() {
     if (!accountMade) {
@@ -53,6 +51,7 @@ export default function AuthPage() {
         return signingUp ? "Enter a valid email." : "Enter your email or @handle.";
       if (password.length < 8) return "Password must be at least 8 characters.";
       if (signingUp && !name.trim()) return "Enter your name.";
+      if (signingUp && password !== confirm) return "The passwords don't match.";
     }
     if (signingUp && handle.trim() && !isHandle(handle.trim()))
       return "Handles use 2 to 30 letters, numbers or underscores.";
@@ -92,8 +91,8 @@ export default function AuthPage() {
         }
         setAccountMade(true);
       }
-      setCurrency(homeCurrency);
-      await updateProfile({ handle: handle.trim() || null, defaultCurrency: homeCurrency });
+      // No currency question here: start with the country's currency, changeable in Profile.
+      await updateProfile({ handle: handle.trim() || null, defaultCurrency: currency });
       authSetup.set(false);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Authentication failed");
@@ -179,7 +178,7 @@ export default function AuthPage() {
             }}
           />
         )}
-        {accountMade && <T>Your account is created. Choose your @handle and currency to finish.</T>}
+        {accountMade && <T>Your account is created. Choose your @handle to finish.</T>}
         {signingUp && !accountMade && (
           <Field
             label="Name"
@@ -222,7 +221,9 @@ export default function AuthPage() {
                   autoCapitalize="none"
                   autoCorrect={false}
                   autoComplete={signingUp ? "new-password" : "current-password"}
-                  onSubmitEditing={() => void submit()}
+                  onSubmitEditing={() => {
+                    if (!signingUp) void submit();
+                  }}
                   style={{ paddingRight: 52 }}
                 />
                 <Pressable
@@ -247,19 +248,19 @@ export default function AuthPage() {
                 </Pressable>
               </View>
             </View>
+            {signingUp && (
+              <Field
+                label="Confirm password"
+                value={confirm}
+                onChangeText={setConfirm}
+                secureTextEntry={!showPassword}
+                autoCapitalize="none"
+                autoCorrect={false}
+                autoComplete="new-password"
+                onSubmitEditing={() => void submit()}
+              />
+            )}
           </>
-        )}
-        {signingUp && (
-          <View style={{ gap: 6 }}>
-            <Label>Home currency</Label>
-            <Chips
-              tiny
-              label="Home currency"
-              value={homeCurrency}
-              options={currencyOptions.map(({ value }) => ({ value, label: value }))}
-              onChange={setPicked}
-            />
-          </View>
         )}
         <ErrorText>{error}</ErrorText>
         <Button
