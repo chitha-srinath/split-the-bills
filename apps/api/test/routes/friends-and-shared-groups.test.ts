@@ -302,13 +302,9 @@ describe("friends", () => {
     }
     expect(social.emails.filter((email) => email.to === "stranger@example.com")).toHaveLength(3);
 
-    // By @handle the request still arrives in the app; only its email stops.
-    const before = social.emails.length;
-    for (let i = 0; i < 4; i++) {
-      expect((await as("alice").post("/api/friends", { query: "@bob" })).statusCode).toBe(201);
-      if (i < 3) await cancelAll();
-    }
-    expect(social.emails.length - before).toBe(3);
+    // By @handle the request still arrives in the app, but Bob had today's emails already.
+    expect((await as("alice").post("/api/friends", { query: "@bob" })).statusCode).toBe(201);
+    expect(social.emails).toHaveLength(6);
     expect((await as("bob").get("/api/friends")).json<FriendsResponse>().incoming).toHaveLength(1);
   });
 

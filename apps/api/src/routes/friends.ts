@@ -102,6 +102,14 @@ export async function friendsRoute(app: FastifyInstance, options: FriendsRouteOp
 
   /** Asking, cancelling and asking again leaves one notice per sender: the latest. */
   const requestKey = (senderId: string) => `friend_request:${senderId}`;
+  /**
+   * Counts emails per account, whether added by @handle or email. Past the limit the request still
+   * shows in the app; answering differently would tell whose email it is.
+   */
+  const requestDetails = async (senderId: string, userId: string) => ({
+    key: requestKey(senderId),
+    inAppOnly: !(await notifier.mayInvite(senderId, userId)),
+  });
 
   /** Spends one of the user's hourly lookups; false (and a 429 sent) when none are left. */
   function spendLookup(request: FastifyRequest, reply: FastifyReply) {
@@ -188,7 +196,7 @@ export async function friendsRoute(app: FastifyInstance, options: FriendsRouteOp
             [target.userId],
             "friend_request",
             { fromName: await myName(request), friendshipId: row.id },
-            { key: requestKey(me) },
+            await requestDetails(me, target.userId),
           );
       } else {
         await notifier.invite(me, email, await myName(request), token);
@@ -230,7 +238,7 @@ export async function friendsRoute(app: FastifyInstance, options: FriendsRouteOp
       [target.userId],
       "friend_request",
       { fromName: await myName(request), friendshipId: row.id },
-      { key: requestKey(me), inAppOnly: !(await notifier.mayInvite(me, target.userId)) },
+      await requestDetails(me, target.userId),
     );
     return reply.status(201).send({ status: "requested", friend: person });
   });
