@@ -10,6 +10,7 @@ async function signUp(browser: Browser, name: string, stamp: string, width: numb
   await page.getByLabel("Name", { exact: true }).fill(name);
   await page.getByLabel("Email").fill(`${handle}@example.com`);
   await page.locator('input[name="password"]').fill("Isolated-e2e-1!");
+  await page.getByLabel("Confirm password").fill("Isolated-e2e-1!");
   await page.getByRole("button", { name: "Start splitting" }).click();
   await expect(page).toHaveURL(/\/$/);
   const { user } = await (await page.request.get("/api/auth/get-session")).json();

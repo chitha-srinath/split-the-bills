@@ -2,7 +2,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { type FormEvent, useEffect, useState } from "react";
 import { useUpdateProfile } from "../lib/api-client";
 import { authClient, beginAuthSetup, endAuthSetup } from "../lib/auth-client";
-import { isSupportedCurrency, useCurrency } from "../hooks/use-currency";
+import { useCurrency } from "../hooks/use-currency";
 import authHero from "../assets/auth-stickers.webp";
 import { ArrowRight, CircleUserRound, Eye, EyeOff, MailDot } from "lucide-react";
 import { ModeToggle } from "../components/mode-toggle";
@@ -28,7 +28,7 @@ function googleErrorText(code: string | undefined) {
 function AuthPage() {
   const navigate = useNavigate();
   const { reset, error: googleError } = Route.useSearch();
-  const { currency, setCurrency, supportedCurrencies } = useCurrency();
+  const { currency } = useCurrency();
   const { mutateAsync: updateProfile } = useUpdateProfile();
   const [mode, setMode] = useState<"sign-in" | "sign-up">("sign-in");
   const [pending, setPending] = useState(false);
@@ -46,8 +46,6 @@ function AuthPage() {
     const password = String(data.get("password") ?? "");
     const name = String(data.get("name") ?? "").trim();
     const handle = String(data.get("handle") ?? "").trim() || null;
-    const rawCurrency = String(data.get("currency") ?? currency).toUpperCase();
-    const selectedCurrency = isSupportedCurrency(rawCurrency) ? rawCurrency : currency;
     const validEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
     const isHandle = (value: string) => /^@?[a-zA-Z0-9_]{2,30}$/.test(value);
     const validHandle = !handle || isHandle(handle);
@@ -59,6 +57,8 @@ function AuthPage() {
         if (!validLogin)
           return mode === "sign-in" ? "Enter your email or @handle." : "Enter a valid email.";
         if (mode === "sign-up" && !name) return "Enter your name.";
+        if (mode === "sign-up" && password !== data.get("confirm"))
+          return "The passwords don't match.";
       }
       if (mode === "sign-up" && !validHandle)
         return "Handles use 2 to 30 letters, numbers or underscores.";
@@ -91,8 +91,8 @@ function AuthPage() {
         signUpSucceeded = true;
         setPendingProfileRetry(true);
       }
-      setCurrency(selectedCurrency);
-      await updateProfile({ handle, defaultCurrency: selectedCurrency });
+      // No currency question here: start with the country's currency, changeable in Profile.
+      await updateProfile({ handle, defaultCurrency: currency });
       // Stays true on failure on purpose: the retry must skip creating the account again.
       // oxlint-disable-next-line react-doctor/no-loading-flag-reset-outside-finally
       setPendingProfileRetry(false);
@@ -194,7 +194,7 @@ function AuthPage() {
                 <div className={finishing ? undefined : "grid grid-cols-2 gap-2"}>
                   {finishing && (
                     <p className="mb-3 text-sm">
-                      Your account is created. Choose your @handle and currency to finish.
+                      Your account is created. Choose your @handle to finish.
                     </p>
                   )}
                   <label className={labelClass}>
@@ -252,29 +252,18 @@ function AuthPage() {
                       </button>
                     </span>
                   </div>
+                  {mode === "sign-up" && (
+                    <label className={labelClass}>
+                      Confirm password
+                      <input
+                        name="confirm"
+                        type={showPassword ? "text" : "password"}
+                        autoComplete="new-password"
+                        className={fieldClass}
+                      />
+                    </label>
+                  )}
                 </>
-              )}
-              {mode === "sign-up" && (
-                <fieldset>
-                  <legend className={labelClass}>Home currency</legend>
-                  <div className="mt-1 grid grid-cols-4 gap-1">
-                    {supportedCurrencies.map((item) => (
-                      <label key={item.code} className="relative">
-                        <input
-                          type="radio"
-                          name="currency"
-                          value={item.code}
-                          defaultChecked={item.code === currency}
-                          aria-label={`${item.code} · ${item.name}`}
-                          className="peer sr-only"
-                        />
-                        <span className="grid min-h-9 cursor-pointer place-items-center rounded-full bg-surface-container text-xs font-semibold peer-checked:bg-primary peer-checked:text-primary-foreground peer-focus-visible:outline-2 peer-focus-visible:outline-ring">
-                          {item.code}
-                        </span>
-                      </label>
-                    ))}
-                  </div>
-                </fieldset>
               )}
               {reset && !error && (
                 <p role="status" className="text-sm font-semibold text-success">

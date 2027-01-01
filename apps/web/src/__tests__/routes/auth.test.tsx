@@ -135,6 +135,12 @@ describe("AuthPage — client-side validation", () => {
     await user.type(screen.getByLabelText("Name"), "Zoe");
     await user.type(screen.getByLabelText("Email"), "zoe@example.com");
     await user.type(screen.getByLabelText("Password"), "long-enough");
+    await user.type(screen.getByLabelText("Confirm password"), "long-enoug");
+    await user.click(screen.getByRole("button", { name: "Start splitting" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("The passwords don't match.");
+    expect(mockSignUpEmail).not.toHaveBeenCalled();
+
+    await user.type(screen.getByLabelText("Confirm password"), "h");
     await user.click(screen.getByRole("button", { name: "Start splitting" }));
     expect(screen.getByRole("alert")).toHaveTextContent("Handles use 2 to 30 letters");
 
@@ -145,6 +151,7 @@ describe("AuthPage — client-side validation", () => {
     // A new email or password typed now would be ignored, so neither is offered.
     expect(screen.queryByLabelText("Email")).toBeNull();
     expect(screen.queryByLabelText("Password")).toBeNull();
+    expect(screen.queryByLabelText("Confirm password")).toBeNull();
 
     await user.type(screen.getByLabelText("Claim your @handle"), "2");
     await user.click(screen.getByRole("button", { name: "Retry profile setup" }));
