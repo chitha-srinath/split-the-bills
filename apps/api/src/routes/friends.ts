@@ -174,6 +174,10 @@ export async function friendsRoute(app: FastifyInstance, options: FriendsRouteOp
         return reply
           .status(429)
           .send({ error: "You've sent a lot of emails today. Try again tomorrow." });
+      if (!(await notifier.mayInvite(me, email)))
+        return reply
+          .status(429)
+          .send({ error: "You've invited this person a few times today. Try again tomorrow." });
       const token = await friendRepository.invite(me, email);
       if (target) {
         // Null means a request between the two appeared meanwhile; the reply stays the same.
@@ -203,7 +207,10 @@ export async function friendsRoute(app: FastifyInstance, options: FriendsRouteOp
       return reply.status(409).send({ error: `You already sent ${target.name} a request.` });
     if (existing && !hidden) {
       // They already asked us: adding them back is accepting.
-      await friendRepository.accept(existing.id, me);
+      if (!(await friendRepository.accept(existing.id, me)))
+        return reply
+          .status(409)
+          .send({ error: `${target.name}'s request just changed. Refresh to see it.` });
       await dropInvites(me, target.userId);
       await notifier.notify(request.userId, [target.userId], "friend_accepted", {
         fromName: await myName(request),
@@ -223,7 +230,7 @@ export async function friendsRoute(app: FastifyInstance, options: FriendsRouteOp
       [target.userId],
       "friend_request",
       { fromName: await myName(request), friendshipId: row.id },
-      { key: requestKey(me) },
+      { key: requestKey(me), inAppOnly: !(await notifier.mayInvite(me, target.userId)) },
     );
     return reply.status(201).send({ status: "requested", friend: person });
   });

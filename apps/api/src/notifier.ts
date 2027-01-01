@@ -269,6 +269,15 @@ export type SentNotificationType = Exclude<NotificationType, "payment_reminder">
  * password resets; past this, friends still get the in-app notification.
  */
 export const EMAIL_DAILY_LIMIT = 50;
+/**
+ * Invites and notifications everyone together can send in a day. The rest of the sending quota is
+ * left for sign-in codes and password resets.
+ * shortcut: assumes Brevo's free 300 a day; raise it with a bigger plan.
+ */
+export const EMAIL_TOTAL_LIMIT = 200;
+/** Invites or friend requests one user can email to the same person in a day. */
+export const INVITES_PER_PERSON = 3;
+const EVERYONE = "everyone";
 
 /** One person's notification, when each recipient gets different details. */
 export interface PersonalNotification {
@@ -296,8 +305,13 @@ export interface Notifier {
     type: SentNotificationType,
     people: PersonalNotification[],
   ): Promise<void>;
-  /** False once the sender's emails for the day are spent. */
+  /** False once the day's emails are spent, the sender's own or everyone's. */
   canEmail(senderId: string): Promise<boolean>;
+  /**
+   * Counts one more invite from the sender to this email or user id; false past today's limit.
+   * Counted apart from the invite itself, so cancelling and inviting again doesn't reset it.
+   */
+  mayInvite(senderId: string, to: string): Promise<boolean>;
   /**
    * Emails an invite link to someone without an account, in the background. Never throws.
    * Check `canEmail` first: an invite has no in-app copy to fall back on.
@@ -332,6 +346,22 @@ export function createNotifier(deps: {
     const work = send().finally(() => pending.delete(work));
     pending.add(work);
   };
+  /**
+   * Takes up to `wanted` emails from the sender's day and everyone's; returns how many may go.
+   * Counted before sending, in one write each, so saves at the same time can't pass a limit.
+   */
+  const spend = async (senderId: string, wanted: number) => {
+    let allowed = wanted;
+    for (const [key, limit] of [
+      [senderId, EMAIL_DAILY_LIMIT],
+      [EVERYONE, EMAIL_TOTAL_LIMIT],
+    ] as const) {
+      if (allowed === 0) break;
+      const before = (await emailQuota.add(key, allowed)) - allowed;
+      allowed = Math.min(allowed, Math.max(0, limit - before));
+    }
+    return allowed;
+  };
   const notifyEach: Notifier["notifyEach"] = async (senderId, type, people) => {
     if (people.length === 0) return;
     try {
@@ -354,9 +384,7 @@ export function createNotifier(deps: {
       });
       if (messages.length === 0) return;
       const actorPhoto = emailPhoto(accounts.get(senderId));
-      // Counted before sending, in one write, so saves at the same time can't pass the limit.
-      const total = await emailQuota.add(senderId, messages.length);
-      const left = Math.max(0, EMAIL_DAILY_LIMIT - (total - messages.length));
+      const left = await spend(senderId, messages.length);
       inBackground(async () => {
         await Promise.all(
           messages.slice(0, left).map(async ({ userId, to, name, data, details }) => {
@@ -384,7 +412,15 @@ export function createNotifier(deps: {
     }
   };
   return {
-    canEmail: async (senderId) => (await emailQuota.sentToday(senderId)) < EMAIL_DAILY_LIMIT,
+    async canEmail(senderId) {
+      const [own, total] = await Promise.all([
+        emailQuota.sentToday(senderId),
+        emailQuota.sentToday(EVERYONE),
+      ]);
+      return own < EMAIL_DAILY_LIMIT && total < EMAIL_TOTAL_LIMIT;
+    },
+    mayInvite: async (senderId, to) =>
+      (await emailQuota.add(`${senderId}>${to}`, 1)) <= INVITES_PER_PERSON,
     notifyEach,
     notify: (senderId, userIds, type, data, details) =>
       notifyEach(
@@ -394,7 +430,7 @@ export function createNotifier(deps: {
       ),
     async invite(senderId, email, fromName, token) {
       try {
-        await emailQuota.add(senderId, 1);
+        if ((await spend(senderId, 1)) === 0) return;
       } catch (error) {
         log.error(error, "invite email failed");
         return;

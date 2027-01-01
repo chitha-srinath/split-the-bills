@@ -1,7 +1,7 @@
 import mongoose, { type Model } from "mongoose";
 
 interface EmailDayDocument {
-  /** `${userId}:${UTC date}` */
+  /** `${key}:${UTC date}` */
   _id: string;
   sent: number;
   createdAt: Date;
@@ -20,22 +20,22 @@ export const EmailDayModel =
   (mongoose.models.EmailDay as Model<EmailDayDocument> | undefined) ??
   mongoose.model<EmailDayDocument>("EmailDay", schema);
 
-/** Emails each user caused today (UTC). In the database, so a restart doesn't hand out a new day. */
+/** Emails counted today (UTC) per key: a user, a user and who they invite, or everyone. In the database, so a restart doesn't hand out a new day. */
 export interface EmailQuotaRepository {
-  sentToday(userId: string): Promise<number>;
+  sentToday(key: string): Promise<number>;
   /** Counts `emails` more, atomically; returns today's total with them. */
-  add(userId: string, emails: number): Promise<number>;
+  add(key: string, emails: number): Promise<number>;
 }
 
-export const emailDayKey = (userId: string) => `${userId}:${new Date().toISOString().slice(0, 10)}`;
+export const emailDayKey = (key: string) => `${key}:${new Date().toISOString().slice(0, 10)}`;
 
 export class MongooseEmailQuotaRepository implements EmailQuotaRepository {
-  async sentToday(userId: string) {
-    return (await EmailDayModel.findById(emailDayKey(userId)).lean().exec())?.sent ?? 0;
+  async sentToday(key: string) {
+    return (await EmailDayModel.findById(emailDayKey(key)).lean().exec())?.sent ?? 0;
   }
-  async add(userId: string, emails: number) {
+  async add(key: string, emails: number) {
     const day = await EmailDayModel.findOneAndUpdate(
-      { _id: emailDayKey(userId) },
+      { _id: emailDayKey(key) },
       { $inc: { sent: emails } },
       { upsert: true, returnDocument: "after" },
     )

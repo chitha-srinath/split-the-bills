@@ -4,6 +4,7 @@ import {
   createNotifier,
   createVerificationSender,
   EMAIL_DAILY_LIMIT,
+  EMAIL_TOTAL_LIMIT,
   parseSender,
   type EmailMessage,
 } from "../src/notifier.js";
@@ -174,6 +175,37 @@ describe("notify many recipients", () => {
   });
 });
 
+describe("the day's emails for everyone", () => {
+  it("run out for invites and notifications together, whoever sends them", async () => {
+    const userDirectory = new InMemoryUserDirectory();
+    userDirectory.add({
+      userId: "ok",
+      name: "ok",
+      handle: null,
+      email: "ok@example.com",
+      emailVerified: true,
+    });
+    const sent: string[] = [];
+    const emailQuota = new InMemoryEmailQuotaRepository();
+    await emailQuota.add("everyone", EMAIL_TOTAL_LIMIT - 1);
+    const notifier = createNotifier({
+      notificationRepository: new InMemoryNotificationRepository(),
+      profileRepository: new InMemoryProfileRepository(),
+      userDirectory,
+      emailQuota,
+      sendEmail: async ({ to }) => void sent.push(to),
+      appUrl: "http://app.test",
+      log: { info: () => {}, error: () => {} },
+    });
+    await notifier.invite("ana", "new@example.com", "Ana", "token");
+    await notifier.invite("bo", "other@example.com", "Bo", "token");
+    await notifier.notify("cy", ["ok"], "friend_request", { fromName: "Cy" });
+    await notifier.flush();
+    expect(sent).toEqual(["new@example.com"]);
+    expect(await notifier.canEmail("dee")).toBe(false);
+  });
+});
+
 describe("notify each with their own details", () => {
   it("reads and writes once for everyone, and sends only what's left of the day", async () => {
     const notificationRepository = new InMemoryNotificationRepository();
@@ -194,8 +226,8 @@ describe("notify each with their own details", () => {
       vi.spyOn(notificationRepository, "create"),
       vi.spyOn(profileRepository, "emailOptOuts"),
       vi.spyOn(userDirectory, "describe"),
-      vi.spyOn(emailQuota, "add"),
     ];
+    const counted = vi.spyOn(emailQuota, "add");
     const sent: EmailMessage[] = [];
     const notifier = createNotifier({
       notificationRepository,
@@ -219,6 +251,7 @@ describe("notify each with their own details", () => {
     await notifier.flush();
 
     for (const query of queries) expect(query).toHaveBeenCalledTimes(1);
+    expect(counted).toHaveBeenCalledTimes(2); // the sender's day and everyone's
     expect(notificationRepository.items.map((n) => [n.userId, n.data.billTitle]).sort()).toEqual(
       ids.map((id) => [id, `Bill for ${id}`]),
     );

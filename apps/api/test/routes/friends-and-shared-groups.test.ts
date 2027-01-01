@@ -285,6 +285,42 @@ describe("friends", () => {
     expect(social.emails).toEqual([]);
   });
 
+  it("stops emailing the same person over and over, known address or not, even after cancelling", async () => {
+    const { as, social } = await setup();
+    const cancelAll = async () => {
+      const list = (await as("alice").get("/api/friends")).json<FriendsResponse>();
+      for (const { id } of [...list.invited, ...list.outgoing])
+        await as("alice").delete(`/api/friends/${id}`);
+    };
+    for (const query of ["stranger@example.com", "bob@example.com"]) {
+      const codes = [];
+      for (let i = 0; i < 4; i++) {
+        codes.push((await as("alice").post("/api/friends", { query })).statusCode);
+        await cancelAll();
+      }
+      expect(codes).toEqual([201, 201, 201, 429]);
+    }
+    expect(social.emails.filter((email) => email.to === "stranger@example.com")).toHaveLength(3);
+
+    // By @handle the request still arrives in the app; only its email stops.
+    const before = social.emails.length;
+    for (let i = 0; i < 4; i++) {
+      expect((await as("alice").post("/api/friends", { query: "@bob" })).statusCode).toBe(201);
+      if (i < 3) await cancelAll();
+    }
+    expect(social.emails.length - before).toBe(3);
+    expect((await as("bob").get("/api/friends")).json<FriendsResponse>().incoming).toHaveLength(1);
+  });
+
+  it("doesn't say accepted when the request was cancelled at the same moment", async () => {
+    const { as, social } = await setup();
+    await as("alice").post("/api/friends", { query: "@bob" });
+    const emails = social.emails.length;
+    social.friendRepository.accept = async () => null;
+    expect((await as("bob").post("/api/friends", { query: "@alice" })).statusCode).toBe(409);
+    expect(social.emails).toHaveLength(emails);
+  });
+
   it("answers a repeated request with 409, not a server error", async () => {
     const { as, social } = await setup();
     // Simulate losing the race: the row appears after the route's own check.

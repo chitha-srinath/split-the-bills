@@ -9,7 +9,6 @@ interface Log {
 
 interface Person {
   email: string;
-  name?: string | null;
 }
 
 /** Minutes a sign-in code stays valid; the email states it, so the OTP plugin is set from it. */
@@ -35,7 +34,7 @@ export function createAuthEmails(sendEmail: SendEmail, log: Log, appUrl: string)
     sendResetPassword: ({ user, url }: { user: Person; url: string }) =>
       send(user.email, `Reset your ${APP_NAME} password`, {
         ...security,
-        name: user.name,
+        // No name: whoever typed it at sign-up may not own this address.
         message: `We received a request to reset the password for your ${APP_NAME} account. Use the button below to choose a new password.`,
         card: {
           title: "Password reset link",

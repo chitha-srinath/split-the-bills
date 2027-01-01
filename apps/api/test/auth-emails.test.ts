@@ -40,6 +40,13 @@ describe("auth emails", () => {
     expect(sent[2]!.html).toContain("Review active sessions");
   });
 
+  it("leaves the typed name out of the reset email, so a stranger can't put a link in it", async () => {
+    const { sent, emails } = setup();
+    const user = { email: "victim@example.com", name: "evil.com/prize" };
+    await emails.sendResetPassword({ user, url: "https://api.test/reset/tok" });
+    expect(sent[0]!.html).not.toContain("evil.com");
+  });
+
   it("logs a failed send instead of throwing, so sign-in never fails on email", async () => {
     const { emails, log } = setup(true);
     await expect(emails.signInCode("a@b.co", "123456")).resolves.toBeUndefined();
