@@ -7,7 +7,13 @@ import type {
   NetBalanceSummary,
   SpendAnalyticsSummary,
 } from "./types.js";
-import { calculateNetBalances, convertCurrencyExact, roundToCurrency, sameName } from "./utils.js";
+import {
+  calculateNetBalances,
+  convertCurrency,
+  convertCurrencyExact,
+  roundToCurrency,
+  sameName,
+} from "./utils.js";
 
 /** Input accepted when deriving normalized participant aliases for the current user. */
 export interface ResolveSelfAliasesInput {
@@ -329,6 +335,36 @@ export function selfOpenShares(
   }
   return shares;
 }
+
+export type OpenShare = ReturnType<typeof selfOpenShares>[number] & { bill: Bill };
+
+/** The home page's totals and open shares: your debts first, then what you are owed, each largest first. */
+export function homeBalances(
+  bills: readonly Bill[],
+  {
+    userId,
+    selfAliases,
+    groups,
+    currency,
+  }: {
+    userId: string;
+    selfAliases: readonly string[];
+    groups: readonly GroupSummary[];
+    currency: string;
+  },
+) {
+  // Bills in a shared group you left count for nothing.
+  const aliasesOn = (bill: Bill) => selfAliasesFor(bill, userId, selfAliases, groups) ?? [];
+  const shown = ({ bill, split }: OpenShare) =>
+    convertCurrency(split.amount, bill.currency ?? currency, currency);
+  const open: OpenShare[] = bills
+    .flatMap((bill) => selfOpenShares(bill, aliasesOn(bill)).map((share) => ({ bill, ...share })))
+    .sort((a, b) => Number(a.owedToYou) - Number(b.owedToYou) || shown(b) - shown(a));
+  return { summary: computeNetBalanceSummary(bills, aliasesOn, currency), open };
+}
+
+/** Open shares the home page draws before "Show all": hundreds at once make it slow. */
+export const OPEN_SHARES_SHOWN = 20;
 
 /** An unsettled, positive share owed by someone other than the payer. */
 function isOpenDebt(split: BillSplit, paidByKey: string): boolean {

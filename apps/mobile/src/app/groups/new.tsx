@@ -1,4 +1,4 @@
-import { groupMembers, type FriendEntry, type GroupCategory } from "@bill-splitter/core";
+import { createGroupForm, type GroupCategory } from "@bill-splitter/core";
 import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import { Link2, Plus, X } from "lucide-react-native";
@@ -33,8 +33,7 @@ import { fonts, tint, useColors } from "../../theme";
 
 const CATEGORIES = Object.keys(groupIcons) as GroupCategory[];
 
-const omit = (record: Record<string, string>, key: string) =>
-  Object.fromEntries(Object.entries(record).filter(([k]) => k !== key));
+const useGroupForm = createGroupForm({ react: { useState }, useCreateGroup });
 
 export default function CreateGroupPage() {
   const c = useColors();
@@ -45,58 +44,16 @@ export default function CreateGroupPage() {
   const friends = useQuery(friendsQueryOptions(user?.id));
   const profile = useQuery(profileQueryOptions(user?.id));
   const friendList = friends.data?.friends ?? [];
-  const create = useCreateGroup();
-  const [name, setName] = useState("");
-  const [category, setCategory] = useState<GroupCategory>("Home");
-  const [draft, setDraft] = useState("");
-  const [members, setMembers] = useState<string[]>([]);
-  // Member name to friend's user id: friends added below, and names tied to one.
-  const [links, setLinks] = useState<Record<string, string>>({});
-  /** The typed member whose friend picker is open. */
-  const [linking, setLinking] = useState<string | null>(null);
-  const [entryError, setEntryError] = useState("");
   const memberInput = useRef<TextInputInstance>(null);
-  const { selected, friendFor, linkFor, usedFriendIds, memberLinks, ...form } = groupMembers({
+  const form = useGroupForm({
     friends: friendList,
+    groups: groups.data ?? [],
     creatorName,
     isSelf,
-    members,
-    links,
+    focusMember: () => memberInput.current?.focus(),
+    onCreated: (group) => router.replace(`/groups/${group.id}`),
   });
-  const friendsToAdd = form.friendsToAdd(draft);
-  const pastMembers = form.pastMembers(groups.data ?? []);
-
-  function addMember(typed: string, friend?: FriendEntry) {
-    const added = form.resolve(typed, friend);
-    if (added.error !== undefined) return setEntryError(added.error);
-    const { member, friendId } = added;
-    setMembers([...members, member]);
-    if (friendId) setLinks((current) => ({ ...current, [member]: friendId }));
-    setDraft("");
-    setEntryError("");
-  }
-  function removeMember(member: string) {
-    setMembers(members.filter((other) => other !== member));
-    setLinks((current) => omit(current, member));
-    setEntryError("");
-  }
-  function submit() {
-    if (!name.trim() || create.isPending) return;
-    if (draft.trim()) {
-      setEntryError(`Add "${draft.trim()}" to the group, or clear the box.`);
-      memberInput.current?.focus();
-      return;
-    }
-    create.mutate(
-      {
-        name: name.trim(),
-        category,
-        members: selected,
-        memberLinks,
-      },
-      { onSuccess: (group) => router.replace(`/groups/${group.id}`) },
-    );
-  }
+  const { selected, linking } = form;
 
   return (
     <>
@@ -105,7 +62,7 @@ export default function CreateGroupPage() {
         gap={12}
         footer={
           <>
-            <ErrorText>{entryError || create.error?.message}</ErrorText>
+            <ErrorText>{form.entryError || form.saveError}</ErrorText>
             <Row between>
               <View>
                 <T size={12} color="mutedForeground">
@@ -117,10 +74,10 @@ export default function CreateGroupPage() {
               </View>
               <Button
                 kind="primary"
-                busy={create.isPending}
-                disabled={!name.trim()}
-                label={create.isPending ? "Creating…" : "Create group"}
-                onPress={submit}
+                busy={form.saving}
+                disabled={!form.name.trim()}
+                label={form.saving ? "Creating…" : "Create group"}
+                onPress={form.submit}
               />
             </Row>
           </>
@@ -133,8 +90,8 @@ export default function CreateGroupPage() {
               accessibilityLabel="Group name"
               placeholder="e.g. Weekend Coffee"
               maxLength={100}
-              value={name}
-              onChangeText={setName}
+              value={form.name}
+              onChangeText={form.setName}
               style={{ minHeight: 48, fontFamily: fonts.display["600"], fontSize: 16 }}
             />
           </View>
@@ -144,13 +101,13 @@ export default function CreateGroupPage() {
               tiny
               flat
               label="Group type"
-              value={category}
+              value={form.category}
               options={CATEGORIES.map((value) => ({
                 value,
                 label: value,
                 icon: groupIcons[value],
               }))}
-              onChange={setCategory}
+              onChange={form.setCategory}
             />
           </View>
         </Card>
@@ -165,9 +122,9 @@ export default function CreateGroupPage() {
           <Row wrap gap={4}>
             {selected.map((member) => {
               const you = member === creatorName;
-              const linked = friendList.find((f) => f.userId === linkFor(member));
+              const linked = friendList.find((f) => f.userId === form.linkFor(member));
               // A typed name that isn't a friend's: it can be tied to one, who then gets access.
-              const custom = !you && !friendFor(member);
+              const custom = !you && !form.friendFor(member);
               return (
                 <Row
                   key={member}
@@ -203,7 +160,7 @@ export default function CreateGroupPage() {
                       accessibilityLabel={`Link ${member} to a friend`}
                       accessibilityState={{ expanded: linking === member }}
                       hitSlop={{ top: 14, bottom: 14, left: 4, right: 4 }}
-                      onPress={() => setLinking(linking === member ? null : member)}
+                      onPress={() => form.setLinking(linking === member ? null : member)}
                       style={{ paddingHorizontal: 4 }}
                     >
                       <Link2 size={16} color={c.mutedForeground} />
@@ -214,7 +171,7 @@ export default function CreateGroupPage() {
                       accessibilityRole="button"
                       accessibilityLabel={`Remove ${member}`}
                       hitSlop={{ top: 14, bottom: 14, left: 4, right: 10 }}
-                      onPress={() => removeMember(member)}
+                      onPress={() => form.removeMember(member)}
                     >
                       <X size={14} color={c.mutedForeground} />
                     </Pressable>
@@ -223,25 +180,21 @@ export default function CreateGroupPage() {
               );
             })}
           </Row>
-          {linking && selected.includes(linking) && (
+          {linking && (
             <Row>
               <Select
                 label={`Link ${linking} to a friend, who then has access`}
-                value={links[linking] ?? ""}
+                value={form.linkedId}
                 options={[
                   { value: "", label: "Not linked" },
-                  ...friendList
-                    .filter((f) => f.userId === links[linking] || !usedFriendIds.has(f.userId))
-                    .map((f) => ({
-                      value: f.userId,
-                      label: f.handle ? `${f.name} (${f.handle})` : f.name,
-                    })),
+                  ...form.linkChoices.map((f) => ({
+                    value: f.userId,
+                    label: f.handle ? `${f.name} (${f.handle})` : f.name,
+                  })),
                 ]}
                 onChange={(id) => {
-                  setLinks((current) =>
-                    id ? { ...current, [linking]: id } : omit(current, linking),
-                  );
-                  setLinking(null);
+                  form.linkTo(id);
+                  form.setLinking(null);
                 }}
               />
             </Row>
@@ -252,13 +205,10 @@ export default function CreateGroupPage() {
               accessibilityLabel="Member name"
               placeholder="Type a name or search friends…"
               maxLength={100}
-              value={draft}
-              onChangeText={(text) => {
-                setDraft(text);
-                setEntryError("");
-              }}
+              value={form.draft}
+              onChangeText={form.typeMember}
               submitBehavior="submit"
-              onSubmitEditing={() => addMember(draft.trim())}
+              onSubmitEditing={() => form.addMember(form.draft.trim())}
               style={{
                 flex: 1,
                 minHeight: 38,
@@ -267,7 +217,12 @@ export default function CreateGroupPage() {
                 backgroundColor: "transparent",
               }}
             />
-            <Button small icon={Plus} label="Add" onPress={() => addMember(draft.trim())} />
+            <Button
+              small
+              icon={Plus}
+              label="Add"
+              onPress={() => form.addMember(form.draft.trim())}
+            />
           </Row>
         </Card>
         <T size={12} color="mutedForeground">
@@ -284,12 +239,12 @@ export default function CreateGroupPage() {
             />
           </>
         )}
-        {friendsToAdd.length > 0 && (
+        {form.friendsToAdd.length > 0 && (
           <View style={{ gap: 4 }}>
             <Title size={16} style={{ marginBottom: 4 }}>
               Friends
             </Title>
-            {friendsToAdd.map((friend) => (
+            {form.friendsToAdd.map((friend) => (
               <Card key={friend.userId} style={{ padding: 12 }}>
                 <Row gap={12}>
                   <Avatar name={friend.name} photo={friend.avatar} size={36} />
@@ -309,25 +264,25 @@ export default function CreateGroupPage() {
                     tone="primary"
                     color="primaryForeground"
                     label={`Add ${friend.name}${friend.handle ? ` (${friend.handle})` : ""}`}
-                    onPress={() => addMember(friend.name, friend)}
+                    onPress={() => form.addMember(friend.name, friend)}
                   />
                 </Row>
               </Card>
             ))}
           </View>
         )}
-        {pastMembers.length > 0 && (
+        {form.pastMembers.length > 0 && (
           <>
             <Label>From your other groups</Label>
             <Row wrap>
-              {pastMembers.map((member) => (
+              {form.pastMembers.map((member) => (
                 <Button
                   key={member}
                   small
                   icon={Plus}
                   label={member}
                   accessibilityLabel={`Add ${member}`}
-                  onPress={() => addMember(member)}
+                  onPress={() => form.addMember(member)}
                 />
               ))}
             </Row>

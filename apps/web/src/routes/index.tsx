@@ -1,17 +1,16 @@
 import {
   canEditBill,
-  computeNetBalanceSummary,
-  convertCurrency,
-  selfAliasesFor,
+  homeBalances,
+  OPEN_SHARES_SHOWN,
   photoOnBill,
-  selfOpenShares,
-  type Bill,
   type GroupSummary,
+  type OpenShare,
   agoLabel,
 } from "@bill-splitter/core";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowRight, Plus, UserPlus } from "lucide-react";
+import { useState } from "react";
 import { AddFriendSheet } from "../components/add-friend-sheet";
 import { AmountText, FittedAmount } from "../components/amount-text";
 import { ApproxNote } from "../components/approx-note";
@@ -70,15 +69,12 @@ function DashboardPage() {
     );
   const billRows = bills.data;
   const userId = session.user.id;
-  // Bills in a shared group you left count for nothing.
-  const aliasesOn = (bill: Bill) => selfAliasesFor(bill, userId, selfAliases, groups.data) ?? [];
-  const summary = computeNetBalanceSummary(billRows, aliasesOn, currency);
-  // "Top amount you owe" first: your debts, then what friends owe you, each largest first.
-  const shown = ({ bill, split }: OpenShare) =>
-    convertCurrency(split.amount, bill.currency ?? currency, currency);
-  const open = billRows
-    .flatMap((bill) => selfOpenShares(bill, aliasesOn(bill)).map((share) => ({ bill, ...share })))
-    .sort((a, b) => Number(a.owedToYou) - Number(b.owedToYou) || shown(b) - shown(a));
+  const { summary, open } = homeBalances(billRows, {
+    userId,
+    selfAliases,
+    groups: groups.data,
+    currency,
+  });
   const brandNew = billRows.length === 0 && groups.data.length === 0;
   return (
     <main className="mx-auto max-w-5xl space-y-6 pb-24 lg:space-y-4">
@@ -175,7 +171,6 @@ function DashboardPage() {
 }
 
 type CurrencyTools = ReturnType<typeof useCurrency>;
-type OpenShare = ReturnType<typeof selfOpenShares>[number] & { bill: Bill };
 
 function BalanceCard({
   summary,
@@ -185,7 +180,7 @@ function BalanceCard({
   supportedCurrencies,
   format,
 }: {
-  summary: ReturnType<typeof computeNetBalanceSummary>;
+  summary: ReturnType<typeof homeBalances>["summary"];
   /** Every currency behind the totals. */
   currencies: readonly (string | undefined)[];
   currency: string;
@@ -362,6 +357,8 @@ function OpenBills({
   settling: boolean;
   onSettle: (share: SettleBillVariables) => void;
 }) {
+  const [showAll, setShowAll] = useState(false);
+  const shown = showAll ? open : open.slice(0, OPEN_SHARES_SHOWN);
   return (
     <section>
       <div className="mb-3 flex items-center justify-between gap-4">
@@ -380,7 +377,7 @@ function OpenBills({
         </p>
       ) : (
         <div className="grid gap-3 md:grid-cols-2">
-          {open.map(({ bill, split, owedToYou: owed }) => {
+          {shown.map(({ bill, split, owedToYou: owed }) => {
             const other = owed ? split.participant : (bill.paidBy ?? "?");
             return (
               <article
@@ -444,6 +441,15 @@ function OpenBills({
             );
           })}
         </div>
+      )}
+      {shown.length < open.length && (
+        <button
+          type="button"
+          onClick={() => setShowAll(true)}
+          className={`${actionClass} mx-auto mt-3 bg-surface-container text-primary`}
+        >
+          Show all {open.length}
+        </button>
       )}
     </section>
   );

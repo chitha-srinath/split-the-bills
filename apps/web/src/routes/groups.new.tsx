@@ -1,4 +1,4 @@
-import { groupMembers, type FriendEntry, type GroupCategory } from "@bill-splitter/core";
+import { createGroupForm, type GroupCategory } from "@bill-splitter/core";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import {
@@ -12,7 +12,7 @@ import {
   Utensils,
   type LucideIcon,
 } from "lucide-react";
-import { useRef, useState, type FormEvent } from "react";
+import { useRef, useState } from "react";
 import { InitialsAvatar } from "../components/initials-avatar";
 import { authClient } from "../lib/auth-client";
 import {
@@ -27,8 +27,7 @@ export const Route = createFileRoute("/groups/new")({
   component: CreateGroupPage,
 });
 
-const omit = (record: Record<string, string>, key: string) =>
-  Object.fromEntries(Object.entries(record).filter(([k]) => k !== key));
+const useGroupForm = createGroupForm({ react: { useState }, useCreateGroup });
 
 // One icon per GroupCategory; `satisfies` fails the build if a category is added without one.
 const categories = {
@@ -46,79 +45,36 @@ function CreateGroupPage() {
   const friendList = friends.data?.friends ?? [];
   const profile = useQuery(profileQueryOptions(session?.user.id));
   const myPhoto = profile.data?.avatar ?? session?.user.image;
-  const create = useCreateGroup();
   const navigate = useNavigate();
-  const [name, setName] = useState("");
-  const [category, setCategory] = useState<GroupCategory>("Home");
-  const [draft, setDraft] = useState("");
-  const [members, setMembers] = useState<string[]>([]);
-  // Member name to friend's user id: friends added below, and names tied to one ("Link to friend…").
-  const [links, setLinks] = useState<Record<string, string>>({});
-  const [linking, setLinking] = useState<string | null>(null);
-  const [entryError, setEntryError] = useState("");
   const memberInput = useRef<HTMLInputElement>(null);
-  const { selected, friendFor, linkFor, usedFriendIds, memberLinks, ...form } = groupMembers({
+  const form = useGroupForm({
     friends: friendList,
+    groups: groups.data ?? [],
     creatorName,
     isSelf,
-    members,
-    links,
+    focusMember: () => memberInput.current?.focus(),
+    onCreated: (group) => void navigate({ to: "/groups/$groupId", params: { groupId: group.id } }),
   });
-  const friendsToAdd = form.friendsToAdd(draft);
-  const pastMembers = form.pastMembers(groups.data ?? []);
-  function addMember(typed: string, friend?: FriendEntry) {
-    const added = form.resolve(typed, friend);
-    if (added.error !== undefined) return setEntryError(added.error);
-    const { member, friendId } = added;
-    setMembers([...members, member]);
-    if (friendId) setLinks((current) => ({ ...current, [member]: friendId }));
-    setDraft("");
-    setEntryError("");
-  }
-  function removeMember(member: string) {
-    setMembers(members.filter((other) => other !== member));
-    setLinks((current) => omit(current, member));
-    if (linking === member) setLinking(null);
-    setEntryError("");
-  }
-  function submit(event: FormEvent) {
-    event.preventDefault();
-    if (!name.trim() || create.isPending) return;
-    if (draft.trim()) {
-      setEntryError(`Add "${draft.trim()}" to the group, or clear the box.`);
-      memberInput.current?.focus();
-      return;
-    }
-    create.mutate(
-      {
-        name: name.trim(),
-        category,
-        members: selected,
-        memberLinks,
-      },
-      {
-        onSuccess: (group) => {
-          void navigate({
-            to: "/groups/$groupId",
-            params: { groupId: group.id },
-          });
-        },
-      },
-    );
-  }
-  const disabled = create.isPending || !name.trim();
-  const submitLabel = create.isPending ? "Creating…" : "Create group";
+  const { selected, linking } = form;
+  const disabled = form.saving || !form.name.trim();
+  const submitLabel = form.saving ? "Creating…" : "Create group";
   const memberCount = `${selected.length} ${selected.length === 1 ? "member" : "members"}`;
   // Beside whichever Create button is on screen.
   const createError = (className: string) =>
-    create.error && (
+    form.saveError && (
       <p role="alert" className={`text-sm text-destructive ${className}`}>
-        {create.error.message}
+        {form.saveError}
       </p>
     );
   return (
     <main className="mx-auto max-w-5xl pb-24">
-      <form onSubmit={submit} className="space-y-6 lg:space-y-4">
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          form.submit();
+        }}
+        className="space-y-6 lg:space-y-4"
+      >
         <header className="flex items-center gap-4 lg:gap-3">
           <Link
             to="/"
@@ -155,8 +111,8 @@ function CreateGroupPage() {
               <input
                 required
                 maxLength={100}
-                value={name}
-                onChange={(e) => setName(e.target.value)}
+                value={form.name}
+                onChange={(e) => form.setName(e.target.value)}
                 placeholder="e.g. Weekend Coffee"
                 className="min-h-12 w-full rounded-2xl border border-input bg-surface-container-low px-4 font-display text-base font-semibold text-foreground"
               />
@@ -173,9 +129,9 @@ function CreateGroupPage() {
                     <button
                       key={value}
                       type="button"
-                      aria-pressed={category === value}
-                      onClick={() => setCategory(value)}
-                      className={`inline-flex min-h-9 items-center gap-1 rounded-full px-3 text-xs font-semibold ${category === value ? "bg-primary text-primary-foreground shadow-card-rest" : "bg-surface-container"}`}
+                      aria-pressed={form.category === value}
+                      onClick={() => form.setCategory(value)}
+                      className={`inline-flex min-h-9 items-center gap-1 rounded-full px-3 text-xs font-semibold ${form.category === value ? "bg-primary text-primary-foreground shadow-card-rest" : "bg-surface-container"}`}
                     >
                       <Icon size={15} aria-hidden="true" className="lg:hidden" />
                       {value}
@@ -194,8 +150,8 @@ function CreateGroupPage() {
             <div className="space-y-3 rounded-3xl border border-border/45 bg-card p-4 shadow-card-rest">
               <ul className="flex flex-wrap gap-2" aria-label="Members">
                 {selected.map((member) => {
-                  const linkedFriend = friendList.find((f) => f.userId === linkFor(member));
-                  const custom = member !== creatorName && !friendFor(member);
+                  const linkedFriend = friendList.find((f) => f.userId === form.linkFor(member));
+                  const custom = member !== creatorName && !form.friendFor(member);
                   return (
                     <li
                       key={member}
@@ -221,7 +177,7 @@ function CreateGroupPage() {
                           type="button"
                           aria-label={`Link ${member} to a friend`}
                           aria-expanded={linking === member}
-                          onClick={() => setLinking(linking === member ? null : member)}
+                          onClick={() => form.setLinking(linking === member ? null : member)}
                           className="grid size-8 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-surface-container"
                         >
                           <MoreVertical size={16} aria-hidden="true" />
@@ -231,7 +187,7 @@ function CreateGroupPage() {
                         <button
                           type="button"
                           aria-label={`Remove ${member}`}
-                          onClick={() => removeMember(member)}
+                          onClick={() => form.removeMember(member)}
                           className="grid size-8 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-surface-container"
                         >
                           <X size={16} aria-hidden="true" />
@@ -246,30 +202,22 @@ function CreateGroupPage() {
                   <label className="flex min-w-0 flex-1 flex-col gap-1 text-xs font-semibold md:flex-row md:items-center md:gap-2">
                     <span className="min-w-0 wrap-anywhere">Link {linking} to friend…</span>
                     <select
-                      value={links[linking] ?? ""}
-                      onChange={(e) =>
-                        setLinks((current) =>
-                          e.target.value
-                            ? { ...current, [linking]: e.target.value }
-                            : omit(current, linking),
-                        )
-                      }
+                      value={form.linkedId}
+                      onChange={(e) => form.linkTo(e.target.value)}
                       className="min-h-11 min-w-0 flex-1 rounded-2xl border border-input bg-card px-3 text-sm font-normal"
                     >
                       <option value="">Not linked</option>
-                      {friendList
-                        .filter((f) => f.userId === links[linking] || !usedFriendIds.has(f.userId))
-                        .map((f) => (
-                          <option key={f.userId} value={f.userId}>
-                            {f.name}
-                            {f.handle ? ` (${f.handle})` : ""}
-                          </option>
-                        ))}
+                      {form.linkChoices.map((f) => (
+                        <option key={f.userId} value={f.userId}>
+                          {f.name}
+                          {f.handle ? ` (${f.handle})` : ""}
+                        </option>
+                      ))}
                     </select>
                   </label>
                   <button
                     type="button"
-                    onClick={() => setLinking(null)}
+                    onClick={() => form.setLinking(null)}
                     className="min-h-11 rounded-full px-4 text-xs font-semibold text-primary"
                   >
                     Done
@@ -281,15 +229,12 @@ function CreateGroupPage() {
                   ref={memberInput}
                   aria-label="Member name"
                   maxLength={100}
-                  value={draft}
-                  onChange={(e) => {
-                    setDraft(e.target.value);
-                    setEntryError("");
-                  }}
+                  value={form.draft}
+                  onChange={(e) => form.typeMember(e.target.value)}
                   onKeyDown={(e) => {
                     if (e.key === "Enter" && !e.nativeEvent.isComposing) {
                       e.preventDefault();
-                      addMember(draft.trim());
+                      form.addMember(form.draft.trim());
                     }
                   }}
                   placeholder="Type a name or search friends..."
@@ -297,16 +242,16 @@ function CreateGroupPage() {
                 />
                 <button
                   type="button"
-                  onClick={() => addMember(draft.trim())}
+                  onClick={() => form.addMember(form.draft.trim())}
                   className="flex items-center gap-1 rounded-full border border-border/45 bg-surface-container-high px-4 text-xs font-semibold"
                 >
                   <Plus size={14} aria-hidden="true" /> Add
                 </button>
               </div>
             </div>
-            {entryError && (
+            {form.entryError && (
               <p role="alert" className="text-sm text-destructive">
-                {entryError}
+                {form.entryError}
               </p>
             )}
             <p className="text-xs text-muted-foreground">
@@ -325,11 +270,11 @@ function CreateGroupPage() {
                 </button>
               </div>
             )}
-            {friendsToAdd.length > 0 && (
+            {form.friendsToAdd.length > 0 && (
               <div className="space-y-2">
                 <h3 className="font-display text-base font-semibold">Friends</h3>
                 <ul className="grid gap-2 md:grid-cols-2">
-                  {friendsToAdd.map((friend) => (
+                  {form.friendsToAdd.map((friend) => (
                     <li
                       key={friend.userId}
                       className="flex min-w-0 items-center gap-3 rounded-3xl border border-border/40 bg-surface-container-low p-3 shadow-card-rest"
@@ -352,7 +297,7 @@ function CreateGroupPage() {
                       <button
                         type="button"
                         aria-label={`Add ${friend.name}${friend.handle ? ` (${friend.handle})` : ""}`}
-                        onClick={() => addMember(friend.name, friend)}
+                        onClick={() => form.addMember(friend.name, friend)}
                         className="grid size-10 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground"
                       >
                         <Plus size={18} aria-hidden="true" />
@@ -362,17 +307,17 @@ function CreateGroupPage() {
                 </ul>
               </div>
             )}
-            {pastMembers.length > 0 && (
+            {form.pastMembers.length > 0 && (
               <div className="space-y-2">
                 <h3 className="text-xs font-medium text-muted-foreground">
                   From your other groups
                 </h3>
                 <div className="flex flex-wrap gap-2">
-                  {pastMembers.map((member) => (
+                  {form.pastMembers.map((member) => (
                     <button
                       key={member}
                       type="button"
-                      onClick={() => addMember(member)}
+                      onClick={() => form.addMember(member)}
                       className="inline-flex min-h-9 max-w-full items-center gap-1 rounded-full bg-surface-container px-3 text-xs font-semibold"
                     >
                       <Plus size={14} aria-hidden="true" className="shrink-0" />

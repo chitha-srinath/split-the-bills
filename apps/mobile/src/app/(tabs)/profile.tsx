@@ -1,5 +1,7 @@
 import {
+  createActiveSessions,
   describeUserAgent,
+  deviceKind,
   profileInitials,
   updateProfileSchema,
   type ProfileResponse,
@@ -195,44 +197,19 @@ function VerifyEmail({ email }: { email: string }) {
   );
 }
 
-const deviceIcon = (userAgent?: string | null) =>
-  /iPad|Tablet/.test(userAgent ?? "")
-    ? Tablet
-    : /iPhone|Android.*Mobile|Mobile Safari/.test(userAgent ?? "")
-      ? Smartphone
-      : Laptop;
+const deviceIcons = { tablet: Tablet, phone: Smartphone, laptop: Laptop };
 
-function failWith(error: { message?: string; status?: number }, fallback: string): never {
-  reportUnauthorized(error.status);
-  throw new Error(error.message ?? fallback);
-}
+const useActiveSessions = createActiveSessions({
+  query: { useMutation, useQuery, useQueryClient },
+  authClient,
+  offlineAuthError,
+  reportUnauthorized,
+});
 
 /** Every signed-in device, with sign-out per device or for all others. */
 function ActiveSessions({ currentToken }: { currentToken: string }) {
   const c = useColors();
-  const client = useQueryClient();
-  const sessions = useQuery({
-    queryKey: ["sessions"],
-    queryFn: async () => {
-      const result = await authClient.listSessions().catch(offlineAuthError);
-      if (result.error) return failWith(result.error, "Couldn't load sessions");
-      return result.data;
-    },
-  });
-  const revoke = useMutation({
-    mutationFn: async (token: string | null) => {
-      const result = await (
-        token ? authClient.revokeSession({ token }) : authClient.revokeOtherSessions()
-      ).catch(offlineAuthError);
-      if (result.error) failWith(result.error, "Couldn't sign out");
-    },
-    onSettled: () => client.invalidateQueries({ queryKey: ["sessions"] }),
-  });
-  const list = [...(sessions.data ?? [])].sort(
-    (a, b) =>
-      Number(b.token === currentToken) - Number(a.token === currentToken) ||
-      new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime(),
-  );
+  const { sessions, revoke, list } = useActiveSessions(currentToken);
   return (
     <Section
       title="Active sessions"
@@ -254,7 +231,7 @@ function ActiveSessions({ currentToken }: { currentToken: string }) {
         <ErrorText>{sessions.error?.message}</ErrorText>
         {list.map((item, i) => {
           const current = item.token === currentToken;
-          const Icon = deviceIcon(item.userAgent);
+          const Icon = deviceIcons[deviceKind(item.userAgent)];
           const device = describeUserAgent(item.userAgent);
           return (
             <Row

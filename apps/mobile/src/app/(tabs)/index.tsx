@@ -1,16 +1,15 @@
 import {
   agoLabel,
   canEditBill,
-  computeNetBalanceSummary,
-  convertCurrency,
+  homeBalances,
+  OPEN_SHARES_SHOWN,
   photoOnBill,
-  selfAliasesFor,
-  selfOpenShares,
-  type Bill,
+  type OpenShare,
 } from "@bill-splitter/core";
 import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import { ArrowRight, Plus, UserPlus, Users } from "lucide-react-native";
+import { useState } from "react";
 import { View } from "react-native";
 import { ApproxNote, GroupCard } from "../../components/bits";
 import { AddFriendButton } from "../../components/friends";
@@ -36,8 +35,6 @@ import { billsQueryOptions, groupsQueryOptions } from "../../lib/api";
 import { useUser } from "../../lib/auth-client";
 import { useColors } from "../../theme";
 
-type OpenShare = ReturnType<typeof selfOpenShares>[number] & { bill: Bill };
-
 export default function HomePage() {
   const c = useColors();
   const router = useRouter();
@@ -47,6 +44,7 @@ export default function HomePage() {
   const bills = useQuery(billsQueryOptions(user?.id, { includeShared: true }));
   const groups = useQuery(groupsQueryOptions(user?.id, currency));
   const { settle, settling } = useSettle();
+  const [showAll, setShowAll] = useState(false);
   if (!user || bills.isPending || groups.isPending)
     return (
       <Screen>
@@ -66,15 +64,13 @@ export default function HomePage() {
       </Screen>
     );
   const groupList = groups.data;
-  // Bills in a shared group you left count for nothing.
-  const aliasesOn = (bill: Bill) => selfAliasesFor(bill, user.id, selfAliases, groupList) ?? [];
-  const summary = computeNetBalanceSummary(bills.data, aliasesOn, currency);
-  // Your debts first, then what friends owe you, each largest first.
-  const shown = ({ bill, split }: OpenShare) =>
-    convertCurrency(split.amount, bill.currency ?? currency, currency);
-  const open = bills.data
-    .flatMap((bill) => selfOpenShares(bill, aliasesOn(bill)).map((share) => ({ bill, ...share })))
-    .sort((a, b) => Number(a.owedToYou) - Number(b.owedToYou) || shown(b) - shown(a));
+  const { summary, open } = homeBalances(bills.data, {
+    userId: user.id,
+    selfAliases,
+    groups: groupList,
+    currency,
+  });
+  const shown = showAll ? open : open.slice(0, OPEN_SHARES_SHOWN);
 
   if (bills.data.length === 0 && groupList.length === 0)
     return (
@@ -230,7 +226,7 @@ export default function HomePage() {
             <T>Nothing open. Nice work.</T>
           </Card>
         )}
-        {open.map((share) => {
+        {shown.map((share) => {
           const { bill, split, owedToYou } = share;
           const other = owedToYou ? split.participant : (bill.paidBy ?? "?");
           const amount = format(split.amount, bill.currency);
@@ -278,6 +274,9 @@ export default function HomePage() {
             </Card>
           );
         })}
+        {shown.length < open.length && (
+          <Button label={`Show all ${open.length}`} onPress={() => setShowAll(true)} />
+        )}
       </View>
     </Screen>
   );

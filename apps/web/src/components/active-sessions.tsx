@@ -1,47 +1,22 @@
-import { describeUserAgent } from "@bill-splitter/core";
+import { createActiveSessions, describeUserAgent, deviceKind } from "@bill-splitter/core";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Laptop, Smartphone, Tablet } from "lucide-react";
 import { authClient } from "../lib/auth-client";
 import { reportUnauthorized } from "../lib/http";
 import { offlineAuthError } from "./auth-card";
 
-const deviceIcon = (userAgent?: string | null) =>
-  /iPad|Tablet/.test(userAgent ?? "")
-    ? Tablet
-    : /iPhone|Android.*Mobile|Mobile Safari/.test(userAgent ?? "")
-      ? Smartphone
-      : Laptop;
+const deviceIcons = { tablet: Tablet, phone: Smartphone, laptop: Laptop };
 
-function failWith(error: { message?: string; status?: number }, fallback: string): never {
-  reportUnauthorized(error.status);
-  throw new Error(error.message ?? fallback);
-}
+const useActiveSessions = createActiveSessions({
+  query: { useMutation, useQuery, useQueryClient },
+  authClient,
+  offlineAuthError,
+  reportUnauthorized,
+});
 
 /** Stitch "Active sessions": every signed-in browser, with sign-out per device or for all others. */
 export function ActiveSessions({ currentToken }: { currentToken: string }) {
-  const client = useQueryClient();
-  const sessions = useQuery({
-    queryKey: ["sessions"],
-    queryFn: async () => {
-      const result = await authClient.listSessions().catch(offlineAuthError);
-      if (result.error) return failWith(result.error, "Couldn't load sessions");
-      return result.data;
-    },
-  });
-  const revoke = useMutation({
-    mutationFn: async (token: string | null) => {
-      const result = await (
-        token ? authClient.revokeSession({ token }) : authClient.revokeOtherSessions()
-      ).catch(offlineAuthError);
-      if (result.error) failWith(result.error, "Couldn't sign out");
-    },
-    onSettled: () => client.invalidateQueries({ queryKey: ["sessions"] }),
-  });
-  const list = [...(sessions.data ?? [])].sort(
-    (a, b) =>
-      Number(b.token === currentToken) - Number(a.token === currentToken) ||
-      new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime(),
-  );
+  const { sessions, revoke, list } = useActiveSessions(currentToken);
 
   return (
     <section id="sessions" className="grid gap-3 lg:gap-2" aria-label="Active sessions">
@@ -69,7 +44,7 @@ export function ActiveSessions({ currentToken }: { currentToken: string }) {
         )}
         {list.map((item) => {
           const current = item.token === currentToken;
-          const Icon = deviceIcon(item.userAgent);
+          const Icon = deviceIcons[deviceKind(item.userAgent)];
           return (
             <div
               key={item.id}
