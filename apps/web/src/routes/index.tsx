@@ -49,7 +49,7 @@ function DashboardPage() {
     ...groupsQueryOptions(session?.user?.id, currency),
   });
   useQuery({ ...profileQueryOptions(session?.user?.id) });
-  const { settle, settling, errorToast } = useSettle();
+  const { settle, settling } = useSettle();
   if (sessionPending) return <DashboardSkeleton label="Loading your balances…" />;
   if (!session?.user?.id)
     return <p className="rounded-2xl bg-card p-6">Sign in to view your balances.</p>;
@@ -165,7 +165,6 @@ function DashboardPage() {
           onSettle={settle}
         />
       )}
-      {errorToast}
     </main>
   );
 }

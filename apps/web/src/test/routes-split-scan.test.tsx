@@ -650,6 +650,23 @@ describe("ST-011 SplitPage RTL suite", () => {
     });
   });
 
+  it("6c-2. /split won't add you twice under your @handle or as You", async () => {
+    const user = userEvent.setup();
+    renderWithQuery(<SplitPage />);
+    await user.type(screen.getByLabelText(/description/i), "Dinner");
+    await user.type(screen.getByLabelText(/^amount$/i), "30");
+    for (const alias of ["@maya", "You"]) {
+      await user.type(screen.getByLabelText(/add participant/i), `${alias}{enter}`);
+      expect(screen.getByText("You're already added.")).toBeInTheDocument();
+    }
+    // Removed and added back by handle, you go on the bill by your name.
+    await user.click(screen.getByRole("button", { name: "Remove Maya Chen" }));
+    await user.type(screen.getByLabelText(/add participant/i), "@maya{enter}");
+    await user.click(screen.getByRole("button", { name: /save bill/i }));
+    await waitFor(() => expect(mockMutateAsync).toHaveBeenCalledTimes(1));
+    expect(mockMutateAsync.mock.calls[0]?.[0].participants).toEqual(["Friend", "Maya Chen"]);
+  });
+
   it("6d. /split files a bill in a shared group by id, as the member name you're linked to", async () => {
     const user = userEvent.setup();
     const group = (name: string, role: "owner" | "member") => ({

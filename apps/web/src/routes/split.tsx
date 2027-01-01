@@ -2,6 +2,7 @@ import {
   BILL_CATEGORIES,
   SUPPORTED_CURRENCIES,
   billCategorySchema,
+  initials,
   isBillsSharedGroup,
   sameName,
   type Bill,
@@ -550,12 +551,7 @@ function ParticipantsSection({
       </div>
       {participants.map((p) => (
         <div className="participant-row" key={p}>
-          <div className="avatar">
-            {p
-              .split(" ")
-              .map((x) => x[0])
-              .join("")}
-          </div>
+          <div className="avatar">{initials(p)}</div>
           <div className="participant-name">
             <strong>{p}</strong>
             <span className={p === paidBy ? "paid" : undefined}>
@@ -593,7 +589,7 @@ function PaidBackSection({
   bill: Bill;
   format: ReturnType<typeof useCurrency>["format"];
 }) {
-  const { settle, settling, errorToast } = useSettle();
+  const { settle, settling } = useSettle();
   const paidBy = bill.paidBy ?? "";
   const shares = (bill.splits ?? []).filter(
     ({ participant, amount }) => amount > 0 && !sameName(participant, paidBy),
@@ -641,7 +637,6 @@ function PaidBackSection({
           </div>
         );
       })}
-      {errorToast}
     </section>
   );
 }

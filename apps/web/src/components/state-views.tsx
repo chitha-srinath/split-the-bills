@@ -259,29 +259,45 @@ export function ConnectionToasts() {
   return null;
 }
 
-/** Success toast for completed actions (group created, bill saved…); hides itself after 3s, or 8s with an action to press. */
+/**
+ * Success toast for completed actions (group created, bill saved…); hides itself after 3s, or 8s with
+ * an action to press. An error stays until it is dismissed.
+ */
 export function Toasts() {
   const toast = useToastStore((state) => state.toast);
   useEffect(() => {
-    if (!toast) return;
+    if (!toast || toast.errorTitle) return;
     const timer = setTimeout(dismissToast, toast.action ? 8000 : 3000);
     return () => clearTimeout(timer);
   }, [toast]);
   if (!toast) return null;
+  const { action } = toast;
+  const act =
+    action &&
+    (() => {
+      action.onClick();
+      dismissToast();
+    });
+  if (toast.errorTitle)
+    return (
+      <ErrorToast
+        title={toast.errorTitle}
+        message={toast.message}
+        onRetry={act}
+        onDismiss={dismissToast}
+      />
+    );
   return (
     <div role="status" className={`${TOAST} border-success`}>
       <CircleCheck size={20} aria-hidden="true" className="shrink-0 text-success" />
       <p className="flex-1 text-sm">{toast.message}</p>
-      {toast.action && (
+      {action && (
         <button
           type="button"
-          onClick={() => {
-            toast.action?.onClick();
-            dismissToast();
-          }}
+          onClick={act}
           className="min-h-9 shrink-0 rounded-full px-2 text-xs font-medium text-primary underline-offset-2 hover:underline"
         >
-          {toast.action.label}
+          {action.label}
         </button>
       )}
       <button

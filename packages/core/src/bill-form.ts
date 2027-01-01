@@ -230,10 +230,15 @@ export function createBillForm({
       if (converted) (toPct ? setPercent : setExact)(converted);
     };
     const addMember = () => {
-      const name = memberDraft.trim();
-      if (!name) return;
+      const typedName = memberDraft.trim();
+      if (!typedName) return;
       setError("");
-      if (participants.some((p) => sameName(p, name))) setError("Participant already exists.");
+      // "You" and your @handle are you, and go on the bill by your name. Not in a shared group: there
+      // you are the member name its owner linked you to.
+      const me = !sharedGroup && isSelf(typedName);
+      const name = me ? creatorName : typedName;
+      if (me && participants.some(isSelf)) setError("You're already added.");
+      else if (participants.some((p) => sameName(p, name))) setError("Participant already exists.");
       else setParticipants((p) => [...p, name]);
       setMemberDraft("");
     };

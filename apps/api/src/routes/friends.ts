@@ -115,6 +115,8 @@ export async function friendsRoute(app: FastifyInstance, options: FriendsRouteOp
   function spendLookup(request: FastifyRequest, reply: FastifyReply) {
     if (!rateLimit) return true;
     const now = Date.now();
+    for (const [userId, times] of recentAdds)
+      if (now - times.at(-1)! >= HOUR) recentAdds.delete(userId);
     const recent = (recentAdds.get(request.userId) ?? []).filter((at) => now - at < HOUR);
     if (recent.length >= ADD_FRIEND_LIMIT) {
       reply.header("Retry-After", String(Math.ceil((recent[0]! + HOUR - now) / 1000)));

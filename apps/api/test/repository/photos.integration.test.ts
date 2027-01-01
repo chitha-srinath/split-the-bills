@@ -2,7 +2,7 @@
 import { randomBytes } from "node:crypto";
 import { MAX_BILL_PHOTO_BYTES, MAX_BILL_PHOTOS, type CreateBillInput } from "@bill-splitter/core";
 import mongoose from "mongoose";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { migratePhotos } from "../../scripts/photo-migration.js";
 import { BillPhotoModel } from "../../src/models/bill-photo.js";
 import type { PhotoFile, PhotoStorage, StoredPhoto } from "../../src/photo-storage.js";
@@ -183,6 +183,27 @@ describe.skipIf(!uri)("photo storage against a real MongoDB", () => {
     expect([...files.keys()]).toEqual([current]);
     // The photo in use, and the upload just started.
     expect((await ProfileModel.findOne({ userId: "u8" }).lean())!.avatarKeys).toHaveLength(2);
+  });
+
+  it("changes the profile photo even when the old file can't be deleted, and deletes it later", async () => {
+    const old = await uploadAvatar("u9", Buffer.from("one"));
+    await profiles.finishAvatarUpload("u9");
+    const broken = vi.spyOn(storage, "delete").mockRejectedValue(new Error("Storage is down"));
+    try {
+      const key = await uploadAvatar("u9", Buffer.from("two"));
+      expect((await profiles.finishAvatarUpload("u9")).avatar).toBe(`signed:${key}:two`);
+      // Even once the upload window is over, the file is not forgotten.
+      await ProfileModel.collection.updateOne(
+        { userId: "u9" },
+        { $set: { "avatarKeys.$[].signedAt": new Date(Date.now() - 2 * 60 * 60 * 1000) } },
+      );
+      expect((await profiles.updateProfile("u9", { avatar: null })).avatar).toBeNull();
+      expect([...files.keys()]).toEqual([old, key]);
+    } finally {
+      broken.mockRestore();
+    }
+    await profiles.signAvatarUpload("u9");
+    expect(files.size).toBe(0);
   });
 
   it("moves photos already in MongoDB, once", async () => {

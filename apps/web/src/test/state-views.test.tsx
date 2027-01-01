@@ -266,6 +266,34 @@ describe("Loading, empty and error states", () => {
     expect(screen.queryByRole("button", { name: "Undo" })).not.toBeInTheDocument();
   });
 
+  it("says so when an undo fails after leaving the page, and can retry it", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    let down = false;
+    mockApi((url, method) =>
+      method === "PATCH"
+        ? down
+          ? json({ error: "down" }, 500)
+          : json(BILL)
+        : url.startsWith("/api/bills")
+          ? json({ bills: [BILL] })
+          : json(url.startsWith("/api/groups") ? [] : profile),
+    );
+    const { unmount } = renderRoute(HomeRoute);
+    await user.click(
+      await screen.findByRole("button", { name: /settle ichiran dinner for ravi/i }),
+    );
+    await screen.findByRole("button", { name: "Undo" });
+    unmount();
+    render(<Toasts />);
+    down = true;
+    await user.click(screen.getByRole("button", { name: "Undo" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Could not reopen this bill");
+    down = false;
+    await user.click(screen.getByRole("button", { name: "Retry" }));
+    await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
+  });
+
   it("lists what you owe by its value, not by the bare number", async () => {
     const owe = (id: string, title: string, currency: Bill["currency"], amount: number): Bill => ({
       ...BILL,

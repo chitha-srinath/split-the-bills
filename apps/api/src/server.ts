@@ -21,14 +21,14 @@ async function runProduction(): Promise<void> {
     ]);
 
   const photoStorage = await createPhotoStorage(env, clientOrigins);
-  const profileRepository = new MongooseProfileRepository(undefined, photoStorage);
-  const notificationRepository = new MongooseNotificationRepository();
-  const userDirectory = new MongoUserDirectory(authClient.db(), photoStorage);
-  // Fastify's logger exists only after buildApp, so the notifier logs through this forwarder.
+  // Fastify's logger exists only after buildApp, so these log through this forwarder.
   const log = {
     info: (message: string) => app.log.info(message),
     error: (error: unknown, message: string) => app.log.error({ err: error }, message),
   };
+  const profileRepository = new MongooseProfileRepository(undefined, photoStorage, log);
+  const notificationRepository = new MongooseNotificationRepository();
+  const userDirectory = new MongoUserDirectory(authClient.db(), photoStorage);
   const notifier = createNotifier({
     notificationRepository,
     profileRepository,

@@ -90,6 +90,7 @@ export class MongooseProfileRepository implements ProfileRepository {
     private readonly profileModel: Model<ProfileDocument> = ProfileModel,
     /** Without one, the photo stays in the profile as a data URL. */
     private readonly photoStorage?: PhotoStorage,
+    private readonly log?: { error: (error: unknown, message: string) => void },
   ) {}
 
   private toPreferences(doc: ProfileDocument): UserProfilePreferences {
@@ -168,7 +169,8 @@ export class MongooseProfileRepository implements ProfileRepository {
 
   /**
    * Deletes the user's photos from storage except `keep`. A key is forgotten only once its upload
-   * permission has expired, or a file sent after this would never be cleaned up.
+   * permission has expired, or a file sent after this would never be cleaned up. A failed delete is
+   * only logged: the photo change itself worked, and the next one tries the file again.
    */
   private async deleteAvatarFiles(
     userId: string,
@@ -179,10 +181,19 @@ export class MongooseProfileRepository implements ProfileRepository {
     if (!storage) return;
     const expired = new Date(Date.now() - UPLOAD_WINDOW_MS);
     const unused = [avatarKey(userId), ...keys.map(({ key }) => key)].filter((key) => key !== keep);
-    await Promise.all(unused.map((key) => storage.delete(key)));
+    const failed = new Set<string>();
+    await Promise.all(
+      unused.map((key) =>
+        storage.delete(key).catch((error: unknown) => {
+          failed.add(key);
+          this.log?.error(error, "deleting an old profile photo failed");
+        }),
+      ),
+    );
+    const deleted = unused.filter((key) => !failed.has(key));
     await this.profileModel.updateOne(
       { userId },
-      { $pull: { avatarKeys: { key: { $in: unused }, signedAt: { $lt: expired } } } },
+      { $pull: { avatarKeys: { key: { $in: deleted }, signedAt: { $lt: expired } } } },
     );
   }
 

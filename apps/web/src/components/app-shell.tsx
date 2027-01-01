@@ -2,6 +2,7 @@ import { APP_NAME } from "@bill-splitter/core";
 import { InitialsAvatar } from "./initials-avatar";
 import { ModeToggle } from "./mode-toggle";
 import { NotificationBell } from "./notification-bell";
+import { ChartColumn, LayoutGrid, User, Users } from "lucide-react";
 import { useEffect } from "react";
 import { Link, Outlet, useLocation, useNavigate } from "@tanstack/react-router";
 import { useCurrency } from "../hooks/use-currency";
@@ -13,10 +14,10 @@ import { safeLocal } from "../lib/safe-storage";
 import { ConnectionToasts, Toasts } from "./state-views";
 
 const destinations = [
-  { label: "Groups", wideLabel: "Groups & Bills", to: "/", icon: "grid_view" },
-  { label: "Stats", wideLabel: "Spend Stats", to: "/stats", icon: "bar_chart" },
-  { label: "Friends", wideLabel: "Friends", to: "/friends", icon: "group" },
-  { label: "Profile", wideLabel: "Profile & Settings", to: "/profile", icon: "person" },
+  { label: "Groups", wideLabel: "Groups & Bills", to: "/", icon: LayoutGrid },
+  { label: "Stats", wideLabel: "Spend Stats", to: "/stats", icon: ChartColumn },
+  { label: "Friends", wideLabel: "Friends", to: "/friends", icon: Users },
+  { label: "Profile", wideLabel: "Profile & Settings", to: "/profile", icon: User },
 ] as const;
 
 function BrandMark({ showName }: { showName: boolean }) {
@@ -56,7 +57,7 @@ function Navigation({ region }: { region: "mobile" | "tablet" | "desktop" }) {
           <BrandMark showName={region === "desktop"} />
         </div>
       )}
-      {destinations.map(({ label, wideLabel, to, icon }) => (
+      {destinations.map(({ label, wideLabel, to, icon: Icon }) => (
         <Link
           key={to}
           to={to}
@@ -66,15 +67,17 @@ function Navigation({ region }: { region: "mobile" | "tablet" | "desktop" }) {
               ? "text-muted-foreground hover:bg-surface-container"
               : region === "desktop"
                 ? "bg-primary text-primary-foreground"
-                : "text-primary [&_.material-symbols-outlined]:[font-variation-settings:'FILL'_1]"
+                : "text-primary"
           }`}
         >
-          <span
-            className={`material-symbols-outlined ${region === "desktop" ? "text-[18px]" : "text-[20px]"}`}
+          <Icon
             aria-hidden="true"
-          >
-            {icon}
-          </span>
+            className={region === "desktop" ? "size-[18px]" : "size-5"}
+            // The phone and tablet bars have no pill behind the current page, so its icon is filled.
+            {...(region !== "desktop" &&
+              isActive(to) &&
+              (Icon === ChartColumn ? { strokeWidth: 3 } : { fill: "currentColor" }))}
+          />
           <span>{region === "desktop" ? wideLabel : label}</span>
         </Link>
       ))}

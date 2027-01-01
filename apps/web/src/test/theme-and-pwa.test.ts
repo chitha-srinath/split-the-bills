@@ -450,16 +450,9 @@ describe("ST-003: Theme Migration, Pre-Hydration HTML & PWA Manifest/Icons", () 
   });
 
   describe("6. Offline asset policy", () => {
-    it("should allow the Stitch Material Symbols stylesheet only", () => {
+    it("should load no stylesheets or fonts from other sites", () => {
       const html = readFileSync(indexHtmlPath, "utf-8");
-      const cdnLinks = html.match(/<link[^>]+https?:\/\//gi) ?? [];
-      expect(cdnLinks).toHaveLength(3);
-      expect(html).toContain("Material+Symbols+Outlined");
-      // The font holds only the icons named in the link; one missing there shows as plain text.
-      const shell = readFileSync(resolve(webRoot, "src/components/app-shell.tsx"), "utf-8");
-      const used = [...shell.matchAll(/icon: "(\w+)"/g)].map((match) => match[1]).sort();
-      expect(used).toHaveLength(4);
-      expect(html).toContain(`icon_names=${used.join(",")}&`);
+      expect(html).not.toMatch(/<link[^>]+https?:\/\//i);
     });
 
     it("should have zero HTTP(S) CDN scripts", () => {
