@@ -58,9 +58,9 @@ if (!config.includes("CMAKE_OBJECT_PATH_MAX")) {
   writeFileSync(appGradle, patched);
 }
 const gradle = process.platform === "win32" ? ".\\gradlew.bat" : "./gradlew";
-// The last two compress the native code and JavaScript: the APK is shared as a file, so download size matters most.
+// The last three compress the native code and JavaScript and drop unused resources: the APK is shared as a file, so download size matters most.
 run(
-  `${gradle} assembleRelease --no-daemon --max-workers=2 -PreactNativeArchitectures=${abis} -Pexpo.useLegacyPackaging=true -Pandroid.enableBundleCompression=true`,
+  `${gradle} assembleRelease --no-daemon --max-workers=2 -PreactNativeArchitectures=${abis} -Pexpo.useLegacyPackaging=true -Pandroid.enableBundleCompression=true -Pandroid.enableShrinkResourcesInReleaseBuilds=true`,
   android,
 );
 const { version } = JSON.parse(readFileSync(path.join(app, "app.json"), "utf8")).expo;
