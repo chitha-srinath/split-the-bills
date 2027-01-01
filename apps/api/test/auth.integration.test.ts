@@ -28,6 +28,9 @@ describe.skipIf(!uri)("sign-in rules", () => {
       GOOGLE_CLIENT_SECRET: "unused",
       BREVO_API_KEY: "unused",
       EMAIL_FROM: "test@example.com",
+      CLOUDINARY_CLOUD_NAME: "unused",
+      CLOUDINARY_API_KEY: "unused",
+      CLOUDINARY_API_SECRET: "unused",
     };
     for (const [name, value] of Object.entries(settings)) vi.stubEnv(name, value);
     vi.stubGlobal("fetch", async (_url: string, init: RequestInit) => {
@@ -92,6 +95,50 @@ describe.skipIf(!uri)("sign-in rules", () => {
       "New sign-in on Chrome on Windows",
       "Your Splinzu sign-in code",
     ]);
+  });
+
+  it("knows a browser again after signing out there, until the password is reset", async () => {
+    const email = "again@example.com";
+    const ip = "203.0.113.6";
+    const alerts = () => subjects(email).filter((subject) => subject.startsWith("New sign-in"));
+    let visits = 0;
+    const signIn = async (browser: string, secret = password) => {
+      // A new address each time: one address may only try a few times in a row.
+      const from = `198.51.100.${100 + visits++}`;
+      const reply = await post("/sign-in/email", { email, password: secret }, from, browser);
+      expect(reply.status).toBe(200);
+      return reply.headers
+        .getSetCookie()
+        .map((value) => value.split(";")[0])
+        .join("; ");
+    };
+    await post("/sign-up/email", { name: "Again", email, password }, ip, "Firefox/1 Windows");
+    await users().updateOne(
+      { email },
+      { $set: { emailVerified: true, createdAt: new Date("2026-01-01") } },
+    );
+    const signOut = async (cookie: string) =>
+      expect((await post("/sign-out", {}, ip, "Firefox/1 Windows", cookie)).status).toBe(200);
+    const user = await users().findOne({ email });
+    await server.authClient.db().collection("session").deleteMany({ userId: user!._id });
+    await signOut(await signIn("Firefox/1 Windows"));
+    await signOut(await signIn("Firefox/1 Windows"));
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(alerts()).toEqual([]);
+
+    await signIn("Chrome/1 Windows");
+    await vi.waitFor(() => expect(alerts()).toEqual(["New sign-in on Chrome on Windows"]), 5000);
+
+    await post("/request-password-reset", { email }, ip);
+    const link = await server.authClient
+      .db()
+      .collection("verification")
+      .findOne({ value: String(user!._id) });
+    const token = String(link!.identifier).replace("reset-password:", "");
+    const newPassword = "another-long-password";
+    expect((await post("/reset-password", { token, newPassword }, ip)).status).toBe(200);
+    await signIn("Chrome/1 Windows", newPassword);
+    await vi.waitFor(() => expect(alerts()).toHaveLength(2), 5000);
   });
 
   it("stops sign-in alerts after a few a day, however often the browser name changes", async () => {

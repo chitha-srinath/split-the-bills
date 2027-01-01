@@ -59,7 +59,7 @@ export const envSchema = z
     S3_REGION: z.string().trim().min(1).default("us-east-1"),
     S3_ACCESS_KEY: z.string().trim().min(1).optional(),
     S3_SECRET_KEY: z.string().trim().min(1).optional(),
-    // Optional: without them, or empty, photos are kept in MongoDB. All three or none (refine below).
+    // Optional outside production: without them, or empty, photos are kept in MongoDB. All three or none (refine below).
     CLOUDINARY_CLOUD_NAME: z.string().trim().optional(),
     CLOUDINARY_API_KEY: z.string().trim().optional(),
     CLOUDINARY_API_SECRET: z.string().trim().optional(),
@@ -93,6 +93,15 @@ export const envSchema = z
       path: ["CLOUDINARY_CLOUD_NAME"],
       message:
         "Set all of CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY and CLOUDINARY_API_SECRET, or none",
+    },
+  )
+  // Photos would silently fill up the database, which is the smaller and dearer place for them.
+  .refine(
+    (env) =>
+      env.NODE_ENV !== "production" || env.PHOTO_STORAGE === "s3" || env.CLOUDINARY_CLOUD_NAME,
+    {
+      path: ["PHOTO_STORAGE"],
+      message: "Production needs photo storage: set the CLOUDINARY_* keys, or PHOTO_STORAGE=s3",
     },
   );
 

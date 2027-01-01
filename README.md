@@ -59,7 +59,7 @@ Friend requests and group invites are emailed through [Brevo](https://www.brevo.
 API logs each email instead of sending it.
 
 Receipt and profile photos are stored with the provider `PHOTO_STORAGE` names. Without a configured
-provider they stay in MongoDB.
+provider they stay in MongoDB; in production the API refuses to start without one.
 
 - `cloudinary` (default): [Cloudinary](https://cloudinary.com), once `CLOUDINARY_CLOUD_NAME`,
   `CLOUDINARY_API_KEY` and `CLOUDINARY_API_SECRET` are set.

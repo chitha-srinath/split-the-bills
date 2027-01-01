@@ -1,7 +1,7 @@
 import type { Collection } from "mongodb";
 
 export interface RateLimitRow {
-  /** `${visitor and path}:${window start}` */
+  /** `${visitor and path}:${window start}`, or a remembered key. */
   _id: string;
   count: number;
   expiresAt: Date;
@@ -24,5 +24,14 @@ export const createRateLimitStore = (rows: Collection<RateLimitRow>) => ({
     );
     const allowed = row!.count <= max;
     return { allowed, retryAfter: allowed ? null : Math.ceil((start + windowMs - now) / 1000) };
+  },
+  /** Keeps a key until `seconds` from now. True when it was already there. */
+  async remember(key: string, seconds: number) {
+    const before = await rows.findOneAndUpdate(
+      { _id: key },
+      { $set: { expiresAt: new Date(Date.now() + seconds * 1000) }, $setOnInsert: { count: 0 } },
+      { upsert: true, returnDocument: "before" },
+    );
+    return before !== null;
   },
 });

@@ -1,6 +1,7 @@
 import { mongodbAdapter } from "@better-auth/mongo-adapter";
 import { betterAuth } from "better-auth/minimal";
 import { emailOTP } from "better-auth/plugins/email-otp";
+import { createHash } from "node:crypto";
 import { MongoClient } from "mongodb";
 import {
   createAuthEmails,
@@ -27,6 +28,9 @@ const capName = async (user: { name?: string | null }) =>
 const DAY_SECONDS = 24 * 60 * 60;
 /** "New sign-in" emails per person and day: the browser name that triggers them is the visitor's to change. */
 const MAX_SIGN_IN_ALERTS = 5;
+/** How long a browser stays known after its last sign-in, also when the user signed out there. */
+const KNOWN_BROWSER_SECONDS = 90 * DAY_SECONDS;
+const knownBrowsers = (userId: string) => `known-browser:${userId}:`;
 
 export const authClient = new MongoClient(env.MONGODB_URI);
 export const rateLimitRows = authClient.db().collection<RateLimitRow>("loginRateLimit");
@@ -69,6 +73,10 @@ export const auth = betterAuth({
         .collection("verification")
         .deleteMany({ value: data.user.id, identifier: /^reset-password:/ })
         .catch((error: unknown) => log.error(error, "cancelling old reset links failed"));
+      // Whoever knew the old password may be the reason for the reset: their browser is new again.
+      await rateLimitRows
+        .deleteMany({ _id: { $regex: `^${knownBrowsers(data.user.id)}` } })
+        .catch((error: unknown) => log.error(error, "forgetting known browsers failed"));
       void emails.passwordUpdated(data, request?.headers.get("user-agent"));
     },
   },
@@ -101,13 +109,20 @@ export const auth = betterAuth({
           const adapter = context?.context.internalAdapter;
           if (!adapter) return;
           try {
-            const [user, sessions] = await Promise.all([
+            const browser = createHash("sha256")
+              .update(session.userAgent ?? "")
+              .digest("hex");
+            const [user, sessions, known] = await Promise.all([
               adapter.findUserById(session.userId),
               adapter.listSessions(session.userId),
+              rateLimitStore.remember(
+                `${knownBrowsers(session.userId)}${browser}`,
+                KNOWN_BROWSER_SECONDS,
+              ),
             ]);
             // Unconfirmed, the address may be a stranger's: anyone can sign up with it.
-            if (!user?.emailVerified || !isNewDevice(session, sessions, new Date(user.createdAt)))
-              return;
+            if (!user?.emailVerified || known) return;
+            if (!isNewDevice(session, sessions, new Date(user.createdAt))) return;
             const { allowed } = await rateLimitStore.consume(`new-sign-in:${user.id}`, {
               window: DAY_SECONDS,
               max: MAX_SIGN_IN_ALERTS,

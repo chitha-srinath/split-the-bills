@@ -8,6 +8,12 @@ const base = {
   GOOGLE_CLIENT_SECRET: "secret",
 };
 
+const cloudinary = {
+  CLOUDINARY_CLOUD_NAME: "cloud",
+  CLOUDINARY_API_KEY: "key",
+  CLOUDINARY_API_SECRET: "secret",
+};
+
 let envSchema: typeof import("../src/config.js").envSchema;
 
 beforeAll(async () => {
@@ -57,6 +63,27 @@ describe("CLOUDINARY_*", () => {
   });
 });
 
+describe("photo storage in production", () => {
+  it("is required, as Cloudinary or S3, so photos never silently fill the database", () => {
+    const production = {
+      ...base,
+      NODE_ENV: "production",
+      BREVO_API_KEY: "key",
+      EMAIL_FROM: "Splinzu <a@b.co>",
+    };
+    const result = envSchema.safeParse(production);
+    expect(result.error?.issues.map((issue) => issue.path)).toEqual([["PHOTO_STORAGE"]]);
+    const s3 = {
+      PHOTO_STORAGE: "s3",
+      S3_ENDPOINT: "https://s3.example.com",
+      S3_BUCKET: "b",
+      S3_ACCESS_KEY: "a",
+      S3_SECRET_KEY: "s",
+    };
+    expect(envSchema.safeParse({ ...production, ...s3 }).success).toBe(true);
+  });
+});
+
 describe("BREVO_API_KEY", () => {
   it("may be empty to turn email off, but not in production", () => {
     expect(envSchema.safeParse({ ...base, BREVO_API_KEY: "" }).success).toBe(true);
@@ -74,6 +101,7 @@ describe("BREVO_API_KEY", () => {
         NODE_ENV: "production",
         BREVO_API_KEY: "key",
         EMAIL_FROM: "Splinzu <a@b.co>",
+        ...cloudinary,
       }).success,
     ).toBe(true);
   });
