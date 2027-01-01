@@ -6,7 +6,7 @@ import { createHash } from "node:crypto";
 import { MongoClient } from "mongodb";
 import {
   createAuthEmails,
-  isNewDevice,
+  isFirstSignIn,
   RESET_LINK_MINUTES,
   SIGN_IN_CODE_MINUTES,
 } from "./auth-emails.js";
@@ -55,9 +55,10 @@ const emails = createAuthEmails(sendEmail, log, webOrigin);
 
 const rememberBrowser = (userId: string, userAgent?: string | null) =>
   rateLimitStore.remember(knownBrowser(userId, userAgent), KNOWN_BROWSER_SECONDS);
-const forgetBrowsers = (userId: string) =>
+/** `keep`: a browser that stays known if it was. It is never made known here. */
+const forgetBrowsers = (userId: string, keep = "") =>
   rateLimitRows
-    .deleteMany({ _id: { $regex: `^${knownBrowsers(userId)}` } })
+    .deleteMany({ _id: { $regex: `^${knownBrowsers(userId)}`, $ne: keep } })
     .catch((error: unknown) => log.error(error, "forgetting known browsers failed"));
 
 export const auth = betterAuth({
@@ -114,10 +115,7 @@ export const auth = betterAuth({
     after: createAuthMiddleware(async (ctx) => {
       const session = ctx.context.session?.session;
       if (!session || !DISTRUST_PATHS.has(ctx.path) || isAPIError(ctx.context.returned)) return;
-      await forgetBrowsers(session.userId);
-      await rememberBrowser(session.userId, session.userAgent).catch((error: unknown) =>
-        log.error(error, "remembering a browser failed"),
-      );
+      await forgetBrowsers(session.userId, knownBrowser(session.userId, session.userAgent));
     }),
   },
   plugins: [
@@ -151,7 +149,8 @@ export const auth = betterAuth({
             // Unconfirmed, the address may be a stranger's: anyone can sign up with it.
             if (!user?.emailVerified) return;
             if (await rememberBrowser(user.id, session.userAgent)) return;
-            if (!isNewDevice(session, sessions, new Date(user.createdAt))) return;
+            // Other open sessions prove nothing: one may date from before the address was confirmed.
+            if (isFirstSignIn(sessions.length, new Date(user.createdAt))) return;
             const { allowed } = await rateLimitStore.consume(`new-sign-in:${user.id}`, {
               window: DAY_SECONDS,
               max: MAX_SIGN_IN_ALERTS,

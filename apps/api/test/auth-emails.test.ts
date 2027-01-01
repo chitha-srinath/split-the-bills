@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { createAuthEmails, isNewDevice } from "../src/auth-emails.js";
+import { createAuthEmails, isFirstSignIn } from "../src/auth-emails.js";
 import type { EmailMessage } from "../src/notifier.js";
 
 const chrome = "Mozilla/5.0 (Windows NT 10.0) AppleWebKit/537.36 Chrome/131.0 Safari/537.36";
@@ -55,22 +55,12 @@ describe("auth emails", () => {
   });
 });
 
-describe("isNewDevice", () => {
-  const created = new Date("2026-01-01T00:00:00Z");
-  const now = new Date("2026-06-01T00:00:00Z");
-  const session = { id: "s2", userAgent: chrome };
-
-  it("alerts for a browser the user has no other session in", () => {
-    expect(isNewDevice(session, [session, { id: "s1", userAgent: "Safari" }], created, now)).toBe(
-      true,
-    );
-    expect(isNewDevice(session, [session], created, now)).toBe(true);
-  });
-
-  it("stays quiet for a known browser and for the first session after sign-up", () => {
-    expect(isNewDevice(session, [{ id: "s1", userAgent: chrome }, session], created, now)).toBe(
-      false,
-    );
-    expect(isNewDevice(session, [session], now, new Date(now.getTime() + 60_000))).toBe(false);
+describe("isFirstSignIn", () => {
+  it("is only the single session right after sign-up", () => {
+    const created = new Date("2026-01-01T00:00:00Z");
+    const after = (minutes: number) => new Date(created.getTime() + minutes * 60_000);
+    expect(isFirstSignIn(1, created, after(1))).toBe(true);
+    expect(isFirstSignIn(2, created, after(1))).toBe(false);
+    expect(isFirstSignIn(1, created, after(6))).toBe(false);
   });
 });

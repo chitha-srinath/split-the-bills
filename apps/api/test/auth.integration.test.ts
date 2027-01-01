@@ -163,8 +163,20 @@ describe.skipIf(!uri)("sign-in rules", () => {
   it("doesn't know the browser of whoever signed up with an address they never confirmed", async () => {
     const email = "stranger@example.com";
     await post("/sign-up/email", { name: "S", email, password }, "203.0.113.7", "Stranger");
-    await post("/sign-in/email", { email, password }, "203.0.113.8", "Stranger");
+    const signIn = () =>
+      post("/sign-in/email", { email, password }, "203.0.113.8", "Chrome/1 Windows");
+    const cookie = cookieOf(await signIn());
+    const revoked = await post("/revoke-other-sessions", {}, "203.0.113.8", "Stranger", cookie);
+    expect(revoked.status).toBe(200);
     expect(await knownRows(email)).toBe(0);
+
+    // Their session from before the address was confirmed doesn't vouch for them either.
+    await users().updateOne({ email }, { $set: { emailVerified: true } });
+    await signIn();
+    await vi.waitFor(
+      () => expect(subjects(email)).toContain("New sign-in on Chrome on Windows"),
+      5000,
+    );
   });
 
   it.each([
@@ -209,6 +221,10 @@ describe.skipIf(!uri)("sign-in rules", () => {
     expect(alerts()).toHaveLength(5);
     // The three nobody was told about stay unknown.
     expect(await knownRows(email)).toBe(5);
+    // Nor can one make itself known by signing the others out.
+    const untold = await post("/sign-in/email", { email, password }, "198.51.100.50", "Untold");
+    await post("/revoke-other-sessions", {}, "198.51.100.50", "Untold", cookieOf(untold));
+    expect(await knownRows(email)).toBe(0);
   });
 
   it("sends an unknown Google sign-in back to the sign-in page", async () => {

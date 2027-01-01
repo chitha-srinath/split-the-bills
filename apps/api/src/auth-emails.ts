@@ -88,17 +88,6 @@ export function createAuthEmails(sendEmail: SendEmail, log: Log, appUrl: string)
   };
 }
 
-/**
- * Whether a new session deserves a "new sign-in" email: not the first session right after
- * sign-up, and not a browser this user already has a session in.
- */
-export function isNewDevice(
-  session: { id: string; userAgent?: string | null },
-  others: { id: string; userAgent?: string | null }[],
-  userCreatedAt: Date,
-  now = new Date(),
-) {
-  const rest = others.filter((other) => other.id !== session.id);
-  const justSignedUp = rest.length === 0 && now.getTime() - userCreatedAt.getTime() < 5 * 60_000;
-  return !justSignedUp && !rest.some((other) => other.userAgent === session.userAgent);
-}
+/** The sign-in that is part of signing up, which needs no "new sign-in" email. */
+export const isFirstSignIn = (sessionCount: number, userCreatedAt: Date, now = new Date()) =>
+  sessionCount <= 1 && now.getTime() - userCreatedAt.getTime() < 5 * 60_000;
