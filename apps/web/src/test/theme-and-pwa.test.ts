@@ -455,6 +455,11 @@ describe("ST-003: Theme Migration, Pre-Hydration HTML & PWA Manifest/Icons", () 
       const cdnLinks = html.match(/<link[^>]+https?:\/\//gi) ?? [];
       expect(cdnLinks).toHaveLength(3);
       expect(html).toContain("Material+Symbols+Outlined");
+      // The font holds only the icons named in the link; one missing there shows as plain text.
+      const shell = readFileSync(resolve(webRoot, "src/components/app-shell.tsx"), "utf-8");
+      const used = [...shell.matchAll(/icon: "(\w+)"/g)].map((match) => match[1]).sort();
+      expect(used).toHaveLength(4);
+      expect(html).toContain(`icon_names=${used.join(",")}&`);
     });
 
     it("should have zero HTTP(S) CDN scripts", () => {
