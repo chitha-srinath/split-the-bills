@@ -1,11 +1,12 @@
 import { convertCurrency, formatCurrency, type Bill } from "@bill-splitter/core";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, renderHook, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ComponentType, ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Toasts } from "../components/state-views";
-import { dismissToast } from "../lib/toast";
+import { useSettle } from "../hooks/use-settle";
+import { dismissToast, useToastStore } from "../lib/toast";
 import { Route as GroupRoute } from "../routes/groups.$groupId";
 import { Route as GroupsRoute } from "../routes/groups.index";
 import { Route as HomeRoute } from "../routes/index";
@@ -292,6 +293,26 @@ describe("Loading, empty and error states", () => {
     down = false;
     await user.click(screen.getByRole("button", { name: "Retry" }));
     await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
+  });
+
+  it("clears an old settle error once the same share is reopened from its own button", async () => {
+    let down = true;
+    mockApi(() => (down ? json({ error: "down" }, 500) : json(BILL)));
+    const client = new QueryClient();
+    const { result } = renderHook(useSettle, {
+      wrapper: ({ children }) => (
+        <QueryClientProvider client={client}>{children}</QueryClientProvider>
+      ),
+    });
+    const share = { billId: "bill-1", participant: "Ravi", amount: 20, currency: "USD" as const };
+    const reopen = () =>
+      act(() => result.current.settle({ ...share, paidBy: "Maya", settled: false }));
+    reopen();
+    await waitFor(() => expect(useToastStore.getState().toast?.errorTitle).toBe("Undo failed"));
+    down = false;
+    reopen();
+    await waitFor(() => expect(result.current.settling).toBe(false));
+    expect(useToastStore.getState().toast).toBeNull();
   });
 
   it("lists what you owe by its value, not by the bare number", async () => {

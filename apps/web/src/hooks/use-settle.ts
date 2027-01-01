@@ -1,12 +1,14 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { ApiError, useSettleBill, type SettleBillVariables } from "../lib/api-client";
-import { showToast } from "../lib/toast";
+import { dismissToast, showToast } from "../lib/toast";
 
 /** Marks a share as paid (with Undo) or unpaid, and says how it went in the toast. */
 export function useSettle() {
   const client = useQueryClient();
   const mutation = useSettleBill();
   const settle = (share: SettleBillVariables) => {
+    // An error from an earlier try stays until dismissed.
+    dismissToast();
     // mutateAsync: Undo must still report after the user has left the page it was settled on.
     void mutation.mutateAsync(share).then(
       () => {

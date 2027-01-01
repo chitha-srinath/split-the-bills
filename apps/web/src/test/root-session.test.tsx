@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { queryClient } from "../lib/api-client";
 import { SIGNED_OUT_EVENT } from "../lib/http";
+import { showToast, useToastStore } from "../lib/toast";
 import { Route } from "../routes/__root";
 
 const mocks = vi.hoisted(() => ({
@@ -73,6 +74,7 @@ describe("the session check at the root", () => {
     session({ data: { user: { id: "u1" } } });
     queryClient.setQueryData(["bills", "u1"], "private");
     localStorage.setItem("splitly_currency", "EUR");
+    showToast("Could not settle this bill.", undefined, "Settle failed");
     const { rerender } = render(<Root />);
     fireEvent(window, new Event(SIGNED_OUT_EVENT));
     expect(mocks.refetch).toHaveBeenCalledTimes(1);
@@ -82,6 +84,7 @@ describe("the session check at the root", () => {
     expect(mocks.navigate).toHaveBeenCalledWith({ to: "/auth", replace: true });
     expect(queryClient.getQueryData(["bills", "u1"])).toBeUndefined();
     expect(localStorage.getItem("splitly_currency")).toBeNull();
+    expect(useToastStore.getState().toast).toBeNull();
   });
 
   it("still opens public pages when the check fails", () => {

@@ -77,6 +77,7 @@ vi.mock("@tanstack/react-router", async (importOriginal) => {
   };
 });
 
+import { showToast, useToastStore } from "../lib/toast";
 import { ProfilePage } from "../routes/profile";
 import { SharedBillPage } from "../routes/shared.$token";
 import { StatsPage } from "../routes/stats";
@@ -876,6 +877,7 @@ describe("ST-012 Stitch analytics, profile, and public-share routes", () => {
 
     const client = createTestQueryClient();
     client.setQueryData(["bills", "user-1"], "private");
+    showToast("Could not settle this bill.", undefined, "Settle failed");
     renderWithQueryClient(<ProfilePage />, client);
 
     await screen.findByRole("button", { name: /save profile/i });
@@ -889,6 +891,7 @@ describe("ST-012 Stitch analytics, profile, and public-share routes", () => {
     await user.click(signOutButtons[1]);
     expect(mockSignOut).toHaveBeenCalledTimes(1);
     await waitFor(() => expect(client.getQueryData(["bills", "user-1"])).toBeUndefined());
+    expect(useToastStore.getState().toast).toBeNull();
   });
 
   it("10. renders public /shared/$token without session and omits private fields or mutation controls", async () => {

@@ -10,6 +10,7 @@ import { authClient, useAuthSetupPending } from "../lib/auth-client";
 import { SIGNED_OUT_EVENT } from "../lib/http";
 import { PENDING_INVITE_KEY } from "../lib/pending-invite";
 import { safeLocal, safeSession } from "../lib/safe-storage";
+import { dismissToast } from "../lib/toast";
 
 /** The private page a signed-out visitor asked for, opened once they sign in in this tab. */
 const RETURN_TO_KEY = "splinzu.returnTo";
@@ -39,6 +40,7 @@ function RootLayout() {
       if (wasSignedIn.current) {
         // The next person to sign in on this device must not see this account's data.
         queryClient.clear();
+        dismissToast();
         clearStoredCurrency();
       }
       // Not after signing out: the next person here must not land on this one's page.

@@ -18,6 +18,7 @@ import { ErrorState } from "../components/state-views";
 import { clearStoredCurrency, isSupportedCurrency, useCurrency } from "../hooks/use-currency";
 import { profileQueryOptions, useUpdateProfile } from "../lib/api-client";
 import { authClient } from "../lib/auth-client";
+import { dismissToast } from "../lib/toast";
 import { THEME_OPTIONS, useThemeStore, type Theme } from "../stores/theme-store";
 
 export const Route = createFileRoute("/profile")({
@@ -225,6 +226,7 @@ function SignOutButton({ className }: { className: string }) {
     }
     // The app root clears this too, but only once its session check gets through.
     queryClient.clear();
+    dismissToast();
     clearStoredCurrency();
   }
   return (

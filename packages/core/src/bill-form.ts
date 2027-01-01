@@ -233,10 +233,11 @@ export function createBillForm({
       const typedName = memberDraft.trim();
       if (!typedName) return;
       setError("");
-      // "You" and your @handle are you, and go on the bill by your name. Not in a shared group: there
-      // you are the member name its owner linked you to.
+      // "You" and your @handle are you, and go on the bill by your name, or the one your own group
+      // lists you by. Not in a shared group: there you are the member name its owner linked you to.
       const me = !sharedGroup && isSelf(typedName);
-      const name = me ? creatorName : typedName;
+      const ownGroup = groups.find((item) => groupValue(item) === group);
+      const name = me ? (ownGroup?.members.find(isSelf) ?? creatorName) : typedName;
       if (me && participants.some(isSelf)) setError("You're already added.");
       else if (participants.some((p) => sameName(p, name))) setError("Participant already exists.");
       else setParticipants((p) => [...p, name]);

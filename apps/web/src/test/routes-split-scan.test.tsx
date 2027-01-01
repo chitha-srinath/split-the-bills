@@ -667,6 +667,30 @@ describe("ST-011 SplitPage RTL suite", () => {
     expect(mockMutateAsync.mock.calls[0]?.[0].participants).toEqual(["Friend", "Maya Chen"]);
   });
 
+  it("6c-3. /split adds you back to your own group under the name it lists you by", async () => {
+    const user = userEvent.setup();
+    const group = {
+      id: "Flat",
+      name: "Flat",
+      members: ["Friend", "@maya"],
+      currencies: [],
+      billCount: 0,
+      netBalanceDisplay: 0,
+      totalSpendDisplay: 0,
+      transfers: [],
+      role: "owner" as const,
+    };
+    renderWithQuery(<SplitPage groups={[group]} />);
+    await user.selectOptions(screen.getByLabelText(/squad selector/i), "Flat");
+    await user.type(screen.getByLabelText(/description/i), "Rent");
+    await user.type(screen.getByLabelText(/^amount$/i), "30");
+    await user.click(screen.getByRole("button", { name: "Remove @maya" }));
+    await user.type(screen.getByLabelText(/add participant/i), "You{enter}");
+    await user.click(screen.getByRole("button", { name: /save bill/i }));
+    await waitFor(() => expect(mockMutateAsync).toHaveBeenCalledTimes(1));
+    expect(mockMutateAsync.mock.calls[0]?.[0].participants).toEqual(["Friend", "@maya"]);
+  });
+
   it("6d. /split files a bill in a shared group by id, as the member name you're linked to", async () => {
     const user = userEvent.setup();
     const group = (name: string, role: "owner" | "member") => ({
