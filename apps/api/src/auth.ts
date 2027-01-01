@@ -1,4 +1,5 @@
 import { mongodbAdapter } from "@better-auth/mongo-adapter";
+import { createAuthMiddleware, isAPIError } from "better-auth/api";
 import { betterAuth } from "better-auth/minimal";
 import { emailOTP } from "better-auth/plugins/email-otp";
 import { createHash } from "node:crypto";
@@ -31,6 +32,19 @@ const MAX_SIGN_IN_ALERTS = 5;
 /** How long a browser stays known after its last sign-in, also when the user signed out there. */
 const KNOWN_BROWSER_SECONDS = 90 * DAY_SECONDS;
 const knownBrowsers = (userId: string) => `known-browser:${userId}:`;
+// shortcut: knows a browser by its User-Agent, which others can share; use a signed device cookie if that is too loose.
+const knownBrowser = (userId: string, userAgent?: string | null) =>
+  knownBrowsers(userId) +
+  createHash("sha256")
+    .update(userAgent ?? "")
+    .digest("hex");
+/** After these, a browser the user no longer trusts must be new again. */
+const DISTRUST_PATHS = new Set([
+  "/revoke-session",
+  "/revoke-sessions",
+  "/revoke-other-sessions",
+  "/change-password",
+]);
 
 export const authClient = new MongoClient(env.MONGODB_URI);
 export const rateLimitRows = authClient.db().collection<RateLimitRow>("loginRateLimit");
@@ -38,6 +52,13 @@ const rateLimitStore = createRateLimitStore(rateLimitRows);
 const sendEmail = createBrevoMailer(env.BREVO_API_KEY, env.EMAIL_FROM, log);
 const webOrigin = clientOrigins[0] ?? env.CLIENT_ORIGIN;
 const emails = createAuthEmails(sendEmail, log, webOrigin);
+
+const rememberBrowser = (userId: string, userAgent?: string | null) =>
+  rateLimitStore.remember(knownBrowser(userId, userAgent), KNOWN_BROWSER_SECONDS);
+const forgetBrowsers = (userId: string) =>
+  rateLimitRows
+    .deleteMany({ _id: { $regex: `^${knownBrowsers(userId)}` } })
+    .catch((error: unknown) => log.error(error, "forgetting known browsers failed"));
 
 export const auth = betterAuth({
   database: mongodbAdapter(authClient.db()),
@@ -74,9 +95,7 @@ export const auth = betterAuth({
         .deleteMany({ value: data.user.id, identifier: /^reset-password:/ })
         .catch((error: unknown) => log.error(error, "cancelling old reset links failed"));
       // Whoever knew the old password may be the reason for the reset: their browser is new again.
-      await rateLimitRows
-        .deleteMany({ _id: { $regex: `^${knownBrowsers(data.user.id)}` } })
-        .catch((error: unknown) => log.error(error, "forgetting known browsers failed"));
+      await forgetBrowsers(data.user.id);
       void emails.passwordUpdated(data, request?.headers.get("user-agent"));
     },
   },
@@ -84,6 +103,22 @@ export const auth = betterAuth({
   emailVerification: {
     sendOnSignUp: true,
     sendVerificationEmail: createVerificationSender(sendEmail, log),
+    // Whoever opened the link owns the address, unlike whoever signed up with it.
+    afterEmailVerification: async (user, request) => {
+      await rememberBrowser(user.id, request?.headers.get("user-agent")).catch((error: unknown) =>
+        log.error(error, "remembering a browser failed"),
+      );
+    },
+  },
+  hooks: {
+    after: createAuthMiddleware(async (ctx) => {
+      const session = ctx.context.session?.session;
+      if (!session || !DISTRUST_PATHS.has(ctx.path) || isAPIError(ctx.context.returned)) return;
+      await forgetBrowsers(session.userId);
+      await rememberBrowser(session.userId, session.userAgent).catch((error: unknown) =>
+        log.error(error, "remembering a browser failed"),
+      );
+    }),
   },
   plugins: [
     emailOTP({
@@ -109,19 +144,13 @@ export const auth = betterAuth({
           const adapter = context?.context.internalAdapter;
           if (!adapter) return;
           try {
-            const browser = createHash("sha256")
-              .update(session.userAgent ?? "")
-              .digest("hex");
-            const [user, sessions, known] = await Promise.all([
+            const [user, sessions] = await Promise.all([
               adapter.findUserById(session.userId),
               adapter.listSessions(session.userId),
-              rateLimitStore.remember(
-                `${knownBrowsers(session.userId)}${browser}`,
-                KNOWN_BROWSER_SECONDS,
-              ),
             ]);
             // Unconfirmed, the address may be a stranger's: anyone can sign up with it.
-            if (!user?.emailVerified || known) return;
+            if (!user?.emailVerified) return;
+            if (await rememberBrowser(user.id, session.userAgent)) return;
             if (!isNewDevice(session, sessions, new Date(user.createdAt))) return;
             const { allowed } = await rateLimitStore.consume(`new-sign-in:${user.id}`, {
               window: DAY_SECONDS,
@@ -129,6 +158,8 @@ export const auth = betterAuth({
             });
             if (allowed)
               void emails.newSignIn(user, session.userAgent, new Date(session.createdAt));
+            // Nobody was told about this browser, so it must not count as known.
+            else await rateLimitRows.deleteOne({ _id: knownBrowser(user.id, session.userAgent) });
           } catch (error) {
             log.error(error, "new sign-in check failed");
           }

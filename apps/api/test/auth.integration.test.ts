@@ -10,7 +10,7 @@ const ORIGIN = "http://localhost:3000";
 
 describe.skipIf(!uri)("sign-in rules", () => {
   let server: typeof import("../src/auth.js");
-  const sent: { to: string; subject: string }[] = [];
+  const sent: { to: string; subject: string; html: string }[] = [];
   const subjects = (to: string) => sent.filter((mail) => mail.to === to).map((m) => m.subject);
 
   beforeAll(async () => {
@@ -34,11 +34,12 @@ describe.skipIf(!uri)("sign-in rules", () => {
     };
     for (const [name, value] of Object.entries(settings)) vi.stubEnv(name, value);
     vi.stubGlobal("fetch", async (_url: string, init: RequestInit) => {
-      const { to, subject } = JSON.parse(String(init.body)) as {
+      const { to, subject, htmlContent } = JSON.parse(String(init.body)) as {
         to: [{ email: string }];
         subject: string;
+        htmlContent: string;
       };
-      sent.push({ to: to[0].email, subject });
+      sent.push({ to: to[0].email, subject, html: htmlContent });
       return new Response("{}");
     });
     server = await import("../src/auth.js");
@@ -113,10 +114,16 @@ describe.skipIf(!uri)("sign-in rules", () => {
         .join("; ");
     };
     await post("/sign-up/email", { name: "Again", email, password }, ip, "Firefox/1 Windows");
-    await users().updateOne(
-      { email },
-      { $set: { emailVerified: true, createdAt: new Date("2026-01-01") } },
+    await users().updateOne({ email }, { $set: { createdAt: new Date("2026-01-01") } });
+    await vi.waitFor(() => expect(subjects(email)).toHaveLength(1), 5000);
+    const html = sent.find((mail) => mail.to === email)!.html;
+    const confirm = /verify-email\?token=[\w.-]+/.exec(html)![0];
+    await server.auth.handler(
+      new Request(`${ORIGIN}/api/auth/${confirm}`, {
+        headers: { "User-Agent": "Firefox/1 Windows", "X-Forwarded-For": ip },
+      }),
     );
+    expect(await users().findOne({ email })).toMatchObject({ emailVerified: true });
     const signOut = async (cookie: string) =>
       expect((await post("/sign-out", {}, ip, "Firefox/1 Windows", cookie)).status).toBe(200);
     const user = await users().findOne({ email });
@@ -141,6 +148,48 @@ describe.skipIf(!uri)("sign-in rules", () => {
     await vi.waitFor(() => expect(alerts()).toHaveLength(2), 5000);
   });
 
+  const knownRows = async (email: string) => {
+    const user = await users().findOne({ email });
+    return server.rateLimitRows.countDocuments({
+      _id: { $regex: `^known-browser:${String(user!._id)}:` },
+    });
+  };
+  const cookieOf = (reply: Response) =>
+    reply.headers
+      .getSetCookie()
+      .map((value) => value.split(";")[0])
+      .join("; ");
+
+  it("doesn't know the browser of whoever signed up with an address they never confirmed", async () => {
+    const email = "stranger@example.com";
+    await post("/sign-up/email", { name: "S", email, password }, "203.0.113.7", "Stranger");
+    await post("/sign-in/email", { email, password }, "203.0.113.8", "Stranger");
+    expect(await knownRows(email)).toBe(0);
+  });
+
+  it.each([
+    ["/revoke-other-sessions", {}],
+    ["/revoke-session", "other"],
+    ["/change-password", { currentPassword: password, newPassword: "a-new-long-password" }],
+  ])("forgets every browser but the one in use after %s", async (path, body) => {
+    const email = `${path.slice(1)}@example.com`;
+    await post("/sign-up/email", { name: "R", email, password }, "203.0.113.9");
+    await users().updateOne({ email }, { $set: { emailVerified: true } });
+    const signIn = (browser: string, ip: string) =>
+      post("/sign-in/email", { email, password }, ip, browser);
+    const other = await signIn("Lost phone", `${path.length}.0.113.1`);
+    const mine = await signIn("Mine", `${path.length}.0.113.2`);
+    expect(await knownRows(email)).toBe(2);
+
+    const { token } = (await other.json()) as { token: string };
+    const act = (cookie: string) =>
+      post(path, body === "other" ? { token } : (body as object), "203.0.113.10", "Mine", cookie);
+    expect((await act("")).status).toBe(401);
+    expect(await knownRows(email)).toBe(2);
+    expect((await act(cookieOf(mine))).status).toBe(200);
+    expect(await knownRows(email)).toBe(1);
+  });
+
   it("stops sign-in alerts after a few a day, however often the browser name changes", async () => {
     const email = "many@example.com";
     await post("/sign-up/email", { name: "Many", email, password }, "203.0.113.5");
@@ -158,6 +207,8 @@ describe.skipIf(!uri)("sign-in rules", () => {
     await vi.waitFor(() => expect(alerts()).toHaveLength(5), 5000);
     await new Promise((resolve) => setTimeout(resolve, 300));
     expect(alerts()).toHaveLength(5);
+    // The three nobody was told about stay unknown.
+    expect(await knownRows(email)).toBe(5);
   });
 
   it("sends an unknown Google sign-in back to the sign-in page", async () => {
