@@ -81,25 +81,21 @@ describe("AuthPage — client-side validation", () => {
     const user = userEvent.setup();
     await renderAuthPage();
 
-    // Click the submit button (type=submit, not the tab switcher)
+    // Click the submit button (type=submit, not the Google or switch button)
     const allButtons = screen.getAllByRole("button");
     const submitBtn = allButtons.find((b) => (b as HTMLButtonElement).type === "submit");
     expect(submitBtn).toBeTruthy();
     await user.click(submitBtn!);
 
     // Field errors should appear (empty email/password)
-    await waitFor(() => {
-      expect(screen.getByRole("alert")).toBeInTheDocument();
-    });
+    expect(await screen.findByRole("alert")).toHaveTextContent("Enter your email or @handle.");
   });
 
   it("shows password length error when password is < 8 chars on sign-up", async () => {
     const user = userEvent.setup();
     await renderAuthPage();
 
-    // Switch to sign-up mode
-    const signUpTab = screen.getByRole("tab", { name: /create account/i });
-    await user.click(signUpTab);
+    await user.click(screen.getByRole("button", { name: "Create account" }));
 
     // Fill name and email, but short password
     await user.type(screen.getByRole("textbox", { name: /name/i }), "Alex Rivera");
@@ -112,9 +108,9 @@ describe("AuthPage — client-side validation", () => {
     await user.click(submitBtn);
 
     // Should show a client-side error
-    await waitFor(() => {
-      expect(screen.getByRole("alert")).toBeInTheDocument();
-    });
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Password must be at least 8 characters.",
+    );
   });
 
   it("asks only for the profile once the account exists", async () => {
@@ -129,7 +125,7 @@ describe("AuthPage — client-side validation", () => {
     mockSignUpEmail.mockClear();
     const user = userEvent.setup();
     await renderAuthPage();
-    await user.click(screen.getByRole("tab", { name: "Create account" }));
+    await user.click(screen.getByRole("button", { name: "Create account" }));
     const handle = screen.getByLabelText("Claim your @handle");
     await user.type(handle, "z!");
     await user.type(screen.getByLabelText("Name"), "Zoe");
@@ -157,6 +153,24 @@ describe("AuthPage — client-side validation", () => {
     await user.click(screen.getByRole("button", { name: "Retry profile setup" }));
     await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
     expect(mockSignUpEmail).toHaveBeenCalledTimes(1);
+    expect(globalThis.fetch).toHaveBeenLastCalledWith(
+      expect.anything(),
+      expect.objectContaining({ body: expect.stringContaining("zoe2") }),
+    );
+  });
+
+  it("switches between the Log in and Create account cards", async () => {
+    const user = userEvent.setup();
+    await renderAuthPage();
+    expect(screen.getByRole("heading", { name: "Log in" })).toBeInTheDocument();
+    expect(screen.getByText("Sign in with Email OTP")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Create account" }));
+    expect(screen.getByRole("heading", { name: "Create account" })).toBeInTheDocument();
+    expect(screen.queryByText("Sign in with Email OTP")).toBeNull();
+
+    await user.click(screen.getByRole("button", { name: "Log in" }));
+    expect(screen.getByRole("heading", { name: "Log in" })).toBeInTheDocument();
   });
 
   it("renders all primary interactive controls with min-h-11 touch targets", async () => {

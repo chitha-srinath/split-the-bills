@@ -53,9 +53,9 @@ function AuthPage() {
     const validLogin = mode === "sign-in" ? validEmail || isHandle(email) : validEmail;
     const problem = (() => {
       if (!finishing) {
-        if (password.length < 8) return "Password must be at least 8 characters.";
         if (!validLogin)
           return mode === "sign-in" ? "Enter your email or @handle." : "Enter a valid email.";
+        if (password.length < 8) return "Password must be at least 8 characters.";
         if (mode === "sign-up" && !name) return "Enter your name.";
         if (mode === "sign-up" && password !== data.get("confirm"))
           return "The passwords don't match.";
@@ -138,7 +138,7 @@ function AuthPage() {
       </header>
       {/* Phone: stacked. Tablet: hero beside the form. Web: a narrower stack, hero row over the form. */}
       <div className="grid gap-6 md:my-auto md:grid-cols-2 lg:mx-auto lg:w-full lg:max-w-3xl lg:grid-cols-1 lg:gap-4">
-        <section className="flex min-w-0 flex-col overflow-hidden rounded-3xl border border-border/40 bg-surface-container-low shadow-card-rest">
+        <section className="flex min-w-0 flex-col justify-between overflow-hidden rounded-3xl border border-border/40 bg-surface-container-low shadow-card-rest">
           <div className="relative">
             <img
               src={authHero}
@@ -167,47 +167,30 @@ function AuthPage() {
         </section>
         <section className="flex items-center rounded-3xl border border-border/45 bg-card p-6 shadow-card-elevated lg:p-4">
           <div className="w-full space-y-4 lg:space-y-3">
-            <div
-              className="grid grid-cols-2 gap-1 rounded-full border border-border/35 bg-surface-container p-1 md:border-0"
-              role="tablist"
-            >
-              {(["sign-up", "sign-in"] as const).map((value) => (
-                <button
-                  key={value}
-                  type="button"
-                  role="tab"
-                  aria-selected={mode === value}
-                  disabled={pending}
-                  onClick={() => {
-                    if (pending) return;
-                    setMode(value);
-                    setError("");
-                  }}
-                  className={`min-h-10 rounded-full text-xs font-medium lg:min-h-7 ${mode === value ? "bg-primary text-primary-foreground shadow-card-rest" : ""}`}
-                >
-                  {value === "sign-up" ? "Create account" : "Log in"}
-                </button>
-              ))}
+            <div className="space-y-1" aria-live="polite">
+              <h2 className="font-display text-xl font-bold">
+                {mode === "sign-up" ? "Create account" : "Log in"}
+              </h2>
+              <p className="text-sm text-muted-foreground">
+                {finishing
+                  ? "Your account is created. Choose your @handle to finish."
+                  : mode === "sign-up"
+                    ? "Claim your handle and start splitting with friends."
+                    : "Welcome back to your squad."}
+              </p>
             </div>
             <form className="space-y-3 lg:space-y-2" noValidate onSubmit={submit}>
               {mode === "sign-up" && (
-                <div className={finishing ? undefined : "grid grid-cols-2 gap-2"}>
-                  {finishing && (
-                    <p className="mb-3 text-sm">
-                      Your account is created. Choose your @handle to finish.
-                    </p>
-                  )}
-                  <label className={labelClass}>
-                    Claim your @handle
-                    <input name="handle" placeholder="@yourname" className={fieldClass} />
-                  </label>
-                  {!finishing && (
-                    <label className={labelClass}>
-                      Name
-                      <input name="name" maxLength={100} className={fieldClass} />
-                    </label>
-                  )}
-                </div>
+                <label className={labelClass}>
+                  Claim your @handle
+                  <input name="handle" placeholder="@yourname" className={fieldClass} />
+                </label>
+              )}
+              {mode === "sign-up" && !finishing && (
+                <label className={labelClass}>
+                  Name
+                  <input name="name" maxLength={100} autoComplete="name" className={fieldClass} />
+                </label>
               )}
               {!finishing && (
                 <>
@@ -218,6 +201,7 @@ function AuthPage() {
                       type={mode === "sign-in" ? "text" : "email"}
                       autoComplete={mode === "sign-in" ? "username" : "email"}
                       autoCapitalize="none"
+                      placeholder={mode === "sign-up" ? "alex@campus.edu" : undefined}
                       className={fieldClass}
                     />
                   </label>
@@ -225,22 +209,24 @@ function AuthPage() {
                     <span className="flex items-center justify-between">
                       <label htmlFor="auth-password">Password</label>
                       {mode === "sign-in" && (
-                        <Link to="/forgot-password" className="font-semibold text-primary">
+                        <Link to="/forgot-password" className="text-primary">
                           Forgot password?
                         </Link>
                       )}
                     </span>
-                    <span className="relative mt-1 block">
+                    <span className="relative block">
                       <input
                         id="auth-password"
                         name="password"
                         type={showPassword ? "text" : "password"}
                         minLength={8}
-                        className={`${fieldClass} mt-0 pr-12`}
+                        autoComplete={mode === "sign-up" ? "new-password" : "current-password"}
+                        placeholder={mode === "sign-up" ? "At least 8 characters" : undefined}
+                        className={`${fieldClass} pr-12`}
                       />
                       <button
                         type="button"
-                        className="absolute inset-y-0 right-0 grid w-11 place-items-center rounded-2xl text-foreground"
+                        className="absolute top-1 right-0 bottom-0 grid w-11 place-items-center rounded-2xl text-foreground"
                         aria-label={showPassword ? "Hide password" : "Show password"}
                         onClick={() => setShowPassword((value) => !value)}
                       >
@@ -259,13 +245,14 @@ function AuthPage() {
                         name="confirm"
                         type={showPassword ? "text" : "password"}
                         autoComplete="new-password"
+                        placeholder="Re-enter your password"
                         className={fieldClass}
                       />
                     </label>
                   )}
                 </>
               )}
-              {reset && !error && (
+              {reset && mode === "sign-in" && !error && (
                 <p role="status" className="text-sm font-semibold text-success">
                   Password updated. Log in with your new password.
                 </p>
@@ -287,25 +274,47 @@ function AuthPage() {
                       ? "Retry profile setup"
                       : "Start splitting"
                     : "Log in"}
-                {!pending && <ArrowRight aria-hidden="true" size={18} />}
+                {!pending && mode === "sign-up" && <ArrowRight aria-hidden="true" size={18} />}
               </button>
             </form>
-            <Link
-              to="/sign-in-code"
-              className="inline-flex min-h-11 w-full items-center justify-center gap-1 rounded-full border border-border/40 bg-surface-container-low text-xs font-medium lg:min-h-8"
-            >
-              <MailDot aria-hidden="true" size={18} className="lg:size-4" />
-              Sign in with Email OTP
-            </Link>
-            <button
-              type="button"
-              disabled={pending}
-              onClick={() => void google()}
-              className="inline-flex min-h-11 w-full items-center justify-center gap-1 rounded-full bg-surface-container text-xs font-medium lg:min-h-8"
-            >
-              <CircleUserRound aria-hidden="true" size={18} className="lg:size-4" />
-              Continue with Google
-            </button>
+            {mode === "sign-in" && (
+              <Link
+                to="/sign-in-code"
+                className="inline-flex min-h-11 w-full items-center justify-center gap-1 rounded-full border border-border/40 bg-surface-container-low text-xs font-medium lg:min-h-8"
+              >
+                <MailDot aria-hidden="true" size={18} className="lg:size-4" />
+                Sign in with Email OTP
+              </Link>
+            )}
+            {!finishing && (
+              <>
+                <button
+                  type="button"
+                  disabled={pending}
+                  onClick={() => void google()}
+                  className="inline-flex min-h-11 w-full items-center justify-center gap-1 rounded-full bg-surface-container text-xs font-medium lg:min-h-8"
+                >
+                  <CircleUserRound aria-hidden="true" size={18} className="lg:size-4" />
+                  Continue with Google
+                </button>
+                <div className="flex flex-wrap items-center justify-center border-t border-border/35 text-sm max-lg:-mb-3">
+                  <span className="text-muted-foreground">
+                    {mode === "sign-up" ? "Already have an account?" : "New to Splinzu?"}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={pending}
+                    onClick={() => {
+                      setMode(mode === "sign-up" ? "sign-in" : "sign-up");
+                      setError("");
+                    }}
+                    className="min-h-11 px-1 font-semibold text-primary hover:underline lg:min-h-9"
+                  >
+                    {mode === "sign-up" ? "Log in" : "Create account"}
+                  </button>
+                </div>
+              </>
+            )}
           </div>
         </section>
       </div>

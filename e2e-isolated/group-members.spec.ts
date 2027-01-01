@@ -5,7 +5,7 @@ async function signUp(browser: Browser, name: string, stamp: string, width: numb
   const page = await context.newPage();
   const handle = `${name.toLowerCase()}_${stamp}`;
   await page.goto("/auth");
-  await page.getByRole("tab", { name: "Create account" }).click();
+  await page.getByRole("button", { name: "Create account" }).click();
   await page.getByLabel("Claim your @handle").fill(`@${handle}`);
   await page.getByLabel("Name", { exact: true }).fill(name);
   await page.getByLabel("Email").fill(`${handle}@example.com`);

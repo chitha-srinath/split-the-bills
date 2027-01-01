@@ -6,7 +6,6 @@ import { Brand, ThemeButton } from "../components/header";
 import {
   Button,
   Card,
-  Chips,
   ErrorText,
   Field,
   Input,
@@ -14,6 +13,7 @@ import {
   Row,
   Screen,
   T,
+  TextLink,
   Title,
 } from "../components/ui";
 import { useCurrency } from "../hooks/use-currency";
@@ -21,7 +21,7 @@ import { useUpdateProfile } from "../lib/api";
 import { authClient, authSetup, isEmail, offlineAuthError } from "../lib/auth-client";
 import { WEB_ORIGIN } from "../lib/config";
 import { signInWithGoogle } from "../lib/google";
-import { useColors } from "../theme";
+import { tint, useColors } from "../theme";
 
 const hero = require("../../assets/auth-stickers.webp") as number;
 
@@ -162,32 +162,16 @@ export default function AuthPage() {
         </View>
       </Card>
       <Card tone="card" style={{ padding: 24 }}>
-        {!accountMade && (
-          <Chips
-            even
-            label="Create account or log in"
-            value={mode}
-            options={[
-              { value: "sign-up", label: "Create account" },
-              { value: "sign-in", label: "Log in" },
-            ]}
-            onChange={(next) => {
-              if (pending) return;
-              setMode(next);
-              setError("");
-            }}
-          />
-        )}
-        {accountMade && <T>Your account is created. Choose your @handle to finish.</T>}
-        {signingUp && !accountMade && (
-          <Field
-            label="Name"
-            value={name}
-            onChangeText={setName}
-            maxLength={100}
-            autoComplete="name"
-          />
-        )}
+        <View style={{ gap: 4 }} accessibilityLiveRegion="polite">
+          <Title>{signingUp ? "Create account" : "Log in"}</Title>
+          <T color="mutedForeground">
+            {accountMade
+              ? "Your account is created. Choose your @handle to finish."
+              : signingUp
+                ? "Claim your handle and start splitting with friends."
+                : "Welcome back to your squad."}
+          </T>
+        </View>
         {signingUp && (
           <Field
             label="Claim your @handle"
@@ -199,10 +183,20 @@ export default function AuthPage() {
             maxLength={31}
           />
         )}
+        {signingUp && !accountMade && (
+          <Field
+            label="Name"
+            value={name}
+            onChangeText={setName}
+            maxLength={100}
+            autoComplete="name"
+          />
+        )}
         {!accountMade && (
           <>
             <Field
               label={signingUp ? "Email" : "Email or @handle"}
+              placeholder={signingUp ? "alex@campus.edu" : undefined}
               value={email}
               onChangeText={setEmail}
               autoCapitalize="none"
@@ -211,10 +205,20 @@ export default function AuthPage() {
               autoComplete={signingUp ? "email" : "username"}
             />
             <View style={{ gap: 4 }}>
-              <Label>Password</Label>
+              <Row between>
+                <Label>Password</Label>
+                {!signingUp && (
+                  <TextLink
+                    label="Forgot password?"
+                    color="primary"
+                    onPress={() => router.push("/forgot-password")}
+                  />
+                )}
+              </Row>
               <View>
                 <Input
                   accessibilityLabel="Password"
+                  placeholder={signingUp ? "At least 8 characters" : undefined}
                   value={password}
                   onChangeText={setPassword}
                   secureTextEntry={!showPassword}
@@ -251,6 +255,7 @@ export default function AuthPage() {
             {signingUp && (
               <Field
                 label="Confirm password"
+                placeholder="Re-enter your password"
                 value={confirm}
                 onChangeText={setConfirm}
                 secureTextEntry={!showPassword}
@@ -266,7 +271,7 @@ export default function AuthPage() {
         <Button
           kind="primary"
           iconAfter
-          icon={ArrowRight}
+          icon={signingUp ? ArrowRight : undefined}
           busy={pending}
           label={
             pending
@@ -284,20 +289,14 @@ export default function AuthPage() {
             {!signingUp && (
               <Button
                 small
-                kind="text"
-                label="Forgot password?"
-                onPress={() => router.push("/forgot-password")}
+                kind="card"
+                icon={MailOpen}
+                label="Sign in with Email OTP"
+                style={{ backgroundColor: c.containerLow, minHeight: 36, marginTop: 4 }}
+                disabled={pending}
+                onPress={() => router.push("/sign-in-code")}
               />
             )}
-            <Button
-              small
-              kind="card"
-              icon={MailOpen}
-              label="Sign in with Email OTP"
-              style={{ backgroundColor: c.containerLow, minHeight: 36, marginTop: 4 }}
-              disabled={pending}
-              onPress={() => router.push("/sign-in-code")}
-            />
             <Button
               small
               icon={CircleUserRound}
@@ -306,6 +305,31 @@ export default function AuthPage() {
               disabled={pending}
               onPress={() => void google()}
             />
+            <Row
+              gap={0}
+              wrap
+              style={{
+                justifyContent: "center",
+                borderTopWidth: 1,
+                borderTopColor: tint(c.border, 0.4),
+                marginTop: 4,
+                marginBottom: -12,
+              }}
+            >
+              <T color="mutedForeground">
+                {signingUp ? "Already have an account?" : "New to Splinzu?"}
+              </T>
+              <Button
+                kind="text"
+                label={signingUp ? "Log in" : "Create account"}
+                style={{ paddingHorizontal: 4 }}
+                disabled={pending}
+                onPress={() => {
+                  setMode(signingUp ? "sign-in" : "sign-up");
+                  setError("");
+                }}
+              />
+            </Row>
           </>
         )}
       </Card>
