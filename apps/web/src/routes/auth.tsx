@@ -5,6 +5,12 @@ import { authClient, beginAuthSetup, endAuthSetup } from "../lib/auth-client";
 import { useCurrency } from "../hooks/use-currency";
 import authHero from "../assets/auth-stickers.webp";
 import { ArrowRight, CircleUserRound, Eye, EyeOff, MailDot } from "lucide-react";
+import {
+  authFieldClass,
+  authLabelClass,
+  authSubmitClass,
+  offlineAuthError,
+} from "../components/auth-card";
 import { ModeToggle } from "../components/mode-toggle";
 
 export const Route = createFileRoute("/auth")({
@@ -37,6 +43,7 @@ function AuthPage() {
   const finishing = mode === "sign-up" && pendingProfileRetry;
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState(() => googleErrorText(googleError));
+  const [badField, setBadField] = useState<string>();
   useEffect(() => () => endAuthSetup(), []);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -51,26 +58,33 @@ function AuthPage() {
     const validHandle = !handle || isHandle(handle);
     // Log in takes an email or an @handle; the API looks the handle up.
     const validLogin = mode === "sign-in" ? validEmail || isHandle(email) : validEmail;
-    const problem = (() => {
-      if (!finishing) {
-        if (!validLogin)
-          return mode === "sign-in" ? "Enter your email or @handle." : "Enter a valid email.";
-        if (password.length < 8) return "Password must be at least 8 characters.";
-        if (mode === "sign-up" && !name) return "Enter your name.";
-        if (mode === "sign-up" && password !== data.get("confirm"))
-          return "The passwords don't match.";
-      }
+    // Top to bottom, so the cursor lands on the first field that needs attention.
+    const problem = ((): [field: string, text: string] | undefined => {
       if (mode === "sign-up" && !validHandle)
-        return "Handles use 2 to 30 letters, numbers or underscores.";
-      return "";
+        return ["handle", "Handles use 2 to 30 letters, numbers or underscores."];
+      if (finishing) return;
+      if (mode === "sign-up" && !name) return ["name", "Enter your name."];
+      if (!validLogin)
+        return [
+          "email",
+          mode === "sign-in" ? "Enter your email or @handle." : "Enter a valid email.",
+        ];
+      if (password.length < 8) return ["password", "Password must be at least 8 characters."];
+      if (mode === "sign-up" && password !== data.get("confirm"))
+        return ["confirm", "The passwords don't match."];
     })();
-    if (problem) return setError(problem);
+    setBadField(problem?.[0]);
+    if (problem) {
+      setError(problem[1]);
+      event.currentTarget.querySelector<HTMLInputElement>(`[name="${problem[0]}"]`)?.focus();
+      return;
+    }
     setPending(true);
     setError("");
     let signUpSucceeded = pendingProfileRetry;
     try {
       if (mode === "sign-in") {
-        const result = await authClient.signIn.email({ email, password });
+        const result = await authClient.signIn.email({ email, password }).catch(offlineAuthError);
         if (result.error) throw new Error(result.error.message ?? "Log in failed");
         await navigate({ to: "/" });
         return;
@@ -78,28 +92,28 @@ function AuthPage() {
       beginAuthSetup();
       if (!pendingProfileRetry) {
         // The verification email links back here; without it better-auth sends users to the API's "/".
-        const result = await authClient.signUp.email({
-          name,
-          email,
-          password,
-          callbackURL: `${window.location.origin}/profile`,
-        });
+        const result = await authClient.signUp
+          .email({
+            name,
+            email,
+            password,
+            callbackURL: `${window.location.origin}/profile`,
+          })
+          .catch(offlineAuthError);
         if (result.error) {
           endAuthSetup();
           throw new Error(result.error.message ?? "Sign up failed");
         }
         signUpSucceeded = true;
-        setPendingProfileRetry(true);
       }
       // No currency question here: start with the country's currency, changeable in Profile.
       await updateProfile({ handle, defaultCurrency: currency });
-      // Stays true on failure on purpose: the retry must skip creating the account again.
-      // oxlint-disable-next-line react-doctor/no-loading-flag-reset-outside-finally
-      setPendingProfileRetry(false);
       endAuthSetup();
       await navigate({ to: "/" });
     } catch (cause) {
-      if (mode === "sign-up" && !signUpSucceeded) endAuthSetup();
+      // The retry must skip creating the account again.
+      if (signUpSucceeded) setPendingProfileRetry(true);
+      else if (mode === "sign-up") endAuthSetup();
       setError(cause instanceof Error ? cause.message : "Authentication failed");
     } finally {
       setPending(false);
@@ -109,12 +123,15 @@ function AuthPage() {
   async function google() {
     setPending(true);
     setError("");
+    setBadField(undefined);
     try {
-      const result = await authClient.signIn.social({
-        provider: "google",
-        callbackURL: `${window.location.origin}/`,
-        errorCallbackURL: `${window.location.origin}/auth`,
-      });
+      const result = await authClient.signIn
+        .social({
+          provider: "google",
+          callbackURL: `${window.location.origin}/`,
+          errorCallbackURL: `${window.location.origin}/auth`,
+        })
+        .catch(offlineAuthError);
       if (result.error) throw new Error(result.error.message ?? "Google sign in failed");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Google sign in failed");
@@ -123,9 +140,11 @@ function AuthPage() {
     }
   }
 
-  const fieldClass =
-    "mt-1 min-h-11 w-full rounded-2xl border border-input bg-surface-container-low px-4 text-sm font-normal text-foreground focus:ring-2 focus:ring-primary lg:min-h-9 lg:px-3";
-  const labelClass = "block text-xs font-medium text-muted-foreground";
+  const field = (name: string) => ({
+    name,
+    className: `${authFieldClass} aria-invalid:border-destructive`,
+    ...(badField === name && { "aria-invalid": true, "aria-describedby": "auth-error" }),
+  });
 
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col gap-6 p-4 md:max-w-3xl md:p-6 lg:max-w-5xl lg:gap-3 lg:py-4">
@@ -145,7 +164,7 @@ function AuthPage() {
               alt="Travel tickets, a ramen bowl and currency coins"
               className="h-44 w-full object-cover md:h-64 lg:h-56"
             />
-            <div className="absolute inset-0 flex items-end bg-black/30 p-4">
+            <div className="absolute inset-0 flex items-end bg-[#322b42]/35 p-4">
               <span className="rounded-full bg-primary-container px-3 py-1 text-xs font-medium text-on-primary-container">
                 Location-based · Zero math
               </span>
@@ -156,7 +175,6 @@ function AuthPage() {
               Good times. Even splits.
             </h1>
             <p className="text-sm text-pretty text-muted-foreground md:text-base lg:max-w-prose lg:text-sm">
-              {/* Stitch tablet says "Scan receipts…"; receipt scan was removed, so it shares the phone line. */}
               <span className="lg:hidden">Add groups, log bill items, and settle in one tap.</span>
               <span className="max-lg:hidden">
                 Built for Gen Z squads—add groups, split bills equally or by % and amount, and
@@ -181,31 +199,30 @@ function AuthPage() {
             </div>
             <form className="space-y-3 lg:space-y-2" noValidate onSubmit={submit}>
               {mode === "sign-up" && (
-                <label className={labelClass}>
+                <label className={authLabelClass}>
                   Claim your @handle
-                  <input name="handle" placeholder="@yourname" className={fieldClass} />
+                  <input {...field("handle")} placeholder="@yourname" autoCapitalize="none" />
                 </label>
               )}
               {mode === "sign-up" && !finishing && (
-                <label className={labelClass}>
+                <label className={authLabelClass}>
                   Name
-                  <input name="name" maxLength={100} autoComplete="name" className={fieldClass} />
+                  <input {...field("name")} maxLength={100} autoComplete="name" />
                 </label>
               )}
               {!finishing && (
                 <>
-                  <label className={labelClass}>
+                  <label className={authLabelClass}>
                     {mode === "sign-in" ? "Email or @handle" : "Email"}
                     <input
-                      name="email"
+                      {...field("email")}
                       type={mode === "sign-in" ? "text" : "email"}
                       autoComplete={mode === "sign-in" ? "username" : "email"}
                       autoCapitalize="none"
                       placeholder={mode === "sign-up" ? "alex@campus.edu" : undefined}
-                      className={fieldClass}
                     />
                   </label>
-                  <div className={labelClass}>
+                  <div className={authLabelClass}>
                     <span className="flex items-center justify-between">
                       <label htmlFor="auth-password">Password</label>
                       {mode === "sign-in" && (
@@ -217,12 +234,12 @@ function AuthPage() {
                     <span className="relative block">
                       <input
                         id="auth-password"
-                        name="password"
+                        {...field("password")}
                         type={showPassword ? "text" : "password"}
                         minLength={8}
                         autoComplete={mode === "sign-up" ? "new-password" : "current-password"}
                         placeholder={mode === "sign-up" ? "At least 8 characters" : undefined}
-                        className={`${fieldClass} pr-12`}
+                        className={`${field("password").className} pr-12`}
                       />
                       <button
                         type="button"
@@ -239,14 +256,13 @@ function AuthPage() {
                     </span>
                   </div>
                   {mode === "sign-up" && (
-                    <label className={labelClass}>
+                    <label className={authLabelClass}>
                       Confirm password
                       <input
-                        name="confirm"
+                        {...field("confirm")}
                         type={showPassword ? "text" : "password"}
                         autoComplete="new-password"
                         placeholder="Re-enter your password"
-                        className={fieldClass}
                       />
                     </label>
                   )}
@@ -258,15 +274,11 @@ function AuthPage() {
                 </p>
               )}
               {error && (
-                <p role="alert" className="text-sm font-semibold text-destructive">
+                <p id="auth-error" role="alert" className="text-sm font-semibold text-destructive">
                   {error}
                 </p>
               )}
-              <button
-                type="submit"
-                disabled={pending}
-                className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-primary text-sm font-semibold text-primary-foreground shadow-card-rest lg:mt-1 lg:min-h-9"
-              >
+              <button type="submit" disabled={pending} className={`${authSubmitClass} lg:mt-1`}>
                 {pending
                   ? "Please wait…"
                   : mode === "sign-up"
@@ -280,7 +292,8 @@ function AuthPage() {
             {mode === "sign-in" && (
               <Link
                 to="/sign-in-code"
-                className="inline-flex min-h-11 w-full items-center justify-center gap-1 rounded-full border border-border/40 bg-surface-container-low text-xs font-medium lg:min-h-8"
+                disabled={pending}
+                className="inline-flex min-h-11 w-full items-center justify-center gap-1 rounded-full border border-border/40 bg-surface-container-low text-xs font-medium aria-disabled:opacity-60 lg:min-h-8"
               >
                 <MailDot aria-hidden="true" size={18} className="lg:size-4" />
                 Sign in with Email OTP
@@ -292,7 +305,7 @@ function AuthPage() {
                   type="button"
                   disabled={pending}
                   onClick={() => void google()}
-                  className="inline-flex min-h-11 w-full items-center justify-center gap-1 rounded-full bg-surface-container text-xs font-medium lg:min-h-8"
+                  className="inline-flex min-h-11 w-full items-center justify-center gap-1 rounded-full bg-surface-container text-xs font-medium disabled:opacity-60 lg:min-h-8"
                 >
                   <CircleUserRound aria-hidden="true" size={18} className="lg:size-4" />
                   Continue with Google
@@ -307,8 +320,9 @@ function AuthPage() {
                     onClick={() => {
                       setMode(mode === "sign-up" ? "sign-in" : "sign-up");
                       setError("");
+                      setBadField(undefined);
                     }}
-                    className="min-h-11 px-1 font-semibold text-primary hover:underline lg:min-h-9"
+                    className="min-h-11 px-1 font-semibold text-primary hover:underline disabled:opacity-60 lg:min-h-9"
                   >
                     {mode === "sign-up" ? "Log in" : "Create account"}
                   </button>

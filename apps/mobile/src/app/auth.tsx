@@ -1,7 +1,7 @@
 import { useRouter } from "expo-router";
-import { ArrowRight, CircleUserRound, Eye, EyeOff, MailOpen } from "lucide-react-native";
-import { useState } from "react";
-import { Image, Pressable, View } from "react-native";
+import { ArrowRight, CircleUserRound, Eye, EyeOff, MailDot } from "lucide-react-native";
+import { useRef, useState } from "react";
+import { Image, Pressable, View, type TextInputInstance } from "react-native";
 import { Brand, ThemeButton } from "../components/header";
 import {
   Button,
@@ -44,24 +44,29 @@ export default function AuthPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const signingUp = mode === "sign-up";
+  const inputs = useRef<Record<string, TextInputInstance | null>>({});
+  const inputRef = (field: string) => (input: TextInputInstance | null) => {
+    inputs.current[field] = input;
+  };
 
-  function findProblem() {
-    if (!accountMade) {
-      if (signingUp ? !isEmail(email.trim()) : !isEmail(email.trim()) && !isHandle(email.trim()))
-        return signingUp ? "Enter a valid email." : "Enter your email or @handle.";
-      if (password.length < 8) return "Password must be at least 8 characters.";
-      if (signingUp && !name.trim()) return "Enter your name.";
-      if (signingUp && password !== confirm) return "The passwords don't match.";
-    }
+  // Top to bottom, so the cursor lands on the first field that needs attention.
+  function findProblem(): [field: string, text: string] | undefined {
     if (signingUp && handle.trim() && !isHandle(handle.trim()))
-      return "Handles use 2 to 30 letters, numbers or underscores.";
-    return "";
+      return ["handle", "Handles use 2 to 30 letters, numbers or underscores."];
+    if (accountMade) return;
+    if (signingUp && !name.trim()) return ["name", "Enter your name."];
+    if (!isEmail(email.trim()) && (signingUp || !isHandle(email.trim())))
+      return ["email", signingUp ? "Enter a valid email." : "Enter your email or @handle."];
+    if (password.length < 8) return ["password", "Password must be at least 8 characters."];
+    if (signingUp && password !== confirm) return ["confirm", "The passwords don't match."];
   }
 
   async function submit() {
+    if (pending) return;
     const problem = findProblem();
-    setError(problem);
-    if (problem || pending) return;
+    setError(problem?.[1] ?? "");
+    if (problem) return inputs.current[problem[0]]?.focus();
+    let made = accountMade;
     setPending(true);
     try {
       if (!signingUp) {
@@ -89,12 +94,13 @@ export default function AuthPage() {
           setError(result.error.message ?? "Sign up failed");
           return;
         }
-        setAccountMade(true);
+        made = true;
       }
       // No currency question here: start with the country's currency, changeable in Profile.
       await updateProfile({ handle: handle.trim() || null, defaultCurrency: currency });
       authSetup.set(false);
     } catch (cause) {
+      setAccountMade(made);
       setError(cause instanceof Error ? cause.message : "Authentication failed");
     } finally {
       setPending(false);
@@ -174,6 +180,7 @@ export default function AuthPage() {
         </View>
         {signingUp && (
           <Field
+            ref={inputRef("handle")}
             label="Claim your @handle"
             placeholder="@yourname"
             value={handle}
@@ -185,6 +192,7 @@ export default function AuthPage() {
         )}
         {signingUp && !accountMade && (
           <Field
+            ref={inputRef("name")}
             label="Name"
             value={name}
             onChangeText={setName}
@@ -195,6 +203,7 @@ export default function AuthPage() {
         {!accountMade && (
           <>
             <Field
+              ref={inputRef("email")}
               label={signingUp ? "Email" : "Email or @handle"}
               placeholder={signingUp ? "alex@campus.edu" : undefined}
               value={email}
@@ -217,6 +226,7 @@ export default function AuthPage() {
               </Row>
               <View>
                 <Input
+                  ref={inputRef("password")}
                   accessibilityLabel="Password"
                   placeholder={signingUp ? "At least 8 characters" : undefined}
                   value={password}
@@ -254,6 +264,7 @@ export default function AuthPage() {
             </View>
             {signingUp && (
               <Field
+                ref={inputRef("confirm")}
                 label="Confirm password"
                 placeholder="Re-enter your password"
                 value={confirm}
@@ -290,7 +301,7 @@ export default function AuthPage() {
               <Button
                 small
                 kind="card"
-                icon={MailOpen}
+                icon={MailDot}
                 label="Sign in with Email OTP"
                 style={{ backgroundColor: c.containerLow, minHeight: 36, marginTop: 4 }}
                 disabled={pending}

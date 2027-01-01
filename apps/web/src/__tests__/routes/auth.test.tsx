@@ -20,6 +20,7 @@ const mockSignUpEmail = vi.fn();
 const mockSignInSocial = vi.fn();
 const mockUseSession = vi.fn().mockReturnValue({ data: null, isPending: false });
 const mockEndAuthSetup = vi.fn();
+const mockNavigate = vi.fn();
 const mockUseSearch = vi.fn().mockReturnValue({});
 
 vi.mock("../../lib/auth-client", () => ({
@@ -46,7 +47,7 @@ vi.mock("@tanstack/react-router", async (importOriginal) => {
       ...routeConfig,
       useSearch: () => mockUseSearch(),
     }),
-    useNavigate: () => vi.fn(),
+    useNavigate: () => mockNavigate,
     Link: ({
       children,
       ...props
@@ -89,6 +90,10 @@ describe("AuthPage — client-side validation", () => {
 
     // Field errors should appear (empty email/password)
     expect(await screen.findByRole("alert")).toHaveTextContent("Enter your email or @handle.");
+    const email = screen.getByLabelText("Email or @handle");
+    expect(email).toHaveFocus();
+    expect(email).toBeInvalid();
+    expect(screen.getByLabelText("Password")).toBeValid();
   });
 
   it("shows password length error when password is < 8 chars on sign-up", async () => {
@@ -119,15 +124,22 @@ describe("AuthPage — client-side validation", () => {
         status,
         headers: { "Content-Type": "application/json" },
       });
+    let answer: (response: Response) => void = () => {};
     vi.spyOn(globalThis, "fetch")
-      .mockResolvedValueOnce(reply(409, { error: "That handle is taken" }))
+      .mockReturnValueOnce(new Promise((resolve) => (answer = resolve)))
       .mockResolvedValue(reply(200, { userId: "u", handle: "@zoe2", defaultCurrency: "USD" }));
     mockSignUpEmail.mockClear();
+    mockNavigate.mockClear();
     const user = userEvent.setup();
     await renderAuthPage();
     await user.click(screen.getByRole("button", { name: "Create account" }));
     const handle = screen.getByLabelText("Claim your @handle");
     await user.type(handle, "z!");
+    await user.click(screen.getByRole("button", { name: "Start splitting" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("Handles use 2 to 30 letters");
+
+    await user.clear(handle);
+    await user.type(handle, "zoe");
     await user.type(screen.getByLabelText("Name"), "Zoe");
     await user.type(screen.getByLabelText("Email"), "zoe@example.com");
     await user.type(screen.getByLabelText("Password"), "long-enough");
@@ -138,11 +150,10 @@ describe("AuthPage — client-side validation", () => {
 
     await user.type(screen.getByLabelText("Confirm password"), "h");
     await user.click(screen.getByRole("button", { name: "Start splitting" }));
-    expect(screen.getByRole("alert")).toHaveTextContent("Handles use 2 to 30 letters");
-
-    await user.clear(handle);
-    await user.type(handle, "zoe");
-    await user.click(screen.getByRole("button", { name: "Start splitting" }));
+    await waitFor(() => expect(globalThis.fetch).toHaveBeenCalled());
+    // Nothing has failed yet, so the form stays as it was.
+    expect(screen.queryByText(/Your account is created/)).toBeNull();
+    answer(reply(409, { error: "That handle is taken" }));
     expect(await screen.findByText("That handle is taken")).toBeInTheDocument();
     // A new email or password typed now would be ignored, so neither is offered.
     expect(screen.queryByLabelText("Email")).toBeNull();
@@ -151,7 +162,8 @@ describe("AuthPage — client-side validation", () => {
 
     await user.type(screen.getByLabelText("Claim your @handle"), "2");
     await user.click(screen.getByRole("button", { name: "Retry profile setup" }));
-    await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith({ to: "/" }));
+    expect(screen.queryByRole("alert")).toBeNull();
     expect(mockSignUpEmail).toHaveBeenCalledTimes(1);
     expect(globalThis.fetch).toHaveBeenLastCalledWith(
       expect.anything(),
@@ -171,6 +183,16 @@ describe("AuthPage — client-side validation", () => {
 
     await user.click(screen.getByRole("button", { name: "Log in" }));
     expect(screen.getByRole("heading", { name: "Log in" })).toBeInTheDocument();
+    expect(screen.getByText("Sign in with Email OTP")).toBeInTheDocument();
+  });
+
+  it("says so when the server can't be reached", async () => {
+    mockSignInEmail.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    const user = userEvent.setup();
+    await renderAuthPage();
+    await user.type(screen.getByLabelText("Email or @handle"), "zoe");
+    await user.type(screen.getByLabelText("Password"), "long-enough{Enter}");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Couldn't reach Splinzu");
   });
 
   it("renders all primary interactive controls with min-h-11 touch targets", async () => {
@@ -230,9 +252,7 @@ describe("AuthPage — Google OAuth fallback", () => {
       expect(googleBtn).not.toBeDisabled();
     });
 
-    // The alert should show some error message
-    const alert = screen.getByRole("alert");
-    expect(alert.textContent?.length).toBeGreaterThan(0);
+    expect(screen.getByRole("alert")).toHaveTextContent("OAuth not configured");
   });
 
   it("shows role=alert when Google OAuth throws (network error)", async () => {
