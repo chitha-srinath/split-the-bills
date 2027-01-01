@@ -93,6 +93,7 @@ describe("AuthPage — client-side validation", () => {
     const email = screen.getByLabelText("Email or @handle");
     expect(email).toHaveFocus();
     expect(email).toBeInvalid();
+    expect(email.closest("div")).toContainElement(screen.getByRole("alert"));
     expect(screen.getByLabelText("Password")).toBeValid();
   });
 
@@ -155,6 +156,11 @@ describe("AuthPage — client-side validation", () => {
     expect(screen.queryByText(/Your account is created/)).toBeNull();
     answer(reply(409, { error: "That handle is taken" }));
     expect(await screen.findByText("That handle is taken")).toBeInTheDocument();
+    expect(screen.getByText(/Your account is created/)).toBeInTheDocument();
+    expect(screen.getByLabelText("Claim your @handle")).toHaveFocus();
+    expect(screen.getByLabelText("Claim your @handle")).toBeInvalid();
+    expect(screen.queryByRole("button", { name: "Continue with Google" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Log in" })).toBeNull();
     // A new email or password typed now would be ignored, so neither is offered.
     expect(screen.queryByLabelText("Email")).toBeNull();
     expect(screen.queryByLabelText("Password")).toBeNull();
@@ -265,7 +271,7 @@ describe("AuthPage — Google OAuth fallback", () => {
     await user.click(googleBtn);
 
     await waitFor(() => {
-      expect(screen.getByRole("alert")).toBeTruthy();
+      expect(screen.getByRole("alert")).toHaveTextContent("Couldn't reach Splinzu");
     });
 
     await waitFor(() => {

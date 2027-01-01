@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { type FormEvent, useEffect, useState } from "react";
-import { useUpdateProfile } from "../lib/api-client";
+import { ApiError, useUpdateProfile } from "../lib/api-client";
 import { authClient, beginAuthSetup, endAuthSetup } from "../lib/auth-client";
 import { useCurrency } from "../hooks/use-currency";
 import authHero from "../assets/auth-stickers.webp";
@@ -48,7 +48,10 @@ function AuthPage() {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const data = new FormData(event.currentTarget);
+    const form = event.currentTarget;
+    const focusField = (name: string) =>
+      form.querySelector<HTMLInputElement>(`[name="${name}"]`)?.focus();
+    const data = new FormData(form);
     const email = String(data.get("email") ?? "").trim();
     const password = String(data.get("password") ?? "");
     const name = String(data.get("name") ?? "").trim();
@@ -76,7 +79,7 @@ function AuthPage() {
     setBadField(problem?.[0]);
     if (problem) {
       setError(problem[1]);
-      event.currentTarget.querySelector<HTMLInputElement>(`[name="${problem[0]}"]`)?.focus();
+      focusField(problem[0]);
       return;
     }
     setPending(true);
@@ -112,8 +115,12 @@ function AuthPage() {
       await navigate({ to: "/" });
     } catch (cause) {
       // The retry must skip creating the account again.
-      if (signUpSucceeded) setPendingProfileRetry(true);
-      else if (mode === "sign-up") endAuthSetup();
+      if (signUpSucceeded) {
+        setPendingProfileRetry(true);
+        // 409: the handle is taken.
+        if (cause instanceof ApiError && cause.status === 409) setBadField("handle");
+        focusField("handle");
+      } else if (mode === "sign-up") endAuthSetup();
       setError(cause instanceof Error ? cause.message : "Authentication failed");
     } finally {
       setPending(false);
@@ -140,6 +147,12 @@ function AuthPage() {
     }
   }
 
+  const errorText = error && (
+    <p id="auth-error" role="alert" className="text-sm font-semibold text-destructive">
+      {error}
+    </p>
+  );
+  const fieldError = (name: string) => badField === name && <div className="mt-1">{errorText}</div>;
   const field = (name: string) => ({
     name,
     className: `${authFieldClass} aria-invalid:border-destructive`,
@@ -199,34 +212,47 @@ function AuthPage() {
             </div>
             <form className="space-y-3 lg:space-y-2" noValidate onSubmit={submit}>
               {mode === "sign-up" && (
-                <label className={authLabelClass}>
-                  Claim your @handle
-                  <input {...field("handle")} placeholder="@yourname" autoCapitalize="none" />
-                </label>
+                <div>
+                  <label className={authLabelClass}>
+                    Claim your @handle
+                    <input {...field("handle")} placeholder="@yourname" autoCapitalize="none" />
+                  </label>
+                  {fieldError("handle")}
+                </div>
               )}
               {mode === "sign-up" && !finishing && (
-                <label className={authLabelClass}>
-                  Name
-                  <input {...field("name")} maxLength={100} autoComplete="name" />
-                </label>
+                <div>
+                  <label className={authLabelClass}>
+                    Name
+                    <input {...field("name")} maxLength={100} autoComplete="name" />
+                  </label>
+                  {fieldError("name")}
+                </div>
               )}
               {!finishing && (
                 <>
-                  <label className={authLabelClass}>
-                    {mode === "sign-in" ? "Email or @handle" : "Email"}
-                    <input
-                      {...field("email")}
-                      type={mode === "sign-in" ? "text" : "email"}
-                      autoComplete={mode === "sign-in" ? "username" : "email"}
-                      autoCapitalize="none"
-                      placeholder={mode === "sign-up" ? "alex@campus.edu" : undefined}
-                    />
-                  </label>
+                  <div>
+                    <label className={authLabelClass}>
+                      {mode === "sign-in" ? "Email or @handle" : "Email"}
+                      <input
+                        {...field("email")}
+                        type={mode === "sign-in" ? "text" : "email"}
+                        autoComplete={mode === "sign-in" ? "username" : "email"}
+                        autoCapitalize="none"
+                        placeholder={mode === "sign-up" ? "alex@campus.edu" : undefined}
+                      />
+                    </label>
+                    {fieldError("email")}
+                  </div>
                   <div className={authLabelClass}>
                     <span className="flex items-center justify-between">
                       <label htmlFor="auth-password">Password</label>
                       {mode === "sign-in" && (
-                        <Link to="/forgot-password" className="text-primary">
+                        <Link
+                          to="/forgot-password"
+                          disabled={pending}
+                          className="text-primary aria-disabled:opacity-60"
+                        >
                           Forgot password?
                         </Link>
                       )}
@@ -254,17 +280,21 @@ function AuthPage() {
                         )}
                       </button>
                     </span>
+                    {fieldError("password")}
                   </div>
                   {mode === "sign-up" && (
-                    <label className={authLabelClass}>
-                      Confirm password
-                      <input
-                        {...field("confirm")}
-                        type={showPassword ? "text" : "password"}
-                        autoComplete="new-password"
-                        placeholder="Re-enter your password"
-                      />
-                    </label>
+                    <div>
+                      <label className={authLabelClass}>
+                        Confirm password
+                        <input
+                          {...field("confirm")}
+                          type={showPassword ? "text" : "password"}
+                          autoComplete="new-password"
+                          placeholder="Re-enter your password"
+                        />
+                      </label>
+                      {fieldError("confirm")}
+                    </div>
                   )}
                 </>
               )}
@@ -273,11 +303,7 @@ function AuthPage() {
                   Password updated. Log in with your new password.
                 </p>
               )}
-              {error && (
-                <p id="auth-error" role="alert" className="text-sm font-semibold text-destructive">
-                  {error}
-                </p>
-              )}
+              {!badField && errorText}
               <button type="submit" disabled={pending} className={`${authSubmitClass} lg:mt-1`}>
                 {pending
                   ? "Please wait…"

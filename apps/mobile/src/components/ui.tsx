@@ -234,6 +234,7 @@ export function Button({
   tiny,
   grow,
   iconColor,
+  iconSize,
   accessibilityLabel,
   style,
 }: {
@@ -251,6 +252,7 @@ export function Button({
   /** Share the row evenly. */
   grow?: boolean;
   iconColor?: ColorName;
+  iconSize?: number;
   accessibilityLabel?: string;
   style?: StyleProp<ViewStyle>;
 }) {
@@ -276,7 +278,7 @@ export function Button({
   const image = busy ? (
     <ActivityIndicator size="small" color={text} />
   ) : (
-    Icon && <Icon size={compact ? 16 : 18} color={iconColor ? c[iconColor] : text} />
+    Icon && <Icon size={iconSize ?? (compact ? 16 : 18)} color={iconColor ? c[iconColor] : text} />
   );
   return (
     <Pressable
@@ -515,13 +517,19 @@ export const Label = ({ children }: { children: ReactNode }) => (
 
 export const Field = ({
   label,
+  error,
   style,
   inputStyle,
   ...props
-}: Parameters<typeof Input>[0] & { label: string; inputStyle?: TextInputProps["style"] }) => (
+}: Parameters<typeof Input>[0] & {
+  label: string;
+  error?: string;
+  inputStyle?: TextInputProps["style"];
+}) => (
   <View style={[{ gap: 4 }, style as StyleProp<ViewStyle>]}>
     <Label>{label}</Label>
     <Input accessibilityLabel={label} style={inputStyle} {...props} />
+    <ErrorText>{error}</ErrorText>
   </View>
 );
 

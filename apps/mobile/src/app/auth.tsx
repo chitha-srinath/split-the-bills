@@ -21,6 +21,7 @@ import { useUpdateProfile } from "../lib/api";
 import { authClient, authSetup, isEmail, offlineAuthError } from "../lib/auth-client";
 import { WEB_ORIGIN } from "../lib/config";
 import { signInWithGoogle } from "../lib/google";
+import { ApiError } from "../lib/http";
 import { tint, useColors } from "../theme";
 
 const hero = require("../../assets/auth-stickers.webp") as number;
@@ -43,11 +44,14 @@ export default function AuthPage() {
   const [handle, setHandle] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
+  const [badField, setBadField] = useState<string>();
   const signingUp = mode === "sign-up";
   const inputs = useRef<Record<string, TextInputInstance | null>>({});
   const inputRef = (field: string) => (input: TextInputInstance | null) => {
     inputs.current[field] = input;
   };
+
+  const fieldError = (field: string) => (badField === field ? error : undefined);
 
   // Top to bottom, so the cursor lands on the first field that needs attention.
   function findProblem(): [field: string, text: string] | undefined {
@@ -65,6 +69,7 @@ export default function AuthPage() {
     if (pending) return;
     const problem = findProblem();
     setError(problem?.[1] ?? "");
+    setBadField(problem?.[0]);
     if (problem) return inputs.current[problem[0]]?.focus();
     let made = accountMade;
     setPending(true);
@@ -101,6 +106,11 @@ export default function AuthPage() {
       authSetup.set(false);
     } catch (cause) {
       setAccountMade(made);
+      // 409: the handle is taken.
+      if (cause instanceof ApiError && cause.status === 409) {
+        setBadField("handle");
+        inputs.current.handle?.focus();
+      }
       setError(cause instanceof Error ? cause.message : "Authentication failed");
     } finally {
       setPending(false);
@@ -110,6 +120,7 @@ export default function AuthPage() {
   async function google() {
     setPending(true);
     setError("");
+    setBadField(undefined);
     try {
       setError(await signInWithGoogle());
     } finally {
@@ -182,6 +193,7 @@ export default function AuthPage() {
           <Field
             ref={inputRef("handle")}
             label="Claim your @handle"
+            error={fieldError("handle")}
             placeholder="@yourname"
             value={handle}
             onChangeText={setHandle}
@@ -194,6 +206,7 @@ export default function AuthPage() {
           <Field
             ref={inputRef("name")}
             label="Name"
+            error={fieldError("name")}
             value={name}
             onChangeText={setName}
             maxLength={100}
@@ -205,6 +218,7 @@ export default function AuthPage() {
             <Field
               ref={inputRef("email")}
               label={signingUp ? "Email" : "Email or @handle"}
+              error={fieldError("email")}
               placeholder={signingUp ? "alex@campus.edu" : undefined}
               value={email}
               onChangeText={setEmail}
@@ -220,6 +234,7 @@ export default function AuthPage() {
                   <TextLink
                     label="Forgot password?"
                     color="primary"
+                    disabled={pending}
                     onPress={() => router.push("/forgot-password")}
                   />
                 )}
@@ -261,11 +276,13 @@ export default function AuthPage() {
                   )}
                 </Pressable>
               </View>
+              <ErrorText>{fieldError("password")}</ErrorText>
             </View>
             {signingUp && (
               <Field
                 ref={inputRef("confirm")}
                 label="Confirm password"
+                error={fieldError("confirm")}
                 placeholder="Re-enter your password"
                 value={confirm}
                 onChangeText={setConfirm}
@@ -278,7 +295,7 @@ export default function AuthPage() {
             )}
           </>
         )}
-        <ErrorText>{error}</ErrorText>
+        <ErrorText>{!badField && error}</ErrorText>
         <Button
           kind="primary"
           iconAfter
@@ -302,6 +319,7 @@ export default function AuthPage() {
                 small
                 kind="card"
                 icon={MailDot}
+                iconSize={18}
                 label="Sign in with Email OTP"
                 style={{ backgroundColor: c.containerLow, minHeight: 36, marginTop: 4 }}
                 disabled={pending}
@@ -311,6 +329,7 @@ export default function AuthPage() {
             <Button
               small
               icon={CircleUserRound}
+              iconSize={18}
               label="Continue with Google"
               style={{ minHeight: 34, marginTop: 4 }}
               disabled={pending}
@@ -338,6 +357,7 @@ export default function AuthPage() {
                 onPress={() => {
                   setMode(signingUp ? "sign-in" : "sign-up");
                   setError("");
+                  setBadField(undefined);
                 }}
               />
             </Row>
