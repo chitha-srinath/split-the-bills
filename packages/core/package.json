@@ -15,6 +15,11 @@
       "types": "./src/api-client.ts",
       "development": "./src/api-client.ts",
       "import": "./dist/api-client.js"
+    },
+    "./bill-form": {
+      "types": "./src/bill-form.ts",
+      "development": "./src/bill-form.ts",
+      "import": "./dist/bill-form.js"
     }
   },
   "scripts": {

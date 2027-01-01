@@ -2,7 +2,6 @@ import {
   BILL_CATEGORIES,
   SUPPORTED_CURRENCIES,
   billCategorySchema,
-  createBillSchema,
   isBillsSharedGroup,
   sameName,
   type Bill,
@@ -10,23 +9,16 @@ import {
   type GroupSummary,
   type SplitMode,
   type SupportedCurrencyCode,
-  storedShares,
-  convertShares,
   remainingText,
   type FormatAmount,
   groupValue,
   missingGroupError,
-  newRequestId,
-  groupParticipants,
-  peopleForGroup,
-  withoutShare,
-  splitPreview,
-  sharesReopened,
 } from "@bill-splitter/core";
+import { createBillForm } from "@bill-splitter/core/bill-form";
 import { useQuery } from "@tanstack/react-query";
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, useBlocker, useNavigate } from "@tanstack/react-router";
 import { ArrowLeft, ChevronDown, LocateFixed, UserRoundPlus, X } from "lucide-react";
-import { type FormEvent, useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useSelfAliases } from "../hooks/use-self-aliases";
 import { useCurrency } from "../hooks/use-currency";
 import { useGoBack } from "../hooks/use-go-back";
@@ -53,6 +45,19 @@ export const Route = createFileRoute("/split")({
     ...(typeof search.billId === "string" ? { billId: search.billId } : {}),
   }),
   component: SplitRoute,
+});
+
+const useBillForm = createBillForm({
+  react: { useEffect, useState },
+  useCreateBill,
+  useUpdateBill,
+  useAddBillPhoto,
+  useRemoveBillPhoto,
+  confirmReopen: (names) =>
+    window.confirm(
+      `Saving this marks these shares as unpaid again: ${names.join(", ")}. Save anyway?`,
+    ),
+  showToast,
 });
 
 function SplitRoute() {
@@ -115,205 +120,63 @@ export function SplitPage({
   const goBack = useGoBack();
   const { creatorName, isSelf } = useSelfAliases();
   const { currency: preferredCurrency, format } = useCurrency();
-  const createBill = useCreateBill();
-  const updateBill = useUpdateBill();
-  const addPhoto = useAddBillPhoto();
-  const removePhoto = useRemoveBillPhoto();
   const deleteBill = useDeleteBill();
-  const [title, setTitle] = useState(editing?.title ?? "");
-  const [amount, setAmount] = useState(editing ? String(editing.totalAmount) : "");
-  // Follow the user's app currency (it can load after first render) until they pick one here.
-  const [pickedCurrency, setCurrency] = useState<SupportedCurrencyCode | null>(
-    editing?.currency && editing.currency in SUPPORTED_CURRENCIES
-      ? (editing.currency as SupportedCurrencyCode)
-      : null,
-  );
-  const currency = pickedCurrency ?? preferredCurrency;
-  const [group, setGroup] = useState(
-    initialGroup ? groupValue(initialGroup) : (editing?.group ?? ""),
-  );
-  const sharedGroup = groups.find((item) => item.role === "member" && item.id === group);
-  const [category, setCategory] = useState<BillCategory>(editing?.category ?? "dining");
-  const [mode, setMode] = useState<SplitMode>(editing?.splitMode ?? "equal");
-  const [participants, setParticipants] = useState<string[]>(() =>
-    editing
-      ? [...editing.participants]
-      : initialGroup
-        ? groupParticipants(initialGroup, { isSelf, creatorName })
-        : [creatorName || "You", "Friend"],
-  );
-  const [pickedPayer, setPaidBy] = useState(editing?.paidBy ?? (creatorName || "You"));
-  const [draft, setDraft] = useState("");
-  const [exact, setExact] = useState<Record<string, string>>(() => storedShares(editing, "amount"));
-  const [percent, setPercent] = useState<Record<string, string>>(() =>
-    storedShares(editing, "percentage"),
-  );
-  const [storedPhotos, setStoredPhotos] = useState(editing?.photos ?? []);
-  const [newPhotos, setNewPhotos] = useState<string[]>([]);
-  const [error, setError] = useState("");
-  const [savedBill, setSavedBill] = useState<Bill | null>(null);
-  // A new bill saved without all its photos: saving again must update it, not add it twice.
-  const [unfinishedId, setUnfinishedId] = useState<string | null>(null);
-  // Kept until the bill is saved: after a lost reply, saving again changes that bill, not adds another.
-  const [requestId, setRequestId] = useState(newRequestId);
-  const [pending, setPending] = useState(false);
-  useEffect(() => {
-    if (!editing)
-      setParticipants((p) => p.map((x, i) => (i === 0 && x === "You" ? creatorName : x)));
-  }, [creatorName, editing]);
-  // A removed payer falls back to you (or the creator) without an effect round-trip.
-  const paidBy = participants.includes(pickedPayer)
-    ? pickedPayer
-    : (sharedGroup?.selfName ?? participants.find(isSelf) ?? creatorName);
-  const { total, exactSum, percentSum, formError, splits, shareOf, percentShareOf } = splitPreview({
-    amount,
+  const form = useBillForm({
+    groups,
+    initialGroup,
+    editing,
+    creatorName,
+    isSelf,
+    preferredCurrency,
+    format,
+  });
+  const {
     currency,
+    mode,
+    total,
+    formError,
     participants,
     paidBy,
-    mode,
-    exact,
-    percent,
-    formatAmount: (n) => format(n, currency),
-  });
-  const switchTo = (next: "exact" | "percentage") => {
-    if (next === mode) return;
-    setError("");
-    setMode(next);
-    const toPct = next === "percentage";
-    const converted = convertShares({
-      toPct,
-      source: toPct ? exact : percent,
-      participants,
-      total,
-      currency,
-      complete: !formError,
-    });
-    if (converted) (toPct ? setPercent : setExact)(converted);
-  };
-  const add = () => {
-    const n = draft.trim();
-    if (!n) return;
-    setError("");
-    if (participants.some((p) => sameName(p, n))) setError("Participant already exists.");
-    else setParticipants((p) => [...p, n]);
-    setDraft("");
-  };
-  const remove = (name: string) => {
-    setError("");
-    setParticipants((p) => p.filter((x) => x !== name));
-    setExact((shares) => withoutShare(shares, name));
-    setPercent((shares) => withoutShare(shares, name));
-  };
-  const pickGroup = (value: string) => {
-    setGroup(value);
-    const next = peopleForGroup(
-      groups.find((item) => groupValue(item) === value),
-      sharedGroup,
-      { participants, paidBy, exact, percent },
-      { isSelf, creatorName },
-    );
-    if (!next) return;
-    setParticipants(next.participants);
-    setPaidBy(next.paidBy);
-    setExact(next.exact);
-    setPercent(next.percent);
-  };
-  const setShare = (name: string, value: string) => {
-    setError("");
-    (mode === "exact" ? setExact : setPercent)((x) => ({ ...x, [name]: value }));
-  };
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
-    setSavedBill(null);
-    const problem = formError || missingGroupError(group, groups, Boolean(editing));
-    if (problem) {
-      setError(problem);
-      return;
-    }
-    const parsed = createBillSchema.safeParse({
-      title,
-      totalAmount: total,
-      currency,
-      paidBy,
-      participants,
-      splitMode: mode,
-      splits,
-      group: sharedGroup?.name ?? (group.trim() || null),
-      sharedGroupId: sharedGroup?.id,
-      category,
-      requestId,
-    });
-    if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message || "Check the split details.");
-      return;
-    }
-    const reopened = editing ? sharesReopened(editing, { ...parsed.data, splits }) : [];
-    if (
-      reopened.length > 0 &&
+    formatAmount,
+    saving,
+    savedBill,
+  } = form;
+  // Set once the bill is deleted: there is nothing left to lose.
+  const leaving = useRef(false);
+  const losesWork = () => !leaving.current && (saving || form.unsaved);
+  useBlocker({
+    // Signed out elsewhere: the login page must open, as nothing here could be saved anyway.
+    shouldBlockFn: ({ next }) =>
+      next.pathname !== "/auth" &&
+      losesWork() &&
       !window.confirm(
-        `Saving this marks these shares as unpaid again: ${reopened.join(", ")}. Save anyway?`,
-      )
-    )
-      return;
-    try {
-      setError("");
-      setPending(true);
-      const existingId = editing?.id ?? unfinishedId;
-      let bill = existingId
-        ? await updateBill.mutateAsync({ billId: existingId, input: parsed.data })
-        : await createBill.mutateAsync(parsed.data);
-      // Photos go up after the bill exists; a failed one leaves the bill saved and says so.
-      // Photos picked meanwhile stay in the form.
-      const dropSent = (sent: string[]) =>
-        setNewPhotos((photos) => photos.filter((photo) => !sent.includes(photo)));
-      for (const [index, dataUrl] of newPhotos.entries()) {
-        try {
-          bill = await addPhoto.mutateAsync({ billId: bill.id, photo: dataUrl });
-        } catch (c) {
-          dropSent(newPhotos.slice(0, index));
-          setStoredPhotos(bill.photos ?? []);
-          setUnfinishedId(bill.id);
-          setSavedBill(bill);
-          setError(
-            `Bill saved, but a photo didn't upload: ${c instanceof Error ? c.message : "try again"}.`,
-          );
-          return;
-        }
-      }
-      setUnfinishedId(null);
-      dropSent(newPhotos);
-      if (editing) setStoredPhotos(bill.photos ?? []);
-      else {
-        // Ready for the next bill; left filled in, a second press would add this one again.
-        setRequestId(newRequestId());
-        setTitle("");
-        setAmount("");
-        setExact({});
-        setPercent({});
-        setStoredPhotos([]);
-      }
-      setSavedBill(bill);
-      // Only now: leaving the page on an earlier toast would drop photos still uploading.
-      showToast(editing ? "Bill updated" : "Bill added");
-    } catch (c) {
-      setError(c instanceof Error ? c.message : "Could not save this split.");
-    } finally {
-      setPending(false);
-    }
-  };
+        saving
+          ? "This bill is still being saved. Leave anyway?"
+          : "Leave without saving? What you typed will be lost.",
+      ),
+    enableBeforeUnload: losesWork,
+  });
   const removeBill = () => {
     if (!editing || !window.confirm(`Delete "${editing.title}"? This can't be undone.`)) return;
-    setError("");
+    form.setError("");
     deleteBill.mutate(editing.id, {
-      onSuccess: goBack,
-      onError: (c) => setError(c.message),
+      onSuccess: () => {
+        leaving.current = true;
+        goBack();
+      },
+      onError: (c) => form.setError(c.message),
     });
   };
   const symbol = SUPPORTED_CURRENCIES[currency].symbol;
-  const saving = createBill.isPending || updateBill.isPending || pending;
   return (
     <main className="split-page">
-      <form noValidate onSubmit={submit}>
+      <form
+        noValidate
+        onSubmit={(event) => {
+          event.preventDefault();
+          void form.submit();
+        }}
+      >
         <SplitHeader
           symbol={symbol}
           editing={Boolean(editing)}
@@ -321,63 +184,49 @@ export function SplitPage({
         />
         <BillDetailsCard
           currency={currency}
-          onCurrency={setCurrency}
-          amount={amount}
-          onAmount={setAmount}
-          title={title}
-          onTitle={setTitle}
-          group={group}
-          onGroup={pickGroup}
+          onCurrency={form.setCurrency}
+          amount={form.amount}
+          onAmount={form.setAmount}
+          title={form.title}
+          onTitle={form.setTitle}
+          group={form.group}
+          onGroup={form.pickGroup}
           groups={groups}
-          category={category}
-          onCategory={setCategory}
+          category={form.category}
+          onCategory={form.setCategory}
         />
         <BillPhotoPicker
-          billId={editing?.id}
-          stored={storedPhotos}
-          onRemoveStored={(photoId) => {
-            if (!editing) return;
-            setError("");
-            removePhoto.mutate(
-              { billId: editing.id, photoId },
-              {
-                onSuccess: (bill) => setStoredPhotos(bill.photos ?? []),
-                onError: (c) => setError(c.message),
-              },
-            );
-          }}
-          added={newPhotos}
-          onAdded={setNewPhotos}
+          billId={form.photoBillId}
+          stored={form.storedPhotos}
+          onRemoveStored={(photoId) => void form.removeStoredPhoto(photoId)}
+          added={form.newPhotos}
+          onAdded={form.setNewPhotos}
         />
         <PayerModeCard
           participants={participants}
           paidBy={paidBy}
-          onPayer={setPaidBy}
-          totalText={
-            formError ? format(total, currency) : `Matches ${format(total, currency)} · 100%`
-          }
+          onPayer={form.setPaidBy}
+          totalText={formError ? formatAmount(total) : `Matches ${formatAmount(total)} · 100%`}
           matches={!formError}
           mode={mode}
-          onMode={setMode}
-          onSplitBy={switchTo}
+          onMode={form.setMode}
+          onSplitBy={form.switchTo}
           symbol={symbol}
         />
         <ParticipantsSection
           participants={participants}
           paidBy={paidBy}
           mode={mode}
-          remainingText={remainingText(mode, total, exactSum, percentSum, (n) =>
-            format(n, currency),
-          )}
-          draft={draft}
-          onDraft={setDraft}
-          onAdd={add}
-          values={mode === "exact" ? exact : percent}
-          onShare={setShare}
-          shareOf={shareOf}
-          percentShareOf={percentShareOf}
-          formatAmount={(n) => format(n, currency)}
-          onRemove={remove}
+          remainingText={remainingText(mode, total, form.exactSum, form.percentSum, formatAmount)}
+          draft={form.memberDraft}
+          onDraft={form.setMemberDraft}
+          onAdd={form.addMember}
+          values={form.values}
+          onShare={form.setShare}
+          shareOf={form.shareOf}
+          percentShareOf={form.percentShareOf}
+          formatAmount={formatAmount}
+          onRemove={form.removeMember}
         />
         {editing && <PaidBackSection bill={editing} format={format} />}
         {savedBill && (
@@ -397,13 +246,13 @@ export function SplitPage({
           </button>
         )}
         <SplitDock
-          error={error}
-          formError={amount ? formError : ""}
+          error={form.error}
+          formError={form.amount ? formError : ""}
           mode={mode}
           symbol={symbol}
           count={participants.length}
           total={total}
-          formatAmount={(n) => format(n, currency)}
+          formatAmount={formatAmount}
           saving={saving}
           disabled={saving || Boolean(formError)}
           editing={Boolean(editing)}

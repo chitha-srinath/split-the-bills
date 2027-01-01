@@ -1,28 +1,15 @@
 import {
   BILL_CATEGORIES,
-  convertShares,
-  createBillSchema,
-  groupParticipants,
   groupValue,
-  missingGroupError,
-  peopleForGroup,
-  withoutShare,
-  newRequestId,
   isBillsSharedGroup,
   MAX_BILL_PHOTOS,
   remainingText,
   sameName,
-  sharesReopened,
-  splitPreview,
-  storedShares,
   SUPPORTED_CURRENCIES,
   type Bill,
-  type BillCategory,
-  type CreateBillInput,
   type GroupSummary,
-  type SplitMode,
-  type SupportedCurrencyCode,
 } from "@bill-splitter/core";
+import { createBillForm, type BillDraft } from "@bill-splitter/core/bill-form";
 import { useQuery } from "@tanstack/react-query";
 import { useLocalSearchParams, usePreventRemove, useRouter } from "expo-router";
 import { Trash2, UserRoundPlus, X } from "lucide-react-native";
@@ -53,7 +40,7 @@ import {
   T,
   Title,
 } from "../components/ui";
-import { currencyOptions, isSupportedCurrency, useCurrency } from "../hooks/use-currency";
+import { currencyOptions, useCurrency } from "../hooks/use-currency";
 import { useSelfAliases } from "../hooks/use-self-aliases";
 import { useSettle } from "../hooks/use-settle";
 import {
@@ -66,12 +53,27 @@ import {
   useUpdateBill,
 } from "../lib/api";
 import { useUser } from "../lib/auth-client";
-import { draftKey, hasContent, type BillDraft } from "../lib/draft";
+import { draftKey } from "../lib/draft";
 import { ApiError } from "../lib/http";
 import { photoExists, recoverPhotos } from "../lib/image";
 import { readStored, removeStored, writeStored } from "../lib/storage";
 import { showToast } from "../lib/toast";
 import { fonts, tint, useColors } from "../theme";
+
+const useBillForm = createBillForm({
+  react: { useEffect, useState },
+  useCreateBill,
+  useUpdateBill,
+  useAddBillPhoto,
+  useRemoveBillPhoto,
+  confirmReopen: (names) =>
+    confirm(
+      "Mark as unpaid again?",
+      `Saving this marks these shares as unpaid again: ${names.join(", ")}.`,
+      "Save anyway",
+    ),
+  showToast,
+});
 
 export default function SplitRoute() {
   const { groupId, billId } = useLocalSearchParams<{ groupId?: string; billId?: string }>();
@@ -151,97 +153,77 @@ function SplitPage({
   const router = useRouter();
   const { creatorName, isSelf } = useSelfAliases();
   const { currency: preferredCurrency, format } = useCurrency();
-  const createBill = useCreateBill();
   const c = useColors();
-  const updateBill = useUpdateBill();
-  const addPhoto = useAddBillPhoto();
-  const removePhoto = useRemoveBillPhoto();
   const deleteBill = useDeleteBill();
 
   // Only new bills keep a draft: an old copy of an edited bill could undo a newer change.
   const storageKey = draftKey(userId, initialGroup?.id);
-  const [restored] = useState(() => (editing ? null : readStored<BillDraft>(storageKey)));
-  const [title, setTitle] = useState(restored?.title ?? editing?.title ?? "");
-  const [amount, setAmount] = useState(
-    restored?.amount ?? (editing ? String(editing.totalAmount) : ""),
+  const [draft] = useState(() => (editing ? null : readStored<BillDraft>(storageKey)));
+  const [restored] = useState(
+    () => draft && { ...draft, photos: draft.photos.filter(photoExists) },
   );
-  // Follow the user's app currency (it can load after first render) until they pick one here.
-  const [pickedCurrency, setPickedCurrency] = useState<SupportedCurrencyCode | null>(
-    restored?.pickedCurrency ?? (isSupportedCurrency(editing?.currency) ? editing.currency : null),
-  );
-  const currency = pickedCurrency ?? preferredCurrency;
-  const [group, setGroup] = useState(
-    restored?.group ?? (initialGroup ? groupValue(initialGroup) : (editing?.group ?? "")),
-  );
-  const sharedGroup = groups.find((item) => item.role === "member" && item.id === group);
-  const [category, setCategory] = useState<BillCategory>(
-    restored?.category ?? editing?.category ?? "dining",
-  );
-  const [mode, setMode] = useState<SplitMode>(restored?.mode ?? editing?.splitMode ?? "equal");
-  const [participants, setParticipants] = useState<string[]>(
-    () =>
-      restored?.participants ??
-      (editing
-        ? [...editing.participants]
-        : initialGroup
-          ? groupParticipants(initialGroup, { isSelf, creatorName })
-          : [creatorName || "You", "Friend"]),
-  );
-  const [pickedPayer, setPickedPayer] = useState(
-    restored?.paidBy ?? editing?.paidBy ?? (creatorName || "You"),
-  );
-  const [exact, setExact] = useState<Record<string, string>>(
-    () => restored?.exact ?? storedShares(editing, "amount"),
-  );
-  const [percent, setPercent] = useState<Record<string, string>>(
-    () => restored?.percent ?? storedShares(editing, "percentage"),
-  );
-  const [storedPhotos, setStoredPhotos] = useState(editing?.photos ?? []);
-  const [newPhotos, setNewPhotos] = useState<string[]>(
-    () => restored?.photos.filter(photoExists) ?? [],
-  );
-  const photosLost = (restored?.photos ?? []).some((photo) => !photoExists(photo));
-  // A new bill saved without all its photos: saving again must update it, not add it twice.
-  const [unfinishedId, setUnfinishedId] = useState(restored?.unfinishedId ?? null);
-  // A save that got no reply: the server may have the bill already.
-  const [unconfirmed, setUnconfirmed] = useState(Boolean(restored?.unconfirmed));
-  // Kept until the bill is saved, so sending it again changes that bill instead of adding another.
-  const [requestId, setRequestId] = useState(() => restored?.requestId ?? newRequestId());
-
-  const [memberDraft, setMemberDraft] = useState("");
-  const [error, setError] = useState("");
-  const [savedBill, setSavedBill] = useState<Bill | null>(null);
-  const [saving, setSaving] = useState(false);
-  useEffect(() => {
-    if (!editing)
-      setParticipants((p) => p.map((x, i) => (i === 0 && x === "You" ? creatorName : x)));
-  }, [creatorName, editing]);
+  const photosLost = draft?.photos.length !== restored?.photos.length;
+  const {
+    title,
+    setTitle,
+    amount,
+    setAmount,
+    currency,
+    setCurrency,
+    group,
+    pickGroup,
+    category,
+    setCategory,
+    mode,
+    setMode,
+    switchTo,
+    participants,
+    paidBy,
+    setPaidBy,
+    values,
+    setShare,
+    memberDraft,
+    setMemberDraft,
+    addMember,
+    removeMember,
+    photoBillId,
+    storedPhotos,
+    removeStoredPhoto,
+    newPhotos,
+    setNewPhotos,
+    total,
+    exactSum,
+    percentSum,
+    formError,
+    shareOf,
+    percentShareOf,
+    formatAmount: money,
+    error,
+    setError,
+    savedBill,
+    saving,
+    submit,
+    snapshot,
+    unsaved,
+  } = useBillForm({
+    groups,
+    initialGroup,
+    editing,
+    restored,
+    creatorName,
+    isSelf,
+    preferredCurrency,
+    format,
+  });
   useEffect(() => {
     if (editing) return;
     void recoverPhotos().then((photos) => {
       if (photos.length)
         setNewPhotos((current) => [...current, ...photos].slice(0, MAX_BILL_PHOTOS));
     });
-  }, [editing]);
+  }, [editing, setNewPhotos]);
 
-  const typed: BillDraft = {
-    title,
-    amount,
-    pickedCurrency,
-    group,
-    category,
-    mode,
-    participants,
-    paidBy: pickedPayer,
-    exact,
-    percent,
-    photos: newPhotos,
-    unfinishedId,
-    unconfirmed,
-    requestId,
-  };
-  const snapshot = JSON.stringify(typed);
-  const worthKeeping = !editing && hasContent(typed);
+  const worthKeeping = !editing && unsaved;
   // Kept after every change, as Android can close the app at any moment.
   useEffect(() => {
     if (editing) return;
@@ -249,8 +231,7 @@ function SplitPage({
     else removeStored(storageKey);
   }, [editing, snapshot, storageKey, worthKeeping]);
 
-  const [savedSnapshot, setSavedSnapshot] = useState(snapshot);
-  const unsavedEdit = Boolean(editing) && snapshot !== savedSnapshot;
+  const unsavedEdit = Boolean(editing) && unsaved;
   const [leaving, setLeaving] = useState(false);
   const disablePrevention = usePreventRemove(!leaving && (saving || unsavedEdit), ({ repeat }) => {
     void confirm(
@@ -266,166 +247,6 @@ function SplitPage({
       repeat();
     });
   });
-
-  // A removed payer falls back to you (or the creator).
-  const paidBy = participants.includes(pickedPayer)
-    ? pickedPayer
-    : (sharedGroup?.selfName ?? participants.find(isSelf) ?? creatorName);
-  const money = (n: number) => format(n, currency);
-  const values = mode === "exact" ? exact : percent;
-  const { total, exactSum, percentSum, formError, splits, shareOf, percentShareOf } = splitPreview({
-    amount,
-    currency,
-    participants,
-    paidBy,
-    mode,
-    exact,
-    percent,
-    formatAmount: money,
-  });
-
-  const switchTo = (next: "exact" | "percentage") => {
-    if (next === mode) return;
-    setError("");
-    setMode(next);
-    const toPct = next === "percentage";
-    const converted = convertShares({
-      toPct,
-      source: toPct ? exact : percent,
-      participants,
-      total,
-      currency,
-      complete: !formError,
-    });
-    if (converted) (toPct ? setPercent : setExact)(converted);
-  };
-  const addMember = () => {
-    const name = memberDraft.trim();
-    if (!name) return;
-    setError("");
-    if (participants.some((p) => sameName(p, name))) setError("Participant already exists.");
-    else setParticipants((p) => [...p, name]);
-    setMemberDraft("");
-  };
-  const removeMember = (name: string) => {
-    setError("");
-    setParticipants((p) => p.filter((x) => x !== name));
-    setExact((shares) => withoutShare(shares, name));
-    setPercent((shares) => withoutShare(shares, name));
-  };
-  const pickGroup = (value: string) => {
-    setGroup(value);
-    const next = peopleForGroup(
-      groups.find((item) => groupValue(item) === value),
-      sharedGroup,
-      { participants, paidBy, exact, percent },
-      { isSelf, creatorName },
-    );
-    if (!next) return;
-    setParticipants(next.participants);
-    setPickedPayer(next.paidBy);
-    setExact(next.exact);
-    setPercent(next.percent);
-  };
-
-  async function saveBill(input: CreateBillInput): Promise<Bill> {
-    const existingId = editing?.id ?? unfinishedId;
-    if (existingId) return updateBill.mutateAsync({ billId: existingId, input });
-    // Noted before sending, in case the app is closed while it waits for the reply.
-    setUnconfirmed(true);
-    try {
-      return await createBill.mutateAsync(input);
-    } catch (cause) {
-      // A plain refusal means nothing was saved. No reply, or a server error, leaves it open.
-      if (cause instanceof ApiError && cause.status < 500) setUnconfirmed(false);
-      throw cause;
-    }
-  }
-
-  async function submit() {
-    if (saving) return;
-    setSavedBill(null);
-    if (formError) return setError(formError);
-    const groupError = missingGroupError(group, groups, Boolean(editing));
-    if (groupError) return setError(groupError);
-    const parsed = createBillSchema.safeParse({
-      title,
-      totalAmount: total,
-      currency,
-      paidBy,
-      participants,
-      splitMode: mode,
-      splits,
-      group: sharedGroup?.name ?? (group.trim() || null),
-      sharedGroupId: sharedGroup?.id,
-      category,
-      requestId,
-    });
-    if (!parsed.success)
-      return setError(parsed.error.issues[0]?.message || "Check the split details.");
-    const reopened = editing ? sharesReopened(editing, { ...parsed.data, splits }) : [];
-    if (
-      reopened.length > 0 &&
-      !(await confirm(
-        "Mark as unpaid again?",
-        `Saving this marks these shares as unpaid again: ${reopened.join(", ")}.`,
-        "Save anyway",
-      ))
-    )
-      return;
-    setError("");
-    setSaving(true);
-    try {
-      let bill = await saveBill(parsed.data);
-      // Photos go up after the bill exists; a failed one leaves the bill saved and says so.
-      // Photos picked meanwhile stay in the form.
-      const dropSent = (sent: string[]) =>
-        setNewPhotos((photos) => photos.filter((photo) => !sent.includes(photo)));
-      for (const [index, uri] of newPhotos.entries()) {
-        try {
-          bill = await addPhoto.mutateAsync({ billId: bill.id, photo: uri });
-        } catch (cause) {
-          dropSent(newPhotos.slice(0, index));
-          setStoredPhotos(bill.photos ?? []);
-          setUnfinishedId(bill.id);
-          setUnconfirmed(false);
-          setSavedBill(bill);
-          setError(
-            `Bill saved, but a photo didn't upload: ${cause instanceof Error ? cause.message : "try again"}`,
-          );
-          return;
-        }
-      }
-      setUnfinishedId(null);
-      setUnconfirmed(false);
-      dropSent(newPhotos);
-      if (editing) {
-        setStoredPhotos(bill.photos ?? []);
-        setSavedSnapshot(
-          JSON.stringify({
-            ...typed,
-            photos: [],
-            unfinishedId: null,
-            unconfirmed: false,
-          } satisfies BillDraft),
-        );
-      } else {
-        // Ready for the next bill; left filled in, a second press would add this one again.
-        setRequestId(newRequestId());
-        setTitle("");
-        setAmount("");
-        setExact({});
-        setPercent({});
-        setStoredPhotos([]);
-      }
-      setSavedBill(bill);
-      showToast(editing ? "Bill updated" : "Bill added");
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not save this split.");
-    } finally {
-      setSaving(false);
-    }
-  }
 
   async function removeBill() {
     if (
@@ -522,7 +343,7 @@ function SplitPage({
                 color="mutedForeground"
                 value={currency}
                 options={currencyOptions}
-                onChange={setPickedCurrency}
+                onChange={setCurrency}
               />
             </View>
           </Row>
@@ -597,20 +418,9 @@ function SplitPage({
         </Card>
 
         <BillPhotoPicker
-          billId={editing?.id ?? unfinishedId ?? undefined}
+          billId={photoBillId}
           stored={storedPhotos}
-          onRemoveStored={(photoId) => {
-            const billId = editing?.id ?? unfinishedId;
-            if (!billId) return;
-            setError("");
-            removePhoto.mutate(
-              { billId, photoId },
-              {
-                onSuccess: (bill) => setStoredPhotos(bill.photos ?? []),
-                onError: (cause) => setError(cause.message),
-              },
-            );
-          }}
+          onRemoveStored={(photoId) => void removeStoredPhoto(photoId)}
           added={newPhotos}
           onAdded={setNewPhotos}
         />
@@ -628,7 +438,7 @@ function SplitPage({
               value: name,
               label: isSelf(name) ? "You" : name,
             }))}
-            onChange={setPickedPayer}
+            onChange={setPaidBy}
           />
           <Row between wrap>
             <Title size={16}>Split type</Title>
@@ -707,10 +517,7 @@ function SplitPage({
                     {...cursorColors(c)}
                     keyboardType="decimal-pad"
                     value={values[name] ?? ""}
-                    onChangeText={(value) => {
-                      setError("");
-                      (kind === "exact" ? setExact : setPercent)((x) => ({ ...x, [name]: value }));
-                    }}
+                    onChangeText={(value) => setShare(name, value)}
                     hitSlop={7}
                     style={{
                       flex: 1,

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { draftKey, draftPrefix, hasContent, type BillDraft } from "../src/lib/draft";
+import { hasContent, type BillDraft } from "@bill-splitter/core/bill-form";
+import { draftKey, draftPrefix } from "../src/lib/draft";
 
 describe("drafts", () => {
   const empty: BillDraft = {

@@ -12,6 +12,7 @@ vi.mock("@tanstack/react-router", async (importOriginal) => {
     ...actual,
     createFileRoute: () => (config: object) => config,
     useNavigate: () => vi.fn(),
+    useBlocker: () => {},
     Link: ({ children, to }: { children: ReactNode; to: string }) => <a href={to}>{children}</a>,
   };
 });

@@ -11,8 +11,15 @@ import {
   formatCurrency,
   isSelfParticipant,
   resolveSelfAliases,
+  type Bill,
   type CreateBillInput,
 } from "@bill-splitter/core";
+
+type LeaveGuard = {
+  shouldBlockFn: (move: { next: { pathname: string } }) => boolean;
+  enableBeforeUnload: () => boolean;
+};
+const leaveGuard = vi.hoisted(() => ({ current: null as unknown })) as { current: LeaveGuard };
 
 const {
   mockMutateAsync,
@@ -43,6 +50,7 @@ vi.mock("@tanstack/react-router", async (importOriginal) => {
       return <TConfig,>(routeConfig: TConfig): TConfig => routeConfig;
     },
     useNavigate: () => mockNavigate,
+    useBlocker: (options: LeaveGuard) => void (leaveGuard.current = options),
   };
 });
 
@@ -72,6 +80,9 @@ vi.mock("../hooks/use-self-aliases", () => ({
     };
   },
 }));
+
+const mockGoBack = vi.hoisted(() => vi.fn());
+vi.mock("../hooks/use-go-back", () => ({ useGoBack: () => mockGoBack }));
 
 // jsdom can't decode images.
 vi.mock("../lib/image", () => ({
@@ -515,6 +526,75 @@ describe("ST-011 SplitPage RTL suite", () => {
     expect(lost).toMatch(/^[\w-]{8,64}$/);
     expect(again).toBe(lost);
     expect(next).not.toBe(lost);
+  });
+
+  it("4d. asks before leaving with a typed bill, but not when empty, saved or signed out", async () => {
+    const user = userEvent.setup();
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    const blocks = (pathname = "/groups") =>
+      leaveGuard.current.shouldBlockFn({ next: { pathname } });
+    renderWithQuery(<SplitPage />);
+    expect(blocks()).toBe(false);
+    expect(leaveGuard.current.enableBeforeUnload()).toBe(false);
+
+    await user.type(screen.getByLabelText(/description/i), "Dinner");
+    await user.type(screen.getByLabelText(/^amount$/i), "40");
+    expect(blocks()).toBe(true);
+    expect(leaveGuard.current.enableBeforeUnload()).toBe(true);
+    expect(blocks("/auth")).toBe(false);
+    confirm.mockReturnValue(true);
+    expect(blocks()).toBe(false);
+
+    confirm.mockReturnValue(false);
+    await user.click(screen.getByRole("button", { name: /save bill/i }));
+    await screen.findByRole("button", { name: "Share bill" });
+    expect(blocks()).toBe(false);
+  });
+
+  it("4e. asks before leaving a changed bill, but not once it is saved or deleted", async () => {
+    const user = userEvent.setup();
+    const confirm = vi.spyOn(window, "confirm");
+    const blocks = () => {
+      confirm.mockReturnValue(false);
+      return leaveGuard.current.shouldBlockFn({ next: { pathname: "/groups" } });
+    };
+    const bill: Bill = {
+      id: "b1",
+      title: "Dinner",
+      totalAmount: 40,
+      currency: "USD",
+      paidBy: "Maya Chen",
+      participants: ["Maya Chen", "Friend"],
+      splitMode: "equal",
+      splits: [
+        { participant: "Maya Chen", amount: 20, settled: true },
+        { participant: "Friend", amount: 20, settled: false },
+      ],
+      createdAt: "2026-12-01T00:00:00.000Z",
+    } as Bill;
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) =>
+      toRequest(input, init).method === "DELETE"
+        ? new Response(null, { status: 204 })
+        : Response.json({ ...bill, title: "Late dinner" }),
+    );
+    renderWithQuery(<SplitPage editing={bill} />);
+    expect(blocks()).toBe(false);
+
+    const title = screen.getByLabelText(/description/i);
+    await user.clear(title);
+    await user.type(title, "Late dinner");
+    expect(blocks()).toBe(true);
+    await user.click(screen.getByRole("button", { name: /save changes/i }));
+    await waitFor(() => expect(blocks()).toBe(false));
+
+    await user.type(title, "!");
+    expect(blocks()).toBe(true);
+    // Deleting goes back by itself, which must not ask about the typed change.
+    let blockedOnDelete: boolean | undefined;
+    mockGoBack.mockImplementationOnce(() => (blockedOnDelete = blocks()));
+    confirm.mockReturnValue(true);
+    await user.click(screen.getByRole("button", { name: /delete bill/i }));
+    await waitFor(() => expect(blockedOnDelete).toBe(false));
   });
 
   it("4b. saving again after a photo failed updates the bill instead of adding it twice", async () => {
