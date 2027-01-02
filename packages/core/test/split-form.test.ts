@@ -9,6 +9,7 @@ import {
   type GroupSummary,
   type SplitMode,
 } from "../src/index.js";
+import { typedNumber } from "../src/split-form.js";
 
 describe("the bill form both apps share", () => {
   const me = { isSelf: (name: string) => ["Maya", "@maya"].includes(name), creatorName: "Maya" };
@@ -49,6 +50,11 @@ describe("the bill form both apps share", () => {
     expect(preview("equal", {}, "").percentShareOf("Rohan")).toBe(50);
     expect(preview("equal", {}).percentShareOf("Rohan")).toBe(50);
     expect(preview("exact", {}, "").percentShareOf("Rohan")).toBe(0);
+  });
+
+  it("reads plain decimal numbers only", () => {
+    expect(["12.5", "12,50", " 7 ", ".5", ""].map(typedNumber)).toEqual([12.5, 12.5, 7, 0.5, 0]);
+    expect(["0x10", "1e3", "0b11", "1,234"].map(typedNumber)).toEqual([NaN, NaN, NaN, NaN]);
   });
 
   it("refuses a group that is gone, but lets an edit keep its own group", () => {

@@ -40,6 +40,7 @@ import { draftPrefix } from "../../lib/draft";
 import { reportUnauthorized } from "../../lib/http";
 import { pickAvatar } from "../../lib/image";
 import { removeStored, storedKeys } from "../../lib/storage";
+import { dismissToast } from "../../lib/toast";
 import { setTheme, THEME_OPTIONS, themeStore, useColors } from "../../theme";
 
 export default function ProfilePage() {
@@ -400,6 +401,8 @@ function SignOutButton({ userId }: { userId: string }) {
     // The app root clears this too, but only once its session check gets through.
     client.clear();
     clearStoredCurrency();
+    // Its Undo or Retry would act for the next person.
+    dismissToast();
   }
   return (
     <>

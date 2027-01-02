@@ -283,7 +283,16 @@ export function createBillForm({
     };
 
     async function saveBill(input: CreateBillInput): Promise<Bill> {
-      if (photoBillId) return updateBill.mutateAsync({ billId: photoBillId, input });
+      if (photoBillId)
+        try {
+          return await updateBill.mutateAsync({ billId: photoBillId, input });
+        } catch (cause) {
+          const gone = cause instanceof Error && "status" in cause && cause.status === 404;
+          if (editing || !gone) throw cause;
+          // The new bill saved without its photo was deleted elsewhere: add it again.
+          setUnfinishedId(null);
+          setStoredPhotos([]);
+        }
       // Noted before sending, in case the app is closed while it waits for the reply.
       setUnconfirmed(true);
       try {

@@ -227,6 +227,20 @@ it("updates the saved bill when only its photo failed", async () => {
   ]);
 });
 
+it("adds the bill again when it was deleted elsewhere after its photo failed", async () => {
+  replies = [200, 500, 404];
+  open();
+  fillIn("Dinner");
+  fireEvent.click(screen.getByRole("button", { name: "Add photo" }));
+  await save(2);
+  fireEvent.click(screen.getByRole("button", { name: "Save bill" }));
+  await waitFor(() => expect(sent.length).toBeGreaterThan(3));
+  expect(sent.map(({ method, path }) => `${method} ${path}`).slice(2, 4)).toEqual([
+    "PUT /api/bills/bill-1",
+    "POST /api/bills",
+  ]);
+});
+
 it("says so when a photo taken before Android closed the app can't be added", async () => {
   recovered.mockRejectedValueOnce(new Error("Could not decode image"));
   open();

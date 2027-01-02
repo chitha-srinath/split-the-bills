@@ -27,9 +27,14 @@ export function missingGroupError(
   return "That group isn't available right now. Pick another one, or No group.";
 }
 
-/** A typed amount. "12,50" is 12.5: many phone keypads have no dot. "1,234" is refused (NaN), not guessed at. */
+/**
+ * A typed amount. "12,50" is 12.5: many phone keypads have no dot. "1,234" is refused (NaN), not
+ * guessed at, and so are "1e3" and "0x10", which Number would read.
+ */
 export const typedNumber = (text: string) =>
-  Number(/^\s*\d*,\d{0,2}\s*$/.test(text) ? text.replace(",", ".") : text);
+  /[a-z]/i.test(text)
+    ? NaN
+    : Number(/^\s*\d*,\d{0,2}\s*$/.test(text) ? text.replace(",", ".") : text);
 
 /** Typed shares for a stored bill, so editing starts from what was saved. */
 export function storedShares(bill: Bill | undefined, key: "amount" | "percentage") {

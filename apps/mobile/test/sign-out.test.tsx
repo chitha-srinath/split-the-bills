@@ -58,6 +58,7 @@ import ProfilePage from "../src/app/(tabs)/profile";
 import { setCurrency } from "../src/hooks/use-currency";
 import { queryClient } from "../src/lib/api";
 import { draftKey } from "../src/lib/draft";
+import { showToast, toast } from "../src/lib/toast";
 
 const bills = ["bills", "u1"];
 
@@ -68,6 +69,7 @@ beforeEach(() => {
   setCurrency("EUR");
   queryClient.clear();
   queryClient.setQueryData(bills, [{ id: "bill-1" }]);
+  showToast("Marked as paid", { label: "Undo", onClick: () => {} });
   fake.signOut.mockReset().mockResolvedValue({ error: null });
   fake.confirm.mockReset().mockResolvedValue(true);
   // The profile can't load; signing out must still be possible.
@@ -91,6 +93,8 @@ it("deletes this account's drafts, currency and loaded bills, and no one else's"
   await signOut();
   await waitFor(() => expect([...stored.keys()]).toEqual([draftKey("u2")]));
   expect(queryClient.getQueryData(bills)).toBeUndefined();
+  // Its Undo would act on this account's bill.
+  expect(toast.get()).toBeNull();
 });
 
 it("keeps everything when the user changes their mind", async () => {

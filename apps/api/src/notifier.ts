@@ -89,6 +89,10 @@ const emailPhoto = (account: DirectoryUser | undefined) =>
 
 /** Anyone can pick any name, and mail apps turn "evil.com" in it into a link in an email from us. */
 const emailName = (name: string) => (/:\/\/|[\p{L}\d]\.\p{L}{2,}/u.test(name) ? "A friend" : name);
+/** The same for other typed text, which has to stay readable: "evil.com" becomes "evil. com". */
+const emailText = (text: string) =>
+  text.replaceAll("://", " ").replace(/(?<=[\p{L}\d])\.(?=\p{L}{2,})/gu, ". ");
+const maybeEmailText = (text: string | undefined) => text && emailText(text);
 const firstName = (name: string) => name.trim().split(/\s+/)[0] ?? name;
 const splitLabels: Record<SplitMode, string> = {
   equal: "Split equally",
@@ -396,8 +400,19 @@ export function createNotifier(deps: {
           messages.slice(0, left).map(async ({ userId, to, name, data, details }) => {
             // Each send fails alone, so one bad address never blocks the others.
             try {
-              const safeData = { ...data, fromName: emailName(data.fromName) };
-              const email = emailFor(type, safeData, appUrl, details);
+              const safeData = {
+                ...data,
+                fromName: emailName(data.fromName),
+                groupName: maybeEmailText(data.groupName),
+                billTitle: maybeEmailText(data.billTitle),
+                paidShareOf: maybeEmailText(data.paidShareOf),
+              };
+              const email = emailFor(type, safeData, appUrl, {
+                ...details,
+                paidBy: maybeEmailText(details?.paidBy),
+                participant: maybeEmailText(details?.participant),
+                members: details?.members?.map(emailText),
+              });
               const html = await renderEmail({
                 ...email,
                 actorPhoto,

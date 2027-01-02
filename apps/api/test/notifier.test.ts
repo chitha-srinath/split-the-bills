@@ -305,6 +305,35 @@ describe("notification email content", () => {
     expect(email.html).toContain("Sent by Splinzu");
   });
 
+  it("leaves nothing a mail app would turn into a link in typed names and titles", async () => {
+    const evil = (name: string) => `${name} https://evil.com`;
+    const data = {
+      fromName: "Ananya Rao",
+      groupId: "s-1",
+      groupName: evil("Group"),
+      billTitle: evil("Bill"),
+      paidShareOf: evil("Ravi"),
+      amount: 10,
+    };
+    const details = {
+      totalAmount: 20,
+      paidBy: "evil.com",
+      participant: evil("Zoya"),
+      members: [evil("Priya")],
+    };
+    for (const type of [
+      "added_to_group",
+      "removed_from_group",
+      "bill_added",
+      "bill_updated",
+      "bill_settled",
+    ] as const) {
+      const email = await emailOf("ana", ["alex"], type, data, details);
+      expect(email.subject + email.html).not.toMatch(/evil\.com/);
+      expect(email.subject + email.html).toContain("evil. com");
+    }
+  });
+
   it("added to group: owner, member count and member initials", async () => {
     const email = await emailOf(
       "ana",
