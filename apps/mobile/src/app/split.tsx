@@ -214,6 +214,14 @@ function SplitPage({
     isSelf,
     preferredCurrency,
     format,
+    // Left while saving, the page can't clear its draft: typing a new bill over it would replace
+    // the saved one. A draft changed since then stays.
+    onAdded: (sent) => {
+      const kept = readStored<BillDraft>(storageKey);
+      const same = { unconfirmed: false };
+      if (kept && JSON.stringify({ ...kept, ...same }) === JSON.stringify({ ...sent, ...same }))
+        removeStored(storageKey);
+    },
   });
   useEffect(() => {
     if (editing) return;
@@ -329,7 +337,7 @@ function SplitPage({
         {restored && !savedBill && worthKeeping && (
           <StatusText>
             {restored.unconfirmed
-              ? "Your last save got no reply. Press Save bill: it won't be added twice."
+              ? "Your last save got no reply. Press Save bill: it won't be added twice. For a different bill, discard this one first."
               : "We kept the bill you were adding."}
           </StatusText>
         )}

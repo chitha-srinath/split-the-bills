@@ -171,6 +171,46 @@ it("keeps that id when the app is closed after a lost reply", async () => {
   await waitFor(() => expect(stored.size).toBe(0));
 });
 
+/** Presses Save and leaves while it is still sending. Returns the function that lets the reply in. */
+const saveAndLeave = async () => {
+  let reply!: () => void;
+  const answered = new Promise<void>((resolve) => (reply = resolve));
+  const answer = fetch;
+  vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+    const response = await answer(url, init);
+    if (init.method === "POST") await answered;
+    return response;
+  });
+  const { unmount } = open();
+  fillIn("Dinner");
+  fireEvent.click(screen.getByRole("button", { name: "Save bill" }));
+  await waitFor(() => expect(sent).toHaveLength(1));
+  unmount();
+  expect(stored.size).toBe(1);
+  return reply;
+};
+
+it("starts empty after a bill was saved while the page was closed", async () => {
+  const reply = await saveAndLeave();
+  reply();
+  await waitFor(() => expect(stored.size).toBe(0));
+  open();
+  fillIn("Taxi");
+  await save(2);
+  expect(sent[1]!.requestId).not.toBe(sent[0]!.requestId);
+});
+
+it("keeps what was typed since when that save finishes", async () => {
+  const reply = await saveAndLeave();
+  open();
+  expect(screen.getByText(/For a different bill, discard this one first/)).toBeTruthy();
+  type("Amount", "35");
+  reply();
+  await waitFor(() => expect(queryClient.isMutating()).toBe(0));
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  expect([...stored.values()].map((draft) => JSON.parse(draft).amount)).toEqual(["35"]);
+});
+
 it("updates the saved bill when only its photo failed", async () => {
   replies = [200, 500];
   open();

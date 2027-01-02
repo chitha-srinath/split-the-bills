@@ -95,6 +95,8 @@ export interface BillFormOptions {
   isSelf: (name: string) => boolean;
   preferredCurrency: SupportedCurrencyCode;
   format: (amount: number, currency?: string) => string;
+  /** A new bill is fully saved, maybe after its page was closed. Gets the form as it was sent. */
+  onAdded?: (sent: BillDraft) => void;
 }
 
 /** The bill form's state and how it is saved. Each app draws its own screen around it. */
@@ -118,6 +120,7 @@ export function createBillForm({
     isSelf,
     preferredCurrency,
     format,
+    onAdded,
   }: BillFormOptions) {
     const createBill = useCreateBill();
     const updateBill = useUpdateBill();
@@ -355,6 +358,7 @@ export function createBillForm({
           setExact({});
           setPercent({});
           setStoredPhotos([]);
+          onAdded?.(typed);
         }
         setSavedBill(bill);
         // Only now: leaving the page on an earlier toast would drop photos still uploading.
