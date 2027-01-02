@@ -11,5 +11,9 @@ export default defineConfig({
   },
   // Expo's tsconfig leaves JSX for Metro to compile.
   oxc: { jsx: { runtime: "automatic" } },
-  test: { testTimeout: 30_000 },
+  test: {
+    testTimeout: 30_000,
+    // Without this a request that a test forgets to fake would reach the real site. Nothing answers here.
+    env: { EXPO_PUBLIC_WEB_ORIGIN: "http://splinzu.test" },
+  },
 });
