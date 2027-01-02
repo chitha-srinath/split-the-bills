@@ -48,16 +48,20 @@ function normalizeOptionalString(value: string | null | undefined): string | nul
 }
 
 /**
- * Repeat calls while one is in flight (double-click, Enter spam) share that one request. Buttons
- * also disable on isPending, but that state lands a tick after the click, so it can't stop a fast double-click.
- * shortcut: one lock per mutation for the whole app, fine while only one form of each is mounted.
+ * Repeats of a request still in flight (double-click, Enter spam) share it; a different one is sent.
+ * Buttons also disable on isPending, but that state lands a tick after the click, so it can't stop
+ * a fast double-click.
  */
 export function singleFlight<V, R>(fn: (variables: V) => Promise<R>) {
-  let inflight: Promise<R> | null = null;
-  return (variables: V) =>
-    (inflight ??= fn(variables).finally(() => {
-      inflight = null;
-    }));
+  const inflight = new Map<string, Promise<R>>();
+  return (variables: V) => {
+    const key = JSON.stringify(variables);
+    const running = inflight.get(key);
+    if (running) return running;
+    const request = fn(variables).finally(() => inflight.delete(key));
+    inflight.set(key, request);
+    return request;
+  };
 }
 
 /** What differs between the website and the phone app. */

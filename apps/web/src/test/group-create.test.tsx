@@ -220,4 +220,18 @@ describe("creating a group", () => {
     await third;
     expect(calls).toBe(2);
   });
+
+  it("sends a different request made while the first is on its way", async () => {
+    const { singleFlight } = await import("@bill-splitter/core/api-client");
+    const sent: string[] = [];
+    const finish: (() => void)[] = [];
+    const save = singleFlight(({ title }: { title: string }) => {
+      sent.push(title);
+      return new Promise<string>((resolve) => finish.push(() => resolve(title)));
+    });
+    const replies = [save({ title: "Dinner" }), save({ title: "Taxi" }), save({ title: "Dinner" })];
+    finish.forEach((reply) => reply());
+    expect(await Promise.all(replies)).toEqual(["Dinner", "Taxi", "Dinner"]);
+    expect(sent).toEqual(["Dinner", "Taxi"]);
+  });
 });
