@@ -30,8 +30,7 @@ import {
 } from "../../components/ui";
 import { currencyOptions, setCurrency, useCurrency } from "../../hooks/use-currency";
 import { useSelfAliases } from "../../hooks/use-self-aliases";
-import { useSettle } from "../../hooks/use-settle";
-import { billsQueryOptions, groupsQueryOptions } from "../../lib/api";
+import { billsQueryOptions, groupsQueryOptions, useSettle } from "../../lib/api";
 import { useUser } from "../../lib/auth-client";
 import { useColors } from "../../theme";
 

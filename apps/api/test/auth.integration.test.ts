@@ -98,6 +98,18 @@ describe.skipIf(!uri)("sign-in rules", () => {
     ]);
   });
 
+  it("has no way to reset a password or confirm an address with a guessable code", async () => {
+    const body = { email: "victim@example.com", otp: "000000", password, type: "forget-password" };
+    for (const path of [
+      "/email-otp/request-password-reset",
+      "/forget-password/email-otp",
+      "/email-otp/reset-password",
+      "/email-otp/verify-email",
+      "/email-otp/check-verification-otp",
+    ])
+      expect((await post(path, body, "203.0.113.9")).status, path).toBe(404);
+  });
+
   it("knows a browser again after signing out there, until the password is reset", async () => {
     const email = "again@example.com";
     const ip = "203.0.113.6";

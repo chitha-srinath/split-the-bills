@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 const stored = vi.hoisted(() => new Map<string, string>());
+const recovered = vi.hoisted(() => vi.fn(async (): Promise<string[]> => []));
 
 vi.mock("react-native", () => {
   const View = ({ children }: { children?: ReactNode }) => <div>{children}</div>;
@@ -34,7 +35,7 @@ vi.mock("../src/lib/storage", () => ({
 vi.mock("../src/lib/image", () => ({
   photoDataUrl: async () => "data:image/jpeg;base64,AAAA",
   photoExists: () => true,
-  recoverPhotos: async () => [],
+  recoverPhotos: () => recovered(),
 }));
 vi.mock("../src/lib/auth-client", () => ({ useUser: () => ({ id: "u1", name: "Maya" }) }));
 vi.mock("../src/hooks/use-self-aliases", () => ({
@@ -45,7 +46,6 @@ vi.mock("../src/hooks/use-currency", () => ({
   isSupportedCurrency: (code?: string) => code === "USD",
   useCurrency: () => ({ currency: "USD", format: String }),
 }));
-vi.mock("../src/hooks/use-settle", () => ({ useSettle: () => ({}) }));
 vi.mock("../src/components/header", () => ({ PageHeader: () => null }));
 vi.mock("../src/components/share", () => ({ ShareBillButton: () => <p>Saved</p> }));
 vi.mock("../src/components/states", () => ({ Loading: () => null }));
@@ -185,4 +185,34 @@ it("updates the saved bill when only its photo failed", async () => {
     "POST /api/bills/bill-1/photos/upload",
     "PUT /api/bills/bill-1",
   ]);
+});
+
+it("says so when a photo taken before Android closed the app can't be added", async () => {
+  recovered.mockRejectedValueOnce(new Error("Could not decode image"));
+  open();
+  expect(await screen.findByText(/Your last photo couldn't be added/)).toBeTruthy();
+});
+
+it("gives up on a photo upload that never finishes, and keeps the saved bill", async () => {
+  const realSetTimeout = setTimeout;
+  vi.stubGlobal("setTimeout", (run: () => void, ms?: number) =>
+    realSetTimeout(run, ms === 90_000 ? 0 : ms),
+  );
+  vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+    if (url.startsWith("https://storage.example"))
+      return new Promise((_resolve, reject) => {
+        init.signal!.addEventListener("abort", () => reject(new Error("aborted")));
+      });
+    if (url.endsWith("/photos/upload"))
+      return Response.json({
+        photoId: "p1",
+        upload: { url: "https://storage.example/upload", fields: {} },
+      });
+    return Response.json(init.method === "POST" ? { id: "bill-1" } : []);
+  });
+  open();
+  fillIn("Dinner");
+  fireEvent.click(screen.getByRole("button", { name: "Add photo" }));
+  fireEvent.click(screen.getByRole("button", { name: "Save bill" }));
+  expect(await screen.findByText(/a photo didn't upload: Couldn't reach Splinzu/)).toBeTruthy();
 });

@@ -66,6 +66,15 @@ export const auth = betterAuth({
   secret: env.BETTER_AUTH_SECRET,
   baseURL: env.BETTER_AUTH_URL,
   trustedOrigins: clientOrigins,
+  // emailOTP below also opens these. Nothing uses them, and a 6-digit code is too easy to guess to
+  // change a password with: resets go through the emailed link only.
+  disabledPaths: [
+    "/email-otp/request-password-reset",
+    "/forget-password/email-otp",
+    "/email-otp/reset-password",
+    "/email-otp/verify-email",
+    "/email-otp/check-verification-otp",
+  ],
   // For a Google sign-in we can't match to its start (reused or expired), so its own error address is unknown.
   onAPIError: { errorURL: `${webOrigin}/auth` },
   advanced: { ipAddress: { trustedProxies: TRUSTED_PROXIES } },

@@ -26,33 +26,38 @@ export const reportUnauthorized = (status: number | undefined) => {
   if (status === 401) onSignedOut();
 };
 
+/** Runs a request, giving up after TIMEOUT_MS. No reply, for any reason, becomes OFFLINE_TEXT. */
+export async function withTimeout<T>(request: (signal: AbortSignal) => Promise<T>): Promise<T> {
+  const abort = new AbortController();
+  const timer = setTimeout(() => abort.abort(), TIMEOUT_MS);
+  try {
+    return await request(abort.signal);
+  } catch (cause) {
+    throw new Error(OFFLINE_TEXT, { cause });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /** Callers pass pre-serialized JSON bodies. Every error reply becomes an ApiError. */
 export async function requestJson<T>(
   path: string,
   { method = "GET", body }: { method?: string; body?: string } = {},
 ): Promise<T> {
-  const abort = new AbortController();
-  const timer = setTimeout(() => abort.abort(), TIMEOUT_MS);
-  let response: Response;
-  let text: string;
-  try {
-    response = await fetch(`${WEB_ORIGIN}${path}`, {
+  const { response, text } = await withTimeout(async (signal) => {
+    const response = await fetch(`${WEB_ORIGIN}${path}`, {
       method,
       body,
       credentials: "include",
-      signal: abort.signal,
+      signal,
       headers: {
         ...appHeaders,
         Accept: "application/json",
         ...(body === undefined ? {} : { "Content-Type": "application/json" }),
       },
     });
-    text = await response.text();
-  } catch (cause) {
-    throw new Error(OFFLINE_TEXT, { cause });
-  } finally {
-    clearTimeout(timer);
-  }
+    return { response, text: await response.text() };
+  });
   reportUnauthorized(response.status);
   return readReply<T>(response, text);
 }

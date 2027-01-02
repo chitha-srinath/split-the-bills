@@ -8,8 +8,8 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { getApiBaseUrl } from "./api-base";
-import { requestJson } from "./http";
-import { showToast } from "./toast";
+import { OFFLINE_TEXT, requestJson, TIMEOUT_MS } from "./http";
+import { dismissToast, showToast } from "./toast";
 
 export { ApiError } from "./http";
 export type { SettleBillVariables } from "@bill-splitter/core/api-client";
@@ -29,7 +29,13 @@ async function uploadPhoto({ url, fields }: PhotoUpload, dataUrl: string): Promi
   for (const [name, value] of Object.entries(fields)) form.set(name, value);
   const bytes = Uint8Array.from(atob(dataUrl.split(",")[1]!), (char) => char.charCodeAt(0));
   form.set("file", new Blob([bytes]));
-  const response = await fetch(url, { method: "POST", body: form });
+  const response = await fetch(url, {
+    method: "POST",
+    body: form,
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+  }).catch((cause: unknown) => {
+    throw new Error(OFFLINE_TEXT, { cause });
+  });
   if (!response.ok) throw new Error(`The photo didn't upload (${response.status}). Try again.`);
 }
 
@@ -37,6 +43,7 @@ const api = createApi({
   query: { queryOptions, skipToken, useMutation, useQueryClient },
   requestJson,
   showToast,
+  dismissToast,
   uploadPhoto,
   photoDataUrl: (photo) => photo,
 });
@@ -53,6 +60,7 @@ export const {
   useAddBillPhoto,
   useRemoveBillPhoto,
   useSettleBill,
+  useSettle,
   useShareBill,
   useUpdateProfile,
   friendsQueryOptions,

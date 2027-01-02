@@ -4,7 +4,9 @@ import { getApiBaseUrl } from "./api-base";
 export { ApiError } from "@bill-splitter/core";
 
 // The free server sleeps when idle and can take most of a minute to wake up.
-const TIMEOUT_MS = 90_000;
+export const TIMEOUT_MS = 90_000;
+
+export const OFFLINE_TEXT = "Could not reach Splinzu. Check your connection and try again";
 
 export const SIGNED_OUT_EVENT = "splinzu:signed-out";
 
@@ -33,7 +35,7 @@ export async function requestJson<T>(
     });
     text = await response.text();
   } catch (cause) {
-    throw new Error("Could not reach Splinzu. Check your connection and try again", { cause });
+    throw new Error(OFFLINE_TEXT, { cause });
   }
   reportUnauthorized(response.status);
   return readReply<T>(response, text);

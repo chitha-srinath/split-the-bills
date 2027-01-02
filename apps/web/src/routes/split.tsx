@@ -23,7 +23,6 @@ import { useEffect, useRef, useState } from "react";
 import { useSelfAliases } from "../hooks/use-self-aliases";
 import { useCurrency } from "../hooks/use-currency";
 import { useGoBack } from "../hooks/use-go-back";
-import { useSettle } from "../hooks/use-settle";
 import { authClient } from "../lib/auth-client";
 import {
   ApiError,
@@ -33,6 +32,7 @@ import {
   useCreateBill,
   useDeleteBill,
   useRemoveBillPhoto,
+  useSettle,
   useUpdateBill,
 } from "../lib/api-client";
 import { ShareBillSheet } from "../components/share-bill-sheet";

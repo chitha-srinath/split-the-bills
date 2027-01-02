@@ -4,6 +4,7 @@
 
 import type * as ReactQuery from "@tanstack/react-query";
 import { geoCurrency } from "./geo-currency.js";
+import { ApiError } from "./http-reply.js";
 import type {
   CreateBillInput,
   SettleBillInput,
@@ -64,7 +65,13 @@ export interface ApiPlatform {
   /** The app's own React Query. Imported here it could be a second copy, which can't see the app's cache. */
   query: Pick<typeof ReactQuery, "queryOptions" | "skipToken" | "useMutation" | "useQueryClient">;
   requestJson: <T>(path: string, init?: { method?: string; body?: string }) => Promise<T>;
-  showToast: (message: string) => void;
+  /** An `errorTitle` makes it an error message. */
+  showToast: (
+    message: string,
+    action?: { label: string; onClick: () => void },
+    errorTitle?: string,
+  ) => void;
+  dismissToast: () => void;
   /** Sends a photo straight to photo storage. A photo is a data URL on the web, a file address on a phone. */
   uploadPhoto: (upload: PhotoUpload, photo: string) => Promise<void>;
   photoDataUrl: (photo: string) => string | Promise<string>;
@@ -75,6 +82,7 @@ export function createApi({
   query: reactQuery,
   requestJson,
   showToast,
+  dismissToast,
   uploadPhoto,
   photoDataUrl,
 }: ApiPlatform) {
@@ -274,6 +282,41 @@ export function createApi({
       }),
     );
 
+  /** Marks a share as paid (with Undo) or unpaid, and says how it went in the toast. */
+  function useSettle() {
+    const client = useQueryClient();
+    const mutation = useSettleBill();
+    const settle = (share: SettleBillVariables) => {
+      // An error from an earlier try stays until dismissed.
+      dismissToast();
+      // mutateAsync: Undo must still report after the user has left the page it was settled on.
+      void mutation.mutateAsync(share).then(
+        () => {
+          if (share.settled)
+            showToast("Marked as paid", {
+              label: "Undo",
+              onClick: () => settle({ ...share, settled: false }),
+            });
+        },
+        (error: Error) => {
+          const title = share.settled ? "Settle failed" : "Undo failed";
+          if (error instanceof ApiError && error.status < 500) {
+            // The bill was edited or deleted elsewhere: show it as it is now. Retrying can't help.
+            for (const queryKey of [["bills"], ["groups"]])
+              void client.invalidateQueries({ queryKey });
+            return showToast(error.message, undefined, title);
+          }
+          showToast(
+            `Could not ${share.settled ? "settle" : "reopen"} this bill. Check your connection.`,
+            { label: "Retry", onClick: () => settle(share) },
+            title,
+          );
+        },
+      );
+    };
+    return { settle, settling: mutation.isPending };
+  }
+
   const useShareBill = () =>
     useBillMutation(({ billId, enabled }: ShareBillVariables) =>
       requestJson<Bill>(`/api/bills/${encodeURIComponent(billId)}/share`, {
@@ -442,6 +485,7 @@ export function createApi({
     useAddBillPhoto,
     useRemoveBillPhoto,
     useSettleBill,
+    useSettle,
     useShareBill,
     useUpdateProfile,
     friendsQueryOptions,

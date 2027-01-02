@@ -26,12 +26,12 @@ import {
 } from "../components/state-views";
 import { useCurrency } from "../hooks/use-currency";
 import { useSelfAliases } from "../hooks/use-self-aliases";
-import { useSettle } from "../hooks/use-settle";
 import {
   billsQueryOptions,
   groupsQueryOptions,
   profileQueryOptions,
   type SettleBillVariables,
+  useSettle,
 } from "../lib/api-client";
 import { authClient } from "../lib/auth-client";
 

@@ -38,3 +38,30 @@ it("sends a receipt photo straight to photo storage, then confirms it with the A
   for (const { request } of [calls[0]!, calls[2]!])
     expect(request.headers.get("content-type")).toContain("application/json");
 });
+
+it("gives up on a photo upload that never finishes", async () => {
+  const limit = new AbortController();
+  vi.spyOn(AbortSignal, "timeout").mockReturnValue(limit.signal);
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+    if (toRequest(input, init).url.endsWith("/photos/upload"))
+      return Response.json({
+        photoId: "p1",
+        upload: { url: "https://storage.example/upload", fields: {} },
+      });
+    return new Promise((_resolve, reject) => {
+      init!.signal!.addEventListener("abort", () => reject(new Error("aborted")));
+      limit.abort();
+    });
+  });
+  const client = new QueryClient();
+  const { result } = renderHook(() => useAddBillPhoto(), {
+    wrapper: ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    ),
+  });
+  await act(() =>
+    expect(
+      result.current.mutateAsync({ billId: "b1", photo: "data:image/png;base64,AAAA" }),
+    ).rejects.toThrow("Could not reach Splinzu"),
+  );
+});

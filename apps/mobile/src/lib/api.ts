@@ -9,11 +9,9 @@ import {
 } from "@tanstack/react-query";
 import { File } from "expo-file-system";
 import { WEB_ORIGIN } from "./config";
-import { requestJson } from "./http";
+import { requestJson, withTimeout } from "./http";
 import { photoDataUrl } from "./image";
-import { showToast } from "./toast";
-
-export type { SettleBillVariables } from "@bill-splitter/core/api-client";
+import { dismissToast, showToast } from "./toast";
 
 export const queryClient = new QueryClient({
   defaultOptions: {
@@ -28,7 +26,9 @@ async function uploadPhoto({ url, fields }: PhotoUpload, uri: string): Promise<v
   const form = new FormData();
   for (const [name, value] of Object.entries(fields)) form.append(name, value);
   form.append("file", new File(uri));
-  const response = await fetch(url, { method: "POST", body: form, credentials: "omit" });
+  const response = await withTimeout((signal) =>
+    fetch(url, { method: "POST", body: form, credentials: "omit", signal }),
+  );
   if (!response.ok) throw new Error(`The photo didn't upload (${response.status}). Try again.`);
 }
 
@@ -48,7 +48,7 @@ export const {
   useDeleteBill,
   useAddBillPhoto,
   useRemoveBillPhoto,
-  useSettleBill,
+  useSettle,
   useShareBill,
   useUpdateProfile,
   friendsQueryOptions,
@@ -65,6 +65,7 @@ export const {
   query: { queryOptions, skipToken, useMutation, useQueryClient },
   requestJson,
   showToast,
+  dismissToast,
   uploadPhoto,
   photoDataUrl,
 });

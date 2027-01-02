@@ -43,3 +43,5 @@ follow it exactly. **Never improvise phase logic.**
 - Evidence over assertion: commands, exit codes, and output excerpts in every report.
 
 <!-- AIDD:END -->
+
+`.aidd/` is not in git. If it is missing (a fresh clone), run `/aidd:init` before any `AIDD:` request.

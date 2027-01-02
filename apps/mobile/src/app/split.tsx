@@ -42,7 +42,6 @@ import {
 } from "../components/ui";
 import { currencyOptions, useCurrency } from "../hooks/use-currency";
 import { useSelfAliases } from "../hooks/use-self-aliases";
-import { useSettle } from "../hooks/use-settle";
 import {
   billQueryOptions,
   groupsQueryOptions,
@@ -50,6 +49,7 @@ import {
   useCreateBill,
   useDeleteBill,
   useRemoveBillPhoto,
+  useSettle,
   useUpdateBill,
 } from "../lib/api";
 import { useUser } from "../lib/auth-client";
@@ -217,11 +217,14 @@ function SplitPage({
   });
   useEffect(() => {
     if (editing) return;
-    void recoverPhotos().then((photos) => {
-      if (photos.length)
-        setNewPhotos((current) => [...current, ...photos].slice(0, MAX_BILL_PHOTOS));
-    });
-  }, [editing, setNewPhotos]);
+    recoverPhotos().then(
+      (photos) => {
+        if (photos.length)
+          setNewPhotos((current) => [...current, ...photos].slice(0, MAX_BILL_PHOTOS));
+      },
+      () => setError("Your last photo couldn't be added. Add it again."),
+    );
+  }, [editing, setError, setNewPhotos]);
 
   const worthKeeping = !editing && unsaved;
   // Kept after every change, as Android can close the app at any moment.

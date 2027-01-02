@@ -5,7 +5,7 @@ import userEvent from "@testing-library/user-event";
 import type { ComponentType, ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Toasts } from "../components/state-views";
-import { useSettle } from "../hooks/use-settle";
+import { useSettle } from "../lib/api-client";
 import { dismissToast, useToastStore } from "../lib/toast";
 import { Route as GroupRoute } from "../routes/groups.$groupId";
 import { Route as GroupsRoute } from "../routes/groups.index";
